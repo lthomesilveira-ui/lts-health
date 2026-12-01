@@ -84,4 +84,14 @@ f=makeDashboardFixture();f.ui={};html=render(f);
 assert.match(html,/Amplie o período ou abra o histórico/);
 f.ui.dashboardPeriod='all';f.data.body=f.data.body.slice(0,1);html=render(f);
 assert.match(html,/Ainda não há duas avaliações comparáveis neste histórico/);
+
+f=makeDashboardFixture();f.ui={};
+const glance=()=>render(f).match(/<dl class="healthCurrentReadings"[^>]*>([\s\S]*?)<\/dl>/)?.[1];
+assert.match(glance(),/9.000 mL/);
+assert.match(glance(),/2.305 kcal/);
+assert.doesNotMatch(glance(),/9.900 kcal/,'an in-progress total cannot become the last closed total');
+for(const row of f.data.sourceMetrics)if(row.metric_type==='total_energy_kcal'&&row.metric_date===f.date(1))row.known_partial=true;
+assert.match(glance(),/2.310 kcal/,'a date that has passed can still have a partial record');
+f.ui={dashboardMode:'day',dashboardDate:f.date(2)};
+assert.equal(glance(),undefined,'historical selections must not show current-day readings');
 console.log('Cockpit story: actual dated values, five domains, strict comparison/ambiguity, as-of cutoff, stale water, failure boundaries, original results and exact workout actions passed.');

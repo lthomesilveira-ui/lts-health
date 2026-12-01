@@ -51,7 +51,7 @@ for(const forbidden of ['storage_path','user_id'])if(uploadProjection.split(',')
 
 const sourceMetricProjection=dataLayer.match(/sourceMetrics:\(\)=>fetchAll\('health_source_daily_metrics','([^']+)'/)?.[1]||'';
 if(!sourceMetricProjection)throw new Error('source metrics projection missing');
-const allowedSourceMetric=['source_record_id','metric_date','metric_type','value','unit','source_name','source_family','canonical_status','confidence','source_file','updated_at','nutrition_review:source_payload->nutrition_review'];
+const allowedSourceMetric=['source_record_id','metric_date','metric_type','value','unit','source_name','source_family','canonical_status','confidence','source_file','updated_at','nutrition_review:source_payload->nutrition_review','known_partial:source_payload->partial_day'];
 if(JSON.stringify(sourceMetricProjection.split(','))!==JSON.stringify(allowedSourceMetric))throw new Error('source metric projection drifted beyond approved bounded fields');
 if(/health_source_daily_metrics','\*'/.test(dataLayer))throw new Error('source metrics use wildcard projection');
 if(!dataLayer.includes("dados:['nutrition','meals','activity','metrics','sourceMetrics','labs','docs','uploads','previews','quality','treatments','regimens','polarSessions']"))throw new Error('Data route no longer owns all structured provenance/context domains');
