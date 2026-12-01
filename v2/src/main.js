@@ -350,7 +350,13 @@ function bindStaticEvents(){
     if(event.target.closest('[data-home-consultation]')){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reviewView='consultation';setRoute('analise',{replace:false});return;}
     if(event.target.closest('[data-home-goals]')){const details=document.querySelector('.ltsGoalSettings');if(details){details.open=true;details.scrollIntoView({block:'start',behavior:'auto'});details.querySelector('input')?.focus({preventScroll:true});}return;}
     const homeWorkout=event.target.closest('[data-home-workout]');
-    if(homeWorkout){state.ui.openWorkout=homeWorkout.dataset.homeWorkout;state.ui.productTrainingView='summary';setRoute('treinos',{replace:false});return;}
+    if(homeWorkout){
+      state.ui.openWorkout=homeWorkout.dataset.homeWorkout;
+      state.ui.productTrainingView=homeWorkout.hasAttribute('data-home-exercises')?'exercises':'summary';
+      state.ui.trainingReturnRoute='hoje';
+      setRoute('treinos',{replace:false});
+      return;
+    }
     const homeLab=event.target.closest('[data-home-lab-marker]');
     if(homeLab){state.ui.reportLabMarker=homeLab.dataset.homeLabMarker;render();const detail=document.querySelector('.ltsEvolutionLabDetail');if(detail){detail.open=true;detail.scrollIntoView({block:'nearest'});}return;}
     const bodyMetric=event.target.closest('[data-home-body-metric],[data-overview-body-metric]');

@@ -215,7 +215,10 @@ function makeMetric(definition,catalog,status,ui,calendar,bounds=calendar.bounds
   const lastMetricDate=source?.rows.filter(row=>row.date<=bounds.end&&row.observations.some(item=>item.receivedValue!=null||item.receivedRaw!=null)).at(-1)?.date||null;
   const count=mode==='day'?(value!=null?1:0):eligible.length,expectedDays=mode==='day'?1:bounds.closedDays;
   const todayPoint=source?.rows.find(row=>row.date===today)||null;
+  const closedTotal=definition.key==='totalEnergy'&&source?.status!=='held'
+    ?source?.rows.findLast(row=>row.eligible&&row.date<=bounds.end):null;
   const metric={key:definition.key,label:definition.label,unit:definition.unit,value,recordedTotal,count,expectedDays,
+    lastClosedTotal:closedTotal?{date:closedTotal.date,value:closedTotal.value}:null,
     latestRecorded:latestRecorded?{date:latestRecorded.date,value:latestRecorded.value,receivedAt:latestRecorded.receivedAt,sourceLabel:source.label,partial:latestRecorded.partial}:null,lastMetricDate,
     stepEvidence:definition.key==='steps'?stepEvidence(sources,bounds,today):null,aggregation:mode==='day'?'recorded_day':'observed_mean',
     source:source?{key:source.key,label:source.label,domain:source.domain,status:source.status,unit:source.unit,displayUnit:source.displayUnit,sourceFamily:source.sourceFamily}:null,

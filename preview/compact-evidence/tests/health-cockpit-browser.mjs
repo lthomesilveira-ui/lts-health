@@ -39,7 +39,11 @@ try{
   assert.equal(await todayButton.getAttribute('data-home-workout'),todayId);
   await todayButton.click();await page.locator('#productTrainingTitle').waitFor();
   assert.equal(await page.evaluate(async()=>{const {state}=await import('./src/core.js');return state.ui.openWorkout;}),todayId);
+  assert.equal(await page.locator('#training-tab-summary').getAttribute('aria-selected'),'true');
   await page.goto(base+'#hoje');await settled(page);
+  const readings=page.locator('.healthCurrentReadings');
+  assert.match(await readings.innerText(),sparse?/Sem registro/:/2.305 kcal/);
+  assert.equal(await readings.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   assert.equal(await page.locator('[data-cockpit-summary]').count(),5);assert.equal(await page.locator('[data-cockpit-panel]').count(),3);
   assert.equal(await page.locator('[data-dashboard-card]:visible').count(),7,'daily readings are preserved');
   const firstItems=await page.locator('.healthReadingGrid').evaluate(grid=>[...grid.children].slice(0,3).map(item=>item.dataset.dashboardCard||item.dataset.cockpitPanel));
@@ -63,7 +67,16 @@ try{
   await page.locator('[data-dashboard-mode="day"]').click();await settled(page);assert.equal(await page.locator('[data-dashboard-card]').count(),7);await quality(page);await page.locator('.studyHeading').scrollIntoViewIfNeeded();await page.screenshot({path:`${dir}/${width}-${sparse?'sparse':'full'}-day.png`});
   await page.locator('[data-dashboard-mode="period"]').click();await settled(page);await page.locator('#dashboard-period').selectOption('90');await settled(page);await quality(page);
   const source=page.locator('[data-disclosure="dashboard-metric-protein"]>summary');await source.click();assert.ok(await page.locator('[data-dashboard-source="protein"]').isVisible(),'source choice remains reachable');
-  const workout=page.locator('[data-cockpit-panel="training"] [data-home-workout]');if(await workout.count()){const id=await workout.getAttribute('data-home-workout');await workout.click();await page.locator('#productTrainingTitle').waitFor();assert.equal(await page.evaluate(async()=>{const {state}=await import('./src/core.js');return state.ui.openWorkout;}),id,'workout action opens the exact selected session');}
+  const workout=page.getByRole('button',{name:'Ver exercícios e séries',exact:true});
+  if(await workout.count()){
+   const id=await workout.getAttribute('data-home-workout');
+   await workout.click();
+   const exerciseTab=page.locator('#training-tab-exercises[aria-selected="true"]');
+   await exerciseTab.waitFor();
+   assert.equal(await page.locator('[data-training-view="exercises"]').getAttribute('data-workout-id'),id);
+   await page.getByRole('button',{name:'Voltar',exact:true}).click();await settled(page);
+   assert.equal(await page.locator('#dashboard-period').inputValue(),'90');
+  }
   if(!sparse){
    const areas=[
     ['nutricao','.nutritionIntake','.nutritionIntake','.nutritionPlanSource'],

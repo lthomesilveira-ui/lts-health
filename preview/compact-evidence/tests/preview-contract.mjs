@@ -30,7 +30,7 @@ const manifest={
     "evolution.css": "1ec73c327865ecbe99acc8ccc9fd1816dc288ccc9f492085feb72561d7d6f63e",
     "executive-shell.css": "76e903ad654a2592443f6270dc22facc190f047d46a782ac8c2dac77e844d0b7",
     "health-auto-export.css": "a07db1e6dcfb099c7dfdb38e5fb0392e866d7070324d657dde8675f3dee84572",
-    "health-cockpit.css": "eb5fe4a858fde9b1c2b33f9ea0cb1c513a0c1a384c3a5ccc6093137712c5a3cb",
+    "health-cockpit.css": "91e165db4a867120e8fa367b25eff090d557aabbad216c6c447477f20aa2db28",
     "health-dashboard.css": "d0778e0d97c3639cd73a68ea31455e4ab29f22d4206466c70987d2b7be270257",
     "health.css": "cb1f904927c5e7f44927d83145abe0076bc618547f27460e8854336a5dfa5004",
     "history-depth.css": "a1a32d6a4c79a65d89223a7c1a3bcdd657d0af586b5a3d2fb400942f93e21cb0",
@@ -73,7 +73,7 @@ const manifest={
     "src/core.js": "99e1a949e70cf71afc62abf32e40a4b6418ddabd1a22a8fa834c2e5555be79c0",
     "src/dashboard-changes.js": "2826da829e3fe46cd62c1939e53e9cb2faa3b097d3bea11757a188faa991fc7a",
     "src/dashboard-reference-runtime.js": "184d98212c45dafbfb6a9ff73d8c5f37b20ca1ae79eb8bad284c661e5349b0e0",
-    "src/data-layer.js": "ae272c0a7cd37e3f2a31dbab94e540ddf43be34cf73728b10b209a7511d652fa",
+    "src/data-layer.js": "a0df903336c0f789dca4e702ed88e8310a3b1ae6f9234c9b083923e29b2f0b24",
     "src/data-screen.js": "0132cca33e626cc9be154e42619ad4196bee3b58a90b753a6cd1a3ae869b4e4f",
     "src/documented-nutrition-plan.js": "a7a4fa51a6d982cc9edad5f566466a35d2ace003da291c4337cbcca7c8411d46",
     "src/documented-training-plan.js": "6d0d1415c129327585047b8e8c3477ddcec178fdb8c4c9ad43a25524a56d3bf5",
@@ -91,13 +91,13 @@ const manifest={
     "src/google-health-connection.js": "b990f9328ae0c5f62cfd0e4b59938dc17d838dec57e710ffef45bcea14aa3549",
     "src/health-auto-export-connection.js": "0b7c3deab61df8671c32acc779ef5d71b2f18e3a035b36ebb4d4f5fdd36b621c",
     "src/health-auto-export-data.js": "241dd41d8a5372f25dbd7c395028c51ebb43b25490f135a22b5fcffde5b415f2",
-    "src/health-cockpit.js": "f8719c5d5330cccd337b146694ae8631fc35a2e931e265311fb4cf61b9cf6883",
+    "src/health-cockpit.js": "736471abdd62b3fc6b66b4119e02443ffd6262225c717ebc0d9bb76bc8a7e0e2",
     "src/health-context.js": "26af9d2436d1145f0e4b155eb1ea26c7138adf6a68db12e26d7dd7fe4c359bf7",
     "src/health-dashboard-body.js": "29c26568e4f0cca387df73a40b1cc157d22bd46e73476e5eb156a70416134f42",
     "src/health-dashboard-context.js": "5a08075d0e970346f646aa5d37e1665a8e25a5024da596e185efaa1515533a41",
     "src/health-dashboard-guidance.js": "40383b198066d52e5e4f8d3b725747b49ae1024815dfd219dd2baaf5244a191a",
     "src/health-dashboard-labs.js": "ff872dce35a698e382bbe557bd33d169edb6d6825aa15cb22736eddd5fd86bdf",
-    "src/health-dashboard-model.js": "482adf1a28498dac3e950dd815194a8db23be75a65b60dcc4bb644d28235061a",
+    "src/health-dashboard-model.js": "dd466cc560fefc51b5bd13000597476700efb6ae1955c89933ab29e52472ff4c",
     "src/health-dashboard-training.js": "309e7137ba62c5e44797a31fa70968cf6fb30484bce436254e840c0178d8925d",
     "src/health-dashboard.js": "53bf0b6246502792e46c7ee797505a1de9492be32bdec855e8ce1746912075c0",
     "src/health-data-quality-view.js": "aa48eb819ef7624801a65574f2b7d993f38f8b49fad4b616d0c138644b595a0d",
@@ -124,7 +124,7 @@ const manifest={
     "src/labs-layout-v2.js": "97aaf8510f927f51d9365f29944a9ad5a093211e2093c685a2ba2ccb68143a3c",
     "src/longitudinal-model.js": "c06b9b2502b1ac95158076f65c2f352348bd787bc27842a8d9cb4bbc2f53fe84",
     "src/longitudinal-story.js": "d2b764d06c1073f0ae57e49290c8e39609ea2095ce6533cc9e8f99ade0c35c12",
-    "src/main.js": "7b7a6e20a231cf7d48422c9e603bf1f3bd3845c5302cd3b12acbf8e83ad5dbf1",
+    "src/main.js": "1f41ec5f37c643d785f4f37971dd552ed933b025d961bfa94808c17ff6b021c1",
     "src/progress-photos.js": "a634ba17cab35b6581de797aab2569367c8f745b6b56285f1f1355ccedafaca3",
     "src/mfp-water-extractor.js": "4f7be9329688ec004c2b4514829a7ec0c5474bd098fd77cf99d30d5e5822a81f",
     "src/mfp-water-transfer.js": "582373491971cc31de92783596265808625f746dd828142ef78222cdabaf9d82",
@@ -200,7 +200,7 @@ assert.deepEqual(runtimeFiles.sort(),Object.keys(manifest.files).sort(),'every r
 const production=path.resolve(root,'../../v2'),core=fs.readFileSync(path.join(root,'src/core.js'),'utf8'),productionCore=fs.readFileSync(path.join(production,'src/core.js'),'utf8');
 assert.equal(core,productionCore,'authentication/configuration is unchanged from production');
 const productionIndex=fs.readFileSync(path.join(production,'index.html'),'utf8');
-assert.match(productionIndex,/mobile-parity-20261014\.58|health-integrated-20261119\.155/,'production is either the legacy entry or the independently tested integrated build');
+assert.match(productionIndex,/mobile-parity-20261014\.58|health-integrated-20261201\.156/,'production is either the legacy entry or the independently tested integrated build');
 if(productionIndex.includes('health-integrated-20261112.133'))await import('../../../v2/production-integration-contract.mjs');
 assert.match(fs.readFileSync(path.join(root,'src/main.js'),'utf8'),/if\(!session\)\{showLogin\(\);\}/,'missing auth stays behind login');
 assert.doesNotMatch(core,/service_role|sb_secret_/);
