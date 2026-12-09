@@ -30,4 +30,6 @@ await copyFile(path.join(here,'node_modules/@supabase/supabase-js/dist/umd/supab
 html=html.replace(/<link rel="stylesheet" href="[^"]+">/g,'').replace('</head>','<link rel="stylesheet" href="./release/health.css?v='+version+'" media="print" onload="this.media=\'all\'"></head>');
 html=html.replace(/<script type="module" src="[^"]+"><\/script>/g,'').replace('</body>','<script type="module" src="./release/health.js?v='+version+'"></script></body>');
 html=html.replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js','./release/supabase.js?v=2.120.0');
+const hints='<link rel="modulepreload" href="./src/core.js?v='+version+'"><link rel="modulepreload" href="./release/health.js?v='+version+'"><link rel="preload" as="script" href="./release/supabase.js?v=2.120.0">';
+html=html.replace('</title>','</title>'+hints);
 await writeFile(path.join(root,'index.html'),html);

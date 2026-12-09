@@ -9,6 +9,8 @@ const blockedExtensions=new Set(['.zip','.pdf','.csv','.json']);
 // Exact reviewed dependency metadata, not a general JSON or package-file exemption.
 // Any byte change (including duplicate JSON keys) requires deliberate review.
 const dependencyMetadataHashes=new Map([
+  ['tools/pages-build/package.json','1f546f7b919e66045bd52bf2fcad0fe0ac1e5c2b84cac40947829006d12239e9'],
+  ['tools/pages-build/package-lock.json','8b2866d90014282a85b6f65bd789b35c4e0eef518cf99a2249c7de402f69c758'],
   ['supabase/tests/runtime/package.json','d4b36c755044a44eb203023e810b4f797f0489ea6a568c6cb2d36a6010336270'],
   ['supabase/tests/runtime/package-lock.json','4c5b15cd25bff4c0c73155fbe8a535c500c77ae3d464696c41026e193f863bc7']
 ]);
@@ -36,12 +38,17 @@ for(const [file,expectedHash] of dependencyMetadataHashes){
   const raw=await fs.readFile(path.join(repositoryRoot,file),'utf8');
   assert.equal(createHash('sha256').update(raw).digest('hex'),expectedHash,`unreviewed dependency metadata: ${file}`);
   const metadata=JSON.parse(raw);
-  if(file.endsWith('/package.json'))assert.deepEqual(metadata,{name:'health-basal-candidate-integration-runtime',private:true,type:'module',dependencies:{'@supabase/supabase-js':'2.117.2'}});
+  const pagesBuild=file.startsWith('tools/pages-build/');
+  const project=pagesBuild
+    ?{name:'lts-health-pages',version:'1.0.0',dependencies:{'@supabase/supabase-js':'2.120.0',esbuild:'0.27.2'}}
+    :{name:'health-basal-candidate-integration-runtime',dependencies:{'@supabase/supabase-js':'2.117.2'}};
+  if(file.endsWith('/package.json'))assert.deepEqual(metadata,pagesBuild?{...project,private:true}:{...project,private:true,type:'module'});
   else{
-    assert.deepEqual(Object.keys(metadata).sort(),['lockfileVersion','name','packages','requires']);
-    assert.equal(metadata.name,'health-basal-candidate-integration-runtime');
+    assert.deepEqual(Object.keys(metadata).sort(),['lockfileVersion','name','packages','requires',...(pagesBuild?['version']:[])]);
+    if(pagesBuild)assert.equal(metadata.version,project.version);
+    assert.equal(metadata.name,project.name);
     assert.equal(metadata.lockfileVersion,3);assert.equal(metadata.requires,true);
-    assert.deepEqual(metadata.packages[''],{name:'health-basal-candidate-integration-runtime',dependencies:{'@supabase/supabase-js':'2.117.2'}});
+    assert.deepEqual(metadata.packages[''],project);
   }
 }
 

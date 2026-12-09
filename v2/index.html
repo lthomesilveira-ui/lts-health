@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07131f">
   <meta name="color-scheme" content="light">
-  <meta name="lts-build" content="health-integrated-20261209.159">
+  <meta name="lts-build" content="health-integrated-20261209.160">
   <title>LTS Health</title>
   <style>.hidden,[hidden]{display:none!important}#appStartup{display:grid;min-height:100dvh;place-content:center;text-align:center;font-family:system-ui}#login button{min-height:44px}.login:not(.hidden){min-height:100dvh;align-content:center;font:16px/1.45 system-ui}.loginCard{max-width:28rem;padding:20px;margin:auto}.loginCard input{display:block;width:100%;padding:10px}.loginCard label{display:block;margin:8px 0}@media(max-width:700px){.loginStory{display:none}}</style>
   <script id="healthAssetRecovery">
@@ -33,7 +33,7 @@
         try{url=new URL(style?element.href:element.src,root);}catch{return;}
         if(url.origin!==root.origin||!url.pathname.startsWith(root.pathname)||url.searchParams.get('v')!==build||[...url.searchParams.keys()].some(name=>!['v','fix'].includes(name)))return;
         const file=url.pathname.slice(root.pathname.length);
-        if(style?!/^[a-z0-9-]+\.css$/.test(file):!entries.has(file))return;
+        if(style?file!=='release/health.css'&&!/^[a-z0-9-]+\.css$/.test(file):!entries.has(file))return;
         if(file==='src/main.js'||file==='release/health.js'){
           if(ready||scheduled||hasInput()||callback())return;
           try{
@@ -61,178 +61,178 @@
       },true);
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./shell.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./entry.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./water.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./secondary.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./details.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./analysis.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./bio.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./training.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./evolution.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./nutrition.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./health.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./data.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./evidence-priority.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./today.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./product-finish.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./accessibility.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./executive-shell.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./cockpit.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./shell-route-actions.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./ux-coherence.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./product-delivery.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./product-layout-v2.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./composition-model-v2.css?v=health-integrated-20261209.159&fix=20261113-date-fit">
-  <link rel="stylesheet" href="./labs-model-v2.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./model-convergence-shell.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./history-depth.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./home-reference.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./training-reference-v2.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./domain-reference-parity-20260914.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./public-audit-remediation.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./reports.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./physical-iphone-remediation-20260915.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./health-auto-export.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./body-interval.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./integrated-review.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./product-experience.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./evolution-product.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./calendar-reports.css?v=health-integrated-20261209.159">
+  <link rel="stylesheet" href="./styles.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./shell.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./entry.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./water.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./secondary.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./details.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./analysis.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./bio.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./training.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./evolution.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./nutrition.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./health.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./data.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./evidence-priority.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./today.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./product-finish.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./accessibility.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./executive-shell.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./cockpit.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./shell-route-actions.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./ux-coherence.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./product-delivery.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./product-layout-v2.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./composition-model-v2.css?v=health-integrated-20261209.160&fix=20261113-date-fit">
+  <link rel="stylesheet" href="./labs-model-v2.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./model-convergence-shell.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./history-depth.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./home-reference.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./training-reference-v2.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./domain-reference-parity-20260914.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./public-audit-remediation.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./reports.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./physical-iphone-remediation-20260915.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./health-auto-export.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./body-interval.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./integrated-review.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./product-experience.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./evolution-product.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./calendar-reports.css?v=health-integrated-20261209.160">
   <script type="importmap">
 {
   "imports": {
-    "./src/source-display.js": "./src/source-display.js?v=health-integrated-20261209.159",
-    "./src/user-facing-errors.js": "./src/user-facing-errors.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard-body.js": "./src/health-dashboard-body.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard-labs.js": "./src/health-dashboard-labs.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard-training.js": "./src/health-dashboard-training.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard.js": "./src/health-dashboard.js?v=health-integrated-20261209.159",
-    "./src/health-data-quality.js": "./src/health-data-quality.js?v=health-integrated-20261209.159",
-    "./src/health-data-quality-view.js": "./src/health-data-quality-view.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard-model.js": "./src/health-dashboard-model.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard-context.js": "./src/health-dashboard-context.js?v=health-integrated-20261209.159",
-    "./src/health-dashboard-guidance.js": "./src/health-dashboard-guidance.js?v=health-integrated-20261209.159",
-    "./src/mobile-study.js": "./src/mobile-study.js?v=health-integrated-20261209.159",
-    "./src/personal-goals.js": "./src/personal-goals.js?v=health-integrated-20261209.159",
-    "./src/evolution-model.js": "./src/evolution-model.js?v=health-integrated-20261209.159",
-    "./src/nutrition-product.js": "./src/nutrition-product.js?v=health-integrated-20261209.159",
-    "./src/home-cockpit.js": "./src/home-cockpit.js?v=health-integrated-20261209.159",
-    "./src/integrated-review.js": "./src/integrated-review.js?v=health-integrated-20261209.159",
-    "./src/documented-nutrition-plan.js": "./src/documented-nutrition-plan.js?v=health-integrated-20261209.159",
-    "./src/nutrition-plan-comparison.js": "./src/nutrition-plan-comparison.js?v=health-integrated-20261209.159",
-    "./src/nutrition-plan-view.js": "./src/nutrition-plan-view.js?v=health-integrated-20261209.159",
-    "./src/documented-water-reference.js": "./src/documented-water-reference.js?v=health-integrated-20261209.159",
-    "./src/water-reference-context.js": "./src/water-reference-context.js?v=health-integrated-20261209.159",
-    "./src/body-interval-model.js": "./src/body-interval-model.js?v=health-integrated-20261209.159",
-    "./src/body-interval-view.js": "./src/body-interval-view.js?v=health-integrated-20261209.159",
-    "./src/training-comparability.js": "./src/training-comparability.js?v=health-integrated-20261209.159",
-    "./src/integrated-review-view.js": "./src/integrated-review-view.js?v=health-integrated-20261209.159",
-    "./src/health-auto-export-connection.js": "./src/health-auto-export-connection.js?v=health-integrated-20261209.159",
-    "./src/health-auto-export-data.js": "./src/health-auto-export-data.js?v=health-integrated-20261209.159",
-    "./src/google-health-connection.js": "./src/google-health-connection.js?v=health-integrated-20261209.159",
-    "./src/water-source-review.js": "./src/water-source-review.js?v=health-integrated-20261209.159",
-    "./src/hydration.js": "./src/hydration.js?v=health-integrated-20261209.159",
-    "./src/polar-connection.js": "./src/polar-connection.js?v=health-integrated-20261209.159",
-    "./src/home-period-model.js": "./src/home-period-model.js?v=health-integrated-20261209.159",
-    "./src/home-evidence-insights.js": "./src/home-evidence-insights.js?v=health-integrated-20261209.159",
-    "./src/home-reference-experience.js": "./src/home-reference-experience.js?v=health-integrated-20261209.159",
-    "./src/calendar-report-model.js": "./src/calendar-report-model.js?v=health-integrated-20261209.159",
-    "./src/calendar-report-view.js": "./src/calendar-report-view.js?v=health-integrated-20261209.159",
-    "./src/reports-model.js": "./src/reports-model.js?v=health-integrated-20261209.159",
-    "./src/evidence-insights.js": "./src/evidence-insights.js?v=health-integrated-20261209.159",
-    "./src/evidence-insights-view.js": "./src/evidence-insights-view.js?v=health-integrated-20261209.159",
-    "./src/reports-screen.js": "./src/reports-screen.js?v=health-integrated-20261209.159",
-    "./src/data-screen.js": "./src/data-screen.js?v=health-integrated-20261209.159",
-    "./src/health-context.js": "./src/health-context.js?v=health-integrated-20261209.159",
-    "./src/today-screen.js": "./src/today-screen.js?v=health-integrated-20261209.159",
-    "./src/treatment-screen.js": "./src/treatment-screen.js?v=health-integrated-20261209.159",
-    "./src/data-layer.js": "./src/data-layer.js?v=health-integrated-20261209.159",
-    "./src/core.js": "./src/core.js?v=health-integrated-20261209.159",
-    "./src/product-layout-v2.js": "./src/product-layout-v2.js?v=health-integrated-20261209.159",
-    "./src/home-reference.js": "./src/health-dashboard.js?v=health-integrated-20261209.159",
-    "./src/home-reference.js?v=real-hierarchy-20261014.57": "./src/health-dashboard.js?v=health-integrated-20261209.159",
-    "./src/home-reference.js?v=health-integrated-20261209.159": "./src/health-dashboard.js?v=health-integrated-20261209.159",
-    "./src/training-session-summary.js": "./src/training-session-summary.js?v=health-integrated-20261209.159",
-    "./src/training-reference-v2.js": "./src/training-reference-v2.js?v=health-integrated-20261209.159",
-    "./src/composition-layout-v2.js": "./src/composition-layout-v2.js?v=health-integrated-20261209.159",
-    "./src/progress-photos.js": "./src/progress-photos.js?v=health-integrated-20261209.159",
-    "./src/labs-layout-v2.js": "./src/labs-layout-v2.js?v=health-integrated-20261209.159",
-    "./src/recovery-layout-v2.js": "./src/recovery-layout-v2.js?v=health-integrated-20261209.159",
-    "./src/source-status.js": "./src/source-status.js?v=health-integrated-20261209.159",
-    "./src/analysis-screen.js": "./src/analysis-screen.js?v=health-integrated-20261209.159",
-    "./src/timeline-screen.js": "./src/timeline-screen.js?v=health-integrated-20261209.159",
-    "./src/history-tools.js": "./src/history-tools.js?v=health-integrated-20261209.159",
-    "./src/training-history.js": "./src/training-history.js?v=health-integrated-20261209.159",
-    "./src/health-lab-documentary-numeric.js": "./src/health-lab-documentary-numeric.js?v=health-integrated-20261209.159",
-    "./src/health-lab-reviewed-numeric.js": "./src/health-lab-reviewed-numeric.js?v=health-integrated-20261209.159",
-    "./src/nutrition-archive.js": "./src/nutrition-archive.js?v=health-integrated-20261209.159",
-    "./src/evolution-body-chart.js": "./src/evolution-body-chart.js?v=health-integrated-20261209.159",
-    "./src/backup-traceability.js": "./src/backup-traceability.js?v=health-integrated-20261209.159",
-    "./src/bio-screen.js": "./src/bio-screen.js?v=health-integrated-20261209.159",
-    "./src/calendar-report-highlights.js": "./src/calendar-report-highlights.js?v=health-integrated-20261209.159",
-    "./src/calendar-report-overview.js": "./src/calendar-report-overview.js?v=health-integrated-20261209.159",
-    "./src/care-followup.js": "./src/care-followup.js?v=health-integrated-20261209.159",
-    "./src/dashboard-changes.js": "./src/dashboard-changes.js?v=health-integrated-20261209.159",
-    "./src/dashboard-reference-runtime.js": "./src/dashboard-reference-runtime.js?v=health-integrated-20261209.159",
-    "./src/documented-training-plan.js": "./src/documented-training-plan.js?v=health-integrated-20261209.159",
-    "./src/workout-composer.js": "./src/workout-composer.js?v=health-integrated-20261209.159",
-    "./src/workout-entry-ui.js": "./src/workout-entry-ui.js?v=health-integrated-20261209.159",
-    "./src/entry.js": "./src/entry.js?v=health-integrated-20261209.159",
-    "./src/evidence-priority.js": "./src/evidence-priority.js?v=health-integrated-20261209.159",
-    "./src/evolution-overview.js": "./src/evolution-overview.js?v=health-integrated-20261209.159",
-    "./src/evolution-screen.js": "./src/evolution-screen.js?v=health-integrated-20261209.159",
-    "./src/executive-cockpit.js": "./src/executive-cockpit.js?v=health-integrated-20261209.159",
-    "./src/health-cockpit.js": "./src/health-cockpit.js?v=health-integrated-20261209.159",
-    "./src/health-screen.js": "./src/health-screen.js?v=health-integrated-20261209.159",
-    "./src/home-lab-history.js": "./src/home-lab-history.js?v=health-integrated-20261209.159",
-    "./src/home-overview.js": "./src/home-overview.js?v=health-integrated-20261209.159",
-    "./src/home-useful-content.js": "./src/home-useful-content.js?v=health-integrated-20261209.159",
-    "./src/integrated-analysis.js": "./src/integrated-analysis.js?v=health-integrated-20261209.159",
-    "./src/intelligence-engine.js": "./src/intelligence-engine.js?v=health-integrated-20261209.159",
-    "./src/lab-original-link.js": "./src/lab-original-link.js?v=health-integrated-20261209.159",
-    "./src/longitudinal-model.js": "./src/longitudinal-model.js?v=health-integrated-20261209.159",
-    "./src/longitudinal-story.js": "./src/longitudinal-story.js?v=health-integrated-20261209.159",
-    "./src/main.js": "./src/main.js?v=health-integrated-20261209.159",
-    "./src/mfp-water-extractor.js": "./src/mfp-water-extractor.js?v=health-integrated-20261209.159",
-    "./src/mfp-water-transfer.js": "./src/mfp-water-transfer.js?v=health-integrated-20261209.159",
-    "./src/nutrition-screen.js": "./src/nutrition-screen.js?v=health-integrated-20261209.159",
-    "./src/nutrition-source-review.js": "./src/nutrition-source-review.js?v=health-integrated-20261209.159",
-    "./src/plan-original-link.js": "./src/plan-original-link.js?v=health-integrated-20261209.159",
-    "./src/product-layout-runtime.js": "./src/product-layout-runtime.js?v=health-integrated-20261209.159",
-    "./src/product-shell.js": "./src/product-shell.js?v=health-integrated-20261209.159",
-    "./src/shell-accessibility.js": "./src/shell-accessibility.js?v=health-integrated-20261209.159",
-    "./src/source-window-view.js": "./src/source-window-view.js?v=health-integrated-20261209.159",
-    "./src/steps-evidence-view.js": "./src/steps-evidence-view.js?v=health-integrated-20261209.159",
-    "./src/steps-evidence.js": "./src/steps-evidence.js?v=health-integrated-20261209.159",
-    "./src/study-findings.js": "./src/study-findings.js?v=health-integrated-20261209.159",
-    "./src/training-plan-view.js": "./src/training-plan-view.js?v=health-integrated-20261209.159",
-    "./src/training-reference-runtime.js": "./src/training-reference-runtime.js?v=health-integrated-20261209.159",
-    "./src/training-screen.js": "./src/training-screen.js?v=health-integrated-20261209.159",
-    "./src/training-session-visuals.js": "./src/training-session-visuals.js?v=health-integrated-20261209.159",
-    "./src/training-session.js": "./src/training-session.js?v=health-integrated-20261209.159",
-    "./src/workout-evidence.js": "./src/workout-evidence.js?v=health-integrated-20261209.159",
-    "./src/writes.js": "./src/writes.js?v=health-integrated-20261209.159",
-    "./src/training-load-qualifier.js": "./src/training-load-qualifier.js?v=health-integrated-20261209.159",
-    "./src/navigation-history.js": "./src/navigation-history.js?v=health-integrated-20261209.159"
+    "./src/source-display.js": "./src/source-display.js?v=health-integrated-20261209.160",
+    "./src/user-facing-errors.js": "./src/user-facing-errors.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard-body.js": "./src/health-dashboard-body.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard-labs.js": "./src/health-dashboard-labs.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard-training.js": "./src/health-dashboard-training.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard.js": "./src/health-dashboard.js?v=health-integrated-20261209.160",
+    "./src/health-data-quality.js": "./src/health-data-quality.js?v=health-integrated-20261209.160",
+    "./src/health-data-quality-view.js": "./src/health-data-quality-view.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard-model.js": "./src/health-dashboard-model.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard-context.js": "./src/health-dashboard-context.js?v=health-integrated-20261209.160",
+    "./src/health-dashboard-guidance.js": "./src/health-dashboard-guidance.js?v=health-integrated-20261209.160",
+    "./src/mobile-study.js": "./src/mobile-study.js?v=health-integrated-20261209.160",
+    "./src/personal-goals.js": "./src/personal-goals.js?v=health-integrated-20261209.160",
+    "./src/evolution-model.js": "./src/evolution-model.js?v=health-integrated-20261209.160",
+    "./src/nutrition-product.js": "./src/nutrition-product.js?v=health-integrated-20261209.160",
+    "./src/home-cockpit.js": "./src/home-cockpit.js?v=health-integrated-20261209.160",
+    "./src/integrated-review.js": "./src/integrated-review.js?v=health-integrated-20261209.160",
+    "./src/documented-nutrition-plan.js": "./src/documented-nutrition-plan.js?v=health-integrated-20261209.160",
+    "./src/nutrition-plan-comparison.js": "./src/nutrition-plan-comparison.js?v=health-integrated-20261209.160",
+    "./src/nutrition-plan-view.js": "./src/nutrition-plan-view.js?v=health-integrated-20261209.160",
+    "./src/documented-water-reference.js": "./src/documented-water-reference.js?v=health-integrated-20261209.160",
+    "./src/water-reference-context.js": "./src/water-reference-context.js?v=health-integrated-20261209.160",
+    "./src/body-interval-model.js": "./src/body-interval-model.js?v=health-integrated-20261209.160",
+    "./src/body-interval-view.js": "./src/body-interval-view.js?v=health-integrated-20261209.160",
+    "./src/training-comparability.js": "./src/training-comparability.js?v=health-integrated-20261209.160",
+    "./src/integrated-review-view.js": "./src/integrated-review-view.js?v=health-integrated-20261209.160",
+    "./src/health-auto-export-connection.js": "./src/health-auto-export-connection.js?v=health-integrated-20261209.160",
+    "./src/health-auto-export-data.js": "./src/health-auto-export-data.js?v=health-integrated-20261209.160",
+    "./src/google-health-connection.js": "./src/google-health-connection.js?v=health-integrated-20261209.160",
+    "./src/water-source-review.js": "./src/water-source-review.js?v=health-integrated-20261209.160",
+    "./src/hydration.js": "./src/hydration.js?v=health-integrated-20261209.160",
+    "./src/polar-connection.js": "./src/polar-connection.js?v=health-integrated-20261209.160",
+    "./src/home-period-model.js": "./src/home-period-model.js?v=health-integrated-20261209.160",
+    "./src/home-evidence-insights.js": "./src/home-evidence-insights.js?v=health-integrated-20261209.160",
+    "./src/home-reference-experience.js": "./src/home-reference-experience.js?v=health-integrated-20261209.160",
+    "./src/calendar-report-model.js": "./src/calendar-report-model.js?v=health-integrated-20261209.160",
+    "./src/calendar-report-view.js": "./src/calendar-report-view.js?v=health-integrated-20261209.160",
+    "./src/reports-model.js": "./src/reports-model.js?v=health-integrated-20261209.160",
+    "./src/evidence-insights.js": "./src/evidence-insights.js?v=health-integrated-20261209.160",
+    "./src/evidence-insights-view.js": "./src/evidence-insights-view.js?v=health-integrated-20261209.160",
+    "./src/reports-screen.js": "./src/reports-screen.js?v=health-integrated-20261209.160",
+    "./src/data-screen.js": "./src/data-screen.js?v=health-integrated-20261209.160",
+    "./src/health-context.js": "./src/health-context.js?v=health-integrated-20261209.160",
+    "./src/today-screen.js": "./src/today-screen.js?v=health-integrated-20261209.160",
+    "./src/treatment-screen.js": "./src/treatment-screen.js?v=health-integrated-20261209.160",
+    "./src/data-layer.js": "./src/data-layer.js?v=health-integrated-20261209.160",
+    "./src/core.js": "./src/core.js?v=health-integrated-20261209.160",
+    "./src/product-layout-v2.js": "./src/product-layout-v2.js?v=health-integrated-20261209.160",
+    "./src/home-reference.js": "./src/health-dashboard.js?v=health-integrated-20261209.160",
+    "./src/home-reference.js?v=real-hierarchy-20261014.57": "./src/health-dashboard.js?v=health-integrated-20261209.160",
+    "./src/home-reference.js?v=health-integrated-20261209.160": "./src/health-dashboard.js?v=health-integrated-20261209.160",
+    "./src/training-session-summary.js": "./src/training-session-summary.js?v=health-integrated-20261209.160",
+    "./src/training-reference-v2.js": "./src/training-reference-v2.js?v=health-integrated-20261209.160",
+    "./src/composition-layout-v2.js": "./src/composition-layout-v2.js?v=health-integrated-20261209.160",
+    "./src/progress-photos.js": "./src/progress-photos.js?v=health-integrated-20261209.160",
+    "./src/labs-layout-v2.js": "./src/labs-layout-v2.js?v=health-integrated-20261209.160",
+    "./src/recovery-layout-v2.js": "./src/recovery-layout-v2.js?v=health-integrated-20261209.160",
+    "./src/source-status.js": "./src/source-status.js?v=health-integrated-20261209.160",
+    "./src/analysis-screen.js": "./src/analysis-screen.js?v=health-integrated-20261209.160",
+    "./src/timeline-screen.js": "./src/timeline-screen.js?v=health-integrated-20261209.160",
+    "./src/history-tools.js": "./src/history-tools.js?v=health-integrated-20261209.160",
+    "./src/training-history.js": "./src/training-history.js?v=health-integrated-20261209.160",
+    "./src/health-lab-documentary-numeric.js": "./src/health-lab-documentary-numeric.js?v=health-integrated-20261209.160",
+    "./src/health-lab-reviewed-numeric.js": "./src/health-lab-reviewed-numeric.js?v=health-integrated-20261209.160",
+    "./src/nutrition-archive.js": "./src/nutrition-archive.js?v=health-integrated-20261209.160",
+    "./src/evolution-body-chart.js": "./src/evolution-body-chart.js?v=health-integrated-20261209.160",
+    "./src/backup-traceability.js": "./src/backup-traceability.js?v=health-integrated-20261209.160",
+    "./src/bio-screen.js": "./src/bio-screen.js?v=health-integrated-20261209.160",
+    "./src/calendar-report-highlights.js": "./src/calendar-report-highlights.js?v=health-integrated-20261209.160",
+    "./src/calendar-report-overview.js": "./src/calendar-report-overview.js?v=health-integrated-20261209.160",
+    "./src/care-followup.js": "./src/care-followup.js?v=health-integrated-20261209.160",
+    "./src/dashboard-changes.js": "./src/dashboard-changes.js?v=health-integrated-20261209.160",
+    "./src/dashboard-reference-runtime.js": "./src/dashboard-reference-runtime.js?v=health-integrated-20261209.160",
+    "./src/documented-training-plan.js": "./src/documented-training-plan.js?v=health-integrated-20261209.160",
+    "./src/workout-composer.js": "./src/workout-composer.js?v=health-integrated-20261209.160",
+    "./src/workout-entry-ui.js": "./src/workout-entry-ui.js?v=health-integrated-20261209.160",
+    "./src/entry.js": "./src/entry.js?v=health-integrated-20261209.160",
+    "./src/evidence-priority.js": "./src/evidence-priority.js?v=health-integrated-20261209.160",
+    "./src/evolution-overview.js": "./src/evolution-overview.js?v=health-integrated-20261209.160",
+    "./src/evolution-screen.js": "./src/evolution-screen.js?v=health-integrated-20261209.160",
+    "./src/executive-cockpit.js": "./src/executive-cockpit.js?v=health-integrated-20261209.160",
+    "./src/health-cockpit.js": "./src/health-cockpit.js?v=health-integrated-20261209.160",
+    "./src/health-screen.js": "./src/health-screen.js?v=health-integrated-20261209.160",
+    "./src/home-lab-history.js": "./src/home-lab-history.js?v=health-integrated-20261209.160",
+    "./src/home-overview.js": "./src/home-overview.js?v=health-integrated-20261209.160",
+    "./src/home-useful-content.js": "./src/home-useful-content.js?v=health-integrated-20261209.160",
+    "./src/integrated-analysis.js": "./src/integrated-analysis.js?v=health-integrated-20261209.160",
+    "./src/intelligence-engine.js": "./src/intelligence-engine.js?v=health-integrated-20261209.160",
+    "./src/lab-original-link.js": "./src/lab-original-link.js?v=health-integrated-20261209.160",
+    "./src/longitudinal-model.js": "./src/longitudinal-model.js?v=health-integrated-20261209.160",
+    "./src/longitudinal-story.js": "./src/longitudinal-story.js?v=health-integrated-20261209.160",
+    "./src/main.js": "./src/main.js?v=health-integrated-20261209.160",
+    "./src/mfp-water-extractor.js": "./src/mfp-water-extractor.js?v=health-integrated-20261209.160",
+    "./src/mfp-water-transfer.js": "./src/mfp-water-transfer.js?v=health-integrated-20261209.160",
+    "./src/nutrition-screen.js": "./src/nutrition-screen.js?v=health-integrated-20261209.160",
+    "./src/nutrition-source-review.js": "./src/nutrition-source-review.js?v=health-integrated-20261209.160",
+    "./src/plan-original-link.js": "./src/plan-original-link.js?v=health-integrated-20261209.160",
+    "./src/product-layout-runtime.js": "./src/product-layout-runtime.js?v=health-integrated-20261209.160",
+    "./src/product-shell.js": "./src/product-shell.js?v=health-integrated-20261209.160",
+    "./src/shell-accessibility.js": "./src/shell-accessibility.js?v=health-integrated-20261209.160",
+    "./src/source-window-view.js": "./src/source-window-view.js?v=health-integrated-20261209.160",
+    "./src/steps-evidence-view.js": "./src/steps-evidence-view.js?v=health-integrated-20261209.160",
+    "./src/steps-evidence.js": "./src/steps-evidence.js?v=health-integrated-20261209.160",
+    "./src/study-findings.js": "./src/study-findings.js?v=health-integrated-20261209.160",
+    "./src/training-plan-view.js": "./src/training-plan-view.js?v=health-integrated-20261209.160",
+    "./src/training-reference-runtime.js": "./src/training-reference-runtime.js?v=health-integrated-20261209.160",
+    "./src/training-screen.js": "./src/training-screen.js?v=health-integrated-20261209.160",
+    "./src/training-session-visuals.js": "./src/training-session-visuals.js?v=health-integrated-20261209.160",
+    "./src/training-session.js": "./src/training-session.js?v=health-integrated-20261209.160",
+    "./src/workout-evidence.js": "./src/workout-evidence.js?v=health-integrated-20261209.160",
+    "./src/writes.js": "./src/writes.js?v=health-integrated-20261209.160",
+    "./src/training-load-qualifier.js": "./src/training-load-qualifier.js?v=health-integrated-20261209.160",
+    "./src/navigation-history.js": "./src/navigation-history.js?v=health-integrated-20261209.160"
   }
 }
 </script>
-  <link rel="stylesheet" href="./home-reference-experience.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./home-overview.css?v=health-integrated-20261209.159">
-<link rel="stylesheet" href="./mobile-study.css?v=health-integrated-20261209.159">
-<link rel="stylesheet" href="./health-dashboard.css?v=health-integrated-20261209.159">
-<link rel="stylesheet" href="./evolution-access.css?v=health-integrated-20261209.159">
-<link rel="stylesheet" href="./health-cockpit.css?v=health-integrated-20261209.159">
+  <link rel="stylesheet" href="./home-reference-experience.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./home-overview.css?v=health-integrated-20261209.160">
+<link rel="stylesheet" href="./mobile-study.css?v=health-integrated-20261209.160">
+<link rel="stylesheet" href="./health-dashboard.css?v=health-integrated-20261209.160">
+<link rel="stylesheet" href="./evolution-access.css?v=health-integrated-20261209.160">
+<link rel="stylesheet" href="./health-cockpit.css?v=health-integrated-20261209.160">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./app-icons/icon-180.png?v=heart-pulse-20261029">
   <link rel="icon" type="image/png" sizes="192x192" href="./app-icons/icon-192.png?v=heart-pulse-20261029">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="LTS Health">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="./home-screen.css?v=health-integrated-20261209.159">
-  <link rel="stylesheet" href="./week.css?v=health-integrated-20261209.159">
+  <link rel="stylesheet" href="./home-screen.css?v=health-integrated-20261209.160">
+  <link rel="stylesheet" href="./week.css?v=health-integrated-20261209.160">
 </head>
 <body>
   <section id="appStartup" class="appStartup" role="status" aria-live="polite" aria-label="Abrindo o LTS Health">
@@ -345,17 +345,34 @@
         document.getElementById('appStartup').hidden=true;
       }
       const login=document.getElementById('loginBtn');
-      login.disabled=true;
-      window.addEventListener('lts-login-bound',()=>{login.disabled=false;},{once:true});
+      const password=document.getElementById('password'),message=document.getElementById('loginMsg');
+      let pending=false;
+      const earlySubmit=event=>{
+        if(event.type==='keydown'&&event.key!=='Enter')return;
+        event.preventDefault();
+        if(!document.getElementById('email').value.trim()||!password.value){
+          message.textContent='Preencha o e-mail e a senha.';return;
+        }
+        pending=true;login.disabled=true;login.setAttribute('aria-busy','true');
+        message.textContent='Entrando…';
+      };
+      login.addEventListener('click',earlySubmit);
+      password.addEventListener('keydown',earlySubmit);
+      window.addEventListener('lts-login-bound',()=>{
+        login.removeEventListener('click',earlySubmit);
+        password.removeEventListener('keydown',earlySubmit);
+        login.disabled=false;login.removeAttribute('aria-busy');
+        if(pending)login.click();
+      },{once:true});
 
       document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"><\/script>');
     }
   </script>
-  <script type="module" src="./src/shell-accessibility.js?v=health-integrated-20261209.159"></script>
-  <script type="module" src="./src/backup-traceability.js?v=health-integrated-20261209.159"></script>
-  <script type="module" src="./src/main.js?v=health-integrated-20261209.159"></script>
-  <script type="module" src="./src/product-layout-runtime.js?v=health-integrated-20261209.159"></script>
-<dialog id="healthInstallGuide" class="healthInstallGuide" aria-labelledby="healthInstallTitle"><header><img src="./app-icons/icon-180.png?v=heart-pulse-20261029" width="56" height="56" alt=""><h2 id="healthInstallTitle">Health no seu iPhone</h2></header><p>Abra seu cockpit direto pela Tela de Início.</p><ol><li>Abra este Health no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>.</li><li>Mantenha <b>Abrir como App da Web</b> ativado e toque em <b>Adicionar</b>.</li></ol><small>Na primeira abertura pelo ícone, o Health pode pedir seu login. As próximas versões chegam pelo mesmo ícone.</small><button type="button" data-health-install-close>Entendi</button></dialog><aside id="healthAppUpdate" class="healthAppUpdate" role="status" aria-live="polite" hidden><p>Há uma atualização do Health disponível.</p><div><button type="button" data-health-update>Atualizar</button><button type="button" data-health-update-later>Depois</button></div></aside><script type="module" src="./app-install.js?v=health-integrated-20261209.159"></script>
+  <script type="module" src="./src/shell-accessibility.js?v=health-integrated-20261209.160"></script>
+  <script type="module" src="./src/backup-traceability.js?v=health-integrated-20261209.160"></script>
+  <script type="module" src="./src/main.js?v=health-integrated-20261209.160"></script>
+  <script type="module" src="./src/product-layout-runtime.js?v=health-integrated-20261209.160"></script>
+<dialog id="healthInstallGuide" class="healthInstallGuide" aria-labelledby="healthInstallTitle"><header><img src="./app-icons/icon-180.png?v=heart-pulse-20261029" width="56" height="56" alt=""><h2 id="healthInstallTitle">Health no seu iPhone</h2></header><p>Abra seu cockpit direto pela Tela de Início.</p><ol><li>Abra este Health no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>.</li><li>Mantenha <b>Abrir como App da Web</b> ativado e toque em <b>Adicionar</b>.</li></ol><small>Na primeira abertura pelo ícone, o Health pode pedir seu login. As próximas versões chegam pelo mesmo ícone.</small><button type="button" data-health-install-close>Entendi</button></dialog><aside id="healthAppUpdate" class="healthAppUpdate" role="status" aria-live="polite" hidden><p>Há uma atualização do Health disponível.</p><div><button type="button" data-health-update>Atualizar</button><button type="button" data-health-update-later>Depois</button></div></aside><script type="module" src="./app-install.js?v=health-integrated-20261209.160"></script>
 </body>
 </html>
 

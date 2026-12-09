@@ -565,9 +565,6 @@ function bindStaticEvents(){
     }finally{if(current()){feedback.busy=false;feedback.focusResult=state.route==='dados';scheduleRender();}}
   });
 
-  $('loginBtn').addEventListener('click',doLogin);
-  window.dispatchEvent(new Event('lts-login-bound'));
-  $('password').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
   $('refreshBtn').addEventListener('click',refresh);
   $('logoutBtn').addEventListener('click',async()=>{state.ui.uploadFeedback=null;state.ui.uploadFileOwner=null;const original=$('uploadFile');if(original)original.value='';await signOut();resetPolarConnection();resetAutoExportConnection();resetGoogleHealthConnection();state.loaded=false;state.data={};state.domainStatus={};showLogin();});
   $('closeMore').addEventListener('click',()=>$('moreSheet').classList.add('hidden'));
@@ -592,6 +589,9 @@ async function boot(){
   if(!fixtureMode){setGlobalPeriod('90');state.ui.weekPeriod=history.state?.week?.period||'7';state.ui.weekPane=history.state?.week?.pane||null;}
   try{const session=await restoreSession();if(!session){showLogin();}else{showApp();setRoute(state.route);void loadCurrentRoute().then(scheduleRender);void updatePolarOnOpen();}}
   catch(error){console.error(error);showLogin('Não foi possível restaurar sua sessão.');}
+  $('loginBtn').addEventListener('click',doLogin);
+  $('password').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+  window.dispatchEvent(new Event('lts-login-bound'));
   authSubscription=subscribeAuth(session=>{state.session=session;syncProgressPhotosSession();if(!session){state.ui.uploadFeedback=null;resetPolarConnection();resetAutoExportConnection();resetGoogleHealthConnection();state.loaded=false;state.data={};state.domainStatus={};showLogin();}});
 }
 

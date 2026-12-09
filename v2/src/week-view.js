@@ -19,8 +19,10 @@ const periodSelect=period=>`<label class="wkPeriod">Período <select data-week-p
 function metricCard(m,store,open=false){
   const p=m.today,v=open?p.value:m.value,status=m.status;
   const count=open?(v!=null?1:0):m.count,total=open?1:m.points.length;
+  const partialDays=open?0:m.points.filter(point=>point.partial&&point.value!=null).length;
+  const summary=v!=null?fmt(m.key,v):partialDays?'Somente registros parciais':empty(status,m.key);
   const date=open?p.updated:m.updated;
-  return button('metric',`<span>${metrics[m.key][0]}</span><strong>${v==null?empty(status,m.key):fmt(m.key,v)}</strong><small>${status==='ready'||v!=null?count+' de '+total+' '+(total===1?'dia':'dias')+' com registro':'Cobertura pendente'}${!open&&v!=null?' · média/dia':''}</small><small>${status==='error'?'Atualização pendente':date?'Atualizado '+stamp(date):store.readAt[m.key]?'Consultado '+stamp(store.readAt[m.key]):''}</small><em>Ver detalhes ›</em>`,(open?'today-':'')+m.key,'wkCard');
+  return button('metric',`<span>${metrics[m.key][0]}</span><strong>${summary}</strong><small>${status==='ready'||v!=null?count+' de '+total+' '+(total===1?'dia':'dias')+' com registro':'Cobertura pendente'}${partialDays?' · '+quantity(partialDays,'dia parcial','dias parciais'):''}${!open&&v!=null?' · média/dia':''}</small><small>${status==='error'?'Atualização pendente':date?'Atualizado '+stamp(date):store.readAt[m.key]?'Consultado '+stamp(store.readAt[m.key]):''}</small><em>Ver detalhes ›</em>`,(open?'today-':'')+m.key,'wkCard');
 }
 function workoutsCard(t,store,bounds,open){
   const status=store.status.workouts,rows=t.sessions;
@@ -94,7 +96,7 @@ function consultation(store,week,t){
     (b?`<p>${fmtDate(b.measured_at)} · ${esc(b.device||b.source||'Método não registrado')}</p>`+
     [['Peso','weight_kg'],['Massa muscular esquelética','skeletal_muscle_mass_kg'],['Massa de gordura','fat_mass_kg'],['Gordura corporal','body_fat_pct']].map(([name,k])=>`<div class="wkLine"><b>${name}</b><span>${b[k]!=null?num(b[k],1)+(k==='body_fat_pct'?'%':' kg'):'Sem registro'}${comparable&&prev[k]!=null?' · anterior '+num(prev[k],1):''}</span></div>`).join('')+
     (prev?`<p>Exame anterior no mesmo equipamento em ${fmtDate(prev.measured_at)}. ${comparable?'Mesmas condições registradas.':'Horário, hidratação e preparo equivalentes não foram confirmados.'}</p>`:''):'<p>'+(latest?'Mais de uma avaliação na última data. Consulte as fichas de composição.':empty(store.status.body))+'</p>')+
-    '<h2>Médias do período</h2>'+['energy','protein','water','total','active','sleep'].map(k=>{const m=week.metrics[k];return `<div class="wkLine"><b>${metrics[k][0]}</b><span>${m.value!=null?fmt(k,m.value):empty(m.status,k)} · ${m.count}/${week.bounds.days} dias</span></div>`;}).join('')+
+    '<h2>Médias do período</h2>'+['energy','protein','water','total','active','sleep'].map(k=>{const m=week.metrics[k];return `<div class="wkLine"><b>${metrics[k][0]}</b><span>${m.value!=null?fmt(k,m.value):empty(m.status,k)} · ${m.status==='ready'||m.count?m.count+'/'+week.bounds.days+' dias':'Cobertura pendente'}</span></div>`;}).join('')+
     `<p>${store.status.workouts==='ready'?t.sessions.length+' sessões · '+num(t.sessions.length*7/week.bounds.days,1)+' por semana · '+t.days+'/'+week.bounds.days+' dias com treino':empty(store.status.workouts)}</p>`+
     '<h2>Exames e referências do laudo</h2>'+(date?`<p>Coleta de ${fmtDate(date)} · ${esc(labs[0].laboratory||'')}</p>`+labs.filter(x=>x.collection_date===date).map(x=>`<div class="wkLine"><b>${esc(x.biomarker)}</b><span>${esc(labResultText(x))}<small>Referência · ${esc(x.reference_range||'não informada no laudo')}</small></span></div>`).join(''):'<p>'+empty(store.status.labs)+'</p>')+
     '<button data-route="saude">Histórico de exames ›</button>';
