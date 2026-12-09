@@ -7,7 +7,7 @@ import {verifyLaboratoryOriginalFlow} from './real-auth-lab-original-checks.mjs'
 import {verifyRecordedLoadSourceProjection} from './real-auth-training-load-checks.mjs';
 import {verifyOriginalPolarHistory,verifyTrainingDeviceRecords} from './real-auth-polar-history-checks.mjs';
 import {verifyReviewedLaboratoryPresentation} from './real-auth-lab-documentary-checks.mjs';
-import {verifyOwnerBrowserFlows} from './real-auth-owner-flows.mjs';
+import {observeRuntime,verifyOwnerBrowserFlows} from './real-auth-owner-flows.mjs';
 import {deployedRuntimeAssets} from './deployed-runtime-assets.mjs';
 import {observePublicFailures} from './public-entry-diagnostics.mjs';
 
@@ -27,6 +27,7 @@ let verificationStage='authentication';
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:1000}});
 const page=await context.newPage();
+const runtimeCategories=observeRuntime(page);
 page.on('pageerror',()=>{runtimeErrorCount++;runtimeErrorKinds.page++;});
 page.on('console',m=>{if(m.type()==='error'){runtimeErrorCount++;runtimeErrorKinds.console++;}});
 // Reuse the reviewed public-asset allowlist. Backend/private URLs, queries,
@@ -585,7 +586,7 @@ try{
 }catch(error){
   const auditCode=String(error?.auditCode||'');
   if(/^depth-check-\d{1,3}$/.test(auditCode)||/^lab-reviewed-(?:read|loaded|identity|eligibility|collection-card|collection-value|collection-reference|graph-point|graph-original|overflow|final-integrity)$/.test(auditCode)||/^owner-flow-(?:auth|home|workout|workout-return|labs|water|receipts|integrations|geometry|runtime)$/.test(auditCode)||['nutrition-contrast','runtime-errors','review-closed-means','review-water-presence','review-water-values'].includes(auditCode))verificationStage+=` (${auditCode})`;
-  console.log('Real-auth bounded failure evidence: '+JSON.stringify({runtimeErrorCount,runtimeErrorKinds,network:networkFailures.failures,networkCounts:networkFailures.counts}));
+  console.log('Real-auth bounded failure evidence: '+JSON.stringify({runtimeErrorCount,runtimeErrorKinds,runtimeCategories,network:networkFailures.failures,networkCounts:networkFailures.counts}));
   try{await page.screenshot({path:`${evidenceDir}/e2e-failure.png`,fullPage:true});}catch{}
   throw new Error(`Real authenticated verification failed in ${verificationStage}; private details are withheld from public logs. Inspect the encrypted evidence.`);
 }finally{networkFailures.stop();await browser.close();}

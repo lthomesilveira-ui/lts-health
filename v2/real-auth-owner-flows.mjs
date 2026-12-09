@@ -228,6 +228,40 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
  return report;
 }
 
+// Summarize fixed categories only. Never publish message text, query strings or identifiers.
+export function observeRuntime(page){
+ const counts={};
+ const record=label=>{counts[label]=(counts[label]||0)+1;};
+ const target=raw=>{
+  try{
+   const url=new URL(raw);
+   const route=url.pathname;
+   if(url.hostname==='plztdqyuqcjohiimudnr.supabase.co'){
+    const known=['health-polar-connection','health-google-connection','health-auto-export-connection','health-google-read'];
+    const endpoint=route.split('/').at(-1);
+    return known.includes(endpoint)?endpoint:route.startsWith('/rest/')?'database':route.startsWith('/auth/')?'authentication':'health-service';
+   }
+   if(url.hostname==='lthomesilveira-ui.github.io'){
+     return route.includes('/release/')?'release':route.includes('/src/')?'source-module':'app';
+   }
+   return 'other-origin';
+  }catch{return 'browser';}
+ };
+ page.on('pageerror',()=>record('page-error'));
+ page.on('response',response=>{if(response.status()>=400)record('http-'+response.status()+'-'+target(response.url()));});
+ page.on('console',message=>{
+   if(message.type()!=='error')return;
+   const text=message.text();
+   const patterns=[['network',/failed to load|load resource|fetch|networkerror/i],['module',/module|import map/i],
+    ['permission',/denied|permission|forbidden/i],['auth',/auth|token|lock/i],['render',/render/i],
+    ['policy',/security policy|refused|cors/i],['cors',/access.control/i],['preload',/preload/i],
+    ['cancelled',/abort|cancel/i],['parse',/syntax|unexpected/i],['timeout',/timeout|timed out/i],['extension',/extension/i]];
+   const category=patterns.find(([,pattern])=>pattern.test(text))?.[0]||'other';
+   record('console-'+category+'-'+target(message.location().url));
+ });
+ return counts;
+}
+
 export async function verifyOwnerBrowserFlows(page,{appUrl,evidenceDir,expectedBuild}){
  const owner=await page.evaluate(async()=>{const {state}=await import('./src/core.js');return state.session?.user?.id;});
  requireCheck(Boolean(owner),'auth');
@@ -237,10 +271,11 @@ export async function verifyOwnerBrowserFlows(page,{appUrl,evidenceDir,expectedB
  try{
   browser=await webkit.launch({headless:true});
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,storageState:await page.context().storageState()});
-  const mobile=await context.newPage();let errors=0;
+  const mobile=await context.newPage();const counts=observeRuntime(mobile);let errors=0;
   mobile.on('pageerror',()=>errors++);mobile.on('console',message=>{if(message.type()==='error')errors++;});
   await mobile.goto(appUrl,{waitUntil:'domcontentloaded'});await mobile.waitForSelector('#app:not(.hidden)',{timeout:30000});
   report.push(...await runSurface(mobile,{label:'mobile-webkit-touch',mobile:true,appUrl,evidenceDir,owner,expectedBuild}));
+  if(errors)console.log('Mobile runtime categories: '+JSON.stringify(counts));
   requireCheck(errors===0,'runtime');await context.close();
  }catch(error){report.push({surface:'mobile-webkit-touch',case:'environment',passed:false,stage:/^owner-flow-(?:auth|runtime)$/.test(error?.auditCode||'')?error.auditCode:'owner-flow-auth'});}
  finally{if(browser)await browser.close();}
