@@ -1,5 +1,5 @@
 import { readFileSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { chromium, webkit, devices } from 'playwright';
 import {runDepthChecks} from './real-auth-depth-checks.mjs';
 import {auditIntegratedDashboard,auditIntegratedEvolution} from './real-auth-dashboard-checks.mjs';
 import {verifyDocumentedPlanFlows} from './real-auth-plan-checks.mjs';
@@ -48,6 +48,25 @@ const routeReadySelectors=Object.freeze({
   evolucao:'.ltsEvolutionOverview,.evolutionChangeTable'
 });
 
+async function checkWeeklySurface(target,label){
+    verificationStage='weekly-period';
+    await target.locator('.wkCard[data-week-id="energy"]').waitFor();
+    await target.locator('.wkCard[data-week-id="energy"]').click();
+    await target.locator('[data-week-period]').selectOption('30');
+    await target.locator('.wkDays').waitFor();
+    await target.locator('[data-week-back]').click();
+    await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
+    verificationStage='weekly-session';
+    await target.locator('[data-week-pane="session"]').first().click();
+    await target.locator('.wkExercise').first().waitFor();
+    await target.locator('[data-week-back]').click();
+    await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
+    verificationStage='weekly-refresh';
+    await target.locator('[data-home-refresh]').click();
+    await target.locator('.wkCards [data-week-id="closed"] strong').filter({hasText:/sess(ão|ões)/i}).waitFor();
+    console.log('Published weekly readings, period change, structured session, return and refresh passed on '+label+'.');
+}
+
 async function waitForRoute(route){
   verificationStage=route;
   const readySelector=routeReadySelectors[route];
@@ -80,26 +99,13 @@ async function waitForRoute(route){
       &&mobileShellReady;
   },{value:route,readySelector},{timeout:30000});
   if(route==='hoje'){
-    verificationStage='weekly-period';
-    await page.locator('[data-week-id="energy"]').waitFor();
-    await page.locator('[data-week-pane="metric"][data-week-id="energy"]').click();
-    await page.locator('[data-week-period]').selectOption('30');
-    await page.locator('.wkDays').waitFor();
-    await page.locator('[data-week-back]').click();
-    await page.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
-    verificationStage='weekly-session';
-    await page.locator('[data-week-pane="session"]').first().click();
-    await page.locator('.wkExercise').first().waitFor();
-    await page.locator('[data-week-back]').click();
-    await page.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
-    verificationStage='weekly-refresh';
-    await page.locator('[data-home-refresh]').click();
-    await page.locator('.wkCards [data-week-id="closed"] strong').filter({hasText:/sess(ão|ões)/i}).waitFor();
-    console.log('Published weekly readings, period change, structured session, return and refresh passed.');
+    await checkWeeklySurface(page,'Chromium');
     // Continue the existing historical-dashboard checks on their current entry point.
     verificationStage='weekly-to-history';
     await page.locator('[data-week-pane="legacy"]').click();
     await page.locator('[data-health-dashboard]').waitFor({timeout:90000});
+    await page.evaluate(async()=>{const {isRouteReady}=await import('./src/data-layer.js');window.__historyHomeReady=()=>isRouteReady('hoje');});
+    await page.waitForFunction(()=>window.__historyHomeReady(),null,{timeout:90000});
   }
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(150);
@@ -265,6 +271,16 @@ try{
   await page.waitForSelector('#app:not(.hidden)',{timeout:30000});
   if(await page.locator('#login:not(.hidden)').count())throw new Error('real authenticated app returned to login');
   if(page.url().includes('fixture'))throw new Error('fixture mode is not allowed in real authenticated E2E');
+
+  verificationStage='weekly-webkit';
+  const mobileBrowser=await webkit.launch();
+  try{
+    const context=await mobileBrowser.newContext({...devices['iPhone 13'],timezoneId:'America/Sao_Paulo',storageState:await page.context().storageState()});
+    const mobilePage=await context.newPage();
+    await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
+    await mobilePage.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
+    await checkWeeklySurface(mobilePage,'WebKit iPhone');
+  }finally{await mobileBrowser.close();}
 
   const integrity=await readIntegritySnapshot();
   if(integrity.error)throw new Error(`real-data integrity snapshot failed: ${integrity.error}`);

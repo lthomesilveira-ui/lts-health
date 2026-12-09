@@ -43,6 +43,7 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
   const nav=mobile?'#mobileNav':'#primaryNav',direct=page.locator(`${nav} [data-route="${route}"]`);
   if(await direct.count())await activate(direct);
   else{await activate(page.locator(`${nav} [data-route="mais"]`));await page.waitForSelector('#moreSheet:not(.hidden)');await activate(page.locator(`#moreSheet [data-route="${route}"]`));}
+  if(route==='hoje')await activate(page.locator('[data-week-pane="legacy"]'));
   await page.waitForFunction(({route,selector})=>{
    const {state,isRouteReady}=window.__ownerBrowserAudit;
    return state.loaded&&isRouteReady(route)&&state.route===route&&location.hash===`#${route}`&&document.body.dataset.productRoute===route&&Boolean(document.querySelector(selector))&&!document.querySelector('#screenHost .loadingState');
