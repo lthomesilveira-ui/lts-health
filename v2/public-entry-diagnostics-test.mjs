@@ -5,7 +5,7 @@ import {publicResource,observePublicFailures} from './public-entry-diagnostics.m
 const root='https://example.test/lts-health/',allowed=new Set(['','v2/','v2/shell.css','v2/src/core.js']);
 assert.equal(publicResource(root+'v2/shell.css?token=SECRET#PRIVATE',root,allowed),'v2/shell.css');
 for(const url of [root+'private/PATIENT.pdf?token=SECRET','https://example.test.evil/lts-health/v2/shell.css',root+'../private/SECRET','not a url'])assert.equal(publicResource(url,root,allowed),'unrecognized-resource');
-assert.equal(publicResource('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',root,allowed),'supabase-browser-sdk');
+assert.equal(publicResource('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',root,allowed),'supabase-browser-sdk');
 assert.equal(publicResource('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2?token=SECRET',root,allowed),'unrecognized-resource');
 const page=new EventEmitter(),observer=observePublicFailures(page,root,allowed);
 const request={url:()=>root+'v2/shell.css?token=SECRET',resourceType:()=>'stylesheet',method:()=>'GET',failure:()=>({errorText:'PRIVATE ERROR'})};

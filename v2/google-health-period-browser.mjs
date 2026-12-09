@@ -41,7 +41,7 @@ for(const [engineName,engine] of [['chromium',chromium],['webkit',webkit]]){
   const context=await browser.newContext({viewport:{width,height:width<840?844:1000},isMobile:width<840,hasTouch:width<840,locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
   await context.route('**/*',route=>{
    const request=route.request(),url=new URL(request.url());
-   if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'&&request.method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});
+   if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'&&request.method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});
    if(url.origin==='http://127.0.0.1:4173'&&['GET','HEAD'].includes(request.method()))return route.continue();
    traffic[!['GET','HEAD'].includes(request.method())?'writes':'external'].push(url.origin);return route.abort();
   });

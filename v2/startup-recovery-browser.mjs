@@ -34,7 +34,7 @@ async function setup(browser,width){
   await context.addInitScript(()=>localStorage.setItem('synthetic-auth-sentinel','preserve'));
   await context.route('**/*',route=>{
     const r=route.request(),u=new URL(r.url());
-    if(u.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});
+    if(u.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js')return route.fulfill({contentType:'application/javascript',body:sdk});
     if(u.origin===origin&&['GET','HEAD'].includes(r.method()))return route.continue();
     blocked.push({method:r.method()});return route.abort();
   });

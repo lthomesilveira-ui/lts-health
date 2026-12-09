@@ -33,15 +33,25 @@ jobs:
           req legacy-fallback 'canonical v16' "$TMP/legacy.html"
           same root "$TMP/root.html" index.html
           same legacy "$TMP/legacy.html" legacy.html
-          same v2-entry "$TMP/v2.html" v2/index.html
+          mkdir -p "$TMP/built"
+          cp -R v2/. "$TMP/built/"
+          npm ci --prefix tools/pages-build --no-audit --no-fund
+          node tools/pages-build/build.mjs "$TMP/built"
+          same v2-entry "$TMP/v2.html" "$TMP/built/index.html"
+          for asset in health.js health.css supabase.js; do
+            fetch "${V2}release/$asset" "$TMP/$asset"
+            same "release/$asset" "$TMP/$asset" "$TMP/built/release/$asset"
+          done
           node v2/production-integration-contract.mjs
           node v2/deployed-runtime-assets.mjs
-          req v2-current-dashboard-css './health-dashboard.css' "$TMP/v2.html"
+          req v2-current-dashboard-css './health-dashboard.css' v2/index.html
+          req v2-bundled-js './release/health.js' "$TMP/v2.html"
+          req v2-bundled-css './release/health.css' "$TMP/v2.html"
           req v2-title '<title>LTS Health</title>' "$TMP/v2.html"
-          req v2-cockpit-css './cockpit.css' "$TMP/v2.html"
-          req v2-dashboard-css './today.css' "$TMP/v2.html"
-          req v2-analysis-css './analysis.css' "$TMP/v2.html"
-          req v2-bio-css './bio.css' "$TMP/v2.html"
+          req v2-cockpit-css './cockpit.css' v2/index.html
+          req v2-dashboard-css './today.css' v2/index.html
+          req v2-analysis-css './analysis.css' v2/index.html
+          req v2-bio-css './bio.css' v2/index.html
           for f in src/main.js src/data-layer.js src/core.js src/source-status.js src/data-screen.js src/today-screen.js src/integrated-analysis.js src/analysis-screen.js src/bio-screen.js cockpit.css today.css analysis.css bio.css product-finish.css dashboard-pixel-parity.css dashboard-final-polish.css ux-coherence.css src/dashboard-reference-runtime.js; do fetch "$V2/$f" "$TMP/$(basename "$f")-$(echo "$f"|tr '/' '_')"; same "$f" "$TMP/$(basename "$f")-$(echo "$f"|tr '/' '_')" "v2/$f"; done
           node v2/deployed-runtime-assets.mjs --list > "$TMP/active-runtime.txt"
           while IFS=$'\t' read -r f request; do fetch "$V2/$request" "$TMP/current-$(echo "$f"|tr '/' '_')"; same "$f" "$TMP/current-$(echo "$f"|tr '/' '_')" "v2/$f"; done < "$TMP/active-runtime.txt"

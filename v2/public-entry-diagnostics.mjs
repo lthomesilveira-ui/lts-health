@@ -6,7 +6,7 @@ import path from 'node:path';
 export function publicResource(reference,root,allowed){
  try{
   const url=new URL(reference),base=new URL(root);
-  if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')return 'supabase-browser-sdk';
+  if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js')return 'supabase-browser-sdk';
   if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))return 'unrecognized-resource';
   const name=url.pathname.slice(base.pathname.length);
   return allowed.has(name)?name||'public-root':'unrecognized-resource';

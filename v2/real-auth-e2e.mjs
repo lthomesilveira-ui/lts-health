@@ -80,16 +80,24 @@ async function waitForRoute(route){
       &&mobileShellReady;
   },{value:route,readySelector},{timeout:30000});
   if(route==='hoje'){
+    verificationStage='weekly-period';
     await page.locator('[data-week-id="energy"]').waitFor();
     await page.locator('[data-week-pane="metric"][data-week-id="energy"]').click();
     await page.locator('[data-week-period]').selectOption('30');
     await page.locator('.wkDays').waitFor();
     await page.locator('[data-week-back]').click();
+    await page.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
+    verificationStage='weekly-session';
     await page.locator('[data-week-pane="session"]').first().click();
     await page.locator('.wkExercise').first().waitFor();
     await page.locator('[data-week-back]').click();
+    await page.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
+    verificationStage='weekly-refresh';
     await page.locator('[data-home-refresh]').click();
+    await page.locator('.wkCards [data-week-id="closed"] strong').filter({hasText:/sess(ão|ões)/i}).waitFor();
+    console.log('Published weekly readings, period change, structured session, return and refresh passed.');
     // Continue the existing historical-dashboard checks on their current entry point.
+    verificationStage='weekly-to-history';
     await page.locator('[data-week-pane="legacy"]').click();
     await page.locator('[data-health-dashboard]').waitFor({timeout:90000});
   }
@@ -268,9 +276,11 @@ try{
 
   await waitForRoute('hoje');
   await page.waitForSelector('.ltsHomeReference',{timeout:30000});
+  verificationStage='polar-original-history';
   await verifyOriginalPolarHistory(page);
   if(!await page.locator('[data-health-dashboard]').count()&&(await page.locator('.refSignal').count()!==5||await page.locator('.refPanel:not(.mobileWorkout)').count()!==6))throw new Error('executive Home modules missing');
   if(await page.locator('#routeAction').isVisible())throw new Error('desktop Home duplicates the water import action in the top bar');
+  verificationStage='historical-dashboard';
   await auditReferenceHome('desktop Home',expectedBuild);
   await assertNoHorizontalOverflow();
   await page.screenshot({path:`${evidenceDir}/desktop-home.png`,fullPage:true});

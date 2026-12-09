@@ -34,7 +34,7 @@ for(const config of [
 ]){
   const page=await browser.newPage({viewport:config.viewport,serviceWorkers:'block'});
   await page.clock.setFixedTime(new Date(`${FIXED_TODAY}T15:00:00Z`));
-  await page.route('**/*',route=>{const request=route.request(),url=new URL(request.url());if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'&&request.method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});if(url.origin===base.origin&&['GET','HEAD'].includes(request.method()))return route.continue();external.push({url:url.href,method:request.method()});return route.abort('blockedbyclient');});
+  await page.route('**/*',route=>{const request=route.request(),url=new URL(request.url());if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'&&request.method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});if(url.origin===base.origin&&['GET','HEAD'].includes(request.method()))return route.continue();external.push({url:url.href,method:request.method()});return route.abort('blockedbyclient');});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{

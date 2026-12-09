@@ -19,7 +19,7 @@ export function activePresentationGraph(html,read,root){
  };
  const scripts=new Map(),inline=[],requests=new Set();
  const visit=(url,scriptRoot=false)=>{
-  if(!url.href.startsWith(base.href)){assert.ok(scriptRoot&&url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','external executable dependency requires audit: '+url.href);return;}
+  if(!url.href.startsWith(base.href)){assert.ok(scriptRoot&&url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js','external executable dependency requires audit: '+url.href);return;}
   requests.add(url.href);
   const file=new URL(url);file.search='';file.hash='';
   if(scripts.has(file.href))return;

@@ -18,7 +18,7 @@ try{
   const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'}),blocked=[],errors=[];
   await context.route('**/*',route=>{
    const request=route.request(),url=new URL(request.url());
-   if(request.method()==='GET'&&((url.origin===root.origin&&url.pathname.startsWith(root.pathname))||url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'))return route.continue();
+   if(request.method()==='GET'&&((url.origin===root.origin&&url.pathname.startsWith(root.pathname))||url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'))return route.continue();
    blocked.push({origin:url.origin,path:url.pathname,method:request.method()});return route.abort('blockedbyclient');
   });
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});

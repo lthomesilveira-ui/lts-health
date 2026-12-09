@@ -40,7 +40,7 @@ const external=[];
 async function isolate(page){
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
-  if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'&&route.request().method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});
+  if(url.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'&&route.request().method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});
   if(url.origin===parsed.origin&&route.request().method()==='GET')return route.continue();
   external.push({url:url.href,method:route.request().method()});return route.abort();
  });

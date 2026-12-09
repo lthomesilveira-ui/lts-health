@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('./',import.meta.url)),preview=path.resolve(root,'../preview/compact-evidence');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 assert.match(html,/<title>LTS Health<\/title>/);
-assert.match(html,/health-integrated-20261201\.156/);
+const release=html.match(/name="lts-build" content="(health-integrated-\d{8}\.\d+)"/)?.[1];
+assert.ok(release&&[...html.matchAll(/\?v=(health-integrated-[\d.]+)/g)].every(m=>m[1]===release),'all modules reference the active build');
 assert.doesNotMatch(html,/preview-readonly|lts-preview|Prévia/);
 assert.match(fs.readFileSync(path.resolve(root,'../index.html'),'utf8'),/\.\/v2\//);
 for(const [,link] of html.matchAll(/(?:href|src)="(\.[^"]+)"/g)){
@@ -18,9 +20,17 @@ for(const [key,value] of Object.entries(map)){
  assert.ok(key.startsWith('./src/')&&value.startsWith('./src/'),'production graph remains local');
  assert.ok(fs.existsSync(path.join(root,value.split('?')[0])),'mapped dependency exists '+value);
 }
+// These production modules now own weekly loading, navigation and source status.
+const reviewedProduction=new Map([
+ ['data-layer.js','e28c2df73779ff194e51c6506be0645e5ce6dd39c83ca68702a05dd054e3da95'],
+ ['data-screen.js','1d0684d06e2830e7b6284495dcca5837aa1950088bf29fa23a7d3aa9fbac12f5'],
+ ['main.js','04479c92e32414dc337a370f0efbb1982949e71527a08ba99ebcb0b02fdc9a23'],
+ ['product-layout-runtime.js','960c03f6902abd657fb052fff8671386d9b026e9e3965f926760d36ef8bd7236']
+]);
 for(const file of fs.readdirSync(path.join(preview,'src')).filter(n=>n.endsWith('.js')&&n!=='preview-readonly.js')){
  const body=fs.readFileSync(path.join(root,'src',file),'utf8');
- assert.equal(body,fs.readFileSync(path.join(preview,'src',file),'utf8'),'promoted source remains identical '+file);
+ if(reviewedProduction.has(file))assert.equal(createHash('sha256').update(body).digest('hex'),reviewedProduction.get(file),'reviewed production module '+file);
+ else assert.equal(body,fs.readFileSync(path.join(preview,'src',file),'utf8'),'promoted source remains identical '+file);
  for(const [,relative]of body.matchAll(/\b(?:from|import)\s*(?:\(\s*)?['"](\.[^'"]+)['"]/g)){
   const target=path.resolve(root,'src',relative.split('?')[0]);
   assert.ok(target.startsWith(root)&&fs.existsSync(target),'closed dependency '+file+' '+relative);
