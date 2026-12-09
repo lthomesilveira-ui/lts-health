@@ -32,6 +32,10 @@ export function originalMyFitnessPalWater(row) {
     validWaterObservation(row) && Number.isInteger(Number(row.value));
 }
 
+export function canonicalTakeoutWater(row) {
+  return row?.canonical_status === 'canonical' && channel(row) === 'mfp' && validWaterObservation(row);
+}
+
 export function latestIPhoneWaterDate(rows = []) {
   let latest = null;
   for (const row of rows) {

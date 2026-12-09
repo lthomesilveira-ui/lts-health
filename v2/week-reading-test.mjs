@@ -20,6 +20,15 @@ input.data.water=[water('2025-03-04',950,true),water('2025-03-03',1300,false),{.
 m=readings(input,'7',today).metrics;
 assert.equal(m.water.value,1300);assert.equal(m.water.count,1);assert.equal(m.water.latest.value,950);
 assert.equal(m.energy.value,null);assert.equal(m.energy.count,0);
+const fromArchive={...water('2025-03-05',1600,false),source_record_id:'google_health_takeout:water:'+'a'.repeat(64),source_name:'MyFitnessPal · Google Health',source_family:'google_health_takeout',confidence:'authenticated_google_takeout'};
+input.data.water.push(fromArchive);
+assert.equal(readings(input,'7',today).metrics.water.value,1450);
+input.data.water.push(water('2025-03-05',1600,false));
+assert.equal(readings(input,'7',today).metrics.water.count,2);
+assert.equal(readings(input,'7',today).metrics.water.latest.source,'MyFitnessPal');
+input.data.water.push({...fromArchive,source_record_id:'google_health_takeout:water-source:'+'b'.repeat(64),metric_type:'dietary_water_source_total_ml',canonical_status:'held',value:900});
+assert.equal(readings(input,'7',today).metrics.water.value,1300);
+assert.equal(readings(input,'7',today).metrics.water.points.find(p=>p.date==='2025-03-05').ambiguous,true);
 const session={source_record_id:'work',workout_date:'2025-03-05',is_canonical:true,record_status:'validated'};
 input.data.workouts=[session,{...session},{...session,is_canonical:false,source_record_id:'device'}];
 input.data.exercises=[{source_record_id:'ex',workout_source_record_id:'work',exercise:'Exercício de teste',muscle_group:'Grupo'}];

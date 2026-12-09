@@ -22,6 +22,7 @@ for(const [key,value] of Object.entries(map)){
 }
 // These production modules now own weekly loading, navigation and source status.
 const reviewedProduction=new Map([
+ ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc'],
  ['data-layer.js','e28c2df73779ff194e51c6506be0645e5ce6dd39c83ca68702a05dd054e3da95'],
  ['data-screen.js','1d0684d06e2830e7b6284495dcca5837aa1950088bf29fa23a7d3aa9fbac12f5'],
  ['main.js','04479c92e32414dc337a370f0efbb1982949e71527a08ba99ebcb0b02fdc9a23'],

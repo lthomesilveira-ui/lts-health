@@ -1,5 +1,5 @@
 import {nutritionSourceReview} from './nutrition-source-review.js';
-import {originalMyFitnessPalWater} from './water-source-review.js';
+import {originalMyFitnessPalWater,canonicalTakeoutWater,reviewedWaterConflictDates} from './water-source-review.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {isSetExtension} from './training-session.js';
 import {trainingComparability} from './training-comparability.js';
@@ -28,12 +28,13 @@ function dailyPoints(key,store,today){
     if(!byDay.has(date))byDay.set(date,[]);
     byDay.get(date).push(entry);
   }
+  const conflicts=key==='water'?reviewedWaterConflictDates(store.data.water||[]):null;
   for(const row of store.data[key]||[]){
     if(row.metric_type!==type||row.unit?.toLowerCase()!==unit.toLowerCase()||!['canonical','candidate'].includes(row.canonical_status))continue;
-    if(key==='water'&&!originalMyFitnessPalWater(row))continue;
+    if(key==='water'&&!originalMyFitnessPalWater(row)&&!canonicalTakeoutWater(row))continue;
     const review=field?nutritionSourceReview(row):null;
     if(row.source_name?.includes('|')||review?.state==='review_invalid')continue;
-    const rank=row.canonical_status==='canonical'?1:2;
+    const rank=key==='water'&&originalMyFitnessPalWater(row)?0:row.canonical_status==='canonical'?1:2;
     add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id,JSON.stringify([row.source_family,row.source_name,row.canonical_status,unit,review?.sourceHash]));
   }
   if(field)for(const row of store.data.nutrition||[]){
@@ -42,6 +43,7 @@ function dailyPoints(key,store,today){
   }
   const chosen=new Map();
   for(const [date,rows] of byDay){
+    if(conflicts?.has(date)){chosen.set(date,{date,ambiguous:true});continue;}
     const best=Math.min(...rows.map(r=>r.rank)),top=rows.filter(r=>r.rank===best);
     // A repeated observation with the same identity can be read twice.
     // Distinct totals of equal priority require reconciliation.

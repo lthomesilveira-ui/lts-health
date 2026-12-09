@@ -86,7 +86,7 @@ function metricDetail(m,store,period,open,week){
     (m.key==='water'&&m.lastClosed?`<p>Último dia confirmado · ${fmtDate(m.lastClosed.date)} · ${fmt(m.key,m.lastClosed.value)}</p>`:'')+
     (last?`<p>Última leitura disponível · ${fmtDate(last.date)} · ${fmt(m.key,last.value)}${last.partial?' · parcial':''}</p>`:'')+
     `<div class="wkDays">${[...points].reverse().map(p=>`<div><b>${short(p.date)}</b><span>${p.ambiguous?'Leituras divergentes':p.value!=null?fmt(m.key,p.value):m.status==='ready'?'Sem registro no dia':empty(m.status,m.key)}</span><small>${esc(p.source?displaySource(p.source):'')}${p.partial&&p.value!=null?' · parcial':''}${p.updated?' · '+stamp(p.updated):''}</small></div>`).join('')}</div>`+
-    (m.key==='water'?'<p>O painel usa o total do diário autenticado do MyFitnessPal. Dias parciais ficam fora da média. Um dia sem leitura não informa quanto você bebeu.</p>':'');
+    (m.key==='water'?'<p>Cada dia usa um único total do MyFitnessPal, vindo do diário ou de uma exportação validada do Google Health. Valores divergentes ficam fora da média. Dias parciais ficam fora da média. Um dia sem leitura não informa quanto você bebeu.</p>':'');
 }
 function consultation(store,week,t){
   const rows=store.data.body||[],latest=rows[0],b=latest&&rows.filter(x=>x.measured_at===latest.measured_at).length===1?latest:null,prev=b?.device&&rows.find(x=>x.measured_at<b.measured_at&&x.device===b.device&&x.source===b.source);

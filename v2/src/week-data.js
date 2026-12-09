@@ -1,4 +1,4 @@
-import {sb,state} from './core.js';
+import {fixtureMode,sb,state} from './core.js';
 import {calendar,localDay,metrics,shift} from './week-model.js';
 
 const projection={
@@ -10,20 +10,33 @@ const projection={
   labs:['health_lab_results','collection_date','source_record_id,collection_date,biomarker,result_raw,result_numeric,unit,reference_range,laboratory'],
   evidence:['health_workout_source_evidence','workout_date','source_record_id,workout_source_record_id,workout_date,source_family,evidence_kind,evidence_status,field_names,source_name']
 };
-let active=null;
-export function clearWeek(){active=null;state.week=null;state.ui.weekPane=null;state.ui.weekPeriod='7';}
-export async function loadWeek(redraw,period='7',{refresh=false,consult=false}={}){
-  const owner=state.session?.user?.id;
+let active=null,epoch=0;
+export async function primeWeek(){
+  if(fixtureMode||location.search||history.state?.week?.pane)return;
+  let route=location.hash.slice(1);
+  try{route=route||localStorage.getItem('lts-health-v2-route')||'hoje';}catch{return;}
+  if(route!=='hoje')return;
+  const startEpoch=epoch;
+  const {data}=await sb.auth.getSession();
+  if(startEpoch!==epoch||state.session||active||!data.session?.user?.id)return;
+  await loadWeek(null,'7',{owner:data.session.user.id});
+}
+export function clearWeek(){epoch++;active=null;state.week=null;state.ui.weekPane=null;state.ui.weekPeriod='7';}
+export async function loadWeek(redraw,period='7',{refresh=false,consult=false,owner=state.session?.user?.id}={}){
   if(!owner)return;
   const today=localDay(),cal=calendar(period,today),start=[cal.previousBounds.start,shift(today,-28)].sort()[0];
   const signature=[owner,start,today,consult].join('/');
-  if(active?.signature===signature&&!refresh)return active.done;
+  if(active?.signature===signature&&!refresh){
+    if(redraw){active.redraw=redraw;redraw();}
+    return active.done;
+  }
   const old=state.week;
   const store={owner,signature,data:{},status:{},readAt:{}};
   // Keep the last good result visible during the same account/window refresh.
   if(old?.signature===signature){Object.assign(store.data,old.data);Object.assign(store.readAt,old.readAt);}
   state.week=store;
-  const current=()=>state.week===store&&state.session?.user?.id===owner;
+  const task={signature,redraw,done:null};active=task;
+  const current=()=>state.week===store&&(!state.session||state.session.user?.id===owner);
   async function read(key){
     const type=metrics[key]?.[1];
     const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review']:projection[key];
@@ -34,7 +47,8 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false}={
       for(let from=0;;from+=1000){
         let q=sb.from(table).select(fields).lte(date,today);
         if(!['body','labs'].includes(key))q=q.gte(date,start);
-        if(type)q=q.eq('metric_type',type);
+        if(key==='water')q=q.in('metric_type',['dietary_water_ml','dietary_water_source_total_ml']);
+        else if(type)q=q.eq('metric_type',type);
         if(key==='workouts')q=q.eq('is_canonical',true);
         const {data,error}=await q.order(date,{ascending:false}).order('source_record_id').range(from,from+999).abortSignal(controller.signal);
         if(!current())return;
@@ -44,8 +58,8 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false}={
       }
       store.data[key]=rows;store.status[key]='ready';store.readAt[key]=new Date().toISOString();
     }catch(err){if(current()){console.warn('weekly_read_failed',key,err?.code||err?.name);store.status[key]='error';}}
-    finally{clearTimeout(timer);if(current())redraw();}
+    finally{clearTimeout(timer);if(current())task.redraw?.();}
   }
-  const keys=[...Object.keys(metrics),'workouts','exercises','sets','nutrition','evidence','body',...(consult?['labs']:[])];
-  const done=Promise.all(keys.map(read));active={signature,done};redraw();await done;
+  const keys=['energy','protein','water','workouts','exercises','sets','nutrition','total','active','sleep','evidence','body',...(consult?['labs']:[])];
+  task.done=Promise.all(keys.map(read));task.redraw?.();await task.done;
 }

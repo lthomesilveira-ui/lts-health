@@ -38,7 +38,7 @@ jobs:
           npm ci --prefix tools/pages-build --no-audit --no-fund
           node tools/pages-build/build.mjs "$TMP/built"
           same v2-entry "$TMP/v2.html" "$TMP/built/index.html"
-          for asset in health.js health.css supabase.js; do
+          for asset in week.js health.js health.css supabase.js; do
             fetch "${V2}release/$asset" "$TMP/$asset"
             same "release/$asset" "$TMP/$asset" "$TMP/built/release/$asset"
           done

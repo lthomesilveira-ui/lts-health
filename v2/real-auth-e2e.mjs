@@ -278,8 +278,11 @@ try{
   try{
     const context=await mobileBrowser.newContext({...devices['iPhone 13'],timezoneId:'America/Sao_Paulo',storageState:await page.context().storageState()});
     const mobilePage=await context.newPage();
+    const started=Date.now();
     await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
+    await mobilePage.waitForFunction(()=>['energy','protein','closed'].every(key=>/\d/.test(document.querySelector('.wkCard[data-week-id="'+key+'"] strong')?.textContent||''))&&document.querySelector('.wkCard[data-week-id="water"] small')?.textContent.includes('com registro'));
+    console.log('Cold authenticated WebKit weekly cards ready in '+(Date.now()-started)+' ms');
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
   }finally{await mobileBrowser.close();}
 
