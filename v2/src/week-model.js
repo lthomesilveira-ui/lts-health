@@ -1,0 +1,114 @@
+import {originalMyFitnessPalWater} from './water-source-review.js';
+import {trainingSessionSummary} from './training-session-summary.js';
+import {isSetExtension} from './training-session.js';
+import {trainingComparability} from './training-comparability.js';
+import {healthDashboardCalendar} from './health-dashboard-model.js';
+
+export const localDay=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+export const shift=(day,days)=>new Date(Date.parse(day+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
+export const metrics={
+  energy:['Calorias consumidas','dietary_energy_kcal','kcal','calories_kcal'],
+  protein:['Proteína','dietary_protein_g','g','protein_g'],
+  water:['Água','dietary_water_ml','mL'],
+  total:['Gasto total estimado','total_energy_kcal','kcal'],
+  active:['Gasto ativo','active_energy_kcal','kcal'],
+  sleep:['Sono','sleep_duration_h','h']
+};
+export const periods={'7':'7 dias','30':'30 dias','60':'60 dias','90':'90 dias','6m':'6 meses','1y':'1 ano'};
+export function calendar(period='7',today=localDay()){
+  return healthDashboardCalendar({}, {}, {dashboardPeriod:period},today);
+}
+function validNumber(value){return value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;}
+function dailyPoints(key,store,today){
+  const [,type,unit,field]=metrics[key],byDay=new Map();
+  function add(date,source,value,rank,partial,updated,id){
+    if(!date||date>today||!source||!validNumber(value))return;
+    const entry={date,source,value:Number(value),rank,partial:date===today||partial,updated,id};
+    if(!byDay.has(date))byDay.set(date,[]);
+    byDay.get(date).push(entry);
+  }
+  for(const row of store.data[key]||[]){
+    if(row.metric_type!==type||row.unit?.toLowerCase()!==unit.toLowerCase()||!['canonical','candidate'].includes(row.canonical_status))continue;
+    if(key==='water'&&!originalMyFitnessPalWater(row))continue;
+    if(row.source_name?.includes('|')||row.nutrition_review?.eligible===false)continue;
+    const rank=row.canonical_status==='canonical'?1:2;
+    add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||row.nutrition_review?.partial===true,row.updated_at,row.source_record_id);
+  }
+  if(field)for(const row of store.data.nutrition||[]){
+    if(!row.source||row.source.includes('|'))continue;
+    add(row.nutrition_date,row.source,row[field],3,row.known_partial===true,row.created_at,row.source_record_id);
+  }
+  const chosen=new Map();
+  for(const [date,rows] of byDay){
+    const best=Math.min(...rows.map(r=>r.rank)),top=rows.filter(r=>r.rank===best);
+    // A repeated observation with the same identity can be read twice.
+    // Distinct totals of equal priority require reconciliation.
+    const unique=new Map(top.map(r=>[JSON.stringify([r.id,r.source,r.value,r.partial]),r]));
+    chosen.set(date,unique.size===1?[...unique.values()][0]:{date,ambiguous:true});
+  }
+  return chosen;
+}
+function pointsIn(map,bounds){
+  return Array.from({length:bounds.days},(_,i)=>{const date=shift(bounds.start,i);return map.get(date)||{date};});
+}
+function summarize(points,open){
+  const used=points.filter(p=>p.value!=null&&(open||!p.partial));
+  return {used,count:used.length,value:used.length?used.reduce((s,p)=>s+p.value,0)/used.length:null};
+}
+export function readings(store,period='7',today=localDay()){
+  const {bounds,previousBounds}=calendar(period,today);
+  const readings={};
+  for(const key of Object.keys(metrics)){
+    const map=dailyPoints(key,store,today),points=pointsIn(map,bounds),prior=pointsIn(map,previousBounds);
+    const current=summarize(points,false),previous=summarize(prior,false);
+    const complete=store.status[key]==='ready';
+    const matched=complete&&current.count>=Math.max(5,Math.ceil(points.length*.7))&&points.every((p,i)=>{
+      const a=p.value!=null&&!p.partial,b=prior[i].value!=null&&!prior[i].partial;
+      return a===b&&(!a||p.source===prior[i].source);
+    });
+    const ordered=[...map.values()].filter(p=>p.value!=null).sort((a,b)=>b.date.localeCompare(a.date));
+    const latest=ordered[0],lastClosed=ordered.find(p=>!p.partial);
+    readings[key]={...current,key,points,today:map.get(today)||{date:today},latest,lastClosed,
+      updated:points.filter(p=>p.value!=null&&p.updated).map(p=>p.updated).sort().at(-1),
+      status:store.status[key],previous:matched?previous.value:null,previousBounds};
+  }
+  return {metrics:readings,bounds,today};
+}
+function uniqueSessions(rows){
+  const byId=new Map(),conflicts=new Set();
+  for(const w of rows||[]){
+    if(!w.source_record_id||!w.is_canonical||w.record_status==='quarantined')continue;
+    const id=w.source_record_id;
+    if(byId.has(id)&&JSON.stringify(byId.get(id))!==JSON.stringify(w))conflicts.add(id);
+    byId.set(id,w);
+  }
+  return [...byId.values()].filter(w=>!conflicts.has(w.source_record_id)).sort((a,b)=>b.workout_date.localeCompare(a.workout_date)||a.source_record_id.localeCompare(b.source_record_id));
+}
+export function training(store,bounds){
+  const all=uniqueSessions(store.data.workouts),sessions=all.filter(w=>w.workout_date>=bounds.start&&w.workout_date<=bounds.end);
+  const groups=new Map();
+  for(const w of sessions){
+    const summary=trainingSessionSummary(w,store.data,store.status);
+    for(const ex of summary.acceptedExercises){
+      const add=(label,kind)=>{
+        if(!label)return;
+        const key=kind+' '+label;
+        if(!groups.has(key))groups.set(key,{label,kind,sessions:new Set(),exercises:new Set(),primary:0,working:0,unknown:0});
+        const g=groups.get(key);g.sessions.add(w.source_record_id);g.exercises.add(ex.exercise);
+        const sets=summary.acceptedSets.filter(s=>s.exercise_source_record_id===ex.source_record_id&&!isSetExtension(s));
+        g.primary+=sets.length;g.working+=sets.filter(s=>s.phase==='working').length;g.unknown+=sets.filter(s=>!s.phase||s.phase==='unknown').length;
+      };
+      add(ex.primary_group||ex.muscle_group,ex.primary_group?'Direto':'Grupo da ficha');
+      for(const label of Array.isArray(ex.secondary_groups)?ex.secondary_groups:[])add(label,'Secundário');
+    }
+  }
+  return {all,sessions,groups:[...groups.values()].sort((a,b)=>b.primary-a.primary),days:new Set(sessions.map(w=>w.workout_date)).size};
+}
+export function comparableLoad(store,bounds){
+  if(!['workouts','exercises','sets'].every(key=>store.status[key]==='ready'))return null;
+  const cohorts=trainingComparability(store.data,{bounds:{start:shift(bounds.end,-27),end:bounds.end}}).comparable;
+  return cohorts.filter(c=>c.latest.date>=bounds.start&&c.recordedDelta!==0&&!/^(máquina|maquina|machine)$/i.test(c.machine)).filter(c=>{
+    const sides=new Set(c.records.map(r=>JSON.stringify([r.set.side??null,r.set.both_sides??null,r.set.reps_convention??null,r.set.load_convention??null,r.set.rir??null,r.set.rir_min??null,r.set.rir_max??null])));
+    return sides.size===1&&!(/unilateral/i.test(c.exercise)&&c.records.some(r=>!r.set.side&&!r.set.both_sides));
+  }).sort((a,b)=>b.latest.date.localeCompare(a.latest.date))[0]||null;
+}

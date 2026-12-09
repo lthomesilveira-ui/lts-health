@@ -147,7 +147,7 @@ function setFixture(){
 }
 
 export function refreshFailureMessage(error,hadPrevious=false){
-  const base=error?.message||String(error||'Falha ao atualizar dados.');
+  const base='Não foi possível atualizar esta fonte.';
   return hadPrevious?`${base} Dados anteriores mantidos.`:base;
 }
 
@@ -155,13 +155,17 @@ async function loadKey(key,force=false){
   if(fixtureMode)return;
   if(!force&&state.domainStatus[key]==='ready')return;
   if(state.domainStatus[key]==='loading')return;
+  const owner=state.session?.user?.id;
   const hadPrevious=Object.hasOwn(state.data,key);
   state.domainStatus[key]='loading';
   try{
     const rows=await loadRows(key),visibleRows=visibleRowsForDomain(key,rows);
+    if(state.session?.user?.id!==owner)return;
     state.data[key]=visibleRows;
     delete state.errors[key];state.domainStatus[key]='ready';
   }catch(error){
+    if(state.session?.user?.id!==owner)return;
+    console.warn('domain_read_failed',key,error?.code||error?.name);
     if(!hadPrevious)state.data[key]=[];
     state.errors[key]=refreshFailureMessage(error,hadPrevious);
     state.domainStatus[key]='error';

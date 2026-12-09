@@ -79,6 +79,20 @@ async function waitForRoute(route){
       &&(!routeAction||getComputedStyle(routeAction).display==='none')
       &&mobileShellReady;
   },{value:route,readySelector},{timeout:30000});
+  if(route==='hoje'){
+    await page.locator('[data-week-id="energy"]').waitFor();
+    await page.locator('[data-week-pane="metric"][data-week-id="energy"]').click();
+    await page.locator('[data-week-period]').selectOption('30');
+    await page.locator('.wkDays').waitFor();
+    await page.locator('[data-week-back]').click();
+    await page.locator('[data-week-pane="session"]').first().click();
+    await page.locator('.wkExercise').first().waitFor();
+    await page.locator('[data-week-back]').click();
+    await page.locator('[data-home-refresh]').click();
+    // Continue the existing historical-dashboard checks on their current entry point.
+    await page.locator('[data-week-pane="legacy"]').click();
+    await page.locator('[data-health-dashboard]').waitFor({timeout:90000});
+  }
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(150);
 }

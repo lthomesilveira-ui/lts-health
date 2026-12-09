@@ -2,3 +2,5 @@ v2/public-audit-evidence/
 v2/real-auth-evidence/
 v2/real-auth-encrypted/
 __pycache__/
+
+tools/pages-build/node_modules/

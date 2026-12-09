@@ -1,0 +1,31 @@
+#screenHost .wkHome {display:block!important;box-sizing:border-box;max-width:960px;margin:0 auto;padding:clamp(16px,3vw,32px);color:#122f3c;font:15px/1.45 system-ui,sans-serif;text-align:left;background:#f5f8f6;min-height:100%;overflow-wrap:anywhere}
+.wkHome *, .wkHome *::before {box-sizing:border-box}
+.wkHome h1,.wkHome h2,.wkHome p {margin:0}
+.wkHome .wkHead h1 {font-size:clamp(24px,3.9vw,36px);line-height:1.15;letter-spacing:-.04em}
+.wkHome .wkHead p,.wkHome p,.wkHome small,.wkHome .wkLink span {color:#445d65}
+.wkHome .wkHead {margin-bottom:12px}
+.wkHome h2 {font-size:18px;margin:22px 0 7px}
+.wkHome button,.wkHome select,.wkHome summary {font:inherit;cursor:pointer}
+.wkHome button,.wkHome select {color:#075849;border:1px solid #bcd1c8;border-radius:10px;background:#fff;padding:9px 12px;min-height:44px}
+.wkHome .wkCards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wkHome .wkCard {text-align:left;display:flex;flex-direction:column;gap:3px;border-radius:14px;padding:12px;justify-content:flex-start}
+.wkHome .wkCard span {font-size:13px;font-weight:650;color:#415d56}
+.wkHome .wkCard strong {font-size:clamp(17px,2.8vw,25px);line-height:1.12;color:#143b30}
+.wkHome small {font-size:12px;display:block}
+.wkHome .wkCard em {font-size:12px;font-weight:600;font-style:normal;margin-top:auto}
+.wkHome .wkLink,.wkHome .wkLine,.wkHome .wkSet,.wkHome .wkDays>div {width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;margin:5px 0}
+.wkHome .wkLink span,.wkHome .wkLink b {font-size:14px}
+.wkHome details,.wkHome .wkExercise,.wkHome .wkDays,.wkHome .wkInsights,.wkHome .wkLine {background:#fff;border:1px solid #d8e4dd;border-radius:12px;padding:9px 12px;margin:6px 0}
+.wkHome summary {padding:4px 0}
+.wkHome .wkInsights article+article,.wkHome .wkSet+.wkSet,.wkHome .wkDays>div+div {border-top:1px solid #dfe7e2;padding-top:9px;margin-top:9px}
+.wkHome .wkInsights p,.wkHome .wkExercise p {margin:4px 0}
+.wkHome .wkBack,.wkHome .wkPeriod {display:inline-flex;align-items:center;gap:6px;margin:0 8px 12px 0}
+.wkHome .wkExercise h2 {margin:2px 0}
+.wkHome .wkSet,.wkHome .wkDays>div {display:grid;grid-template-columns:5em minmax(0,1fr)}
+.wkHome .wkSet small,.wkHome .wkDays small {grid-column:2}
+.wkHome .wkLead {font-weight:700}
+@media(max-width:700px){#screenHost .wkHome{padding:14px 12px 90px}.wkHome .wkCards{grid-template-columns:repeat(2,minmax(0,1fr))}.wkHome .wkCard{padding:10px}.wkHome .wkLink{flex-wrap:wrap}.wkHome .wkHead h1{font-size:24px}}
+.wkHome .wkHeading,.wkHome .wkGroupBar{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.wkHome .wkGroupBar{justify-content:flex-start;flex-wrap:wrap;margin-top:7px}
+.wkHome .wkGroupBar button{font-size:13px;min-height:36px}
+.wkHome .wkHeading button{flex-shrink:0}

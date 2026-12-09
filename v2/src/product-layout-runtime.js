@@ -35,6 +35,7 @@ if(!fixtureMode){
   function syncRouteChrome(key){document.body.dataset.productRoute=key;ownRouteAction(key);}
   function renderIntoHost(key,{force=false,scroll='preserve'}={}){
     syncRouteChrome(key);
+    if(key==='hoje'&&state.ui.weekPane?.kind!=='legacy')return true;
     const renderer=renderers[key];if(!renderer)return true;
     const host=document.getElementById('screenHost');if(!host||!state.loaded||!isRouteReady(key))return false;
     const next=dataInputs(key);

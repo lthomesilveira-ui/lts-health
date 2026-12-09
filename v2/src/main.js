@@ -34,6 +34,55 @@ import {saveGoals} from './personal-goals.js';
 import {isConfirmedFleuryUpload} from './fleury-preview.js';
 import {navigationState,canNavigateBack} from './navigation-history.js';
 
+import {loadWeek,clearWeek} from './week-data.js';
+import {renderWeek} from './week-view.js';
+import {periods} from './week-model.js';
+
+function weeklyRoute(){return !fixtureMode&&state.route==='hoje'&&state.ui.weekPane?.kind!=='legacy';}
+function refreshWeek(refresh=false){
+  const redraw=()=>{if(weeklyRoute()){
+    const statuses=Object.values(state.week?.status||{});
+    setSync(statuses.includes('loading')?'Atualizando…':statuses.includes('error')?'Atualização parcial':'Atualizado');scheduleRender();
+  }};
+  return loadWeek(redraw,state.ui.weekPeriod||'7',{refresh,consult:state.ui.weekPane?.kind==='consult'});
+}
+function weekContext(){
+  return {pane:state.ui.weekPane||null,period:state.ui.weekPeriod||'7',top:$('screenHost').scrollTop,windowTop:window.scrollY,
+    open:[...$('screenHost').querySelectorAll('details[open][data-disclosure]')].map(el=>el.dataset.disclosure)};
+}
+let returnContext=null;
+function restoreWeekPosition(){
+  if(!returnContext)return;
+  const c=returnContext,host=$('screenHost');
+  for(const el of host.querySelectorAll('details[data-disclosure]'))if(c.open?.includes(el.dataset.disclosure))el.open=true;
+  host.scrollTop=c.top||0;window.scrollTo(0,c.windowTop||0);
+  if(host.scrollTop>=(c.top||0)-1&&window.scrollY>=(c.windowTop||0)-1)returnContext=null;
+}
+function openWeek(kind,id){
+  const previous=weekContext();
+  history.replaceState({...history.state,week:previous},'');
+  if(kind==='legacyWorkout'){
+    state.ui.openWorkout=id;state.ui.productTrainingView='exercises';state.ui.trainingReturnRoute='hoje';
+    setRoute('treinos',{replace:false});return;
+  }
+  state.ui.weekPane={kind,id};returnContext=null;
+  if(!['session','metric','sessions','consult'].includes(kind))state.ui.weekPeriod='7';
+  const next={pane:state.ui.weekPane,period:state.ui.weekPeriod,top:0,windowTop:0};
+  history.pushState({...navigationState(history.state,location.pathname,'hoje',{replace:false}),week:next},'','#hoje');
+  resetRouteScroll();render();void loadCurrentRoute();
+}
+let historyOwner=null,historyTask=null;
+async function loadCurrentRoute(){
+  if(weeklyRoute()){await refreshWeek();return;}
+  const owner=state.session?.user?.id;if(!owner)return;
+  if(historyOwner!==owner){
+    historyOwner=owner;
+    historyTask=loadInitialData(setSync);
+  }
+  await historyTask;
+  if(state.session?.user?.id!==owner)return;
+  await ensureRouteData(state.route,setSync);scheduleRender();
+}
 const legacyScreenRenderers={bio:renderBioHub,treinos:renderTrainingScreen,evolucao:renderEvolutionHub,analise:renderAnalysisHub,tratamentos:renderTreatmentHub,saude:renderHealthHub,nutricao:renderNutritionHub,hoje:renderTodayHub,dados:renderDataHub,timeline:renderTimelineHub};
 const screenRenderers=fixtureMode?legacyScreenRenderers:{...legacyScreenRenderers,evolucao:renderEvolutionOverview,bio:renderProductComposition,treinos:renderProductTraining,analise:renderRecoveryDepth,saude:renderProductLabs,nutricao:renderProductNutrition,hoje:renderProductHomeReference};
 const $=id=>document.getElementById(id);
@@ -46,7 +95,7 @@ const mobileMoreRoutes=new Set(['timeline','nutricao','bio','saude','tratamentos
 
 function setSync(text){const el=$('syncText'),rail=$('railSyncText');if(el)el.textContent=text;if(rail)rail.textContent=text;}
 function completeStartup(){window.dispatchEvent(new Event('lts-health-ready'));}
-function showLogin(message=''){closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
+function showLogin(message=''){clearWeek();returnContext=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');completeStartup();}
 
 function syncNav(){
@@ -93,13 +142,14 @@ function setRoute(route,{replace=true}={}){
   try{localStorage.setItem('lts-health-v2-route',route);}catch{}
   const url=`#${route}`,replaceEntry=replace||location.hash===url;
   const entry=navigationState(history.state,location.pathname,route,{replace:replaceEntry});
+  if(!replace||route!=='hoje')delete entry.week;
   if(replaceEntry)history.replaceState(entry,'',url);else history.pushState(entry,'',url);
   syncNav();scheduleRender();
-  if(state.loaded)ensureRouteData(route,setSync).then(scheduleRender);
+  if(state.session)void loadCurrentRoute();
   if(route==='dados'&&state.session)checkPolarConnection().then(scheduleRender);
   if(route==='dados'&&state.session)checkAutoExportConnection().then(scheduleRender);
   if(route==='dados')checkGoogleHealthConnection({initialRead:true})?.then(scheduleRender);
-  settleRouteScroll(route);
+  if(!weeklyRoute()||!returnContext)settleRouteScroll(route);
 }
 
 function routeFromLocation(){
@@ -167,6 +217,11 @@ function applyUploadFeedback(){
 function render(){
   renderQueued=false;if(!$('app')||$('app').classList.contains('hidden'))return;
   const host=$('screenHost');
+  if(weeklyRoute()){
+    const context=captureRenderContext(host);
+    host.innerHTML=renderWeek();host.dataset.productLayoutRoute='hoje';
+    restoreRenderContext(host,context);restoreWeekPosition();syncNav();renderedRoute='hoje';return;
+  }
   if(!state.loaded){host.innerHTML=loadingView();syncNav();return;}
   if(!isRouteReady(state.route)){
     // Keep an already displayed Sources form during its refresh. Replacing it
@@ -208,12 +263,16 @@ function applyControlState(){
 }
 
 async function refresh(){
+  if(weeklyRoute()){
+    setSync('Atualizando…');await refreshWeek(true);
+    setSync(Object.values(state.week?.status||{}).includes('error')?'Atualização parcial':'Atualizado');return;
+  }
   if(state.loading)return;
   setSync('Atualizando…');scheduleRender();
   await Promise.all([refreshData(state.route,setSync),...(state.session?[checkPolarConnection(),checkAutoExportConnection()]:[]),...(state.route==='dados'?[checkGoogleHealthConnection()]:[])]);
   scheduleRender();
 }
-async function updatePolarOnOpen(){const updated=await checkPolarConnection({syncOnOpen:true});if(updated)await refreshData(state.route,setSync);scheduleRender();}
+async function updatePolarOnOpen(){const updated=await checkPolarConnection({syncOnOpen:true});if(updated){if(weeklyRoute())await refreshWeek(true);else await refreshData(state.route,setSync);}scheduleRender();}
 
 export function uploadOutcomeMessage(result){
   const inspected=uploadStatusMessage(result?.upload_status,result?.source_type,result?.preview?.detected_format);
@@ -253,7 +312,7 @@ async function doLogin(){
   if(loginBusy)return;
   const button=$('loginBtn'),email=$('email').value.trim(),password=$('password').value;
   loginBusy=true;if(button){button.disabled=true;button.setAttribute('aria-busy','true');}$('loginMsg').textContent='Entrando…';
-  try{await signIn(email,password);$('loginMsg').textContent='';showApp();setRoute(routeFromLocation());await loadInitialData(setSync);await ensureRouteData(state.route,setSync);scheduleRender();void updatePolarOnOpen();}
+  try{await signIn(email,password);$('loginMsg').textContent='';showApp();setRoute(routeFromLocation());await loadCurrentRoute();scheduleRender();void updatePolarOnOpen();}
   catch(error){console.error(error);$('loginMsg').textContent='Não foi possível entrar. Confira e tente novamente.';}
   finally{loginBusy=false;if(button){button.disabled=false;button.removeAttribute('aria-busy');}}
 }
@@ -274,6 +333,13 @@ function openTimelineTarget(button){
 
 function bindStaticEvents(){
   document.addEventListener('click',async event=>{
+    const pane=event.target.closest('[data-week-pane]');
+    if(pane){openWeek(pane.dataset.weekPane,pane.dataset.weekId);return;}
+    if(event.target.closest('[data-week-back]')){
+      if(canNavigateBack(history.state,location.pathname,'hoje'))history.back();
+      else{state.ui.weekPane=null;state.ui.weekPeriod='7';render();void loadCurrentRoute();}
+      return;
+    }
     if(event.target.closest('[data-route-back]')){
       event.preventDefault();
       if(canNavigateBack(history.state,location.pathname,state.route))history.back();
@@ -342,7 +408,7 @@ function bindStaticEvents(){
     const polarCheck=event.target.closest('[data-polar-check]');
     if(polarCheck){polarCheck.disabled=true;await checkPolarConnection();scheduleRender();return;}
     const polarAction=event.target.closest('[data-polar-action]');
-    if(polarAction){polarAction.disabled=true;const updated=await actOnPolar(polarAction.dataset.polarAction);if(updated)await refreshData(state.route,setSync);scheduleRender();return;}
+    if(polarAction){polarAction.disabled=true;const updated=await actOnPolar(polarAction.dataset.polarAction);if(updated){if(weeklyRoute())await refreshWeek(true);else await refreshData(state.route,setSync);}scheduleRender();return;}
     if(event.target.closest('[data-reference-export]')){downloadReferencePeriodSummary();return;}
     const homeInsight=event.target.closest('[data-home-insight-details]');
     if(homeInsight){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reportLoadPage=1;const start=homeInsight.dataset.bodyStart,end=homeInsight.dataset.bodyEnd;if(start&&end&&start<end){state.ui.bodyIntervalStart=start;state.ui.bodyIntervalEnd=end;state.ui.reviewView='interval';}else{state.ui.reviewView='overview';}setRoute('analise',{replace:false});return;}
@@ -392,7 +458,7 @@ function bindStaticEvents(){
     const periodButton=event.target.closest('button[data-period]');if(periodButton){event.preventDefault();setGlobalPeriod(periodButton.dataset.period);scheduleRender();return;}
     const homeMetric=event.target.closest('[data-home-metric]');if(homeMetric){event.preventDefault();state.ui.homeMetric=homeMetric.dataset.homeMetric;render();return;}
     const healthDate=event.target.closest('[data-health-date]');if(healthDate){event.preventDefault();state.ui.healthContextDate=healthDate.dataset.healthDate;scheduleRender();return;}
-    const routeButton=event.target.closest('[data-route]');if(routeButton){event.preventDefault();const destination=routeButton.dataset.route;state.ui.sourceFocus=destination==='dados'&&routeButton.dataset.sourceFocus==='water'?'water':null;if(destination==='treinos')state.ui.trainingReturnRoute=routeButton.dataset.returnRoute==='analise'?'analise':null;if(routeButton.hasAttribute('data-consume-training-return'))state.ui.trainingReturnRoute=null;setRoute(destination,{replace:false});return;}
+    const routeButton=event.target.closest('[data-route]');if(routeButton){event.preventDefault();if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}const destination=routeButton.dataset.route;state.ui.sourceFocus=destination==='dados'&&routeButton.dataset.sourceFocus==='water'?'water':null;if(destination==='treinos')state.ui.trainingReturnRoute=routeButton.dataset.returnRoute==='analise'?'analise':null;if(routeButton.hasAttribute('data-consume-training-return'))state.ui.trainingReturnRoute=null;setRoute(destination,{replace:false});return;}
     const metricButton=event.target.closest('[data-bio-metric]');if(metricButton){state.ui.bioMetric=metricButton.dataset.bioMetric;scheduleRender();return;}
     const bodyDate=event.target.closest('[data-body-date]');if(bodyDate){state.ui.selectedBodyDate=bodyDate.dataset.bodyDate;scheduleRender();return;}
     const evolutionMetric=event.target.closest('[data-evolution-metric]');if(evolutionMetric){state.ui.evolutionMetric=evolutionMetric.dataset.evolutionMetric;scheduleRender();return;}
@@ -428,6 +494,10 @@ function bindStaticEvents(){
       render();return;
     }
 
+    if(event.target.hasAttribute('data-week-period')&&Object.hasOwn(periods,event.target.value)){
+      state.ui.weekPeriod=event.target.value;history.replaceState({...history.state,week:weekContext()},'');
+      void refreshWeek();return;
+    }
     if(event.target.hasAttribute('data-plan-food-source')){state.ui.nutritionPlanFoodSource=event.target.value;render();return;}
     if(event.target.hasAttribute('data-dashboard-period')){state.ui.dashboardPeriod=event.target.value;state.ui.dashboardMode='period';if(['30','90','all'].includes(event.target.value))setGlobalPeriod(event.target.value);render();return;}
     if(event.target.hasAttribute('data-dashboard-date')){const v=event.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v)){state.ui.dashboardDate=v;state.ui.dashboardMode='day';render();}return;}
@@ -496,12 +566,19 @@ function bindStaticEvents(){
   });
 
   $('loginBtn').addEventListener('click',doLogin);
+  window.dispatchEvent(new Event('lts-login-bound'));
   $('password').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
   $('refreshBtn').addEventListener('click',refresh);
   $('logoutBtn').addEventListener('click',async()=>{state.ui.uploadFeedback=null;state.ui.uploadFileOwner=null;const original=$('uploadFile');if(original)original.value='';await signOut();resetPolarConnection();resetAutoExportConnection();resetGoogleHealthConnection();state.loaded=false;state.data={};state.domainStatus={};showLogin();});
   $('closeMore').addEventListener('click',()=>$('moreSheet').classList.add('hidden'));
   $('moreSheet').addEventListener('click',e=>{if(e.target===$('moreSheet'))$('moreSheet').classList.add('hidden');});
-  window.addEventListener('popstate',()=>setRoute(routeFromLocation()));
+  window.addEventListener('popstate',()=>{
+    const c=history.state?.week;
+    if(routeFromLocation()==='hoje'){
+      state.ui.weekPane=c?.pane||null;state.ui.weekPeriod=c?.period||'7';returnContext=c||null;++routeScrollRevision;
+    }
+    setRoute(routeFromLocation());
+  });
   window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route)setRoute(route);});
   window.addEventListener('online',()=>setSync(state.loaded?'Online':'Conectado'));
   window.addEventListener('offline',()=>setSync('Sem conexão'));
@@ -512,8 +589,8 @@ function bindStaticEvents(){
 
 async function boot(){
   bindStaticEvents();setupEntryController({onSaved:refresh});setupProgressPhotos();state.route=routeFromLocation();
-  if(!fixtureMode)setGlobalPeriod('90');
-  try{const session=await restoreSession();if(!session){showLogin();}else{showApp();setRoute(state.route);await loadInitialData(setSync);await ensureRouteData(state.route,setSync);scheduleRender();void updatePolarOnOpen();}}
+  if(!fixtureMode){setGlobalPeriod('90');state.ui.weekPeriod=history.state?.week?.period||'7';state.ui.weekPane=history.state?.week?.pane||null;}
+  try{const session=await restoreSession();if(!session){showLogin();}else{showApp();setRoute(state.route);void loadCurrentRoute().then(scheduleRender);void updatePolarOnOpen();}}
   catch(error){console.error(error);showLogin('Não foi possível restaurar sua sessão.');}
   authSubscription=subscribeAuth(session=>{state.session=session;syncProgressPhotosSession();if(!session){state.ui.uploadFeedback=null;resetPolarConnection();resetAutoExportConnection();resetGoogleHealthConnection();state.loaded=false;state.data={};state.domainStatus={};showLogin();}});
 }
