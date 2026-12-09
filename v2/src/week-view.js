@@ -24,7 +24,8 @@ function metricCard(m,store,open=false){
 }
 function workoutsCard(t,store,bounds,open){
   const status=store.status.workouts,rows=t.sessions;
-  return button('sessions',`<span>Treinos</span><strong>${rows.length?rows.length+' '+(rows.length===1?'sessão':'sessões'):empty(status)}</strong><small>${status==='ready'||rows.length?t.days+' de '+quantity(bounds.days,'dia','dias')+' com treino':'Cobertura pendente'}</small><small>${store.readAt.workouts?'Consultado '+stamp(store.readAt.workouts):''}</small><em>Ver fichas ›</em>`,open?'today':'closed','wkCard');
+  const lastUpdated=rows.map(row=>row.created_at).filter(Boolean).sort().at(-1);
+  return button('sessions',`<span>Treinos</span><strong>${rows.length?rows.length+' '+(rows.length===1?'sessão':'sessões'):empty(status)}</strong><small>${status==='ready'||rows.length?t.days+' de '+quantity(bounds.days,'dia','dias')+' com treino':'Cobertura pendente'}</small><small>${lastUpdated?'Atualizado '+stamp(lastUpdated):store.readAt.workouts?'Consultado '+stamp(store.readAt.workouts):''}</small><em>Ver fichas ›</em>`,open?'today':'closed','wkCard');
 }
 function workoutButton(w,store){
   const sum=trainingSessionSummary(w,store.data,store.status),c=sum.counts;
@@ -33,6 +34,11 @@ function workoutButton(w,store){
 function groupList(t,store){
   if(!t.groups.length)return `<p>${empty(store.status.exercises)}</p>`;
   return t.groups.map(g=>`<details data-disclosure="wk-group-${esc(g.kind+' '+g.label)}"><summary><b>${esc(g.label)}</b> · ${g.sessions.size} sessões${store.status.sets==='ready'?' · '+g.primary+' séries':''}</summary><p>${esc(g.kind)} · ${[...g.exercises].map(esc).join(', ')}</p>${store.status.sets==='ready'?`<small>${g.working} séries de trabalho identificadas · ${g.unknown} sem fase registrada</small>`:''}</details>`).join('');
+}
+function techniqueLabel(value){
+  if(!value||['rest_pause','drop'].includes(value))return '';
+  const known={straight_set:'série contínua',drop_set:'drop',near_failure:'quase falha',to_failure:'falha',unilateral:'unilateral'};
+  return known[value]||(!String(value).includes('_')?value:'técnica descrita na ficha');
 }
 function observationList(week,t,store){
   const list=[],p=comparableLoad(store,week.bounds);
@@ -62,9 +68,9 @@ function sessionView(w,store){
       const rir=x.rir!=null?'RIR '+x.rir:x.rir_min!=null&&x.rir_max!=null?'RIR '+x.rir_min+'–'+x.rir_max:'';
       const side=({left:'esquerdo',right:'direito',both:'ambos'})[x.side]||x.side;
       const reps=x.reps_raw??x.reps_numeric;
-      const flags=[phase,side?'Lado '+side:x.both_sides?'Ambos os lados':'',x.reps_convention==='per_leg'?'por perna':'',x.failure===true?'Falha':x.near_failure===true?'Quase falha':'',rir,x.technique&&!['rest_pause','drop'].includes(x.technique)?x.technique:'',x.rest_pause_seconds||x.rest_seconds?(x.rest_pause_seconds||x.rest_seconds)+' s de pausa':''].filter(Boolean);
+      const flags=[phase,side?'Lado '+side:x.both_sides?'Ambos os lados':'',x.reps_convention==='per_leg'?'por perna':'',x.failure===true?'Falha':x.near_failure===true?'Quase falha':'',rir,techniqueLabel(x.technique),x.rest_pause_seconds||x.rest_seconds?(x.rest_pause_seconds||x.rest_seconds)+' s de pausa':''].filter(Boolean);
       return `<div class="wkSet"><b>${esc(setStepLabel(sets,i))}</b><span>${x.weight!=null?esc(fmtNum(x.weight,0,2)+' '+(x.weight_unit||'')):'Carga não registrada'}${reps!=null?' × '+esc(reps):''}</span><small>${flags.map(esc).join(' · ')}</small></div>`;
-    }).join('')}${!sets.length&&ex.source_text?`<p>${esc(ex.source_text)}</p>`:''}</article>`;
+    }).join('')}${ex.source_text||sets.some(x=>x.source_text)?`<details><summary>Ver relato do exercício</summary><p>${esc(ex.source_text||sets.map(x=>x.source_text).filter(Boolean).join(' · '))}</p></details>`:''}</article>`;
   }
   if(w.calories_kcal!=null||w.heart_rate_avg!=null||disputed)html+=`<details><summary>Medidas da sessão</summary><p>${w.calories_kcal!=null?'Gasto da sessão · '+num(w.calories_kcal)+' kcal':''}</p><p>${w.heart_rate_avg!=null?'FC média · '+num(w.heart_rate_avg)+' bpm':''} ${disputed?'· FC com ressalva de medição':''}</p></details>`;
   return html+button('legacyWorkout','Abrir ficha completa',w.source_record_id);

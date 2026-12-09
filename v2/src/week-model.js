@@ -22,9 +22,9 @@ export function calendar(period='7',today=localDay()){
 function validNumber(value){return ['string','number'].includes(typeof value)&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;}
 function dailyPoints(key,store,today){
   const [,type,unit,field]=metrics[key],byDay=new Map();
-  function add(date,source,value,rank,partial,updated,id){
+  function add(date,source,value,rank,partial,updated,id,cohort){
     if(!date||date>today||!source||!validNumber(value))return;
-    const entry={date,source,value:Number(value),rank,partial:date===today||partial,updated,id};
+    const entry={date,source,cohort,value:Number(value),rank,partial:date===today||partial,updated,id};
     if(!byDay.has(date))byDay.set(date,[]);
     byDay.get(date).push(entry);
   }
@@ -34,18 +34,18 @@ function dailyPoints(key,store,today){
     const review=field?nutritionSourceReview(row):null;
     if(row.source_name?.includes('|')||review?.state==='review_invalid')continue;
     const rank=row.canonical_status==='canonical'?1:2;
-    add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id);
+    add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id,JSON.stringify([row.source_family,row.source_name,row.canonical_status,unit,review?.sourceHash]));
   }
   if(field)for(const row of store.data.nutrition||[]){
     if(!row.source||row.source.includes('|'))continue;
-    add(row.nutrition_date,row.source,row[field],3,row.known_partial===true,row.created_at,row.source_record_id);
+    add(row.nutrition_date,row.source,row[field],3,row.known_partial===true,row.created_at,row.source_record_id,JSON.stringify(['nutrition',row.source,unit]));
   }
   const chosen=new Map();
   for(const [date,rows] of byDay){
     const best=Math.min(...rows.map(r=>r.rank)),top=rows.filter(r=>r.rank===best);
     // A repeated observation with the same identity can be read twice.
     // Distinct totals of equal priority require reconciliation.
-    const unique=new Map(top.map(r=>[JSON.stringify([r.id,r.source,r.value,r.partial]),r]));
+    const unique=new Map(top.map(r=>[JSON.stringify([r.id,r.cohort,r.value,r.partial]),r]));
     chosen.set(date,unique.size===1?[...unique.values()][0]:{date,ambiguous:true});
   }
   return chosen;
@@ -69,7 +69,7 @@ export function readings(store,period='7',today=localDay()){
     const complete=store.status[key]==='ready';
     const matched=complete&&current.count>=Math.max(5,Math.ceil(points.length*.7))&&points.every((p,i)=>{
       const a=p.value!=null&&!p.partial,b=prior[i].value!=null&&!prior[i].partial;
-      return a===b&&(!a||p.source===prior[i].source);
+      return a===b&&(!a||p.cohort===prior[i].cohort);
     });
     const ordered=[...map.values()].filter(p=>p.value!=null).sort((a,b)=>b.date.localeCompare(a.date));
     const latest=ordered[0],lastClosed=ordered.find(p=>!p.partial);

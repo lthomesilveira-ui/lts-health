@@ -79,12 +79,6 @@ function qualityFallback(issue,mode){
 }
 function safeIssueText(value,fallback){const text=String(value||'').trim();return text&&!internalTextPattern.test(text)?text:fallback;}
 function safeQualityDescription(issue,fallback){const text=sensitiveQuality(issue)?fallback:safeIssueText(issue?.description,fallback);return diagnosticQualityText(text)?fallback:text;}
-function qualityDiagnostics(issue){
-  if(sensitiveQuality(issue))return'';
-  const parts=[['Observação original',safeIssueText(issue?.description,'')],['Resolução original',safeIssueText(issue?.resolution_notes,'')]].filter(([,text])=>diagnosticQualityText(text));
-  return parts.length?`<details class="sourceMore technicalDiagnostic"><summary>Diagnóstico técnico</summary>${parts.map(([label,text])=>`<p><b>${esc(label)}</b></p><p>${esc(text)}</p>`).join('')}</details>`:'';
-}
-
 function previewStatus(status){return({inspected:'processado',ready_for_parser:'arquivo reconhecido',needs_specialized_parser:'aguardando leitura segura',review_required:'aguardando leitura segura',failed:'falha no processamento'})[status]||'situação não detalhada';}
 function previewFor(upload,previews){const matches=previews.filter(p=>String(p.upload_id)===String(upload.id));return matches.length===1?matches[0]:null;}
 function previewNotice(preview){
@@ -162,7 +156,7 @@ function reviewInbox(uploads,previews,issues,sourceMetrics){
   const headline=!userActionKnown?'Não foi possível verificar seus arquivos agora':manualCount?`${manualCount} ${manualCount===1?'arquivo precisa':'arquivos precisam'} de atenção`:'Nenhum arquivo precisa ser reenviado';
   const explanation=!userActionKnown?'Os arquivos continuam guardados. Atualize para verificar se algum envio precisa de atenção.':manualCount?'Os arquivos abaixo não puderam ser lidos. Você pode enviá-los novamente para tentar outra leitura.':internalCount?`Há ${internalCount} ${internalCount===1?'observação':'observações'} em análise. Os registros com limitações ficam guardados separadamente, sem alterar seus resumos.`:safeCount?`Há ${safeCount} ${safeCount===1?'registro adicional':'registros adicionais'} fora dos resumos. Eles não entram em médias nem são somados entre fontes.`:'Seus arquivos e registros disponíveis aparecem abaixo.';
   const manualRows=uploadActions.map(upload=>`<div class="reviewActionRow"><div><b>${esc(upload.original_filename||'Arquivo')}</b><small>${esc(sourceLabel(upload.source_type))} · envie novamente se quiser tentar outra leitura.</small></div>${pill('sua atenção','warn')}</div>`);
-  const internalRows=internalActions.slice(0,8).map(issue=>`<div class="reviewActionRow"><div><b>${esc(issueTitle(issue))}</b><small>${esc(safeQualityDescription(issue,'Esta observação está em análise. Você não precisa revisar o registro.'))}</small>${qualityDiagnostics(issue)}</div>${pill('em análise')}</div>`);
+  const internalRows=internalActions.slice(0,8).map(issue=>`<div class="reviewActionRow"><div><b>${esc(issueTitle(issue))}</b><small>${esc(safeQualityDescription(issue,'Esta observação está em análise. Você não precisa revisar o registro.'))}</small></div>${pill('em análise')}</div>`);
   const userActionBlock=!userActionKnown?'<div class="errorState"><b>Não foi possível verificar seus envios agora.</b><span>Os arquivos já recebidos continuam guardados; atualize para tentar novamente.</span></div>':manualRows.length?`<div class="reviewActionList" data-user-actions><h3>Arquivos para tentar novamente</h3>${manualRows.join('')}</div>`:'';
   const internalBlock=internalRows.length?`<div class="reviewActionList" data-internal-quality><h3>Observações em análise</h3>${internalRows.join('')}</div>`:'';
   return `<section class="card reviewInbox" data-review-inbox>
@@ -204,7 +198,7 @@ function provenanceOverview(metricRows,workoutEvidenceRows){
 function qualityRow(issue,mode){
   const sensitive=sensitiveQuality(issue),fallback=qualityFallback(issue,mode);
   const detail=safeQualityDescription(issue,fallback),resolution=sensitive?'':safeIssueText(issue?.resolution_notes,'');
-  return `<div class="qualityRow"><div><b>${esc(issueTitle(issue,mode))}</b><small>${esc(detail)}</small>${resolution&&!diagnosticQualityText(resolution)?`<em>${esc(resolution)}</em>`:''}${qualityDiagnostics(issue)}</div>${pill(mode==='resolved'?'resolvido':mode==='known'?'limitação conhecida':'em análise',mode==='resolved'?'ok':'')}</div>`;
+  return `<div class="qualityRow"><div><b>${esc(issueTitle(issue,mode))}</b><small>${esc(detail)}</small>${resolution&&!diagnosticQualityText(resolution)?`<em>${esc(resolution)}</em>`:''}</div>${pill(mode==='resolved'?'resolvido':mode==='known'?'limitação conhecida':'em análise',mode==='resolved'?'ok':'')}</div>`;
 }
 function qualitySections(issues){
   if(failed('quality'))return '<div class="errorState"><b>Não foi possível verificar a qualidade dos dados agora.</b><span>Os registros continuam preservados; atualize para tentar novamente.</span></div>';
