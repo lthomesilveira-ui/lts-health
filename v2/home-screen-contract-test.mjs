@@ -23,7 +23,9 @@ for(const [size,name] of [[180,'icon-180.png'],[192,'icon-192.png'],[512,'icon-5
 assert.ok(actual.icons.some(icon=>icon.purpose==='maskable'&&icon.sizes==='512x512'));
 const inventory=deployedRuntimeAssets(html,url=>fs.readFileSync(url,'utf8'),root);
 for(const file of ['manifest.webmanifest','sw.js','app-install.js','home-screen.css','app-icons/icon-180.png','app-icons/icon-192.png','app-icons/icon-512.png','app-icons/icon-maskable-512.png'])assert.ok(inventory.some(x=>x.file===file),'published inventory includes '+file);
-const source=read('../tools/health-home-screen/app-install.js');assert.equal(source,read('app-install.js'));assert.equal(read('../tools/health-home-screen/sw.js'),read('sw.js'));
+const source=read('../tools/health-home-screen/app-install.js');
+assert.match(source,/const root=new URL\('\.\/',document\.baseURI\)/,'the worker and update probe share the document scope when bundled');
+assert.equal(source,read('app-install.js'));assert.equal(read('../tools/health-home-screen/sw.js'),read('sw.js'));
 assert.doesNotMatch(source,/localStorage|sessionStorage|supabase|auth\.(?:getSession|signIn)|Notification\.requestPermission/,'home-screen shell does not copy credentials or request notification access');
 const seed=['lts-health-shell-product-v63','lts-wealth-shell-v378','unrelated-cache'];
 async function worker(file){

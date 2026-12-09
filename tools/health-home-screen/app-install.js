@@ -1,5 +1,6 @@
 // Home Screen shell only. It never imports the health client or reads sessions.
-const root=new URL('./',import.meta.url);
+// Resolve the app scope from the page even when this module is bundled under release/.
+const root=new URL('./',document.baseURI);
 const build=document.querySelector('meta[name="lts-build"]')?.content;
 const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const mode=()=>{document.documentElement.dataset.healthDisplay=standalone()?'standalone':'browser';};
