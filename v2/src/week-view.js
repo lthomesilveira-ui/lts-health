@@ -1,5 +1,7 @@
+import {displaySource} from './source-display.js';
+import {labResultText} from './labs-layout-v2.js';
 import {state,esc,fmtDate,fmtNum} from './core.js';
-import {calendar,comparableLoad,localDay,metrics,periods,readings,shift,training} from './week-model.js';
+import {calendar,comparableLoad,localDay,metrics,periods,readings,readingsForRecovery,shift,training} from './week-model.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {hasReportedMeasurementIssue,isSetExtension,setStepLabel} from './training-session.js';
 
@@ -75,20 +77,20 @@ function metricDetail(m,store,period,open,week){
     (!open&&m.previous!=null?`<p>Média anterior · ${fmt(m.key,m.previous)} · ${range(m.previousBounds)}</p>`:'')+
     (m.key==='water'&&m.lastClosed?`<p>Último dia confirmado · ${fmtDate(m.lastClosed.date)} · ${fmt(m.key,m.lastClosed.value)}</p>`:'')+
     (last?`<p>Última leitura disponível · ${fmtDate(last.date)} · ${fmt(m.key,last.value)}${last.partial?' · parcial':''}</p>`:'')+
-    `<div class="wkDays">${[...points].reverse().map(p=>`<div><b>${short(p.date)}</b><span>${p.ambiguous?'Leituras divergentes':p.value!=null?fmt(m.key,p.value):m.status==='ready'?'Sem registro no dia':empty(m.status,m.key)}</span><small>${esc(p.source||'')}${p.partial&&p.value!=null?' · parcial':''}${p.updated?' · '+stamp(p.updated):''}</small></div>`).join('')}</div>`+
+    `<div class="wkDays">${[...points].reverse().map(p=>`<div><b>${short(p.date)}</b><span>${p.ambiguous?'Leituras divergentes':p.value!=null?fmt(m.key,p.value):m.status==='ready'?'Sem registro no dia':empty(m.status,m.key)}</span><small>${esc(p.source?displaySource(p.source):'')}${p.partial&&p.value!=null?' · parcial':''}${p.updated?' · '+stamp(p.updated):''}</small></div>`).join('')}</div>`+
     (m.key==='water'?'<p>O painel usa o total do diário autenticado do MyFitnessPal. Dias parciais ficam fora da média. Um dia sem leitura não informa quanto você bebeu.</p>':'');
 }
 function consultation(store,week,t){
-  const rows=store.data.body||[],b=rows[0],prev=b?.device&&rows.find(x=>x.measured_at<b.measured_at&&x.device===b.device&&x.source===b.source);
-  const comparable=prev&&b.conditions&&prev.conditions&&JSON.stringify(b.conditions)===JSON.stringify(prev.conditions);
+  const rows=store.data.body||[],latest=rows[0],b=latest&&rows.filter(x=>x.measured_at===latest.measured_at).length===1?latest:null,prev=b?.device&&rows.find(x=>x.measured_at<b.measured_at&&x.device===b.device&&x.source===b.source);
+  const comparable=prev&&b.conditions&&typeof b.conditions==='object'&&Object.keys(b.conditions).length&&prev.conditions&&JSON.stringify(b.conditions)===JSON.stringify(prev.conditions);
   const labs=store.data.labs||[],date=labs[0]?.collection_date;
   return title('Visão para consulta',range(week.bounds))+'<h2>Última bioimpedância</h2>'+
     (b?`<p>${fmtDate(b.measured_at)} · ${esc(b.device||b.source||'Método não registrado')}</p>`+
     [['Peso','weight_kg'],['Massa muscular esquelética','skeletal_muscle_mass_kg'],['Massa de gordura','fat_mass_kg'],['Gordura corporal','body_fat_pct']].map(([name,k])=>`<div class="wkLine"><b>${name}</b><span>${b[k]!=null?num(b[k],1)+(k==='body_fat_pct'?'%':' kg'):'Sem registro'}${comparable&&prev[k]!=null?' · anterior '+num(prev[k],1):''}</span></div>`).join('')+
-    (prev?`<p>Exame anterior no mesmo equipamento em ${fmtDate(prev.measured_at)}. ${comparable?'Mesmas condições registradas.':'Horário, hidratação e preparo equivalentes não foram confirmados.'}</p>`:''):'<p>'+empty(store.status.body)+'</p>')+
+    (prev?`<p>Exame anterior no mesmo equipamento em ${fmtDate(prev.measured_at)}. ${comparable?'Mesmas condições registradas.':'Horário, hidratação e preparo equivalentes não foram confirmados.'}</p>`:''):'<p>'+(latest?'Mais de uma avaliação na última data. Consulte as fichas de composição.':empty(store.status.body))+'</p>')+
     '<h2>Médias do período</h2>'+['energy','protein','water','total','active','sleep'].map(k=>{const m=week.metrics[k];return `<div class="wkLine"><b>${metrics[k][0]}</b><span>${m.value!=null?fmt(k,m.value):empty(m.status,k)} · ${m.count}/${week.bounds.days} dias</span></div>`;}).join('')+
     `<p>${store.status.workouts==='ready'?t.sessions.length+' sessões · '+num(t.sessions.length*7/week.bounds.days,1)+' por semana · '+t.days+'/'+week.bounds.days+' dias com treino':empty(store.status.workouts)}</p>`+
-    '<h2>Exames e referências do laudo</h2>'+(date?`<p>Coleta de ${fmtDate(date)} · ${esc(labs[0].laboratory||'')}</p>`+labs.filter(x=>x.collection_date===date).map(x=>`<div class="wkLine"><b>${esc(x.biomarker)}</b><span>${esc([x.result_raw,x.unit].filter(Boolean).join(' '))}<small>Referência · ${esc(x.reference_range||'não informada no laudo')}</small></span></div>`).join(''):'<p>'+empty(store.status.labs)+'</p>')+
+    '<h2>Exames e referências do laudo</h2>'+(date?`<p>Coleta de ${fmtDate(date)} · ${esc(labs[0].laboratory||'')}</p>`+labs.filter(x=>x.collection_date===date).map(x=>`<div class="wkLine"><b>${esc(x.biomarker)}</b><span>${esc(labResultText(x))}<small>Referência · ${esc(x.reference_range||'não informada no laudo')}</small></span></div>`).join(''):'<p>'+empty(store.status.labs)+'</p>')+
     '<button data-route="saude">Histórico de exames ›</button>';
 }
 export function renderWeek(){
@@ -97,7 +99,12 @@ export function renderWeek(){
   const selected=pane.kind==='metric'||pane.kind==='sessions'||pane.kind==='consult'?period:'7';
   const week=readings(store,selected,today),t=training(store,week.bounds),dayBounds={start:today,end:today,days:1},day=training(store,dayBounds);
   let html='';
-  if(pane.kind==='metric'){
+  if(pane.kind==='group'){
+    const g=t.groups.find(x=>x.key===pane.id);
+    html=back()+title(g?.label||'Grupo treinado',range(week.bounds));
+    if(g)html+='<p>'+esc(g.kind)+' · '+quantity(g.sessions.size,'sessão','sessões')+'</p><h2>Exercícios que contribuíram</h2><p>'+[...g.exercises].map(esc).join(', ')+'</p>'+groupList({groups:[g]},store)+t.sessions.filter(w=>g.sessions.has(w.source_record_id)).map(w=>workoutButton(w,store)).join('');
+    else html+='<p>'+empty(store.status.exercises)+'</p>';
+  }else if(pane.kind==='metric'){
     const open=pane.id.startsWith('today-'),m=week.metrics[pane.id.replace(/^today-/,'')];if(m)html=metricDetail(m,store,period,open,week);
   }else if(pane.kind==='session')html=sessionView(t.all.find(w=>w.source_record_id===pane.id),store);
   else if(pane.kind==='sessions'){
@@ -106,13 +113,21 @@ export function renderWeek(){
   }else if(pane.kind==='consult')html=back()+periodSelect(period)+consultation(store,week,t);
   else{
     const first=['energy','protein','water'];const latest=t.all[0],last4=training(store,{start:shift(today,-28),end:shift(today,-1)});
+    const fourBounds={start:shift(today,-28),end:shift(today,-1),days:28};
+    const sleep=week.metrics.sleep;
+    // Selection of a new emphasis requires comparable load, recovery and body evidence.
+    // Report the available observations independently when any part is missing.
+    const priorSleep=readingsForRecovery(store,fourBounds,today);
+    const latestBody=(store.data.body||[])[0];
+    const load=comparableLoad(store,fourBounds);
+    const context4='<p>Sono · '+(priorSleep.count?num(priorSleep.value,1)+' h em '+priorSleep.count+' de 28 dias':empty(sleep.status))+'</p><p>Carga · '+(load?esc(load.exercise)+' · '+short(load.previous.date)+' e '+short(load.latest.date):'sem par de séries com execução comparável')+'</p><p>Composição · '+(latestBody?fmtDate(latestBody.measured_at)+' · '+esc(latestBody.device||latestBody.source||'Método não registrado'):empty(store.status.body))+'</p>';
     html='<div class="wkHeading">'+title('Últimos 7 dias encerrados',range(week.bounds)+' · São Paulo')+'<button type="button" data-home-refresh aria-label="Atualizar a semana">Atualizar</button></div>'+
       '<div class="wkCards">'+first.map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds,false)+'</div>'+
-      (t.groups.length?'<div class="wkGroupBar">'+t.groups.slice(0,3).map(g=>button('sessions',esc(g.label)+' · '+(store.status.sets==='ready'?quantity(g.primary,'série','séries'):quantity(g.sessions.size,'sessão','sessões')),'closed')).join('')+'</div>':'')+
+      (t.groups.length?'<div class="wkGroupBar">'+t.groups.slice(0,3).map(g=>button('group',esc(g.label)+' · '+(store.status.sets==='ready'?quantity(g.primary,'série','séries'):quantity(g.sessions.size,'sessão','sessões')),g.key)).join('')+'</div>':'')+
       (latest?'<h2>Último treino</h2>'+workoutButton(latest,store):'')+
       '<h2>O que observar</h2><div class="wkInsights">'+observationList(week,t,store)+'</div>'+
       '<h2>Hoje, parcial</h2><p>'+fmtDate(today)+' · São Paulo</p><div class="wkCards wkToday">'+first.map(k=>metricCard(week.metrics[k],store,true)).join('')+workoutsCard(day,store,dayBounds,true)+'</div>'+
-      '<h2>Treino da semana</h2>'+groupList(t,store)+'<details data-disclosure="wk-four"><summary>Frequência e séries nas últimas 4 semanas</summary><p>'+range({start:shift(today,-28),end:shift(today,-1)})+'</p>'+groupList(last4,store)+'<p>Os grupos seguem o registro de cada exercício. Estímulo secundário aparece quando a ficha o identifica.</p></details>'+
+      '<h2>Treino da semana</h2>'+groupList(t,store)+'<details data-disclosure="wk-four"><summary>Frequência e séries nas últimas 4 semanas</summary><p>'+range({start:shift(today,-28),end:shift(today,-1)})+'</p>'+groupList(last4,store)+context4+'<p>Os grupos seguem o registro de cada exercício. Estímulo secundário aparece quando a ficha o identifica.</p></details>'+
       '<h2>Gasto e recuperação</h2><div class="wkCards">'+['total','active','sleep'].map(k=>metricCard(week.metrics[k],store)).join('')+'</div><p>O gasto da sessão fica na ficha de cada treino.</p>'+
       button('consult','Visão para consulta ›','','wkLink')+button('legacy','Histórico e indicadores ›','','wkLink');
   }

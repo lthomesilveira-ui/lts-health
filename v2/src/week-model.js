@@ -1,3 +1,4 @@
+import {nutritionSourceReview} from './nutrition-source-review.js';
 import {originalMyFitnessPalWater} from './water-source-review.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {isSetExtension} from './training-session.js';
@@ -18,7 +19,7 @@ export const periods={'7':'7 dias','30':'30 dias','60':'60 dias','90':'90 dias',
 export function calendar(period='7',today=localDay()){
   return healthDashboardCalendar({}, {}, {dashboardPeriod:period},today);
 }
-function validNumber(value){return value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;}
+function validNumber(value){return ['string','number'].includes(typeof value)&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;}
 function dailyPoints(key,store,today){
   const [,type,unit,field]=metrics[key],byDay=new Map();
   function add(date,source,value,rank,partial,updated,id){
@@ -30,9 +31,10 @@ function dailyPoints(key,store,today){
   for(const row of store.data[key]||[]){
     if(row.metric_type!==type||row.unit?.toLowerCase()!==unit.toLowerCase()||!['canonical','candidate'].includes(row.canonical_status))continue;
     if(key==='water'&&!originalMyFitnessPalWater(row))continue;
-    if(row.source_name?.includes('|')||row.nutrition_review?.eligible===false)continue;
+    const review=field?nutritionSourceReview(row):null;
+    if(row.source_name?.includes('|')||review?.state==='review_invalid')continue;
     const rank=row.canonical_status==='canonical'?1:2;
-    add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||row.nutrition_review?.partial===true,row.updated_at,row.source_record_id);
+    add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id);
   }
   if(field)for(const row of store.data.nutrition||[]){
     if(!row.source||row.source.includes('|'))continue;
@@ -54,6 +56,9 @@ function pointsIn(map,bounds){
 function summarize(points,open){
   const used=points.filter(p=>p.value!=null&&(open||!p.partial));
   return {used,count:used.length,value:used.length?used.reduce((s,p)=>s+p.value,0)/used.length:null};
+}
+export function readingsForRecovery(store,bounds,today){
+  return summarize(pointsIn(dailyPoints('sleep',store,today),bounds),false);
 }
 export function readings(store,period='7',today=localDay()){
   const {bounds,previousBounds}=calendar(period,today);
@@ -93,7 +98,7 @@ export function training(store,bounds){
       const add=(label,kind)=>{
         if(!label)return;
         const key=kind+' '+label;
-        if(!groups.has(key))groups.set(key,{label,kind,sessions:new Set(),exercises:new Set(),primary:0,working:0,unknown:0});
+        if(!groups.has(key))groups.set(key,{key,label,kind,sessions:new Set(),exercises:new Set(),primary:0,working:0,unknown:0});
         const g=groups.get(key);g.sessions.add(w.source_record_id);g.exercises.add(ex.exercise);
         const sets=summary.acceptedSets.filter(s=>s.exercise_source_record_id===ex.source_record_id&&!isSetExtension(s));
         g.primary+=sets.length;g.working+=sets.filter(s=>s.phase==='working').length;g.unknown+=sets.filter(s=>!s.phase||s.phase==='unknown').length;
