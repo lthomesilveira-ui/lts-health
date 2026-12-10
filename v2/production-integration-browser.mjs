@@ -65,7 +65,7 @@ for(const width of [320,393,1440]){
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
-  if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2'){
+  if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname)){
    const db=makeDashboardFixture(FIXED_TODAY).db;
    db.health_workouts=db.health_workouts.map(row=>({...row,documented_energy_kind:'estimate',documented_duration_kind:'approximate'}));
    db.health_workout_sets=[];
@@ -76,7 +76,7 @@ for(const width of [320,393,1440]){
   external.push({origin:url.origin,method:route.request().method()});return route.abort();
  });
  await page.clock.setFixedTime(new Date(FIXED_TODAY+'T15:00:00Z'));
- await page.goto(base+'#hoje');
+ await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();
  await page.locator('[data-health-dashboard]').waitFor();
  assert.equal(await page.locator('[data-preview-readonly-banner]').count(),0);
  assert.equal(await page.locator('[data-dashboard-card]').count(),7);
@@ -85,6 +85,7 @@ for(const width of [320,393,1440]){
   else if(['hoje','treinos','evolucao'].includes(destination))await page.locator(`#mobileNav [data-route="${destination}"]`).click();
   else{await page.locator('#mobileNav [data-route="mais"]').click();await page.locator(`#moreSheet [data-route="${destination}"]`).click();}
   await page.waitForFunction(r=>document.querySelector(`#primaryNav [data-route="${r}"]`)?.getAttribute('aria-current')==='page',destination);
+  if(destination==='hoje')await page.locator('[data-week-pane="legacy"]').click();
   const marker={treinos:'.ltsTrainingReference',bio:'.ltsCompositionV2',saude:'.ltsLabsV2',evolucao:'.ltsEvolutionOverview',hoje:'[data-health-dashboard]'}[destination];
   if(marker)await page.locator('#screenHost '+marker).waitFor({state:'visible'});
  };
@@ -226,6 +227,7 @@ for(const width of [320,393,1440]){
  await page.screenshot({path:`artifacts/production-integration/home-viewport-${width}.png`});
  assert.deepEqual(await page.evaluate(()=>window.__healthQA.writes),[],'navigation produces no writes when disconnected');
  // Mobile Home owns its header; account controls remain in the sources area.
+ if(await page.locator('[data-week-pane="legacy"]').isVisible())await page.locator('[data-week-pane="legacy"]').click();
  await page.locator('.studyFooter [data-route="dados"]').click();
  await page.waitForFunction(()=>location.hash==='#dados');
  await page.getByRole('heading',{name:'Dados & fontes',exact:true}).waitFor();
@@ -303,7 +305,8 @@ for(const width of [320,393,1440]){
  await setup.locator('summary').click();
  assert.equal(await receiver.locator('[data-hae-action="rotate"]').isVisible(),true,'existing configuration remains accessible');
  await setup.locator('summary').click();
- await page.evaluate(()=>{location.hash='hoje'});await page.locator('[data-health-dashboard]').waitFor();
+ await page.evaluate(()=>{location.hash='hoje'});await page.locator('[data-week-pane="legacy"], [data-health-dashboard]').first().waitFor();if(await page.locator('[data-week-pane="legacy"]').isVisible())await page.locator('[data-week-pane="legacy"]').click();await page.locator('[data-health-dashboard]').waitFor();
+ if(await page.locator('[data-week-pane="legacy"]').isVisible())await page.locator('[data-week-pane="legacy"]').click();
  await page.locator('.studyFooter [data-route="dados"]').click();
  await page.getByRole('heading',{name:'Dados & fontes',exact:true}).waitFor();
  await page.waitForFunction(()=>document.querySelector('#screenHost')?.scrollTop===0);

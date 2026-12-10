@@ -69,7 +69,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
-   if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:service(mode)});
+   if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:service(mode)});
    if(url.origin===origin&&route.request().method()==='GET')return route.continue();
    external.push(url.origin);return route.abort();
   });
@@ -109,6 +109,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    await page.waitForFunction(()=>window.__uploadQA.stage==='inspect');
    if(mode==='leave'){
     await page.locator('#screenHost [data-route="hoje"]').first().click();
+    await page.locator('[data-week-pane="legacy"]').click();
     await page.locator('[data-health-dashboard]').waitFor();
    }
    if(mode==='signout'){

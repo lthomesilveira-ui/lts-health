@@ -27,13 +27,13 @@ window.supabase={createClient:()=>({
  functions:{invoke:async(name,args)=>{if(args?.body?.action==='status')return {data:{configured:false,connected:false,received:false},error:null};return mutation('invoke',name)}},rpc:(name)=>mutation('rpc',name),
  storage:{from:(name)=>({upload:()=>mutation('upload',name),remove:()=>mutation('remove',name)})},
  from(table){
-  let from=0,to=999;const filters=[],orders=[];
+  let from=0,to=999;const filters=[],orders=[],windows=[];
   const rows=()=>{
-   let selected=(window.__reviewDb[table]||[]).filter(row=>filters.every(([key,value])=>row[key]===value));
+   let selected=(window.__reviewDb[table]||[]).filter(row=>filters.every(([key,value])=>row[key]===value)&&windows.every(fn=>fn(row)));
    if(orders.length)selected=selected.slice().sort((a,b)=>{for(const[key,asc]of orders){const result=String(a[key]??'').localeCompare(String(b[key]??''));if(result)return asc?result:-result;}return 0;});
    return selected;
   };
-  const q={select(){return q;},eq(key,value){filters.push([key,value]);return q;},is(key,value){filters.push([key,value]);return q;},range(a,b){from=a;to=b;return q;},order(key,options={}){orders.push([key,options.ascending!==false]);return q;},limit(n){to=from+n-1;return q;},
+  const q={gte(k,v){windows.push(r=>r[k]>=v);return q;},lte(k,v){windows.push(r=>r[k]<=v);return q;},in(k,vs){windows.push(r=>vs.includes(r[k]));return q;},abortSignal(){return q;},select(){return q;},eq(key,value){filters.push([key,value]);return q;},is(key,value){filters.push([key,value]);return q;},range(a,b){from=a;to=b;return q;},order(key,options={}){orders.push([key,options.ascending!==false]);return q;},limit(n){to=from+n-1;return q;},
    maybeSingle:async()=>{window.__healthQA.reads.push({table,single:true});const selected=rows();return selected.length>1?{data:null,error:{message:'Multiple synthetic rows'}}:{data:selected[0]||null,error:null};},
    then(resolve,reject){window.__healthQA.reads.push({table,from,to});return Promise.resolve({data:rows().slice(from,to+1),error:null}).then(resolve,reject);}
   };
@@ -126,7 +126,7 @@ async function assertMetrics(page,fixture,ui={}){
 }
 async function returnHome(page,width){
   const nav=width<=840?'#mobileNav':'#primaryNav';await page.locator(`${nav} [data-route="hoje"]`).click();
-  await page.waitForURL('**/#hoje');await stableHome(page);
+  await page.waitForURL('**/#hoje');await page.locator('[data-week-pane="legacy"]').click();await stableHome(page);
   await openDetails(page,'[data-disclosure="cockpit-details"]');
 }
 async function visitAndReturn(page,width,route,from,expected){
@@ -148,7 +148,7 @@ try{
     const external=[],networkWrites=[],errors=[];
     await context.route('**/*',route=>{
       const request=route.request(),url=new URL(request.url());
-      if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2'&&request.method()==='GET')return route.fulfill({status:200,contentType:'application/javascript',body:service(fixture.db)});
+      if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname)&&request.method()==='GET')return route.fulfill({status:200,contentType:'application/javascript',body:service(fixture.db)});
       if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method()))return route.continue();
       if(!['GET','HEAD'].includes(request.method()))networkWrites.push({url:request.url(),method:request.method()});
       else external.push(request.url());
@@ -159,7 +159,7 @@ try{
     page.on('console',message=>{if(message.type()==='error'&&!message.text().includes('net::ERR_BLOCKED_BY_CLIENT'))errors.push(message.text());});
     await page.clock.setFixedTime(new Date(`${FIXED_TODAY}T15:00:00Z`));
     try{
-      await page.goto(base+'#hoje');await stableHome(page);
+      await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();await stableHome(page);
       assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'7');
       assert.equal(await page.locator('[data-dashboard-mode="period"]').getAttribute('aria-pressed'),'true');
       const initial=await assertMetrics(page,fixture);
