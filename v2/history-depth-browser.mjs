@@ -75,7 +75,7 @@ try{
   const page=await browser.newPage({viewport:{width,height}});
   page.on('pageerror',e=>errors.push(e.message));
   await isolate(page);
-  await page.goto(base+'#hoje');await page.waitForSelector('[data-health-dashboard]');await stableHome(page);assert.equal(await page.locator('[data-dashboard-card]').count(),7);assert.equal(await page.locator('[data-preview-readonly-banner]').count(),0);await page.locator('[data-dashboard-mode="period"]').click();await stableHome(page);await overflow(page);
+  await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');await stableHome(page);assert.equal(await page.locator('[data-dashboard-card]').count(),7);assert.equal(await page.locator('[data-preview-readonly-banner]').count(),0);await page.locator('[data-dashboard-mode="period"]').click();await stableHome(page);await overflow(page);
   const independentBefore=await page.evaluate(async()=>{const {state}=await import('./src/core.js');return [state.ui.productCompositionPeriod,state.ui.productLabPeriod];});
   await page.locator('[data-home-period-select]').selectOption('all');
   await page.waitForFunction(()=>document.querySelector('[data-home-period-select]')?.value==='all');await stableHome(page);

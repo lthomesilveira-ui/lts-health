@@ -22,10 +22,10 @@ try{
   page.on('pageerror',error=>errors.push(error.message));
   await context.route('**/*',route=>{
    const req=route.request(),url=new URL(req.url());
-   if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});
+   if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:sdk});
    if(url.origin===origin.origin&&['GET','HEAD'].includes(req.method()))return route.continue();return route.abort('blockedbyclient');
   });
-  await page.clock.install({time:new Date(TODAY+'T15:00:00Z')});await page.addInitScript(()=>window.__pauseEvolutionLabs=true);await page.goto(base+'#evolucao');await page.waitForFunction(()=>window.__evolutionLabsRequested);await page.waitForSelector('.loadingState');assert.equal(await page.locator('.ltsEvolutionOverview').count(),0,'pending labs cannot appear as zero results');await page.evaluate(()=>{window.__pauseEvolutionLabs=false;window.__releaseEvolutionLabs();});await page.waitForSelector('.ltsEvolutionOverview');await page.locator('.ltsEvolutionOverview [data-route="hoje"]').click();await page.waitForSelector('[data-dashboard-card]');
+  await page.clock.install({time:new Date(TODAY+'T15:00:00Z')});await page.addInitScript(()=>window.__pauseEvolutionLabs=true);await page.goto(base+'#evolucao');await page.waitForFunction(()=>window.__evolutionLabsRequested);await page.waitForSelector('.loadingState');assert.equal(await page.locator('.ltsEvolutionOverview').count(),0,'pending labs cannot appear as zero results');await page.evaluate(()=>{window.__pauseEvolutionLabs=false;window.__releaseEvolutionLabs();});await page.waitForSelector('.ltsEvolutionOverview');await page.locator('.ltsEvolutionOverview [data-route="hoje"]').click();if(origin.pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-dashboard-card]');
   const nav=width<900?'#mobileNav':'#sideNav';
   // The labelled Evolução destination must open evolution, never Recovery.
   const evolution=page.locator('[data-route="evolucao"]:visible').first();await evolution.click();await page.waitForSelector('.ltsEvolutionOverview');

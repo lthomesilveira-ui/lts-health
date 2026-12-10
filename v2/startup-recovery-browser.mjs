@@ -31,7 +31,7 @@ mkdirSync(directory,{recursive:true});
 function configure(file=null,{baseline=false,persistent=false}={}){faults=new Map(file?[[file,persistent?Infinity:1]]:[]);withoutRecovery=baseline;documents=0;requests=[];}
 async function setup(browser,width){
   const context=await browser.newContext({viewport:{width,height:800},serviceWorkers:'block'}),blocked=[];
-  await context.addInitScript(()=>localStorage.setItem('synthetic-auth-sentinel','preserve'));
+  await context.addInitScript(()=>{localStorage.setItem('synthetic-auth-sentinel','preserve');localStorage.setItem('sb-plztdqyuqcjohiimudnr-auth-token','synthetic-session-marker');});
   await context.route('**/*',route=>{
     const r=route.request(),u=new URL(r.url());
     if(u.href==='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js')return route.fulfill({contentType:'application/javascript',body:sdk});

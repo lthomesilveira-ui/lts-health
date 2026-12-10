@@ -87,7 +87,7 @@ try{
   for(const [label,width,height] of [['desktop',1440,1000],['mobile',390,844],['small',320,740]]){
     const page=await browser.newPage({viewport:{width,height}});page.on('pageerror',error=>errors.push(error.message));
     await isolate(page);
-    await page.goto(base+'#hoje');await page.waitForSelector('[data-health-dashboard]');await stableHome(page);assert.equal(await page.locator('[data-dashboard-card]').count(),7);assert.equal(await page.locator('[data-preview-readonly-banner]').count(),0);await page.locator('[data-dashboard-mode="period"]').click();await stableHome(page);await page.locator('[data-dashboard-period]').selectOption('90');await stableHome(page);
+    await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');await stableHome(page);assert.equal(await page.locator('[data-dashboard-card]').count(),7);assert.equal(await page.locator('[data-preview-readonly-banner]').count(),0);await page.locator('[data-dashboard-mode="period"]').click();await stableHome(page);await page.locator('[data-dashboard-period]').selectOption('90');await stableHome(page);
     assert.equal(await page.locator('.studyCard.body svg').count(),0);assert.match(await page.locator('.studyCard.body').innerText(),/Sem avaliação corporal sem conflito nesta janela/);
     assert.equal(await page.locator('.studyCard.body .studyPair').count(),0,'missing body records cannot create a comparison');
     assert.equal(await page.locator('.studyInsight [data-home-insight-details]').count(),0,'no body pair means no invented interval CTA');
