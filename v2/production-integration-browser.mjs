@@ -284,6 +284,7 @@ for(const width of [320,393,1440]){
  // A missing-water action must reach its own receiving status, past Polar,
  // without opening setup, changing keys, or leaving a sticky jump on other visits.
  await page.evaluate(()=>{location.hash='hoje'});
+ await page.locator('[data-week-pane="legacy"]').click();
  await page.locator('[data-dashboard-card="water"] [data-source-focus="water"]').waitFor();
  if(width===393)await page.setViewportSize({width,height:650});
  await page.locator('[data-dashboard-card="water"] [data-source-focus="water"]').click();

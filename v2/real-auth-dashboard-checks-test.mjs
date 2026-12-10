@@ -19,12 +19,12 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await context.route('**/*',route=>{
    const request=route.request(),url=new URL(request.url());
-   if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});
+   if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:sdk});
    if(url.origin===new URL(base).origin&&['GET','HEAD'].includes(request.method()))return route.continue();
    blocked.push({method:request.method(),origin:url.origin});return route.abort();
   });
   await page.clock.setFixedTime(new Date(today+'T15:00:00Z'));
-  await page.goto(base+'#hoje');await page.locator('[data-health-dashboard]').waitFor();
+  await page.goto(base+'#hoje');if(new URL(base).pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await page.locator('[data-health-dashboard]').waitFor();
   const expectedBuild=await page.locator('meta[name="lts-build"]').getAttribute('content');
   let phase='initial',checks={};
   try{await auditIntegratedDashboard(page,{expectedBuild,onPhase:value=>{phase=value;},onCheck:value=>{checks=value;}});}

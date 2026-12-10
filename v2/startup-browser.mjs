@@ -7,6 +7,7 @@ for(const engine of [chromium,webkit]){
  try{
   for(const width of [320,393,1440]){
    const context=await browser.newContext({viewport:{width,height:800},serviceWorkers:'block'}),page=await context.newPage();
+   await page.addInitScript(()=>localStorage.setItem('sb-plztdqyuqcjohiimudnr-auth-token','synthetic-session-marker'));
    let release;
    const sdkReady=new Promise(resolve=>{release=resolve;});
    await page.route('https://cdn.jsdelivr.net/**',async route=>{await sdkReady;await route.fulfill({contentType:'application/javascript',body:sdk});});
@@ -30,6 +31,7 @@ for(const engine of [chromium,webkit]){
    await context.close();
   }
   const page=await browser.newPage({viewport:{width:393,height:800},serviceWorkers:'block'});let documents=0;
+  await page.addInitScript(()=>localStorage.setItem('sb-plztdqyuqcjohiimudnr-auth-token','synthetic-session-marker'));
   page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documents++;});
   await page.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({contentType:'application/javascript',body:sdk}));
   await page.route('**/src/main.js?*',route=>route.abort());
