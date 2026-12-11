@@ -44,6 +44,7 @@ for(const config of [
   await page.goto(base.href+'#hoje',{waitUntil:'domcontentloaded'});
   await page.waitForSelector('#app:not(.hidden)');
 
+  await page.locator('[data-week-pane="legacy"]').click();
   await homeReady(page);
   await page.screenshot({path:`${evidenceDir}/${config.label}-home-initial.png`});
   assert.equal(await page.evaluate(async()=>{const {fixtureMode}=await import('./src/core.js');return fixtureMode;}),false,'exercise the actual production renderer');

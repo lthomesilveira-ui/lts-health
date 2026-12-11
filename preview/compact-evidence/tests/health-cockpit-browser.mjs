@@ -10,6 +10,8 @@ assert.equal(origin.protocol,'http:');assert.ok(['127.0.0.1','localhost'].includ
 const browser=await chromium.launch({headless:true}),results=[];
 async function settled(page){
  await page.evaluate(async()=>{if(!window.__languageApp){const {state}=await import('./src/core.js'),{isRouteReady}=await import('./src/data-layer.js');window.__languageApp={state,isRouteReady};}});
+ const historical=page.locator('[data-health-cockpit]');
+ if(!await historical.count())await page.locator('[data-week-pane="legacy"]').click();
  await page.waitForFunction(consumerRouteSettled,{route:'hoje',selector:'[data-health-cockpit]'});
 }
 async function quality(page){
@@ -33,7 +35,7 @@ try{
   for(const row of f.data.nutrition)row.water_ml=null;
   const sdk=sourceWindowService(languageDatabase(f.data),{connectionStatusReads:true}),context=await browser.newContext({viewport:{width,height},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'}),page=await context.newPage(),errors=[],blocked=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net'&&u.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();blocked.push({method:r.method(),origin:u.origin});return route.abort();});
+  await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();blocked.push({method:r.method(),origin:u.origin});return route.abort();});
   await page.clock.setFixedTime(new Date(FIXED_TODAY+'T15:00:00Z'));await page.goto(base+'#hoje');await settled(page);
   const todayButton=page.getByRole('region',{name:'Treinos de hoje'}).getByRole('button',{name:/Treino sintético de hoje/});
   assert.equal(await todayButton.getAttribute('data-home-workout'),todayId);
@@ -60,7 +62,7 @@ try{
   assert.equal(await page.locator('.healthPeriodContext').isVisible(),false,'source-selection algorithm is secondary');
   assert.equal(await page.locator('[data-cockpit-panel="body"]').locator('dl').count(),1,'last known body state is present even outside short period');
   await quality(page);await page.screenshot({path:`${dir}/${width}-${sparse?'sparse':'full'}-opening.png`});
-  for(const [name,selector] of [['body','[data-cockpit-panel="body"]'],['training','[data-cockpit-panel="training"]'],['labs','[data-cockpit-panel="labs"]'],['metrics','[data-dashboard-card="protein"]']]){await page.locator(selector).scrollIntoViewIfNeeded();await page.screenshot({path:`${dir}/${width}-${sparse?'sparse':'full'}-${name}.png`});}
+  for(const [name,selector] of [['body','[data-cockpit-panel="body"]'],['training','[data-cockpit-panel="training"]'],['labs','[data-cockpit-panel="labs"]'],['metrics','[data-dashboard-card="protein"]']]){await page.locator(selector).waitFor({state:'visible'});await page.locator(selector).evaluate(el=>el.scrollIntoView({block:'center'}));await page.screenshot({path:`${dir}/${width}-${sparse?'sparse':'full'}-${name}.png`});}
   if(width>840){const boxes=await page.locator('[data-cockpit-summary]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));assert.ok(Math.max(...boxes)-Math.min(...boxes)<2,'five domains share the first row');const priorityWidth=await page.locator('.healthCockpitPriorities>div').evaluate(root=>({right:root.getBoundingClientRect().right,last:root.lastElementChild?.getBoundingClientRect().right}));assert.ok(Math.abs(priorityWidth.right-priorityWidth.last)<2,'available priorities fill the desktop row without an empty column');}
   else {const rail=page.locator('.healthCockpitSummary');assert.ok(await rail.evaluate(el=>el.scrollWidth>el.clientWidth),'mobile panorama is a horizontal rail, not a long stack');await quality(page);}
   await page.locator('[data-disclosure="cockpit-details"]>summary').click();assert.ok(await page.locator('.healthContextGrid').isVisible());assert.ok(await page.locator('[data-dashboard-change-domain="body"]').isVisible());await quality(page);

@@ -36,12 +36,12 @@ try{
   page.on('pageerror',error=>errors.push(error.message));
   await context.route('**/*',route=>{
    const req=route.request(),url=new URL(req.url());
-   if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});
+   if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:sdk});
    if(url.origin===origin.origin&&['GET','HEAD'].includes(req.method()))return route.continue();
    return route.abort('blockedbyclient');
   });
   await page.clock.install({time:new Date(TODAY+'T15:00:00Z')});
-  await page.goto(base+'#hoje');
+  await page.goto(base+'#hoje');if(new URL(base).pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();
   await openComparisons(page);
   const training=page.locator('[data-dashboard-change-domain="training"]');
   await page.waitForFunction(()=>document.querySelector('[data-dashboard-change-domain="training"]')?.textContent.includes('aumentou 5 kg'));
@@ -57,12 +57,12 @@ try{
   assert.equal(await page.evaluate(()=>document.body.dataset.productRoute),'bio','body drilldown owns its route styling');
   assert.match(await page.locator('.ltsHistoryContext').first().innerText(),/11\/10\/2026/);
   assert.match(await page.locator('.ltsRecordDetails').first().innerText(),/80,0 kg/);
-  await page.evaluate(()=>location.hash='#hoje');await openComparisons(page);
+  await page.evaluate(()=>location.hash='#hoje');if(new URL(base).pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await openComparisons(page);
   await page.locator('[data-dashboard-change="training:workout-1:exercise-1"]').click();
   await page.waitForSelector('[data-workout-id="workout-1"]');
   assert.equal(await page.evaluate(()=>document.body.dataset.productRoute),'treinos','training drilldown owns its route styling');
   assert.match(await page.locator('[data-workout-id="workout-1"]').innerText(),/25/);
-  await page.evaluate(()=>location.hash='#hoje');await openComparisons(page);
+  await page.evaluate(()=>location.hash='#hoje');if(new URL(base).pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await openComparisons(page);
   await page.locator('[data-dashboard-change-domain="labs"] [data-dashboard-change]').click();
   await page.waitForSelector('[data-lab-asof]');
   assert.match(await page.locator('.ltsLabsHero').innerText(),/15\/10\/2026/);assert.match(await page.locator('.ltsLabsHero').innerText(),/13 u/);

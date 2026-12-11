@@ -18,7 +18,7 @@ for(const [engine,type]of [['chromium',chromium],['webkit',webkit]]){
   const einstein=einsteinOriginalFixture();
   const db=languageDatabase({labs:[prior,row,textual,unlinked,einstein.row],docs:[document,einstein.document]});
   const sdk=sourceWindowService(db,{failTable});page.on('pageerror',e=>errors.push(e.message));
-  await context.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(u.hostname==='cdn.jsdelivr.net'&&u.pathname==='/npm/@supabase/supabase-js@2'&&q.method()==='GET')return r.fulfill({contentType:'application/javascript',body:sdk});
+  await context.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(u.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(u.pathname)&&q.method()==='GET')return r.fulfill({contentType:'application/javascript',body:sdk});
    if(u.origin==='https://chatgpt.com'&&u.pathname==='/library'&&[LAB_ORIGINAL_ID,EINSTEIN_ORIGINAL_ID].includes(u.searchParams.get('file_id'))&&u.searchParams.get('account_id')==='personal'){
     assert.equal(q.method(),'GET');assert.deepEqual([...u.searchParams.keys()].sort(),['account_id','file_id']);assert.equal(q.headers().referer,undefined);opened.push(true);return r.fulfill({contentType:'text/html',body:'<title>Synthetic laboratory original</title>'});}
    if(u.origin===origin.origin&&['GET','HEAD'].includes(q.method()))return r.continue();outside.push(q.method());return r.abort();

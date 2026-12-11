@@ -36,8 +36,8 @@ try{
     // Keep the SDK mock authoritative across reloads: worker-owned requests bypass
     // page routing. The actual worker/offline/update flow has its own real-server gate.
     const page=await browser.newPage({viewport:{width,height},acceptDownloads:true,serviceWorkers:'block'});page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/*',route=>{const request=route.request(),url=new URL(request.url());if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2'&&request.method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method()))return route.continue();(['GET','HEAD'].includes(request.method())?external:networkWrites).push(request.url());return route.abort('blockedbyclient');});
-    await page.goto(base+'#hoje');await page.waitForSelector('[data-health-dashboard]');
+    await page.route('**/*',route=>{const request=route.request(),url=new URL(request.url());if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname)&&request.method()==='GET')return route.fulfill({contentType:'application/javascript',body:service});if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method()))return route.continue();(['GET','HEAD'].includes(request.method())?external:networkWrites).push(request.url());return route.abort('blockedbyclient');});
+    await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');
     await page.screenshot({path:`${dir}/${label}-home.png`});
     assert.equal(await page.locator('[data-dashboard-card]').count(),7);assert.equal(await page.locator('[data-study-domain]').count(),4);
     assert.equal(await page.locator('[data-dashboard-period] option').count(),7);
@@ -63,7 +63,7 @@ try{
     await page.locator('#personalGoalsForm [name="water_ml"]').fill('2000');
     await page.locator('#personalGoalsForm [name="protein_g"]').fill('120');
     await page.locator('#personalGoalsForm [type="submit"]').click();await page.waitForFunction(()=>document.querySelector('#personalGoalsMessage')?.textContent.includes('Metas salvas'));
-    await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.waitForSelector('[data-health-dashboard]');
+    await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');
     // Finish the route's compatibility settling pass before testing rotation focus.
     await page.waitForTimeout(350);
     await page.locator('[data-dashboard-period]').selectOption('90');
@@ -124,7 +124,7 @@ try{
     assert.equal(await page.locator('[data-review-view="consultation"]').getAttribute('aria-pressed'),'true','period change preserves the current task');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
     assert.match(await page.locator('#reportIntegratedReview').innerText(),/Entender a evolução/);assert.doesNotMatch(await page.locator('#reviewPanel>.ltsReviewContrasts').innerText(),/1\.200 mL/);assert.match(await page.locator('[data-reading-kind="training"] .ltsReadingFacts').innerText(),/Séries principais.*—/s,'failed sets reader cannot become zero');await noOverflow(page);
-    await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.waitForSelector('[data-health-dashboard]');
+    await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');for(const key of ['body','nutrition','sourceMetrics','metrics','workouts','labs'])state.domainStatus[key]='error';const {renderProductHomeReference}=await import('./src/home-reference.js');document.querySelector('#screenHost').innerHTML=renderProductHomeReference();});
     assert.match(await page.locator('[data-health-dashboard]').innerText(),/não carreg/);
     assert.doesNotMatch(await page.locator('[data-health-dashboard]').innerText(),/80,0 kg/);

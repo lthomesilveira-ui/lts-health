@@ -54,7 +54,7 @@ try{
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:width<=840,hasTouch:width<=840,locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
     await context.route('**/*',route=>{
       const request=route.request(),url=new URL(request.url());
-      if(url.protocol==='https:'&&url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2'&&request.method()==='GET')return route.fulfill({status:200,contentType:'application/javascript',body:sourceWindowService(fixture.db)});
+      if(url.protocol==='https:'&&url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname)&&request.method()==='GET')return route.fulfill({status:200,contentType:'application/javascript',body:sourceWindowService(fixture.db)});
       if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method())&&(url.pathname.startsWith(origin.pathname)||url.pathname==='/favicon.ico'))return route.continue();
       if(!['GET','HEAD'].includes(request.method()))traffic.writes.push({url:request.url(),method:request.method()});else traffic.external.push(request.url());
       return route.abort('blockedbyclient');
@@ -62,7 +62,7 @@ try{
     const page=await context.newPage();page.setDefaultTimeout(30000);page.on('pageerror',error=>traffic.errors.push(error.message));
     await page.clock.setFixedTime(new Date(`${LANGUAGE_TODAY}T15:00:00Z`));
     try{
-      await page.goto(`${base}#hoje`);await stable(page,'hoje');
+      await page.goto(`${base}#hoje`);if(new URL(base).pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page,'hoje');
       await page.locator('#dashboard-period').selectOption('7');await stable(page,'hoje');
       const homeBefore=await page.evaluate(()=>({home:window.__languageApp.state.ui.homePeriod,dashboard:window.__languageApp.state.ui.dashboardPeriod}));
       assert.equal(homeBefore.dashboard,'7');
@@ -118,7 +118,7 @@ try{
       assert.match(await page.locator('.ltsLabsV2').innerText(),/Nenhum resultado laboratorial nesta janela/);
       assert.deepEqual(await page.evaluate(()=>({home:window.__languageApp.state.ui.homePeriod,dashboard:window.__languageApp.state.ui.dashboardPeriod})),homeBefore,'lab period never changes either Home period control');
       await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();await stable(page);
-      await page.evaluate(()=>{location.hash='#hoje';});await stable(page,'hoje');
+      await page.evaluate(()=>{location.hash='#hoje';});if(origin.pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page,'hoje');
       await page.locator('#dashboard-period').selectOption('90');await stable(page,'hoje');
       await page.evaluate(()=>{location.hash='#saude';});await stable(page);
       assert.equal(await page.evaluate(()=>window.__languageApp.state.ui.productLabPeriod),'all','Home never changes laboratory history');

@@ -28,8 +28,8 @@ try{
  for(const sparse of [false,true]){
   const f=periodReadabilityFixture({sparse}),sdk=sourceWindowService(languageDatabase(f.data)),context=await browser.newContext({viewport:{width:393,height:650},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'}),page=await context.newPage(),errors=[],blocked=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await context.route('**/*',route=>{const request=route.request(),url=new URL(request.url());if(url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method()))return route.continue();blocked.push({method:request.method(),origin:url.origin});return route.abort('blockedbyclient');});
-  await page.clock.setFixedTime(new Date(today+'T15:00:00Z'));await page.goto(base+'#hoje');await stable(page);
+  await context.route('**/*',route=>{const request=route.request(),url=new URL(request.url());if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname))return route.fulfill({contentType:'application/javascript',body:sdk});if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method()))return route.continue();blocked.push({method:request.method(),origin:url.origin});return route.abort('blockedbyclient');});
+  await page.clock.setFixedTime(new Date(today+'T15:00:00Z'));await page.goto(base+'#hoje');if(new URL(base).pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page);
   const model=healthDashboardModel(f.data,f.status,{dashboardPeriod:'7'},today),cards=page.locator('[data-dashboard-card]');
   assert.equal(await cards.count(),7);assert.equal(await page.locator('.healthPeriodContext').count(),1);
   assert.match(await page.locator('.healthWindow').innerText(),/hoje fora das médias/);
