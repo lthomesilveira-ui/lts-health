@@ -1,6 +1,7 @@
 import {sourceDisplayLabel,sourceDisplayNote} from './source-display.js';
 import {esc,fmtDate,fmtNum,num} from './core.js';
 import {bodyIntervalModel} from './body-interval-model.js';
+import {isApproximateTrainingLoad} from './training-load-qualifier.js';
 import {labResultText} from './labs-layout-v2.js';
 const val=(n,unit='',digits=1)=>num(n)==null?'—':`${fmtNum(n,digits)}${unit?` ${unit}`:''}`;
 const delta=(n,unit='',digits=1)=>num(n)==null?'Sem dois valores':`${n>0?'+':''}${val(n,unit,digits)}`;
@@ -9,18 +10,19 @@ const section=(eyebrow,title,subtitle,content)=>`<section class="ltsIntervalSect
 const route=(key,label)=>`<button type="button" data-route="${key}">${label} ›</button>`;
 const phases=[['working','Trabalho','#438eb1'],['warmup','Aquecimento','#72b7a6'],['other','Outra fase','#cfaa6a'],['unknown','Fase ausente','#b4bec8']];
 function comparableTraining(m){
- const groups=new Map(),clean=value=>String(value??'').trim().toLowerCase();
+ const groups=new Map(),clean=value=>String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
+ const venues=new Map((m.training?.rows||[]).filter(row=>row.source_record_id).map(row=>[row.source_record_id,clean(row.location)]));
  for(const group of m.training?.groupRows||[]){
   for(const e of group.exerciseDetails||[]){
-   const name=clean(e.exercise),machine=clean(e.machine);
-   if(!name||!machine||!e.date||e.date>=m.selection.end)continue;
+   const name=clean(e.exercise),machine=clean(e.machine),venue=venues.get(e.workout_source_record_id);
+   if(!name||!machine||!venue||!e.date||e.date>=m.selection.end)continue;
    for(const s of e.recordedSets||[]){
     const unit=clean(s.weight_unit), reps=num(s.reps_numeric), weight=num(s.weight);
     const phase=clean(s.phase);
-    if(!['working','','unknown'].includes(phase)||clean(s.technique)||unit!=='kg'||!Number.isInteger(reps)||reps<1||weight==null||weight<=0)continue;
-    const key=JSON.stringify([name,machine,reps,phase==='working'?'working':'unclassified']), dates=groups.get(key)||new Map();
+    if(phase!=='working'||isApproximateTrainingLoad(s)||clean(s.technique)||unit!=='kg'||!Number.isInteger(reps)||reps<1||weight==null||weight<=0)continue;
+    const key=JSON.stringify([name,venue,machine,reps,clean(s.load_basis??e.load_basis),clean(e.equipment_id)]), dates=groups.get(key)||new Map();
     const row=dates.get(e.date);
-    if(!row||row.weight<weight)dates.set(e.date,{label:e.exercise,machine:e.machine,reps,date:e.date,weight,classed:phase==='working'});
+    if(!row||row.weight<weight)dates.set(e.date,{label:e.exercise,machine:e.machine,reps,date:e.date,weight});
     groups.set(key,dates);
    }
   }
@@ -43,9 +45,9 @@ function intervalInterpretation(m){
   known(muscle)&&muscle<0?'A estimativa muscular caiu. Uma leitura isolada não confirma perda de músculo; confira a tendência e o desempenho.':
   'As diferenças são estimativas. Confirme a direção em medições feitas em condições semelhantes.';
  const t=m.training,p=comparableTraining(m);
- const example=({from,to})=>`${from.label} (${from.machine}): ${val(from.weight,'kg')} → ${val(to.weight,'kg')} com ${from.reps} repetições, de ${fmtDate(from.date)} a ${fmtDate(to.date)}.${from.classed?'':' Fase não registrada; esforço não comparável.'}`;
- const evidence=!t?.available?'Os treinos da janela não carregaram.':!p.comparable?'Não há séries comparáveis em datas distintas para medir progressão com segurança.':
- !p.rising.length&&!p.falling.length?'Nas séries comparáveis, não apareceu mudança de carga para o mesmo número de repetições.':'Foram comparadas as maiores cargas registradas no mesmo exercício e máquina, com repetições iguais e mesma classificação de fase, antes do exame final. Aquecimentos e prolongamentos explícitos ficaram de fora.';
+ const example=({from,to})=>`${from.label} (${from.machine}): ${val(from.weight,'kg')} → ${val(to.weight,'kg')} com ${from.reps} repetições, de ${fmtDate(from.date)} a ${fmtDate(to.date)}.`;
+ const evidence=!t?.available?'Os treinos da janela não carregaram.':!p.comparable?'Não há séries de trabalho suficientemente documentadas em datas distintas para avaliar a progressão de carga. Registre local, aparelho, fase e repetições para comparar.':
+ !p.rising.length&&!p.falling.length?'Nas séries comparáveis, não apareceu mudança de carga para o mesmo número de repetições.':'Foram comparadas as maiores cargas registradas em séries de trabalho do mesmo exercício, local e rótulo de aparelho, com repetições iguais, antes do exame final. Isso não confirma o aparelho físico nem o esforço. Aquecimentos, cargas aproximadas e prolongamentos ficaram de fora.';
  const tracked=t?.available?`${t.structureCoverage?.sessionsWithSets??'—'} de ${t.sessions??'—'} sessões com séries detalhadas. A contagem da janela pode incluir o dia do exame; as comparações de desempenho não o incluem.`:'';
  const source=(m.nutrition?.sources||[]).filter(s=>Number.isFinite(s.means?.calories_kcal)||Number.isFinite(s.means?.protein_g)).sort((a,b)=>(b.counts?.calories_kcal||0)-(a.counts?.calories_kcal||0) || (b.counts?.protein_g||0)-(a.counts?.protein_g||0))[0];
  const cov=(key,label,unit)=>Number.isFinite(source?.means?.[key])?`${label}: ${val(source.means[key],unit,0)} em ${source.counts?.[key]??'—'}/${m.interval.closedDays} dias encerrados`:null;
@@ -56,7 +58,7 @@ function intervalInterpretation(m){
   <p><b>O treino teve efeito?</b> ${esc(evidence)} ${esc(tracked)}${p.rising.length?' Houve avanço de carga registrada nos exemplos abaixo. Sem controle do esforço e das condições, isso não prova ganho de força nem que o treino causou a mudança no exame.':' Os registros não permitem atribuir ao treino a mudança no exame.'}</p>
   ${p.rising.length||p.falling.length?`<ul>${[...p.rising,...p.falling].map(pair=>`<li>${esc(example(pair))}</li>`).join('')}</ul>`:''}
   <p>${esc(food?`Alimentação (${sourceDisplayLabel(source,m.nutrition.sources)}): ${food}. A média vale para os dias com registro.`:'Não há cobertura alimentar suficiente para contextualizar esta leitura.')} Consulte as origens de água e sono mais abaixo; dias sem registro não contam como zero.</p>
-  <p><b>Próximos passos.</b> Acompanhe carga e repetições dos mesmos exercícios em condições parecidas. Na próxima bioimpedância, repita aparelho, horário e condições de hidratação, alimentação e treino. Não ajuste o plano só pela variação de um exame.</p>
+  <p><b>Próximos passos.</b> Acompanhe carga, repetições e esforço percebido nos mesmos exercícios e aparelhos em condições parecidas. Na próxima bioimpedância, repita aparelho, horário e condições de hidratação, alimentação e treino. Não ajuste o plano só pela variação de um exame.</p>
   ${route('treinos','Conferir histórico de treino')}`);
 }
 
