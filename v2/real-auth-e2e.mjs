@@ -450,6 +450,24 @@ try{
   await page.screenshot({path:`${evidenceDir}/mobile-nutrition-day.png`});
 
   await waitForRoute('analise');
+  // Verify the published, authenticated interval report without emitting health values.
+  verificationStage='body-interval-report';
+  await page.locator('#reviewTab-interval').click();
+  const intervalReport=page.locator('[data-body-interval]');
+  await intervalReport.getByRole('heading',{name:'O que os dados indicam'}).waitFor({timeout:30000});
+  const pairVerified=await page.evaluate(async()=>{
+    const {state}=await import('./src/core.js');
+    const {bodyIntervalModel}=await import('./src/body-interval-model.js');
+    const m=bodyIntervalModel(state.data,state.domainStatus,{});
+    return Boolean(m.available && m.selection.defaulted
+      && document.querySelector('#bodyIntervalStart')?.value===m.selection.start
+      && document.querySelector('#bodyIntervalEnd')?.value===m.selection.end
+      && document.querySelectorAll('#bodyIntervalEnd option:checked').length===1);
+  });
+  if(!pairVerified)throw new Error('Published interval report did not use the latest unambiguous assessment pair.');
+  await assertNoHorizontalOverflow();
+  console.log('Published authenticated body interval report and default assessment pair passed.');
+  await page.locator('#reviewTab-overview').click();
   // Inspect the actual published report with the existing real authenticated
   // session. Private values never enter public logs; screenshots stay in the
   // established encrypted-artifact path. No form submission or data mutation.
