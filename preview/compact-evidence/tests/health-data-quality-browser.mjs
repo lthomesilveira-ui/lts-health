@@ -10,6 +10,8 @@ assert.equal(origin.protocol,'http:');assert.ok(['127.0.0.1','localhost'].includ
 const browser=await chromium.launch({headless:true}),results=[];
 async function settled(page){
  await page.evaluate(async()=>{if(!window.__languageApp){const {state}=await import('./src/core.js'),{isRouteReady}=await import('./src/data-layer.js');window.__languageApp={state,isRouteReady};}});
+ const cockpit=page.locator('[data-health-cockpit]');
+ if(!await cockpit.count())await page.locator('[data-week-pane="legacy"]').click();
  await page.waitForFunction(consumerRouteSettled,{route:'hoje',selector:'[data-health-cockpit]'});
 }
 async function audit(page){
@@ -32,13 +34,13 @@ try{
   f.data.sourceMetrics=f.data.sourceMetrics.filter(row=>row.metric_type!=='total_energy_kcal');
   const sdk=sourceWindowService(languageDatabase(f.data)),context=await browser.newContext({viewport:{width,height},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'}),page=await context.newPage(),errors=[],blocked=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net'&&u.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();blocked.push({method:r.method(),origin:u.origin});return route.abort();});
+  await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();blocked.push({method:r.method(),origin:u.origin});return route.abort();});
   await page.clock.setFixedTime(new Date(FIXED_TODAY+'T15:00:00Z'));await page.goto(base+'#hoje');await settled(page);await page.locator('#dashboard-period').selectOption('30');await settled(page);
   const card=page.locator('[data-dashboard-card="protein"]');assert.match(await card.locator('.healthCoverage').innerText(),/28\/30/);assert.match(await card.locator('[data-received-coverage]').innerText(),/30\/30/);
   const total=page.locator('[data-dashboard-card="totalEnergy"]');assert.equal(await total.locator('.healthMetricValue strong').innerText(),'—');assert.ok(await total.locator('[data-total-energy-unavailable]').isVisible());
-  await fit(page);await card.scrollIntoViewIfNeeded();await page.screenshot({path:`${dir}/${width}-quality-reading.png`});
+  await fit(page);await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await page.screenshot({path:`${dir}/${width}-quality-reading.png`});
   let detail=await audit(page);assert.equal(await detail.locator('[data-coverage-date]').count(),30);assert.equal(await detail.locator('[data-coverage-status="other_source"]').count(),2);assert.match(await detail.innerText(),/30\/30 dias com registros recebidos; 28 usados/);await fit(page);
-  await detail.scrollIntoViewIfNeeded();await page.screenshot({path:`${dir}/${width}-quality-daily-audit.png`});
+  await detail.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await page.screenshot({path:`${dir}/${width}-quality-daily-audit.png`});
   const select=page.locator('[data-dashboard-source="protein"]'),choice=await select.locator('option').evaluateAll(nodes=>nodes.find(node=>node.textContent.includes('Synthetic B food')).value);await select.selectOption(choice);await settled(page);
   assert.match(await card.locator('.healthCoverage').innerText(),/3\/30/);assert.match(await card.locator('[data-received-coverage]').innerText(),/30\/30/);detail=await audit(page);assert.equal(await detail.locator('[data-coverage-status="other_source"]').count(),27);
   await page.locator('#dashboard-period').selectOption('7');await settled(page);assert.match(await card.locator('.healthCoverage').innerText(),/3\/7/);assert.equal(await page.locator('[data-dashboard-source="protein"]').inputValue(),choice,'explicit origin persists across periods');await audit(page);await fit(page);
