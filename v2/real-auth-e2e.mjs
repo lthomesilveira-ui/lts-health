@@ -431,6 +431,37 @@ try{
   await assertNoHorizontalOverflow();
   await assertStableMobileShell('mobile Composition');
   await page.screenshot({path:`${evidenceDir}/mobile-composition.png`,fullPage:true});
+  // Verify private original controls without opening or capturing originals.
+  verificationStage='body-originals';
+  const expectedBodyOriginals=await page.evaluate(async()=>{
+    const {sb,state}=await import('./src/core.js');
+    const latest=[...(state.data.body||[])].sort((a,b)=>String(b.measured_at).localeCompare(String(a.measured_at)))[0];
+    if(!latest?.source_record_id)return null;
+    const {data,error}=await sb.from('health_documents')
+      .select('file:source_payload->>library_file_id')
+      .eq('document_type','body_composition_report')
+      .eq('extraction_status','validated')
+      .eq('confidence','high')
+      .eq('document_date',latest.measured_at)
+      .eq('source_payload->>measurement_source_record_id',latest.source_record_id);
+    if(error)return null;
+    const ids=[...new Set((data||[]).map(row=>row.file).filter(id=>/^libfile_[a-f0-9]{32}$/.test(id)))].sort();
+    return {ids,count:data?.length||0};
+  });
+  if(!expectedBodyOriginals||expectedBodyOriginals.count!==2||expectedBodyOriginals.ids.length!==2)throw new Error('The latest body measurement did not resolve two distinct archived originals.');
+  await page.getByRole('button',{name:/^Detalhes da medição de /}).click();
+  const bodyDetail=page.locator('.ltsCompositionV2[data-composition-view="detail"]');
+  await bodyDetail.locator('[data-body-original]').first().waitFor({timeout:30000});
+  const renderedOriginals=await bodyDetail.locator('[data-body-original]').evaluateAll(links=>links.map(a=>{
+    const url=new URL(a.href);
+    return url.origin==='https://chatgpt.com'&&url.pathname==='/library'&&a.referrerPolicy==='no-referrer'
+      ?url.searchParams.get('file_id'):null;
+  }));
+  if(renderedOriginals.length!==2||JSON.stringify(renderedOriginals.sort())!==JSON.stringify(expectedBodyOriginals.ids))throw new Error('Body original controls do not match the exact authenticated archived records.');
+  await assertNoHorizontalOverflow();
+  await bodyDetail.locator('header [data-depth-composition-back]').click();
+  await page.locator('.ltsCompositionV2[data-composition-view="overview"]').waitFor();
+  console.log('Two protected body originals verified in one measurement detail.');
 
   await waitForRoute('nutricao');
   await assertNoHorizontalOverflow();

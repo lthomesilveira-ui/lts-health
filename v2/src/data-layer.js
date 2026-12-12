@@ -3,11 +3,12 @@ import {stableAppleMetricTypes,isAppleSource,isAppleActivitySummarySource,isMyFi
 import {visibleWorkoutEvidence,decorateWorkoutProvenance} from './workout-evidence.js';
 import {nutritionWithAutoExport} from './health-auto-export-data.js';
 import {trainingPlanProjection,treatmentStatusProjection} from './documented-training-plan.js';
+import {bodyOriginalDocumentColumns} from './body-original-link.js';
 import {labOriginalColumns,labOriginalDocumentColumns,attachLabOriginals} from './lab-original-link.js';
 
 const initialKeys=['body','segmental','workouts','workoutEvidence','exercises','sets'];
 const routeDomains={
-  bio:[],
+  bio:['bodyOriginals'],
   treinos:['trainingPlans','workoutPlans','polarSessions'],
   evolucao:['labs'],
   analise:['nutrition','metrics','sourceMetrics','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans'],
@@ -63,6 +64,7 @@ const loaders={
   exercises:()=>fetchAll('health_workout_exercises','source_record_id,workout_source_record_id,workout_date,order_index,exercise,machine,muscle_group,sets,reps,weight_kg,source_text,source,confidence,notes','workout_date',false),
   sets:()=>fetchAll('health_workout_sets','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,exercise_name,exercise_order,set_index,phase,weight,weight_unit,reps_numeric,reps_raw,failure,near_failure,technique,source,confidence,notes,weight_is_approximate:source_payload->weight_approximate','workout_date',false),
   labs:()=>fetchLaboratoryRows(),
+  bodyOriginals:()=>fetchAll('health_documents',bodyOriginalDocumentColumns,'document_date',false,'source_record_id',sb,{document_type:'body_composition_report',extraction_status:'validated'}),
   docs:()=>fetchAll('health_documents','source_record_id,document_date,title,document_type,source_file,source,extraction_status,confidence,notes,care_context:source_payload->care_ui','document_date',false),
   treatments:()=>fetchAll('health_medication_events','source_record_id,event_date,medication,event_type,source,source_file,confidence,local_time:source_payload->>local_time,recorded_timezone:source_payload->>timezone,recorded_site:source_payload->>site,recorded_side:source_payload->>side','event_date',false),
   regimens:()=>fetchAll('health_medication_regimens','source_record_id,medication,source,source_file,confidence,document_date:source_payload->>documented_on,recorded_status:source_payload->>status,start_date:source_payload->>start_date,started_by_user_confirmation:source_payload->started_by_user_confirmation','medication',true),
@@ -76,7 +78,7 @@ const loaders={
   sourceMetrics:()=>fetchAll('health_source_daily_metrics','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,canonical_status,confidence,source_file,updated_at,nutrition_review:source_payload->nutrition_review,known_partial:source_payload->partial_day','metric_date',false)
 };
 
-const backupLoaders={...loaders};
+const {bodyOriginals:_bodyOriginals,...backupLoaders}=loaders;
 const wait=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
 
 async function loadRows(key){

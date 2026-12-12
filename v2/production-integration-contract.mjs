@@ -22,9 +22,10 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
+ ['composition-layout-v2.js','32c2824dffcfedff44f15bd9e3715d6209fe39fa50627a483f85cc8afb2084ae'],
  ['body-interval-view.js','f4d38fbc723c117f95794376edf87211d2e5babfe86c16151550c3da6b56d0d8'],
  ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc'],
- ['data-layer.js','e28c2df73779ff194e51c6506be0645e5ce6dd39c83ca68702a05dd054e3da95'],
+ ['data-layer.js','a0ca32362d1c9809d66c359d7128bd693870705dd626afe44d9dccca858471b8'],
  ['data-screen.js','1d0684d06e2830e7b6284495dcca5837aa1950088bf29fa23a7d3aa9fbac12f5'],
  ['main.js','04479c92e32414dc337a370f0efbb1982949e71527a08ba99ebcb0b02fdc9a23'],
  ['product-layout-runtime.js','960c03f6902abd657fb052fff8671386d9b026e9e3965f926760d36ef8bd7236']

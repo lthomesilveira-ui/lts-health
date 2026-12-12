@@ -21,6 +21,7 @@ jobs:
       - name: Verify source parity, auth, privacy and bounded writes
         run: |
           node v2/production-integration-contract.mjs
+          node v2/body-original-link-test.mjs
           node --test v2/startup-recovery-test.mjs
           node --check v2/startup-recovery-browser.mjs
           node v2/deployed-runtime-assets.mjs
