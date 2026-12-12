@@ -20,8 +20,9 @@ for(const [key,value] of Object.entries(map)){
  assert.ok(key.startsWith('./src/')&&value.startsWith('./src/'),'production graph remains local');
  assert.ok(fs.existsSync(path.join(root,value.split('?')[0])),'mapped dependency exists '+value);
 }
-// These production modules now own weekly loading, navigation and source status.
+// Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
+ ['body-interval-view.js','f4d38fbc723c117f95794376edf87211d2e5babfe86c16151550c3da6b56d0d8'],
  ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc'],
  ['data-layer.js','e28c2df73779ff194e51c6506be0645e5ce6dd39c83ca68702a05dd054e3da95'],
  ['data-screen.js','1d0684d06e2830e7b6284495dcca5837aa1950088bf29fa23a7d3aa9fbac12f5'],

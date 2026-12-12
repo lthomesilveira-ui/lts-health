@@ -42,7 +42,7 @@ try{
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:width<=840,hasTouch:width<=840,locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
     await context.route('**/*',route=>{
       const request=route.request(),url=new URL(request.url());
-      if(url.protocol==='https:'&&url.hostname==='cdn.jsdelivr.net'&&url.pathname==='/npm/@supabase/supabase-js@2'&&request.method()==='GET')return route.fulfill({status:200,contentType:'application/javascript',body:sourceWindowService(fixture.db)});
+      if(url.protocol==='https:'&&url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname)&&request.method()==='GET')return route.fulfill({status:200,contentType:'application/javascript',body:sourceWindowService(fixture.db)});
       if(url.origin===origin.origin&&['GET','HEAD'].includes(request.method())&&(url.pathname.startsWith(origin.pathname)||url.pathname==='/favicon.ico'))return route.continue();
       if(!['GET','HEAD'].includes(request.method()))traffic.writes.push({url:request.url(),method:request.method()});else traffic.external.push(request.url());
       return route.abort('blockedbyclient');
@@ -99,7 +99,7 @@ try{
       await page.locator('#productLabMarkerSelect').selectOption('marcador condicional sintetico');await stable(page);
       assert.equal(await page.locator('.ltsLabReferenceBand').count(),0);assert.equal(await page.locator('.ltsLabsChart .ltsDepthLine').count(),1,'conditional references retain the pre-existing numeric comparison only');
       assert.match(await page.locator('.ltsLabScaleNote').first().innerText(),/Sem faixa de referência comum validada/);
-      await page.evaluate(()=>{location.hash='#hoje';});await stable(page,'hoje');await page.evaluate(()=>{location.hash='#saude';});await stable(page);
+      await page.evaluate(()=>{location.hash='#hoje';});if(origin.pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page,'hoje');await page.evaluate(()=>{location.hash='#saude';});await stable(page);
       assert.equal(await page.locator('#productLabMarkerSelect').inputValue(),'marcador condicional sintetico');assert.equal(await page.locator('.ltsLabReferenceBand').count(),0);
       assert.equal(await page.evaluate(()=>JSON.stringify(window.__languageApp.state.data.labs)),before);assert.deepEqual(await page.evaluate(()=>window.__historyQA.writes),[]);assert.deepEqual(traffic,{external:[],writes:[],errors:[]});
       results.push({engine:engine.name(),width,height,geometry,methodGeometry,sourceControl,methodDisclosure:true,neutralDelta:true,datedValues:true,referenceFailClosed:true,pointSelection:true,routeReturn:true,immutableRecords:true,traffic,status:'passed'});

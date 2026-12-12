@@ -26,7 +26,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   for(const [width,height] of [[320,740],[393,650],[1536,864]]){
    const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'}),page=await context.newPage(),blocked=[],errors=[];
    page.on('pageerror',error=>errors.push(error.message));
-   await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net'&&u.pathname==='/npm/@supabase/supabase-js@2')return route.fulfill({contentType:'application/javascript',body:signedOut});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();blocked.push({method:r.method(),origin:u.origin});return route.abort();});
+   await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:signedOut});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();blocked.push({method:r.method(),origin:u.origin});return route.abort();});
    await page.goto(base);await page.locator('#login:not(.hidden)').waitFor();
    const manifest=await page.evaluate(async()=>{const url=document.querySelector('link[rel="manifest"]').href;return {url,data:await(await fetch(url)).json()};});
    assert.equal(new URL(manifest.data.start_url,manifest.url).href,base+'#hoje');assert.equal(new URL(manifest.data.start_url,manifest.url).search,'');assert.equal(manifest.data.display,'standalone');
@@ -42,7 +42,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    const f=makeDashboardFixture(),sdk=sourceWindowService(languageDatabase(f.data)),context=await browser.newContext({viewport:{width:393,height:650},serviceWorkers:'block'}),page=await context.newPage();
    if(installed)await context.addInitScript(()=>Object.defineProperty(navigator,'standalone',{get:()=>true}));
    await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();return route.abort();});
-   await page.clock.setFixedTime(new Date(f.today+'T15:00:00Z'));await page.goto(base+'#hoje');
+   await page.clock.setFixedTime(new Date(f.today+'T15:00:00Z'));await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();
    await page.evaluate(async()=>{const {state}=await import('./src/core.js'),{isRouteReady}=await import('./src/data-layer.js');window.__languageApp={state,isRouteReady};});
    await page.waitForFunction(consumerRouteSettled,{route:'hoje',selector:'[data-health-dashboard]'});
    assert.equal(await page.locator('[data-dashboard-card]').count(),7);

@@ -1,6 +1,7 @@
 import {sourceDisplayLabel,sourceDisplayNote} from './source-display.js';
 import {esc,fmtDate,fmtNum,num} from './core.js';
 import {bodyIntervalModel} from './body-interval-model.js';
+import {isApproximateTrainingLoad} from './training-load-qualifier.js';
 import {labResultText} from './labs-layout-v2.js';
 const val=(n,unit='',digits=1)=>num(n)==null?'—':`${fmtNum(n,digits)}${unit?` ${unit}`:''}`;
 const delta=(n,unit='',digits=1)=>num(n)==null?'Sem dois valores':`${n>0?'+':''}${val(n,unit,digits)}`;
@@ -8,6 +9,59 @@ const missing=text=>`<div class="ltsIntervalUnavailable" role="status">${esc(tex
 const section=(eyebrow,title,subtitle,content)=>`<section class="ltsIntervalSection"><header><div><span class="ltsIntervalEyebrow">${eyebrow}</span><h3>${title}</h3><small>${esc(subtitle)}</small></div></header>${content}</section>`;
 const route=(key,label)=>`<button type="button" data-route="${key}">${label} ›</button>`;
 const phases=[['working','Trabalho','#438eb1'],['warmup','Aquecimento','#72b7a6'],['other','Outra fase','#cfaa6a'],['unknown','Fase ausente','#b4bec8']];
+function comparableTraining(m){
+ const groups=new Map(),clean=value=>String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
+ const venues=new Map((m.training?.rows||[]).filter(row=>row.source_record_id).map(row=>[row.source_record_id,clean(row.location)]));
+ for(const group of m.training?.groupRows||[]){
+  for(const e of group.exerciseDetails||[]){
+   const name=clean(e.exercise),machine=clean(e.machine),venue=venues.get(e.workout_source_record_id);
+   if(!name||!machine||!venue||!e.date||e.date>=m.selection.end)continue;
+   for(const s of e.recordedSets||[]){
+    const unit=clean(s.weight_unit), reps=num(s.reps_numeric), weight=num(s.weight);
+    const phase=clean(s.phase);
+    if(phase!=='working'||isApproximateTrainingLoad(s)||clean(s.technique)||unit!=='kg'||!Number.isInteger(reps)||reps<1||weight==null||weight<=0)continue;
+    const key=JSON.stringify([name,venue,machine,reps,clean(s.load_basis??e.load_basis),clean(e.equipment_id)]), dates=groups.get(key)||new Map();
+    const row=dates.get(e.date);
+    if(!row||row.weight<weight)dates.set(e.date,{label:e.exercise,machine:e.machine,reps,date:e.date,weight});
+    groups.set(key,dates);
+   }
+  }
+ }
+ const pairs=[...groups.values()].map(g=>[...g.values()].sort((a,b)=>a.date.localeCompare(b.date))).filter(g=>g.length>=2).map(g=>({from:g[0],to:g.at(-1)}));
+ const order=(a,b)=>Math.abs(b.to.weight-b.from.weight)/b.from.weight-Math.abs(a.to.weight-a.from.weight)/a.from.weight;
+ const distinct=(items,used)=>items.sort(order).filter(({from})=>{const key=clean(from.label)+'|'+clean(from.machine);if(used.has(key))return false;used.add(key);return true;});
+ const used=new Set();
+ const rising=distinct(pairs.filter(p=>p.to.weight>p.from.weight),used).slice(0,2);
+ const falling=distinct(pairs.filter(p=>p.to.weight<p.from.weight),used).slice(0,1);
+ return {rising,falling,comparable:pairs.length>0};
+}
+function intervalInterpretation(m){
+ const changes=m.body.changes||{},fat=changes.body_fat_pct,muscle=changes.skeletal_muscle_mass_kg,weight=changes.weight_kg;
+ const known=(x)=>typeof x==='number'&&Number.isFinite(x);
+ const report=(label,x,unit)=>known(x)?`${label}: ${x===0?'sem mudança no valor':delta(x,unit)}`:null;
+ const body=[report('Gordura estimada',fat,'p.p.'),report('Músculo esquelético estimado',muscle,'kg'),report('Peso',weight,'kg')].filter(Boolean).join(' · ');
+ const reading=!m.body.comparability?.sameModel?'Considere a diferença de origem ou a identificação incompleta do aparelho antes de comparar.':
+  known(fat)&&fat<0&&known(muscle)&&muscle>=0?'A leitura é compatível com menos gordura estimada sem queda na estimativa muscular. Ainda não confirma recomposição corporal.':
+  known(muscle)&&muscle<0?'A estimativa muscular caiu. Uma leitura isolada não confirma perda de músculo; confira a tendência e o desempenho.':
+  'As diferenças são estimativas. Confirme a direção em medições feitas em condições semelhantes.';
+ const t=m.training,p=comparableTraining(m);
+ const example=({from,to})=>`${from.label} (${from.machine}): ${val(from.weight,'kg')} → ${val(to.weight,'kg')} com ${from.reps} repetições, de ${fmtDate(from.date)} a ${fmtDate(to.date)}.`;
+ const evidence=!t?.available?'Os treinos da janela não carregaram.':!p.comparable?'Não há séries de trabalho suficientemente documentadas em datas distintas para avaliar a progressão de carga. Registre local, aparelho, fase e repetições para comparar.':
+ !p.rising.length&&!p.falling.length?'Nas séries comparáveis, não apareceu mudança de carga para o mesmo número de repetições.':'Foram comparadas as maiores cargas registradas em séries de trabalho do mesmo exercício, local e rótulo de aparelho, com repetições iguais, antes do exame final. Isso não confirma o aparelho físico nem o esforço. Aquecimentos, cargas aproximadas e prolongamentos ficaram de fora.';
+ const tracked=t?.available?`${t.structureCoverage?.sessionsWithSets??'—'} de ${t.sessions??'—'} sessões com séries detalhadas. A contagem da janela pode incluir o dia do exame; as comparações de desempenho não o incluem.`:'';
+ const source=(m.nutrition?.sources||[]).filter(s=>Number.isFinite(s.means?.calories_kcal)||Number.isFinite(s.means?.protein_g)).sort((a,b)=>(b.counts?.calories_kcal||0)-(a.counts?.calories_kcal||0) || (b.counts?.protein_g||0)-(a.counts?.protein_g||0))[0];
+ const cov=(key,label,unit)=>Number.isFinite(source?.means?.[key])?`${label}: ${val(source.means[key],unit,0)} em ${source.counts?.[key]??'—'}/${m.interval.closedDays} dias encerrados`:null;
+ const food=[cov('calories_kcal','Energia','kcal/dia'),cov('protein_g','Proteína','g/dia')].filter(Boolean).join(' · ');
+ // The detailed routine section remains the authority for all sources.
+ return section('Relatório da bioimpedância','O que os dados indicam','Resultados, desempenho e próximos passos',
+  `<p><b>Composição.</b> ${esc(body||'Sem medidas suficientes para comparar.')} ${esc(reading)}</p>
+  <p><b>O treino teve efeito?</b> ${esc(evidence)} ${esc(tracked)}${p.rising.length?' Houve avanço de carga registrada nos exemplos abaixo. Sem controle do esforço e das condições, isso não prova ganho de força nem que o treino causou a mudança no exame.':' Os registros não permitem atribuir ao treino a mudança no exame.'}</p>
+  ${p.rising.length||p.falling.length?`<ul>${[...p.rising,...p.falling].map(pair=>`<li>${esc(example(pair))}</li>`).join('')}</ul>`:''}
+  <p>${esc(food?`Alimentação (${sourceDisplayLabel(source,m.nutrition.sources)}): ${food}. A média vale para os dias com registro.`:'Não há cobertura alimentar suficiente para contextualizar esta leitura.')} Consulte as origens de água e sono mais abaixo; dias sem registro não contam como zero.</p>
+  <p><b>Próximos passos.</b> Acompanhe carga, repetições e esforço percebido nos mesmos exercícios e aparelhos em condições parecidas. Na próxima bioimpedância, repita aparelho, horário e condições de hidratação, alimentação e treino. Não ajuste o plano só pela variação de um exame.</p>
+  ${route('treinos','Conferir histórico de treino')}`);
+}
+
 function comparison(m){
  const measures=m.body.measurements||[];
  return section('Observado no corpo','Duas avaliações, lado a lado',`${fmtDate(m.selection.start)} → ${fmtDate(m.selection.end)} · diferenças entre valores registrados`,
@@ -70,5 +124,5 @@ export function renderBodyInterval(data,status,ui={},today){
  };
  const controls=`<div class="ltsIntervalDates">${choice('bodyIntervalStart','Avaliação anterior')}${choice('bodyIntervalEnd','Avaliação posterior')}</div>`;
  if(!m.available)return `<div class="ltsBodyInterval" data-body-interval>${controls}${missing(m.reason==='unavailable'?'Medições não carregaram. Atualize para tentar novamente.':'Escolha duas datas diferentes, em ordem cronológica, com uma medição sem conflito em cada data.')}</div>`;
- return `<div class="ltsBodyInterval" data-body-interval>${controls}<small>Janela personalizada pelas duas avaliações. O filtro global continua valendo para Visão cruzada e Resumo para consulta; esta aba usa somente as datas escolhidas acima.</small><div class="ltsIntervalBand"><b>${m.interval.days} dias</b><p>Uma única janela para os registros abaixo.<small>${fmtDate(m.interval.start)}–${fmtDate(m.interval.end)} · após a primeira avaliação, incluindo o dia da última.</small></p></div>${comparison(m)}${regional(m)}${training(m)}${routine(m)}${labs(m)}<details class="ltsIntervalSection" data-disclosure="interval-method"><summary>Como ler este intervalo</summary><p>Eventos do dia da última avaliação podem ter ocorrido depois dela; horários relativos não foram presumidos. As diferenças são descritivas. Nenhum registro ausente vira zero, nenhuma origem é somada e não se afirma causalidade.</p>${(m.warnings||[]).map(w=>`<p>${esc(typeof w==='string'?w:w.message||'Confira a cobertura e as origens nos detalhes.')}</p>`).join('')}</details></div>`;
+ return `<div class="ltsBodyInterval" data-body-interval>${controls}<small>Janela personalizada pelas duas avaliações. O filtro global continua valendo para Visão cruzada e Resumo para consulta; esta aba usa somente as datas escolhidas acima.</small><div class="ltsIntervalBand"><b>${m.interval.days} dias</b><p>Uma única janela para os registros abaixo.<small>${fmtDate(m.interval.start)}–${fmtDate(m.interval.end)} · após a primeira avaliação, incluindo o dia da última.</small></p></div>${intervalInterpretation(m)}${comparison(m)}${regional(m)}${training(m)}${routine(m)}${labs(m)}<details class="ltsIntervalSection" data-disclosure="interval-method"><summary>Como ler este intervalo</summary><p>Eventos do dia da última avaliação podem ter ocorrido depois dela; horários relativos não foram presumidos. As diferenças são descritivas. Nenhum registro ausente vira zero, nenhuma origem é somada e não se afirma causalidade.</p>${(m.warnings||[]).map(w=>`<p>${esc(typeof w==='string'?w:w.message||'Confira a cobertura e as origens nos detalhes.')}</p>`).join('')}</details></div>`;
 }
