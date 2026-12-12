@@ -82,7 +82,34 @@ for(const config of [
   assert.equal(await historical.evaluate(el=>el.open),false,'extensive evidence starts closed');
   await historical.locator(':scope > summary').click();
   assert.equal(await page.locator('[data-study-domain]:visible').count(),4,'all four detailed domains are reachable through the native disclosure');
-  for(const [kind,keys] of [['data-dashboard-card',['water','protein','energy','activeEnergy','totalEnergy','steps','sleep']],['data-study-domain',['body','training','labs','protocols']]])for(const key of keys){const header=page.locator(`[${kind}="${key}"]>header`);const reachable=await header.evaluate(el=>{el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});const r=el.getBoundingClientRect(),n=document.querySelector('#mobileNav').getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=n.top+1;});if(!reachable)throw new Error(`${config.label}/home: ${key} header cannot be reached above navigation`);}
+  for(const [kind,keys] of [['data-dashboard-card',['water','protein','energy','activeEnergy','totalEnergy','steps','sleep']],['data-study-domain',['body','training','labs','protocols']]]){
+    for(const key of keys){
+      const selector=`[${kind}="${key}"]>header`;
+      await page.locator(selector).waitFor({state:'visible'});
+      const result=await page.evaluate(async selector=>{
+        // The live dashboard can replace these cards while layout is settling.
+        // Reacquire the header and verify that it stays within the usable viewport.
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+        let previous=null,geometry=null;
+        for(let i=0;i<30;i++){
+          await frame();
+          const el=document.querySelector(selector),nav=document.querySelector('#mobileNav');
+          if(!el||!nav){previous=null;continue;}
+          const r=el.getBoundingClientRect(),n=nav.getBoundingClientRect();
+          geometry={top:r.top,bottom:r.bottom,height:r.height,navTop:n.top};
+          if(r.height>0&&r.top>=0&&r.bottom<=n.top+1){
+            if(previous===el)return {reachable:true,geometry};
+            previous=el;
+          }else{
+            previous=null;
+            el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+          }
+        }
+        return {reachable:false,geometry};
+      },selector);
+      assert.ok(result.reachable,`${config.label}/home: ${key} header cannot be reached above navigation; geometry=${JSON.stringify(result.geometry)}`);
+    }
+  }
   const clipped=await page.locator('.healthMetricValue strong,.healthMetricPeriod,.healthCoverage').evaluateAll(nodes=>nodes.filter(node=>node.scrollWidth>node.clientWidth+1).map(node=>node.textContent));assert.deepEqual(clipped,[],'metric value/date/coverage text cannot clip');
   await page.locator('.studyHeading').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
   await page.screenshot({path:`${evidenceDir}/${config.label}-home-physical-remediation.png`});
