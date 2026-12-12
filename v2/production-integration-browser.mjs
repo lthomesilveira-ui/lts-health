@@ -68,6 +68,13 @@ for(const width of [320,393,1440]){
   if(url.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(url.pathname)){
    const db=makeDashboardFixture(FIXED_TODAY).db;
    db.health_workouts=db.health_workouts.map(row=>({...row,documented_energy_kind:'estimate',documented_duration_kind:'approximate'}));
+   const latestBody=db.health_body_composition.find(row=>row.source_record_id==='synthetic-body-2');
+   assert.ok(latestBody,'synthetic measurement exists');
+   const bodyDoc={measurement_id:latestBody.source_record_id,document_date:latestBody.measured_at,document_type:'body_composition_report',title:'Laudo sintético',source_file:'test-original.pdf',extraction_status:'validated',confidence:'high'};
+   db.health_documents=[...(db.health_documents||[]),
+    {...bodyDoc,source_record_id:'synthetic-body-doc-1',original_file_id:'libfile_'+'a'.repeat(32)},
+    {...bodyDoc,title:'Comparativo sintético',source_record_id:'synthetic-body-doc-2',original_file_id:'libfile_'+'b'.repeat(32)}
+   ];
    db.health_workout_sets=[];
    db.health_workout_exercises=db.health_workout_exercises.map(row=>({...row,source_text:'Escala de placa: 4 × 8 — registro original de exemplo'}));
    return route.fulfill({contentType:'application/javascript',body:service(db)});
@@ -180,6 +187,17 @@ for(const width of [320,393,1440]){
   }
   if(route==='bio'){
    assert.deepEqual(await page.evaluate(()=>window.__healthQA.photoReads),[],'composition does not preload private photos');
+   const bodyDetail=page.locator('.ltsCompositionV2[data-composition-view="detail"]');
+   await page.locator('.ltsCompositionHistoryRow[data-depth-composition-record="synthetic-body-2"]').click();
+   await bodyDetail.waitFor();
+   const originalControls=bodyDetail.locator('[data-body-original]');
+   assert.deepEqual(await originalControls.allTextContents().then(x=>x.map(v=>v.trim().split(' ↗')[0])),['Abrir laudo da medição (PDF)','Abrir comparativo (PDF)']);
+   assert.equal(await bodyDetail.evaluate(el=>el.getBoundingClientRect().width<=document.documentElement.clientWidth+1),true);
+   await bodyDetail.locator('header [data-depth-composition-back]').click();
+   await page.locator('.ltsCompositionHistoryRow[data-depth-composition-record="synthetic-body-20"]').click();
+   await bodyDetail.waitFor();
+   assert.equal(await bodyDetail.locator('[data-body-original]').count(),0,'no links for a different measurement');
+   await bodyDetail.locator('header [data-depth-composition-back]').click();
    const control=page.getByRole('button',{name:'Fotos de acompanhamento'});
    await control.click();
    const photos=page.getByRole('dialog',{name:'Fotos de acompanhamento'});
