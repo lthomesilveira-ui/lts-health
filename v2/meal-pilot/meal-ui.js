@@ -11,8 +11,8 @@ export function openMealPilot({onConfirm}){
  <fieldset style="border:0;padding:0"><legend>Alimentos, porções e estimativas</legend><div data-items></div><button type="button" data-add>+ Alimento</button></fieldset>
  <p data-totals role="status"></p><p>Revise os valores antes de salvar. Óleo, molho e porção podem alterar os resultados.</p>
  <details><summary>Fonte das estimativas</summary><a target="_blank" rel="noopener noreferrer" href="${reference}">TACO / NEPA–UNICAMP, 4ª edição, tabela 1</a></details>
- <p data-status role="status"></p><button type="submit">Salvar estimativa</button></form>`;
- const style=document.createElement('style');style.textContent='.ltsMealPilot::backdrop{background:#10233599}.ltsMealPilot label{display:block;margin:.5rem 0}.ltsMealPilot input:not([type=checkbox]),.ltsMealPilot select{box-sizing:border-box;width:100%;font:inherit;padding:.6rem;border:1px solid #aab8c5;border-radius:7px}.ltsMealPilot button{min-height:44px;padding:.55rem .8rem;font:inherit;font-weight:600;border:1px solid #97a9ba;background:#edf5ff;border-radius:8px;color:#13558f}.ltsMealPilot button[type=submit]{width:100%;background:#176dc6;color:#fff}.ltsMealPilot fieldset section{border:1px solid #d8e1ea;border-radius:10px;padding:10px;margin:10px 0}.ltsMealPilot .macros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.ltsMealPilot img{max-width:100%;max-height:180px;object-fit:contain}.ltsMealPilot h2{margin:0;font-size:23px}.ltsMealPilot p{margin:.6rem 0}';
+ <footer class="meal-confirm"><p data-status role="status"></p><button type="submit">Salvar estimativa</button></footer></form>`;
+ const style=document.createElement('style');style.textContent='.ltsMealPilot::backdrop{background:#10233599}.ltsMealPilot label{display:block;margin:.5rem 0}.ltsMealPilot input:not([type=checkbox]),.ltsMealPilot select{box-sizing:border-box;width:100%;font:inherit;padding:.6rem;border:1px solid #aab8c5;border-radius:7px}.ltsMealPilot button{min-height:44px;padding:.55rem .8rem;font:inherit;font-weight:600;border:1px solid #97a9ba;background:#edf5ff;border-radius:8px;color:#13558f}.ltsMealPilot .meal-confirm{position:sticky;bottom:0;z-index:4;background:#fff;padding:8px 0 12px;border-top:1px solid #d8e1ea;isolation:isolate}.ltsMealPilot button[type=submit]{width:100%;background:#176dc6;color:#fff}.ltsMealPilot fieldset section{border:1px solid #d8e1ea;border-radius:10px;padding:10px;margin:10px 0}.ltsMealPilot .macros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.ltsMealPilot img{max-width:100%;max-height:180px;object-fit:contain}.ltsMealPilot h2{margin:0;font-size:23px}.ltsMealPilot p{margin:.6rem 0}';
  dialog.append(style);document.body.append(dialog);dialog.showModal();
  const form=dialog.querySelector('form'),container=dialog.querySelector('[data-items]'),status=dialog.querySelector('[data-status]'),preview=dialog.querySelector('[data-preview]');
  let url=null,photoUsed=false,busy=false,recordId=crypto.randomUUID(),submitted=null;
@@ -41,7 +41,7 @@ export function openMealPilot({onConfirm}){
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
   try{const draft=mealDraft(readRows(),{photoUsed});if(!submitted)submitted={entry_id:recordId,...draft};busy=true;for(const el of form.elements)el.disabled=true;status.textContent='Salvando…';
   await onConfirm(submitted);busy=false;close();
-  }catch(err){busy=false;for(const el of form.elements)el.disabled=false;status.textContent=submitted?'Não foi possível confirmar. Tente salvar novamente; o mesmo identificador será usado.':err.message;}
+  }catch(err){busy=false;for(const el of form.elements)el.disabled=!!submitted&&el.type!=='submit';status.textContent=submitted?'Não foi possível confirmar. Tente salvar novamente; o mesmo identificador será usado.':err.message;}
  });
  addRow();return {dialog,close};
 }
