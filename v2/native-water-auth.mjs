@@ -57,17 +57,17 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     if(await manual.count()){await manual.click();await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);}
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250'));
     stage='add-500';await water.locator('[data-water-action="add"][data-water-value="500"]').click();
-    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('750'));
-    stage='correction';await water.locator('summary').click();
-    const row=water.locator('.wkDrink').first();
-    await row.locator('input').fill('350');
-    await row.locator('[data-water-action="correct"]').click();
-    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('600'));
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('750')&&!document.querySelector('[data-water-action="add"]').disabled);
+    stage='correction-open';await water.locator('summary').click();
+    const row=water.locator('.wkDrink').filter({has:mobilePage.locator('input[value="500"]')});
+    stage='correction-input';const correctionId=await row.locator('[data-water-action="correct"]').getAttribute('data-water-id');await row.locator('input').fill('350');
+    stage='correction-save';await water.locator('[data-water-action="correct"][data-water-id="'+correctionId+'"]').click();
+    stage='correction-confirm';await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='persistence';await mobilePage.reload({waitUntil:'domcontentloaded'});
-    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent.includes('600'));
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
     assert.match(await water.locator('.wkWaterWeekly small').innerText(),/\/7 dias com dados/);
     stage='undo';await water.locator('[data-water-action="undo"]').first().click();
-    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250'));
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='week-detail';await water.getByRole('button',{name:'Detalhes ›'}).click();
     await mobilePage.locator('.wkDays').waitFor();
     await mobilePage.locator('[data-week-back]').click();
@@ -81,7 +81,7 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     },{scope,url:supabaseUrl,key:supabaseKey});
     assert.deepEqual(checks,{drinks:2,positive:250});
     console.log('Native water on published authenticated iPhone WebKit: add, slow-network lock, correct, reload, weekly summary, undo and scope verified.');
-  }catch(err){console.log('Native water QA failed at '+stage+' ('+err.name+').');const geometry=await mobilePage.evaluate(()=>{const b=document.querySelector('[data-water-action="add"]');if(!b)return {present:false};const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {present:true,disabled:b.disabled,width:Math.round(r.width),height:Math.round(r.height),hit:hit===b||b.contains(hit),viewport:innerWidth,retry:!!document.querySelector('[data-water-action="retry"]')};}).catch(()=>null);console.log('Native water QA geometry '+JSON.stringify(geometry));throw err;}finally{
+  }catch(err){console.log('Native water QA failed at '+stage+' ('+err.name+').');const geometry=await mobilePage.evaluate(()=>{const b=document.querySelector('[data-water-action="add"]');if(!b)return {present:false};const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {present:true,disabled:b.disabled,width:Math.round(r.width),height:Math.round(r.height),hit:hit===b||b.contains(hit),viewport:innerWidth,retry:!!document.querySelector('[data-water-action="retry"]'),detailsOpen:!!document.querySelector('.wkWater details[open]'),drinkRows:document.querySelectorAll('.wkDrink').length,weeklyReady:!!document.querySelector('.wkWaterWeekly')};}).catch(()=>null);console.log('Native water QA geometry '+JSON.stringify(geometry));throw err;}finally{
     // Remove only disposable test rows; never delete live rows.
     const clean=await mobilePage.evaluate(async ({scope,url,key})=>{
       const sb=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});
