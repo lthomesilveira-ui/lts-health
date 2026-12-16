@@ -170,6 +170,7 @@ function disclosureKey(details){
 
 function renderFocusSelector(active){
   if(!active)return null;
+  if(active.hasAttribute('data-water-draft'))return '[data-water-draft="'+CSS.escape(active.dataset.waterDraft)+'"]';
   if(active.id)return `#${CSS.escape(active.id)}`;
   if(active.matches('.ltsExecutiveCard'))return `.ltsExecutiveCard[data-route="${CSS.escape(active.dataset.route)}"]`;
   if(active.hasAttribute('data-home-consultation')&&active.closest('.ltsOverview'))return '.ltsOverview [data-home-consultation]';
@@ -220,7 +221,14 @@ function render(){
   const host=$('screenHost');
   if(weeklyRoute()){
     const context=captureRenderContext(host);
+    // Weekly domains complete independently; a background repaint must not
+    // erase an amount the user is typing, even when the keyboard loses focus.
+    const drafts=[...host.querySelectorAll('.wkWater input[data-water-draft]')].filter(input=>input.value!==input.defaultValue).map(input=>({key:input.dataset.waterDraft,value:input.value,base:input.defaultValue}));
     host.innerHTML=renderWeek();host.dataset.productLayoutRoute='hoje';
+    for(const draft of drafts){
+      const input=host.querySelector('[data-water-draft="'+CSS.escape(draft.key)+'"]');
+      if(input&&input.defaultValue===draft.base)input.value=draft.value;
+    }
     restoreRenderContext(host,context);restoreWeekPosition();syncNav();renderedRoute='hoje';return;
   }
   if(!state.loaded){host.innerHTML=loadingView();syncNav();return;}
@@ -341,6 +349,11 @@ function bindStaticEvents(){
       if(action==='custom'){action='add';raw=waterButton.closest('.wkWaterEdit').querySelector('input').value;}
       if(action==='correct'||action==='undo')raw={id:waterButton.dataset.waterId,value:waterButton.closest('.wkWaterEdit')?.querySelector('input')?.value};
       if(action==='use_manual'||action==='use_imported')raw=waterButton.dataset.waterDate;
+      // A valid amount is now owned by the idempotent pending operation.
+      // Do not restore it as a separate unsubmitted draft on redraw.
+      const input=waterButton.closest('.wkWaterEdit')?.querySelector('input');
+      const amount=Number(action==='correct'?raw?.value:raw);
+      if(input&&['add','correct','undo'].includes(action)&&(action==='undo'||Number.isInteger(amount)&&amount>0&&amount<=100000))input.value=input.defaultValue;
       await waterAction(action,raw,render,refreshWeek);return;
     }
     const pane=event.target.closest('[data-week-pane]');

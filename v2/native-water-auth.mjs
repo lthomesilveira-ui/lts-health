@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supabaseKey){
   const scope='qa-'+randomUUID(),testURL=appUrl+'?water-test='+scope.slice(3)+'#hoje';
   const water=mobilePage.locator('.wkWater').first();
@@ -28,10 +29,24 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
         return original(input,init);
       };
     },{scope});
-    stage="open";await mobilePage.goto(testURL,{waitUntil:'domcontentloaded'});
+    stage="open";
+    const expected=/name="lts-build" content="([^"]+)"/.exec(readFileSync(new URL('./index.html',import.meta.url),'utf8'))[1];
+    for(let attempt=0;;attempt++){
+      await mobilePage.goto(testURL,{waitUntil:'domcontentloaded'});
+      if(await mobilePage.locator('meta[name="lts-build"]').getAttribute('content')===expected)break;
+      if(attempt>=12)throw new Error('expected deployed build did not become available');
+      await new Promise(r=>setTimeout(r,5000));
+    }
     await mobilePage.getByText('Modo de teste de água',{exact:false}).waitFor();
     await add.waitFor();
     await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
+    stage='custom-draft';
+    const custom=water.locator('input[data-water-draft^="new-"]');
+    await custom.fill('375');
+    await mobilePage.locator('[data-home-refresh]').click();
+    await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
+    assert.equal(await custom.inputValue(),'375');
+    await custom.fill('');
     stage='slow-add-click';await mobilePage.evaluate(()=>window.__waterQaProbe.slow=true);
     await add.click({timeout:12000});
     stage='slow-add-lock';assert.equal(await add.isEnabled(),false);
