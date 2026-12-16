@@ -34,7 +34,7 @@ export async function checkTodayFrame(page,expectedBuild){
 
 export async function checkWorkComparisons(page){
   await page.locator('.wkExercise [data-work-set-comparison]').first().waitFor({timeout:60000});
-  const result=await page.evaluate(()=>{
+  await page.waitForFunction(()=>{
     const cards=[...document.querySelectorAll('.wkExercise')];
     const checks=cards.map(card=>{
       const block=card.querySelector('[data-work-set-comparison]');
@@ -44,9 +44,8 @@ export async function checkWorkComparisons(page){
     });
     const first=document.querySelector('.wkHome [data-work-set-comparison]')?.getBoundingClientRect();
     const bottom=Math.min(innerHeight,document.querySelector('#mobileNav')?.getBoundingClientRect().top||innerHeight);
-    return {complete:checks.length>0&&checks.every(Boolean),aboveFold:!!first&&first.top>=0&&first.bottom<=bottom+1};
+    return !document.querySelector('[data-work-set-pending]')&&checks.length>0&&checks.every(Boolean)&&!!first&&first.top>=0&&first.bottom<=bottom+1;
   });
-  assert.deepEqual(result,{complete:true,aboveFold:true});
 }
 
 // This script runs on a disposable second tab. The real session and deployed

@@ -23,7 +23,7 @@ try{
  const outside=[],errors=[];
  await page.route('**/*',route=>{
   const r=route.request();
-  if(r.url().startsWith(url+'/')&&r.method()==='GET')return route.continue();
+  if((r.url().startsWith(url+'/')||r.url().startsWith('blob:'+url+'/'))&&r.method()==='GET')return route.continue();
   outside.push(r.url());return route.abort();
  });
  page.on('pageerror',e=>errors.push(e.message));
@@ -61,7 +61,13 @@ try{
  await open();
  await dialog.locator('[data-photo=gallery]').setInputFiles(synthetic);
  const suggest=dialog.locator('[data-suggest="taco-3"]');
- await suggest.waitFor();
+ await suggest.waitFor().catch(async err=>{
+   console.log('Synthetic preview',await page.evaluate(()=>{
+     const img=document.querySelector('[data-preview] img');
+     return {image:!!img,decoded:img?.complete,width:img?.naturalWidth,suggested:[...document.querySelectorAll('[data-suggest]')].map(b=>b.dataset.suggest),status:document.querySelector('[data-status]')?.textContent};
+   }),errors);
+   throw err;
+ });
  assert.equal(await field('food').inputValue(),'');
  assert.match(await suggest.innerText(),/100 g.*128 kcal/);
  assert.match(await dialog.innerText(),/peso, o óleo nem o molho/);

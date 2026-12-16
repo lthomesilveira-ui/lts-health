@@ -1,4 +1,4 @@
-import {waterObservations} from './native-water-model.js';
+import {waterObservations,mixedWaterObservations,dailyWaterSource} from './native-water-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
 import {reviewedWaterConflictDates} from './water-source-review.js';
 import {trainingSetCounts,isSetExtension} from './training-session.js';
@@ -65,7 +65,7 @@ function sourceStats(key,items,fields,bounds,today){
   const dates=groups(items,row=>row.date),rows=[],duplicates=[];
   for(const[date,list]of dates){
     const reviews=list.map(item=>item.review).filter(Boolean);const knownPartial=reviews.some(r=>r.partial),reviewInvalid=reviews.some(r=>r.state==='review_invalid');
-    const row={date,open:date===today,knownPartial,excludeFromClosedMeans:knownPartial||reviewInvalid||list.some(item=>item.waterConflict),reviewVerified:reviews.length===list.length&&reviews.length>0&&reviews.every(r=>r.verified),exportedAt:reviews.find(r=>r.exportedAt)?.exportedAt||null,source:key,context:items[0].label,cohort:key};
+    const row={date,open:date===today,knownPartial,excludeFromClosedMeans:knownPartial||reviewInvalid||list.some(item=>item.waterConflict),reviewVerified:reviews.length===list.length&&reviews.length>0&&reviews.every(r=>r.verified),exportedAt:reviews.find(r=>r.exportedAt)?.exportedAt||null,source:key,context:list[0].dailySource||items[0].label,cohort:list[0].cohort||key};
     for(const field of fields){
       const observations=list.filter(item=>Object.hasOwn(item.values,field));
       row[field]=observations.length===1?observations[0].values[field]:null;
@@ -150,8 +150,9 @@ function waterModel(data,status,bounds,ui,today){
   const conflicts=reviewedWaterConflictDates(ready(status,'sourceMetrics')?data.sourceMetrics:[]);
   for(const observation of observed)observation.waterConflict=conflicts.has(observation.date);
   const resolved=waterObservations(observed,data,status,today,bounds);
+  const mixed=mixedWaterObservations(resolved,bounds);
   const domains=status.waterEntries?['nutrition','sourceMetrics','waterEntries']:['nutrition','sourceMetrics'];
-  return {...domainSources(resolved,['value'],status,domains,bounds,today,ui.homeWaterSource||ui.reviewWaterSource),unknownRows,invalidRows,
+  return {...domainSources([...resolved,...mixed],['value'],status,domains,bounds,today,ui.homeWaterSource||ui.reviewWaterSource||(mixed.length?dailyWaterSource.key:null)),unknownRows,invalidRows,
     note:'Água registrada por origem, sem soma entre fontes. Zero explícito é preservado; ausência não vira zero nem consumo completo.'};
 }
 
@@ -243,7 +244,7 @@ function compareMetric(current,previous,field,bounds,previousBounds){
   const source=current.source,prior=source&&previous?.sources.find(item=>item.key===source.key),currentDays=source?.counts[field]||0,previousDays=prior?.counts[field]||0;
   const currentValue=source?.means[field]??null,previousValue=prior?.means[field]??null;
   const enough=(n,total)=>n>=comparisonRule.minimumDays&&total>0&&n/total>=comparisonRule.minimumCoverage;
-  const reason=!previousBounds?'history_has_no_previous':!current.available||!previous?.available?'unavailable':current.partial||previous.partial?'partial_sources':!source?'no_current_source':!prior?'source_not_observed':!enough(currentDays,bounds.closedDays)||!enough(previousDays,previousBounds.closedDays)?'insufficient_coverage':'comparable';
+  const reason=!previousBounds?'history_has_no_previous':!current.available||!previous?.available?'unavailable':current.partial||previous.partial?'partial_sources':!source?'no_current_source':source.key===dailyWaterSource.key?'source_changed':!prior?'source_not_observed':!enough(currentDays,bounds.closedDays)||!enough(previousDays,previousBounds.closedDays)?'insufficient_coverage':'comparable';
   return {comparable:reason==='comparable',reason,source:source?.key||null,sourceLabel:source?.label||null,metric:field,current:currentValue,previous:previousValue,
     delta:reason==='comparable'?currentValue-previousValue:null,currentDays,previousDays,currentBounds:bounds,previousBounds,
     currentCoverage:bounds.closedDays?currentDays/bounds.closedDays:null,previousCoverage:previousBounds?.closedDays?previousDays/previousBounds.closedDays:null,rule:comparisonRule};

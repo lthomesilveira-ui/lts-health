@@ -100,3 +100,27 @@ export function waterObservations(original,data,status,today,bounds){
  }
  return rows;
 }
+
+// The default mixed-period view is a sequence of daily totals, not a
+// device/source cohort. Keep each original series independently selectable.
+export const dailyWaterSource={key:'water-by-day',label:'Health e importações · uma fonte por dia'};
+export function mixedWaterObservations(observations,bounds){
+ if(!observations.some(row=>row.domain==='waterEntries'&&row.date>=bounds.start&&row.date<=bounds.end))return [];
+ const groups=new Map();
+ for(const row of observations){
+  const value=row.value??row.values?.value;
+  if(row.status!=='canonical'||!(value>0&&value<=100000)||row.waterConflict||row.excludeFromClosedMeans)continue;
+  if(!groups.has(row.date))groups.set(row.date,[]);
+  groups.get(row.date).push(row);
+ }
+ const daily=[];
+ for(const group of groups.values()){
+  // No aggregation or arbitration between competing import channels.
+  if(new Set(group.map(row=>row.value??row.values?.value)).size!==1||new Set(group.map(row=>row.key)).size!==group.length)continue;
+  const row=group[0];
+  daily.push({...row,...dailyWaterSource,domain:'dailyWater',sourceFamily:null,dailySource:row.label,cohort:row.key});
+ }
+ const visible=daily.filter(row=>row.date>=bounds.start&&row.date<=bounds.end);
+ if(!visible.some(row=>row.dailySource==='LTS Health')||!visible.some(row=>row.dailySource!=='LTS Health'))return [];
+ return daily;
+}

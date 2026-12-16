@@ -15,6 +15,7 @@ try{
   context.setDefaultTimeout(15000);
   await context.route('**/*',route=>{
     const url=new URL(route.request().url());
+    if(url.protocol==='blob:'&&url.origin===new URL(base).origin)return route.continue();
     if(!url.href.startsWith(base))return route.abort();
     const file=path.join(root,url.pathname.slice(4)||'index.html');
     if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});

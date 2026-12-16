@@ -62,7 +62,7 @@ function periodComparison(m){
 function hydrationSection(m){
   const h=integratedReview(state.data,state.domainStatus,m.current,state.ui,m.today).water;
   if(!h.available)return `<section class="ltsReportSection" id="reportHydration"><h2>Água ingerida ao longo do tempo</h2>${empty('Não foi possível atualizar os registros de água. Tente novamente em Atualizar.')}</section>`;
-  const latest=h.rows.at(-1),points=h.rows.map(r=>({...r,cohort:h.source?.key,context:r.source}));
+  const latest=h.rows.at(-1),points=h.rows.map(r=>({...r,cohort:r.source,context:r.source}));
   return `<section class="ltsReportSection" id="reportHydration"><h2>Água ingerida ao longo do tempo</h2>${latest?`<p class="ltsReportValue">${value(latest.value,'mL',0)}<small>${fmtDate(latest.date)} · ${esc(latest.source)}${h.partial?' · parcial':''}</small></p>${h.closedRows.length>=5?contextChart(points,{label:'Água ingerida',unit:'mL',digits:0,bounds:m.current,selectable:false})+note(`Média dos dias encerrados com valor: ${value(h.mean,'mL',0)}. Ausência de registro não significa consumo zero.`):note('Histórico ainda curto; o total acima representa a data indicada, sem média de período.')}`:empty('Sem total de água nesta janela.')} ${h.conflicts.length?note(`${h.conflicts.length} dia(s) com totais divergentes ficaram fora da média e do gráfico.`):''}${note('Água ingerida e água corporal da bioimpedância são medidas diferentes. Os registros não definem uma meta ou necessidade de hidratação.')}<button type="button" data-route="nutricao">Consultar alimentação e água ›</button></section>`;
 }
 function bodySection(m){

@@ -14,7 +14,7 @@ export function diaryHydration(data,status){
  const conflicts=imported.conflicts.filter(r=>!diary.has(r.date));
  for(const [date,point] of diary){
   if(point.value==null)conflicts.push({date,count:2,needsReview:point.needsReview});
-  else rows.push({date,value:point.value,source:point.source,partial:point.incomplete||point.partial===true});
+  else rows.push({date,value:point.value,source:point.source,native:point.cohort==='lts-health-native-water',partial:point.incomplete||point.partial===true});
  }
  rows.sort((a,b)=>a.date.localeCompare(b.date));
  conflicts.sort((a,b)=>a.date.localeCompare(b.date));

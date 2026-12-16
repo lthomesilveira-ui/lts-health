@@ -1,4 +1,4 @@
-import {waterObservations} from './native-water-model.js';
+import {waterObservations,mixedWaterObservations,dailyWaterSource} from './native-water-model.js';
 import {dailyCoverageAudit} from './health-data-quality.js';
 import {homePeriodSnapshot} from './home-period-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
@@ -143,7 +143,7 @@ function sourceCatalog(observations,today){
         sourceStatus:row.status,sourceFamily:row.sourceFamily,partial:row.partial,knownPartial:row.knownPartial,ambiguous,reviewInvalid:row.reviewInvalid,
         eligible:!ambiguous&&row.value!=null&&row.date<today&&!row.excludeFromClosedMeans}));
       return {date,value,rawValue,hasReceivedValue:list.some(row=>row.hasReceivedValue),rawValues:observations.map(row=>row.value),observations,unresolvedOverlap,unit:first.unit,displayUnit:first.displayUnit,source:key,sourceLabel:first.label,sourceStatus:first.status,sourceFamily:first.sourceFamily,
-        cohort:key,context:first.label,open:date===today,partial:knownPartial||date===today,knownPartial,ambiguous,duplicateCount:ambiguous?list.length:0,extraDuplicateCount:ambiguous?list.length-1:0,
+        cohort:list[0].cohort||key,context:list[0].dailySource||first.label,dailySource:list[0].dailySource,open:date===today,partial:knownPartial||date===today,knownPartial,ambiguous,duplicateCount:ambiguous?list.length:0,extraDuplicateCount:ambiguous?list.length-1:0,
         stepReviewReason:list.find(row=>row.stepReviewReason)?.stepReviewReason||null,receivedAt:list.find(row=>row.receivedAt)?.receivedAt||null,
         reviewInvalid,reviewVerified:list.every(row=>row.reviewVerified),exportedAt:list.find(row=>row.exportedAt)?.exportedAt||null,
         excludeFromClosedMeans:list.some(row=>row.excludeFromClosedMeans),eligible:value!=null&&date<today&&!list.some(row=>row.excludeFromClosedMeans)};
@@ -195,7 +195,7 @@ function compare(source,points,previousBounds,bounds,status,definition,today,mod
   const samePositions=Boolean(previousBounds)&&offsets(currentPoints,bounds)===offsets(previousPoints,previousBounds);
   const currentCoverage=bounds.closedDays?currentPoints.length/bounds.closedDays:null,previousCoverage=previousBounds?.closedDays?previousPoints.length/previousBounds.closedDays:null;
   const enough=currentPoints.length>=healthDashboardComparisonRule.minimumDays&&previousPoints.length>=healthDashboardComparisonRule.minimumDays&&currentCoverage>=healthDashboardComparisonRule.minimumCoverage&&previousCoverage>=healthDashboardComparisonRule.minimumCoverage;
-  const reason=mode==='day'?'day_view':!previousBounds?'history_has_no_previous':!source?'no_source':source.unresolvedOverlap?'overlap_unresolved':!definition.domains.every(domain=>ready(status,domain))?'partial_sources':!currentPoints.length||!previousPoints.length?'missing_observations':!samePositions?'different_coverage_positions':!enough?'insufficient_coverage':'comparable';
+  const reason=mode==='day'?'day_view':!previousBounds?'history_has_no_previous':!source?'no_source':source.key===dailyWaterSource.key?'source_changed':source.unresolvedOverlap?'overlap_unresolved':!definition.domains.every(domain=>ready(status,domain))?'partial_sources':!currentPoints.length||!previousPoints.length?'missing_observations':!samePositions?'different_coverage_positions':!enough?'insufficient_coverage':'comparable';
   const comparable=reason==='comparable';
   return {comparable,reason,source:source?.key||null,sourceLabel:source?.label||null,unit:source?.unit||definition.unit,aggregation:'observed_mean',current,previous,
     delta:comparable?current-previous:null,percentChange:comparable&&previous!==0?(current-previous)/previous*100:null,
@@ -204,7 +204,10 @@ function compare(source,points,previousBounds,bounds,status,definition,today,mod
 }
 function makeMetric(definition,catalog,status,ui,calendar,bounds=calendar.bounds,mode=calendar.mode){
   if(definition.key==='water'&&status.waterEntries)definition={...definition,domains:[...definition.domains,'waterEntries']};
-  const {today}=calendar,{sources,invalidRows,unknownRows}=catalog,requested=requestedSource(definition,ui),source=selectSource(sources,requested,bounds,mode);
+  const {today}=calendar,{invalidRows,unknownRows}=catalog,requested=requestedSource(definition,ui);
+  const mixed=definition.key==='water'&&mode!=='day'?mixedWaterObservations(catalog.observations,bounds):[];
+  const sources=mixed.length?[...sourceCatalog(mixed,today),...catalog.sources]:catalog.sources;
+  const source=mixed.length&&!requested?sources[0]:selectSource(sources,requested,bounds,mode);
   const points=pointsFor(source,bounds,today),eligible=points.filter(point=>point.eligible),observed=points.filter(point=>point.value!=null);
   const dayPoint=mode==='day'?points[0]:null,value=mode==='day'?dayPoint?.value??null:mean(eligible.map(point=>point.value));
   // A period total is useful for additive activity such as active energy, but
@@ -235,7 +238,9 @@ function makeMetric(definition,catalog,status,ui,calendar,bounds=calendar.bounds
     requestedSource:requested,requestedSourceMissing:Boolean(requested&&!source),
     coverageLabel:`${count}/${expectedDays} ${mode==='day'?'dia com valor':'dias encerrados com valor'}`,
     note:definition.key==='totalEnergy'?'Somente total diário explicitamente registrado. Energia ativa e basal não são somadas aqui.':definition.key==='activeEnergy'?'Energia ativa registrada; não representa o gasto energético total.':'Ausência não significa zero. Dias registrados não comprovam diário completo.'};
-  metric.coverageAudit=dailyCoverageAudit(metric,{mode,today,domains:definition.domains,status});
+  // A presentation roll-up is not an extra observation in the source audit.
+  const audited=mixed.length?{...metric,sources:metric.sources.filter(s=>source?.key===dailyWaterSource.key?s.key===dailyWaterSource.key:s.key!==dailyWaterSource.key)}:metric;
+  metric.coverageAudit=dailyCoverageAudit(audited,{mode,today,domains:definition.domains,status});
   return metric;
 }
 

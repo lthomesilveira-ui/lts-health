@@ -105,3 +105,22 @@ assert.equal(hydrationSummary({...native,waterEntries:[event('a','drink',0)]},st
 assert.equal(hydrationSummary({...native,waterEntries:[],sourceMetrics:[]},status,bounds).mean,null);
 assert.equal([...saved.values()][0].entry_date,localDay());
 console.log('Native water +250: one delayed write under double tap, partial reads, source reconciliation, replay, reload, reports, nutrition, calendar and gaps passed.');
+
+const previousDate='2026-12-14',previousImport={...water,metric_date:previousDate,source_record_id:'mfp-water:'+previousDate};
+const mixed={waterEntries:[event('a','drink',500),event('z','use_manual',0)],sourceMetrics:[previousImport,water]};
+const calendar=calendarReport(mixed,status,{calendarReportSelection:'current'},today);
+const mixedMetric=calendar.metricsByKey.water;
+assert.equal(mixedMetric.count,2);
+assert.equal(mixedMetric.value,1150);
+assert.equal(mixedMetric.comparison.comparable,false);
+assert.deepEqual(mixedMetric.points.filter(p=>p.value!=null).map(p=>[p.date,p.value,p.dailySource]),[[previousDate,1800,'MyFitnessPal'],[date,500,'LTS Health']]);
+assert.equal(mixedMetric.coverageAudit.receivedDays,2);
+assert.equal(mixedMetric.coverageAudit.multipleSourceDays,0);
+const review=integratedReview(mixed,status,bounds,{},today).water;
+assert.equal(review.mean,1150);
+assert.equal(review.closedRows.length,2);
+assert.equal(hydrationSummary(mixed,status,bounds).mean,1150);
+assert.equal(homePeriodModel(mixed,status,'30',{},today).water.mean,1150);
+assert.equal(integratedReview(mixed,status,bounds,{reviewWaterSource:'myfitnesspal'},today).water.mean,1800);
+assert.equal(integratedReview(mixed,status,bounds,{reviewWaterSource:'lts health'},today).water.mean,500);
+console.log('Mixed sources: 1,800 mL imported + next day 500 mL native yields 1,150 mL over two dates. Competing import excluded. Origins and individual filters preserved.');

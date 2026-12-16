@@ -2,6 +2,7 @@ import {sourceDisplayLabel} from './source-display.js';
 import {day,num,norm,fmtDate,fmtNum} from './core.js';
 import {nutritionPeriodModel} from './home-period-model.js';
 import {validDay} from './history-tools.js';
+import {dailyWaterSource} from './native-water-model.js';
 import {diaryHydration} from './diary-hydration.js';
 import {localHealthDay,bodySourceLabel,medicationContext} from './health-context.js';
 import {recoveryReport} from './reports-model.js';
@@ -39,7 +40,11 @@ export function integratedReview(data={},status={},bounds={},ui={},today=localHe
   const nutrition=nutritionPeriodModel(data,status,bounds,ui,today);
   const nutritionRows=nutrition.rows;
   const hydration=diaryHydration(data,status),waterAvailable=hydration.available;
-  const waterSources=sourcesOf(hydration.rows.filter(row=>inside(validDay(row.date),bounds)),today);
+  const windowWater=hydration.rows.filter(row=>inside(validDay(row.date),bounds));
+  const waterSources=sourcesOf(windowWater,today);
+  if(waterSources.length>1&&windowWater.some(row=>row.native)){
+    waterSources.unshift({...dailyWaterSource,rows:windowWater,closedDays:windowWater.filter(r=>r.date<today&&!r.partial).length});
+  }
   const waterSource=selectSource(waterSources,ui.reviewWaterSource),waterRows=waterSource?.rows||[];
   const recovery=recoveryReport(data,status,bounds);
   const sleepSources=recovery.series.filter(s=>s.metric==='sleep_duration_h'&&norm(s.unit)==='h')
@@ -71,7 +76,7 @@ export function integratedReview(data={},status={},bounds={},ui={},today=localHe
     sleep:{available:ready(status,'sourceMetrics'),sources:sleepSources,source:sleepSource,rows:sleepRows,closedRows:closedSleep,mean:average(closedSleep.map(r=>r.value))},
     training:{available:ready(status,'workouts'),rows:trainingRows,days:trainingDays.size,closedDays:closed.filter(d=>d.workouts.length).length},
     overlaps:{foodWater:waterAvailable?closed.filter(d=>d.nutrition&&d.water).length:null,foodWaterTraining:waterAvailable&&ready(status,'workouts')?closed.filter(d=>d.nutrition&&d.water&&d.workouts.length).length:null,foodWaterSleep:waterAvailable?closed.filter(d=>d.nutrition&&d.water&&d.sleep).length:null},
-    contrasts:{water:contrast(closedWater,waterAvailable&&!hydration.partial&&ready(status,'workouts')),sleep:contrast(sleepRows,ready(status,'sourceMetrics')&&ready(status,'workouts'))}};
+    contrasts:{water:contrast(closedWater,waterAvailable&&!hydration.partial&&waterSource?.key!==dailyWaterSource.key&&ready(status,'workouts')),sleep:contrast(sleepRows,ready(status,'sourceMetrics')&&ready(status,'workouts'))}};
 }
 
 export function consultationLines(review,reports,evolution=null){
