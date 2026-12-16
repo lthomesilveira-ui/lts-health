@@ -1,3 +1,4 @@
+import {workingSetReader,workSetComparison,featuredWorkSet} from './training-working-sets.js';
 import {sourceDisplayLabel} from './source-display.js';
 import {confirmedTelemetryEvidence} from './workout-evidence.js';
 import {state,esc,fmtDate,fmtNum,num,workoutRows,exercisesFor,setsFor} from './core.js';
@@ -130,6 +131,14 @@ function recordedSessionContext(workout){
   return `${comment}${distribution}${original}`;
 }
 
+function workSetOverview(workout,exercises){
+  if(!exercises.length)return '';
+  const compare=workingSetReader(workout,state.data,state.domainStatus);
+  const rows=exercises.map(ex=>({ex,result:compare(ex)}));
+  const first=featuredWorkSet(rows);
+  return `<section class="ltsRefTrainPanel ltsWorkingOverview"><header><h2>${esc(first.ex.exercise||'Exercício')}</h2><button type="button" data-depth-training-view="exercises">Ver ficha ›</button></header>${workSetComparison(first.result)}</section>`;
+}
+
 function summaryView(workout){
   const evidence=state.domainStatus.workoutEvidence==='ready'
     ? (state.data.workoutEvidence||[]).filter(row=>row.workout_source_record_id===workout.source_record_id && (!row.workout_date||row.workout_date===workout.workout_date))
@@ -138,6 +147,7 @@ function summaryView(workout){
   const textualSets=setsAvailable&&setCount===0&&(exercises.some(exercise=>String(exercise.source_text||'').trim())||String(workout.raw_exercises||'').trim());
   const model=trainingSessionSummary(workout,state.data,state.domainStatus);
   return `${sessionHero(workout)}
+    ${workSetOverview(workout,exercises)}
     <section class="ltsRefTrainMetrics">
       ${metric(num(workout.duration_minutes)!=null?fmtNum(workout.duration_minutes,0):'—','min',workout.telemetry_duration_is_approximate?'Duração aproximada':'Duração')}
       ${metric(num(workout.calories_kcal)!=null?fmtNum(workout.calories_kcal,0):'—','kcal',workout.telemetry_energy_is_estimated?'Energia estimada':'Energia')}
@@ -161,6 +171,7 @@ function exerciseCards(workout){
   if(failed(state,'exercises'))return errorCard('Os exercícios não carregaram agora.');
   const exercises=exercisesFor(workout);
   if(!exercises.length)return `<div class="ltsRefTrainEmpty">Ainda não há exercícios detalhados para esta sessão.</div>`;
+  const compare=workingSetReader(workout,state.data,state.domainStatus);
   return `<div class="ltsRefExerciseList">${exercises.map((exercise,index)=>{
     const sets=failed(state,'sets')?[]:setsFor(exercise);
     const counts=trainingSetCounts(sets);
@@ -168,6 +179,7 @@ function exerciseCards(workout){
     const groupHeading=index===0||group!==previous?`<h3 class="ltsTrainingExerciseGroup">${esc(group)}</h3>`:'';
     return `${groupHeading}<article class="ltsExerciseCard ltsRefExerciseCard">
       <header><div class="ltsRefExerciseNumber">${String(index+1).padStart(2,'0')}</div><div><b>${esc(exercise.exercise||'Exercício')}</b><small>${esc([exercise.machine,exercise.muscle_group].filter(Boolean).join(' · ')||'')}</small><small class="ltsTrainingExerciseCount">${failed(state,'sets')?'—':!sets.length&&String(exercise.source_text||'').trim()?'Séries em texto':`${counts.primary} séries${counts.extensions?` + ${counts.extensions} prolong.`:''}`}</small></div><button type="button" class="ltsRefExerciseHistory" data-depth-exercise="${esc(exercise.source_record_id)}" aria-label="Histórico deste exercício">↗</button></header>
+      ${workSetComparison(compare(exercise))}
       <div class="ltsTrainingSetColumns" aria-hidden="true"><span>Série</span><span>Carga</span><span>Repetições</span></div><div class="ltsRefSetTable">${sets.length?sets.map((set,setIndex)=>{const t=setText(set);return `<div><span>${esc(setStepLabel(sets,setIndex))}</span><b>${t.missing?'Dados não informados':esc(t.load)}</b><i>${t.missing?'':`${esc(t.reps)}`}${t.flags.length?`<em>${esc(t.flags.join(' · '))}</em>`:''}</i></div>`;}).join(''):`<div class="ltsRefSetEmpty">${failed(state,'sets')?'As séries não carregaram agora.':esc(exercise.source_text||'Ainda não há séries detalhadas.')}</div>`}</div>
       ${exerciseNotes(exercise,sets)}
     </article>`;

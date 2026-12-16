@@ -1,4 +1,5 @@
-import {resolveWaterDay} from './native-water-model.js';
+import {applyMealDays} from './native-meal-model.js';
+import {waterDiaryDays} from './native-water-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
 import {originalMyFitnessPalWater,canonicalTakeoutWater,reviewedWaterConflictDates} from './water-source-review.js';
 import {trainingSessionSummary} from './training-session-summary.js';
@@ -51,16 +52,16 @@ function dailyPoints(key,store,today){
     const unique=new Map(top.map(r=>[JSON.stringify([r.id,r.cohort,r.value,r.partial]),r]));
     chosen.set(date,unique.size===1?[...unique.values()][0]:{date,ambiguous:true});
   }
-  if(key==='water'&&store.status.waterEntries==='ready'){
-    const entries=store.data.waterEntries||[];
-    const dates=new Set(entries.map(r=>r.entry_date));
-    for(const date of dates){
-      const imported=chosen.get(date);
-      const overlap=!!imported||(store.data.water||[]).some(r=>r.metric_date===date&&r.metric_type.startsWith('dietary_water')&&Number(r.value)>0)||(store.data.nutrition||[]).some(r=>r.nutrition_date===date&&Number(r.water_ml)>0);
-      const result=resolveWaterDay(entries,date,imported,overlap);
-      if(result.point)chosen.set(date,{...result.point,partial:date===today||result.point.partial,manual:result.manual,needsReview:result.needsReview,imported:result.imported,overlap:result.overlap});
+  if(key==='water'){
+    // Failed reads can still have the last refresh's rows cached. Never
+    // mistake these for current observations or use them to block a drink.
+    if(store.status.water==='error')chosen.clear();
+    const resolved=waterDiaryDays({...store.data,sourceMetrics:store.data.water},{...store.status,sourceMetrics:store.status.water});
+    for(const [date,point] of resolved){
+      if(date<=today)chosen.set(date,{...point,partial:date===today||point.incomplete||point.partial});
     }
   }
+  if(field&&store.data.mealEntries?.length)applyMealDays(chosen,key,store,today);
   return chosen;
 }
 function pointsIn(map,bounds){
@@ -79,7 +80,9 @@ export function readings(store,period='7',today=localDay()){
   for(const key of Object.keys(metrics)){
     const map=dailyPoints(key,store,today),points=pointsIn(map,bounds),prior=pointsIn(map,previousBounds);
     const current=summarize(points,false),previous=summarize(prior,false);
-    const complete=store.status[key]==='ready';
+    const sources=key==='water'?[store.status.water,store.status.waterEntries,store.status.nutrition].filter(Boolean):metrics[key][3]?[store.status[key],store.status.mealEntries,store.status.nutrition].filter(Boolean):[store.status[key]];
+    const status=sources.includes('error')?'error':sources.includes('loading')?'loading':store.status[key];
+    const complete=status==='ready';
     const matched=complete&&current.count>=Math.max(5,Math.ceil(points.length*.7))&&points.every((p,i)=>{
       const a=p.value!=null&&!p.partial,b=prior[i].value!=null&&!prior[i].partial;
       return a===b&&(!a||p.cohort===prior[i].cohort);
@@ -88,7 +91,7 @@ export function readings(store,period='7',today=localDay()){
     const latest=ordered[0],lastClosed=ordered.find(p=>!p.partial);
     readings[key]={...current,key,points,today:map.get(today)||{date:today},latest,lastClosed,
       updated:points.filter(p=>p.value!=null&&p.updated).map(p=>p.updated).sort().at(-1),
-      status:key==='water'&&store.status.waterEntries&&store.status.waterEntries!=='ready'?store.status.waterEntries:store.status[key],previous:matched?previous.value:null,previousBounds};
+      status,incomplete:(key==='water'||!!metrics[key][3])&&!complete,previous:matched?previous.value:null,previousBounds};
   }
   return {metrics:readings,bounds,today};
 }

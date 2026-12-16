@@ -1,3 +1,4 @@
+import {protectHealthRecords} from './native-diary-auth.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {deployedRuntimeAssets} from './deployed-runtime-assets.mjs';
@@ -15,6 +16,7 @@ const evidenceDir='v2/real-auth-evidence';
 mkdirSync(evidenceDir,{recursive:true});
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:1000}});
+await protectHealthRecords(context);
 const page=await context.newPage();
 let runtimeErrors=0;
 const runtimeErrorKinds={page:0,console:0,resourceLoad:0};

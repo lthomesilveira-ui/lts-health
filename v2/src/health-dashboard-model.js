@@ -1,3 +1,4 @@
+import {waterObservations} from './native-water-model.js';
 import {dailyCoverageAudit} from './health-data-quality.js';
 import {homePeriodSnapshot} from './home-period-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
@@ -52,7 +53,7 @@ function subtractMonths(date,months){
   first.setUTCDate(Math.min(day,last));return first.toISOString().slice(0,10);
 }
 function allDates(data,status,today){
-  return [['body','measured_at'],['nutrition','nutrition_date'],['metrics','measured_at'],['sourceMetrics','metric_date'],['workouts','workout_date'],['labs','collection_date'],['treatments','event_date'],['polarSessions','workout_date']]
+  return [['body','measured_at'],['waterEntries','entry_date'],['nutrition','nutrition_date'],['metrics','measured_at'],['sourceMetrics','metric_date'],['workouts','workout_date'],['labs','collection_date'],['treatments','event_date'],['polarSessions','workout_date']]
     .flatMap(([domain,field])=>ready(status,domain)?(data[domain]||[]).map(row=>dayOf(row[field])).filter(date=>date&&date<today):[]).sort();
 }
 /** N complete days end yesterday. Calendar-month windows start on the clamped
@@ -122,7 +123,7 @@ function observationsFor(definition,data,status,today){
         reviewVerified:Boolean(review?.verified),reviewInvalid:review?.state==='review_invalid',exportedAt:review?.exportedAt||null});
     }
   }
-  return {observations,invalidRows,unknownRows};
+  return {observations:definition.key==='water'?waterObservations(observations,data,status,today):observations,invalidRows,unknownRows};
 }
 function sourceCatalog(observations,today){
   return [...group(observations,row=>row.key)].map(([key,items])=>{
@@ -202,6 +203,7 @@ function compare(source,points,previousBounds,bounds,status,definition,today,mod
     currentBounds:bounds,previousBounds,rule:healthDashboardComparisonRule};
 }
 function makeMetric(definition,catalog,status,ui,calendar,bounds=calendar.bounds,mode=calendar.mode){
+  if(definition.key==='water'&&status.waterEntries)definition={...definition,domains:[...definition.domains,'waterEntries']};
   const {today}=calendar,{sources,invalidRows,unknownRows}=catalog,requested=requestedSource(definition,ui),source=selectSource(sources,requested,bounds,mode);
   const points=pointsFor(source,bounds,today),eligible=points.filter(point=>point.eligible),observed=points.filter(point=>point.value!=null);
   const dayPoint=mode==='day'?points[0]:null,value=mode==='day'?dayPoint?.value??null:mean(eligible.map(point=>point.value));

@@ -1,3 +1,4 @@
+import {waterObservations} from './native-water-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
 import {reviewedWaterConflictDates} from './water-source-review.js';
 import {num,norm} from './core.js';
@@ -229,8 +230,9 @@ function sleepContext(data,status,bounds,today){
 }
 
 function waterContext(data,status,bounds,today,canonical){
-  const canonicalAvailable=ready(status,'nutrition'),sourceMetricsAvailable=ready(status,'sourceMetrics'),partial=canonicalAvailable!==sourceMetricsAvailable;
-  if(!canonicalAvailable&&!sourceMetricsAvailable)return {available:false,partial:false,reason:'unavailable',sources:[],recordedDays:null,canonicalAvailable,sourceMetricsAvailable};
+  const canonicalAvailable=ready(status,'nutrition'),sourceMetricsAvailable=ready(status,'sourceMetrics'),diary=ready(status,'waterEntries');
+  const partial=canonicalAvailable!==sourceMetricsAvailable||Boolean(status.waterEntries&&(!diary||!canonicalAvailable||!sourceMetricsAvailable));
+  if(!canonicalAvailable&&!sourceMetricsAvailable&&!diary)return {available:false,partial:false,reason:'unavailable',sources:[],recordedDays:null,canonicalAvailable,sourceMetricsAvailable};
   // Inspect water independently: missing nutrition variables and other origins
   // cannot erase this source's water values or hide conflicting duplicates.
   const observed=(canonicalAvailable?(data.nutrition||[]).filter(row=>inside(row.nutrition_date,bounds)&&norm(row.source)&&row.water_ml!=null):[]).map(row=>({date:validDay(row.nutrition_date),value:numeric(row.water_ml),unit:'ml',label:String(row.source).trim(),status:'canonical',sourceFamily:null,
@@ -240,7 +242,7 @@ function waterContext(data,status,bounds,today,canonical){
   observed.push(...identified);
   const conflicts=reviewedWaterConflictDates(sourceMetricsAvailable?data.sourceMetrics:[]);
   for(const observation of observed)observation.waterConflict=conflicts.has(observation.date);
-  const sources=scalarSources(observed,bounds,today);
+  const sources=scalarSources(waterObservations(observed,data,status,today,bounds),bounds,today);
   return {available:true,partial,reason:partial?'partial':sources.length?'recorded':'empty',sources,recordedDays:new Set(sources.flatMap(source=>source.rows.map(row=>row.date))).size,canonicalAvailable,sourceMetricsAvailable,
     invalidRows:sourceRows.length-valid.length,duplicates:canonical.duplicates,
     note:'Água fica separada por origem e situação. Ausência de registro não significa consumo zero; não há soma ou média entre fontes.'};

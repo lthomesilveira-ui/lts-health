@@ -1,0 +1,38 @@
+/* The one-tap sheet and the full session use the same recorded set readout. */
+[data-work-set-comparison] {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px 10px;
+  margin: 9px 0 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #234c43;
+  background: #edf6f1;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+[data-work-set-comparison] > span { grid-column: 1 / -1; }
+[data-work-set-comparison] time { font-size: 12px; color: #445d65; }
+[data-work-set-comparison] strong { display:block; font-size: 15px; color: #143b30; }
+[data-work-set-previous] strong { color: #405e55; font-weight: 550; }
+[data-work-set-change] { font-weight: 650; }
+[data-work-set-reason] { color:#435967; }
+[data-work-set-comparison="unavailable"] {
+  background: #f2f6f8;
+  grid-template-columns: minmax(0,1fr);
+}
+[data-work-set-comparison="unavailable"] [data-work-set-current] {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap: 3px 10px;
+}
+.ltsWorkingOverview h2 { overflow-wrap:anywhere; min-width:0; }
+.ltsWorkingOverview > header > button { flex-shrink:0; }
+.wkWorkingOverview {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #c2dace;
+  border-radius: 12px;
+  background: #edf6f1;
+}
+.wkWorkingOverview [data-work-set-comparison] { margin: 3px 0 0; padding:0; }

@@ -5,7 +5,9 @@ import {userFacingError} from './user-facing-errors.js';
 import {bodyIntervalModel} from './body-interval-model.js';
 import {downloadReferencePeriodSummary} from './home-reference-experience.js';
 import {state,routes,fixtureMode,signIn,signOut,restoreSession,subscribeAuth,uploadFile,setGlobalPeriod} from './core.js';
-import {loadInitialData,ensureRouteData,isRouteReady,refreshData,downloadStructuredBackup} from './data-layer.js';
+import {mealAction,closeMeal} from './native-meal.js';
+import {ensureRouteData,refreshData,renderWithDiaries} from './diary-history.js';
+import {loadInitialData,isRouteReady,downloadStructuredBackup} from './data-layer.js';
 import {renderBioHub} from './bio-screen.js';
 import {renderTrainingScreen} from './training-screen.js';
 import {renderEvolutionHub} from './evolution-screen.js';
@@ -45,7 +47,7 @@ function refreshWeek(refresh=false){
     const statuses=Object.values(state.week?.status||{});
     setSync(statuses.includes('loading')?'Atualizando…':statuses.includes('error')?'Atualização parcial':'Atualizado');scheduleRender();
   }};
-  return loadWeek(redraw,state.ui.weekPeriod||'7',{refresh,consult:state.ui.weekPane?.kind==='consult'});
+  return loadWeek(redraw,state.ui.weekPeriod||'7',{refresh,consult:state.ui.weekPane?.kind==='consult',session:state.ui.weekPane?.kind==='session'});
 }
 function weekContext(){
   return {pane:state.ui.weekPane||null,period:state.ui.weekPeriod||'7',top:$('screenHost').scrollTop,windowTop:window.scrollY,
@@ -96,7 +98,7 @@ const mobileMoreRoutes=new Set(['timeline','nutricao','bio','saude','tratamentos
 
 function setSync(text){const el=$('syncText'),rail=$('railSyncText');if(el)el.textContent=text;if(rail)rail.textContent=text;}
 function completeStartup(){window.dispatchEvent(new Event('lts-health-ready'));}
-function showLogin(message=''){clearWeek();returnContext=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
+function showLogin(message=''){closeMeal();clearWeek();returnContext=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');completeStartup();}
 
 function syncNav(){
@@ -251,7 +253,7 @@ function render(){
   // Depth controls can render the destination before a pending route render.
   // Preserve that live workspace, including a keyboard-selected tab's focus.
   const context=routeChanged&&host.dataset.productLayoutRoute!==state.route?{openDisclosures:[],focus:null}:captureRenderContext(host);
-  try{host.innerHTML=renderer();host.dataset.productLayoutRoute=state.route;}
+  try{host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayoutRoute=state.route;}
   catch(error){console.error(error);host.innerHTML='<div class="errorState"><b>Não foi possível abrir esta área.</b><span>Os outros dados continuam disponíveis. Tente atualizar ou abra outra aba.</span></div>';}
   if(selectedFile?.files?.length)$('uploadFile')?.replaceWith(selectedFile);
   applyControlState();mountEvidencePanels();restoreRenderContext(host,context);
@@ -342,6 +344,17 @@ function openTimelineTarget(button){
 
 function bindStaticEvents(){
   document.addEventListener('click',async event=>{
+    const mealButton=event.target.closest('[data-meal-open],[data-meal-choice]');
+    if(mealButton&&!fixtureMode){
+      event.preventDefault();
+      await mealAction(mealButton,async()=>{
+        if(weeklyRoute())return refreshWeek(true);
+        // Invalidate the cached week when entering food in Nutrition.
+        await Promise.all([refreshWeek(true),ensureRouteData(state.route,setSync)]);
+        scheduleRender();
+      },render);
+      return;
+    }
     const waterButton=event.target.closest('[data-water-action]');
     if(waterButton&&weeklyRoute()){
       event.preventDefault();
@@ -381,13 +394,13 @@ function bindStaticEvents(){
       if(picker){for(let parent=picker.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;picker.scrollIntoView({block:'center'});picker.focus({preventScroll:true});}
       return;
     }
-    const calendarPrint=event.target.closest('[data-calendar-print]');if(calendarPrint){printCalendarReport(state.data,state.domainStatus,state.ui,undefined,{summary:calendarPrint.dataset.calendarPrint==='summary'});return;}
+    const calendarPrint=event.target.closest('[data-calendar-print]');if(calendarPrint){renderWithDiaries(()=>printCalendarReport(state.data,state.domainStatus,state.ui,undefined,{summary:calendarPrint.dataset.calendarPrint==='summary'}));return;}
     const calendarChart=event.target.closest('[data-calendar-chart]');if(calendarChart&&['energy','protein','carbs','fat','fiber'].includes(calendarChart.dataset.calendarChart)){state.ui.calendarReportChart=calendarChart.dataset.calendarChart;render();return;}
     const calendarMode=event.target.closest('[data-calendar-mode]');if(calendarMode){const patch=updateCalendarReportSelection(state.ui,'mode',calendarMode.dataset.calendarMode);if(patch)Object.assign(state.ui,patch);render();return;}
     const calendarStep=event.target.closest('[data-calendar-step]');if(calendarStep&&!calendarStep.disabled){const patch=updateCalendarReportSelection(state.ui,'step',calendarStep.dataset.calendarStep);if(patch)Object.assign(state.ui,patch);render();return;}
     const archiveOpen=event.target.closest('[data-nutrition-archive-open]');
     if(archiveOpen){
-      const archive=nutritionArchiveModel(state.data,state.domainStatus,state.ui),key=archiveOpen.dataset.nutritionArchiveOpen,date=archiveOpen.dataset.nutritionArchiveDate,source=archive.sources.find(item=>item.key===key);
+      const archive=renderWithDiaries(()=>nutritionArchiveModel(state.data,state.domainStatus,state.ui)),key=archiveOpen.dataset.nutritionArchiveOpen,date=archiveOpen.dataset.nutritionArchiveDate,source=archive.sources.find(item=>item.key===key);
       if(source?.dates.includes(date)){
         Object.assign(state.ui,nutritionArchiveSelection(archive,'source',key),nutritionArchiveSelection(archive,'date',date));
         if(archiveOpen.dataset.nutritionArchiveRoute==='nutricao'){setRoute('nutricao',{replace:false});return;}
@@ -456,7 +469,7 @@ function bindStaticEvents(){
     if(reviewView&&['interval','overview','day','consultation'].includes(reviewView.dataset.reviewView)){state.ui.reviewView=reviewView.dataset.reviewView;scheduleRender();return;}
     const reviewDate=event.target.closest('[data-review-date]');
     if(reviewDate&&!reviewDate.disabled&&reviewDate.dataset.reviewDate){state.ui.reviewDate=reviewDate.dataset.reviewDate;state.ui.healthContextDate=state.ui.reviewDate;scheduleRender();return;}
-    if(event.target.closest('[data-review-export]')){downloadIntegratedSummary();return;}
+    if(event.target.closest('[data-review-export]')){renderWithDiaries(downloadIntegratedSummary);return;}
     const sectionLink=event.target.closest('[data-report-section]');
     if(sectionLink){event.preventDefault();const section=document.getElementById(sectionLink.dataset.reportSection);if(section){for(let ancestor=section.parentElement;ancestor;ancestor=ancestor.parentElement){if(ancestor.tagName==='DETAILS')ancestor.open=true;}section.scrollIntoView({block:'start',behavior:'auto'});if(section.tagName!=='SUMMARY')section.tabIndex=-1;section.focus({preventScroll:true});}return;}
     const reportExercise=event.target.closest('[data-report-exercise]');
@@ -512,7 +525,7 @@ function bindStaticEvents(){
     if(event.target.hasAttribute('data-calendar-control')){const patch=updateCalendarReportSelection(state.ui,event.target.dataset.calendarControl,event.target.value);if(patch){Object.assign(state.ui,patch);render();}return;}
     if(event.target.hasAttribute('data-calendar-source')){state.ui.calendarReportSources={...(state.ui.calendarReportSources||{}),[event.target.dataset.calendarSource]:event.target.value};render();return;}
     if(event.target.hasAttribute('data-nutrition-archive-field')){
-      const archive=nutritionArchiveModel(state.data,state.domainStatus,state.ui),selection=nutritionArchiveSelection(archive,event.target.dataset.nutritionArchiveField,event.target.value);
+      const archive=renderWithDiaries(()=>nutritionArchiveModel(state.data,state.domainStatus,state.ui)),selection=nutritionArchiveSelection(archive,event.target.dataset.nutritionArchiveField,event.target.value);
       if(selection)Object.assign(state.ui,selection);
       render();return;
     }

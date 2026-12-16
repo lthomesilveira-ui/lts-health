@@ -1,3 +1,4 @@
+import {waterObservations} from './native-water-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
 import {reviewedWaterConflictDates} from './water-source-review.js';
 import {trainingSetCounts,isSetExtension} from './training-session.js';
@@ -148,7 +149,9 @@ function waterModel(data,status,bounds,ui,today){
   }
   const conflicts=reviewedWaterConflictDates(ready(status,'sourceMetrics')?data.sourceMetrics:[]);
   for(const observation of observed)observation.waterConflict=conflicts.has(observation.date);
-  return {...domainSources(observed,['value'],status,['nutrition','sourceMetrics'],bounds,today,ui.homeWaterSource||ui.reviewWaterSource),unknownRows,invalidRows,
+  const resolved=waterObservations(observed,data,status,today,bounds);
+  const domains=status.waterEntries?['nutrition','sourceMetrics','waterEntries']:['nutrition','sourceMetrics'];
+  return {...domainSources(resolved,['value'],status,domains,bounds,today,ui.homeWaterSource||ui.reviewWaterSource),unknownRows,invalidRows,
     note:'Água registrada por origem, sem soma entre fontes. Zero explícito é preservado; ausência não vira zero nem consumo completo.'};
 }
 
@@ -297,7 +300,7 @@ function describe(model){
 export function selectedCalendar(data={},status={},period='90',today=localToday()){
   today=dayOf(today);if(!today)throw new RangeError('today must be a valid local calendar date');
   period=['30','90','365','all'].includes(String(period))?String(period):'90';
-  const keys=[['body','measured_at'],['nutrition','nutrition_date'],['sourceMetrics','metric_date'],['metrics','measured_at'],['workouts','workout_date'],['labs','collection_date'],['treatments','event_date'],['polarSessions','workout_date']];
+  const keys=[['body','measured_at'],['waterEntries','entry_date'],['nutrition','nutrition_date'],['sourceMetrics','metric_date'],['metrics','measured_at'],['workouts','workout_date'],['labs','collection_date'],['treatments','event_date'],['polarSessions','workout_date']];
   const dates=keys.flatMap(([key,dateKey])=>ready(status,key)?(data[key]||[]).map(row=>dayOf(row[dateKey])).filter(date=>date&&date<=today):[]).sort();
   const bounds=makeBounds(period==='all'?dates[0]||today:addDays(today,1-Number(period)),today,today);
   return {period,today,bounds};

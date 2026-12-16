@@ -5,7 +5,7 @@ import {localHealthDay,bodySourceLabel,bodyMetricSeries,bodyEvidenceCohort,labHi
 import {labGroups,labCohorts,labCohortPoints} from './labs-layout-v2.js';
 import {compareLabResults} from './health-dashboard-labs.js';
 import {addDays,normalizeMuscleGroup} from './integrated-analysis.js';
-import {hydrationModel} from './hydration.js';
+import {diaryHydration} from './diary-hydration.js';
 import {reviewedWaterConflictDates} from './water-source-review.js';
 import {nutritionPeriodModel} from './home-period-model.js';
 
@@ -84,12 +84,11 @@ export function trainingSummary(data,status,bounds,region=null){
   return {available:true,sessions,sets:sets?.length??null,minutes:durationComplete?recordedMinutes:null,recordedMinutes,durationCoverage:knownDuration.length,durationTotal:selected.length,durationComplete,setCoverage,setTotal:selected.length,setComplete,points,groups:[...new Set(exercises.map(e=>normalizeMuscleGroup(e.muscle_group)))],rows:selected};
 }
 export function hydrationSummary(data,status,bounds){
-  // A failed overlapping source can hide a conflict; do not select the surviving one.
-  if(!ready(status,'nutrition')||!ready(status,'sourceMetrics'))return {available:false,mean:null,days:null,rows:[],conflicts:[],origins:[]};
-  const timeline=hydrationModel(data),rows=timeline.rows.filter(r=>inside(r.date,bounds));
+  const timeline=diaryHydration(data,status),rows=timeline.rows.filter(r=>inside(r.date,bounds));
+  if(!timeline.available)return {available:false,mean:null,days:null,rows:[],conflicts:[],origins:[]};
   const rowDates=new Set(rows.map(r=>r.date)),origins=[...new Set(rows.map(r=>norm(r.source)))];
   if((data.nutrition||[]).some(r=>rowDates.has(day(r.nutrition_date))&&num(r.water_ml)>0&&!norm(r.source)))origins.push(null);
-  return {available:true,mean:mean(rows.map(r=>r.value)),days:rows.length,intervalDays:days(bounds.start,bounds.end),rows,conflicts:timeline.conflicts.filter(r=>inside(r.date,bounds)),origins};
+  return {available:true,partial:timeline.partial,mean:mean(rows.map(r=>r.value)),days:rows.length,intervalDays:days(bounds.start,bounds.end),rows,conflicts:timeline.conflicts.filter(r=>inside(r.date,bounds)),origins};
 }
 export function nutritionSummary(data,status,bounds){
   if(!ready(status,'nutrition'))return {available:false,days:null,means:{},counts:{},rows:[],origins:[]};
@@ -99,6 +98,10 @@ export function nutritionSummary(data,status,bounds){
   for(const k of fields){
     const eligible=k==='water_ml'?rows.filter(row=>!waterConflicts.has(day(row.nutrition_date))):rows;
     const values=eligible.map(r=>num(r[k])).filter(v=>v!=null);means[k]=mean(values);counts[k]=values.length;
+  }
+  if(ready(status,'waterEntries')&&data.waterEntries?.length){
+    const water=hydrationSummary(data,status,bounds);
+    means.water_ml=water.mean;counts.water_ml=water.days??0;
   }
   return {available:true,days:rows.length,intervalDays:days(bounds.start,bounds.end),means,counts,rows,origins:[...new Set(rows.map(r=>norm(r.source)))]};
 }
@@ -171,7 +174,7 @@ function selectedNutritionSummary(data,status,bounds,requested,today){
 export function usefulReports(data={},status={},ui={},today=localHealthDay()){
   const period=['30','90','365','all'].includes(ui.analysisPeriod)?ui.analysisPeriod:'90',windows=reportBounds(period,today);
   if(period==='all'){
-    const dates=[['body','measured_at'],['segmental','measured_at'],['labs','collection_date'],['workouts','workout_date'],['polarSessions','workout_date'],['nutrition','nutrition_date'],['sourceMetrics','metric_date']].flatMap(([key,dateKey])=>ready(status,key)?(data[key]||[]).map(r=>validDay(r[dateKey])).filter(d=>d&&d<=today):[]).sort();
+    const dates=[['body','measured_at'],['segmental','measured_at'],['labs','collection_date'],['workouts','workout_date'],['polarSessions','workout_date'],['nutrition','nutrition_date'],['sourceMetrics','metric_date'],['waterEntries','entry_date']].flatMap(([key,dateKey])=>ready(status,key)?(data[key]||[]).map(r=>validDay(r[dateKey])).filter(d=>d&&d<=today):[]).sort();
     windows.current.start=dates[0]||today;
   }
   const bounds=windows.current,body=compositionReport(data,status,bounds,ui.reportBodySource),segmental=segmentalReport(data,status,bounds,ui.reportSegmentSource,ui.reportRegion,ui.reportSegmentMetric),labs=laboratoryReport(data,status,bounds,ui.reportLabMarker),training=trainingSummary(data,status,bounds),nutrition=selectedNutritionSummary(data,status,bounds,ui.homeNutritionSource||ui.reportNutritionSource,today),recovery=recoveryReport(data,status,bounds,ui.reportRecoverySource);
@@ -180,6 +183,6 @@ export function usefulReports(data={},status={},ui={},today=localHealthDay()){
   // A prior device is never substituted for the selected current device.
   if(prior?.recovery.selected?.key!==recovery.selected?.key&&prior?.recovery)prior.recovery={...prior.recovery,selected:null,points:[]};
   const sourcesMatch=!nutrition.unknownRows&&!prior?.nutrition.unknownRows&&nutrition.origins.length===1&&nutrition.origins[0]&&prior?.nutrition.origins.length===1&&nutrition.origins[0]===prior.nutrition.origins[0];
-  const waterSourcesMatch=hydration.origins.length===1&&hydration.origins[0]&&prior?.hydration.origins.length===1&&hydration.origins[0]===prior.hydration.origins[0];
+  const waterSourcesMatch=!hydration.partial&&!prior?.hydration.partial&&hydration.origins.length===1&&hydration.origins[0]&&prior?.hydration.origins.length===1&&hydration.origins[0]===prior.hydration.origins[0];
   return {period,today,...windows,body,segmental,labs,training,polar:polarTrainingSummary(data,status,bounds),nutrition,hydration,recovery,prior,nutritionComparable:Boolean(sourcesMatch),hydrationComparable:Boolean(waterSourcesMatch),lastNutrition:nutritionPeriodModel(data,status,{end:today},{reportNutritionSource:nutrition.source?.key||nutrition.requestedSource||'__no_selected_origin__'},today).latest?.date||null,lastWorkout:ordered(ready(status,'workouts')?(data.workouts||[]).filter(r=>r.is_canonical===true&&r.record_status!=='quarantined'):[],'workout_date').at(-1)?.workout_date||null};
 }

@@ -22,13 +22,26 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
- ['composition-layout-v2.js','32c2824dffcfedff44f15bd9e3715d6209fe39fa50627a483f85cc8afb2084ae'],
+ ['body-interval-model.js','4836eb5f334a55e775314930d9d7d8c40a687e313a9159ec6d6e0560684bb771'],
  ['body-interval-view.js','f4d38fbc723c117f95794376edf87211d2e5babfe86c16151550c3da6b56d0d8'],
- ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc'],
+ ['calendar-report-model.js','b5bf87ac70f0add5edbb151cec672826ce002376da1ef068f956be9d7560b9d1'],
+ ['composition-layout-v2.js','32c2824dffcfedff44f15bd9e3715d6209fe39fa50627a483f85cc8afb2084ae'],
  ['data-layer.js','a0ca32362d1c9809d66c359d7128bd693870705dd626afe44d9dccca858471b8'],
  ['data-screen.js','1d0684d06e2830e7b6284495dcca5837aa1950088bf29fa23a7d3aa9fbac12f5'],
- ['main.js','1e6ef0e7ad2391e9a42c770b3dfb30c44668b34c3dc3e9f6783a6ec02dd68c54'],
- ['product-layout-runtime.js','960c03f6902abd657fb052fff8671386d9b026e9e3965f926760d36ef8bd7236']
+ ['health-context.js','8c879fbb0832f6c3a97a74fcd01ee08957febe243efe2f877cf4285758793bf9'],
+ ['health-dashboard-model.js','422ce026dce24dde5ae7467695fde88cf2d96ea471baef6fab07fb945018a164'],
+ ['history-tools.js','f23b776506132abd2a4a112b7dd4f0cf3040d8ed5bd767950bedfeaef40d18f0'],
+ ['home-period-model.js','b778cb96e7f5ef287c7c5cd6af3d100669979a68f157628abc6cbda569b76c63'],
+ ['integrated-review.js','c178c547b69c8bb608721842e5e56f37429645fa0dc8d79792ea2f3b15cc9cfd'],
+ ['main.js','6c62c01377829bddf0e29fc0a669bf54525418a3220e5b0fadddccec5df28257'],
+ ['nutrition-product.js','cf364b780331894283f8df147cf468b0af6521447aaca1cd56bafee9b4b91774'],
+ ['product-layout-runtime.js','1230188c69418a8683e0f4fa55a8598f83b32d6fac8e53bf0f301b0a225b4f35'],
+ ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],
+ ['reports-screen.js','55f301180cc987c3271eb9222fe64d09d76267b2c118b1ec2741ffec236bee0f'],
+ ['training-history.js','e42ad6cffd14609de41db23b0322603ed0f67a36e9e7e236a0917236e73a6e30'],
+ ['training-reference-v2.js','f5a2facd4585b961acda18c8bb4c5614c80e2baa6bd96612a11c1f79e262b823'],
+ ['training-screen.js','6d294ba05656083a055818e450c29851e341f924389fd7a28d562730bc51e383'],
+ ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc']
 ]);
 for(const file of fs.readdirSync(path.join(preview,'src')).filter(n=>n.endsWith('.js')&&n!=='preview-readonly.js')){
  const body=fs.readFileSync(path.join(root,'src',file),'utf8');

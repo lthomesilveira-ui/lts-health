@@ -2,7 +2,7 @@ import {sourceDisplayLabel} from './source-display.js';
 import {day,num,norm,fmtDate,fmtNum} from './core.js';
 import {nutritionPeriodModel} from './home-period-model.js';
 import {validDay} from './history-tools.js';
-import {hydrationModel} from './hydration.js';
+import {diaryHydration} from './diary-hydration.js';
 import {localHealthDay,bodySourceLabel,medicationContext} from './health-context.js';
 import {recoveryReport} from './reports-model.js';
 import {labResultText} from './labs-layout-v2.js';
@@ -38,8 +38,7 @@ function selectSource(sources,requested){
 export function integratedReview(data={},status={},bounds={},ui={},today=localHealthDay()){
   const nutrition=nutritionPeriodModel(data,status,bounds,ui,today);
   const nutritionRows=nutrition.rows;
-  const waterAvailable=ready(status,'nutrition')&&ready(status,'sourceMetrics');
-  const hydration=waterAvailable?hydrationModel(data):{rows:[],conflicts:[]};
+  const hydration=diaryHydration(data,status),waterAvailable=hydration.available;
   const waterSources=sourcesOf(hydration.rows.filter(row=>inside(validDay(row.date),bounds)),today);
   const waterSource=selectSource(waterSources,ui.reviewWaterSource),waterRows=waterSource?.rows||[];
   const recovery=recoveryReport(data,status,bounds);
@@ -58,7 +57,7 @@ export function integratedReview(data={},status={},bounds={},ui={},today=localHe
   const byDate=rows=>new Map(rows.map(r=>[r.date,r]));
   const nutritionByDate=byDate(nutritionRows),waterByDate=byDate(waterRows),sleepByDate=byDate(sleepRows);
   const days=dates.map(date=>({date,open:date>=today,nutrition:nutritionByDate.get(date)||null,water:waterByDate.get(date)||null,sleep:sleepByDate.get(date)||null,workouts:trainingDays.get(date)||[],body:body.filter(r=>day(r.measured_at)===date),labs:labs.filter(r=>day(r.collection_date)===date),treatments:treatments.filter(r=>day(r.event_date)===date)}));
-  const closed=days.filter(d=>!d.open),closedWater=waterRows.filter(r=>r.date<today),closedSleep=sleepRows.filter(r=>r.date<today);
+  const closed=days.filter(d=>!d.open),closedWater=waterRows.filter(r=>r.date<today&&!r.partial),closedSleep=sleepRows.filter(r=>r.date<today);
   const contrast=(rows,available)=>{
     const withTraining=rows.filter(r=>r.date<today&&trainingDays.has(r.date)),withoutTraining=rows.filter(r=>r.date<today&&!trainingDays.has(r.date));
     const comparable=available&&withTraining.length>=5&&withoutTraining.length>=5;
@@ -68,11 +67,11 @@ export function integratedReview(data={},status={},bounds={},ui={},today=localHe
   const intervalDays=bounds.start&&bounds.end?Math.max(1,Math.round((Date.parse(bounds.end)-Date.parse(bounds.start))/86400000)+1):null;
   return{bounds,today,intervalDays,dates,days,closed,selectedDate,selected:days.find(d=>d.date===selectedDate)||null,
     nutrition:{...nutrition,ambiguousDays:new Set(nutrition.duplicates.map(row=>row.date)).size,unknownDays:nutrition.unknownRows},
-    water:{available:waterAvailable,sources:waterSources,source:waterSource,rows:waterRows,closedRows:closedWater,mean:average(closedWater.map(r=>r.value)),conflicts:hydration.conflicts.filter(r=>inside(validDay(r.date),bounds))},
+    water:{available:waterAvailable,partial:hydration.partial,sources:waterSources,source:waterSource,rows:waterRows,closedRows:closedWater,mean:average(closedWater.map(r=>r.value)),conflicts:hydration.conflicts.filter(r=>inside(validDay(r.date),bounds))},
     sleep:{available:ready(status,'sourceMetrics'),sources:sleepSources,source:sleepSource,rows:sleepRows,closedRows:closedSleep,mean:average(closedSleep.map(r=>r.value))},
     training:{available:ready(status,'workouts'),rows:trainingRows,days:trainingDays.size,closedDays:closed.filter(d=>d.workouts.length).length},
     overlaps:{foodWater:waterAvailable?closed.filter(d=>d.nutrition&&d.water).length:null,foodWaterTraining:waterAvailable&&ready(status,'workouts')?closed.filter(d=>d.nutrition&&d.water&&d.workouts.length).length:null,foodWaterSleep:waterAvailable?closed.filter(d=>d.nutrition&&d.water&&d.sleep).length:null},
-    contrasts:{water:contrast(waterRows,waterAvailable&&ready(status,'workouts')),sleep:contrast(sleepRows,ready(status,'sourceMetrics')&&ready(status,'workouts'))}};
+    contrasts:{water:contrast(closedWater,waterAvailable&&!hydration.partial&&ready(status,'workouts')),sleep:contrast(sleepRows,ready(status,'sourceMetrics')&&ready(status,'workouts'))}};
 }
 
 export function consultationLines(review,reports,evolution=null){
@@ -87,7 +86,7 @@ export function consultationLines(review,reports,evolution=null){
     ...(review.nutrition.source?.knownPartialRows?.length?[`Totais parciais fora das médias: ${review.nutrition.source.knownPartialRows.map(r=>fmtDate(r.date)).join(', ')}.`]:[]),
     `Energia média: ${v(review.nutrition.means.calories_kcal,'kcal',0)} · ${review.nutrition.counts.calories_kcal} dias com valor.`,
     `Proteína média: ${v(review.nutrition.means.protein_g,'g',0)} · ${review.nutrition.counts.protein_g} dias com valor.`,
-    review.water.available?`Água: último total ${v(review.water.rows.at(-1)?.value,'mL',0)} em ${fmtDate(review.water.rows.at(-1)?.date)} · ${review.water.source?.label||'sem origem'}.${review.water.closedRows.length>=5?` Média dos dias encerrados com valor: ${v(review.water.mean,'mL',0)}.`:' Histórico curto; sem média de período.'}`:'Água: não foi possível atualizar os registros nesta consulta.',
+    review.water.available?`Água: último total${review.water.partial?' parcial':''} ${v(review.water.rows.at(-1)?.value,'mL',0)} em ${fmtDate(review.water.rows.at(-1)?.date)} · ${review.water.source?.label||'sem origem'}.${review.water.closedRows.length>=5?` Média dos dias encerrados com valor: ${v(review.water.mean,'mL',0)}.`:' Histórico curto; sem média de período.'}`:'Água: não foi possível atualizar os registros nesta consulta.',
     review.sleep.available?`${coverage('Sono',review.sleep)} · ${review.sleep.closedRows.length>=5?`média ${v(review.sleep.mean,'h',1)}`:`último sono ${v(review.sleep.rows.at(-1)?.value,'h')} em ${fmtDate(review.sleep.rows.at(-1)?.date)}`}.`:'Sono: leitura indisponível.',
     '', 'CRUZAMENTOS DESCRITIVOS'];
   for(const[key,label,unit]of [['water','Água','mL'],['sleep','Sono','h']]){

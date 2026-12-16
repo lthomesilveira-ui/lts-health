@@ -173,10 +173,10 @@ function exerciseProgressionSeries(group){
 function progressionSvg(points){
   if(points.length<2)return'';
   const w=520,h=132,p=18,values=points.map(x=>x.value),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1,pad=span*.12,min=lo-pad,max=hi+pad;
-  const x=i=>p+i*(w-p*2)/Math.max(1,points.length-1),y=v=>p+(max-v)*(h-p*2)/(max-min||1);
-  const path=points.map((pt,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(pt.value).toFixed(1)}`).join(' ');
+  const time=i=>Date.parse(points[i].date+'T12:00:00Z'),elapsed=time(points.length-1)-time(0);
+  const x=i=>p+(time(i)-time(0))*(w-p*2)/elapsed,y=v=>p+(max-v)*(h-p*2)/(max-min||1);
   const dots=points.map((pt,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(pt.value).toFixed(1)}" r="3.5"><title>${esc(fmtDate(pt.date))}: ${esc(fmtNum(pt.value,Number.isInteger(pt.value)?0:1))}</title></circle>`).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Evolução descritiva da maior carga registrada por sessão"><path class="exerciseProgressGrid" d="M18 44H502 M18 88H502"/><path class="exerciseProgressLine" d="${path}"/>${dots}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Maior carga registrada por sessão · pontos sem ligação"><path class="exerciseProgressGrid" d="M18 44H502 M18 88H502"/>${dots}</svg>`;
 }
 
 function exerciseProgression(group){

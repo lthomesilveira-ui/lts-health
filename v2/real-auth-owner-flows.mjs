@@ -1,3 +1,4 @@
+import {protectHealthRecords} from './native-diary-auth.mjs';
 import {webkit} from 'playwright';
 import {auditIntegratedDashboard} from './real-auth-dashboard-checks.mjs';
 
@@ -271,6 +272,7 @@ export async function verifyOwnerBrowserFlows(page,{appUrl,evidenceDir,expectedB
  try{
   browser=await webkit.launch({headless:true});
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,storageState:await page.context().storageState()});
+  await protectHealthRecords(context);
   const mobile=await context.newPage();const counts=observeRuntime(mobile);let errors=0;
   mobile.on('pageerror',()=>errors++);mobile.on('console',message=>{if(message.type()==='error')errors++;});
   await mobile.goto(appUrl,{waitUntil:'domcontentloaded'});await mobile.waitForSelector('#app:not(.hidden)',{timeout:30000});

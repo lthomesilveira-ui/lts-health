@@ -1,25 +1,37 @@
-# Native meal module — synthetic pilot (not deployed)
+# Registro de refeições no LTS Health
 
-This standalone module is designed to be integrated into the existing Hoje
-route after native meal persistence and reconciliation are implemented. It
-does not change existing nutrition imports or any production route.
+`openMealPilot({onConfirm})` abre o formulário e entrega uma refeição ao
+chamador apenas quando a pessoa toca em **Confirmar refeição**. A câmera,
+a galeria e o preenchimento manual usam o mesmo formulário. A análise lê
+uma miniatura local do centro da imagem e sugere referências por cor e
+textura. A imagem é descartada ao fechar ou trocar a foto. O formulário
+não transmite a imagem, o nome do arquivo, os pixels ou os metadados.
 
-- Photograph/select an image for local preview or continue without a photo;
-  no photo upload, network analysis, EXIF extraction, or durable image storage.
-- The five starter reference foods use TACO (NEPA/UNICAMP, 4th ed., table 1);
-  estimates scale by the user-supplied edible grams and are editable. Users
-  can enter a food and all nutrition fields manually. Portion, oil, and sauce
-  uncertainty are explicitly recorded.
-- A photo is NOT recognized automatically. The pilot must not be represented
-  as photo-based automated food recognition. Local inference with pinned
-  self-hosted model assets would need separate assessment on iOS and
-  validation on mixed meals. A remote model requires express authorization.
-- The harness uses only memory and a generated synthetic PNG; it has no
-  access to the Health user or Supabase. The caller must implement owner-only
-  persistence, stable operation identity, source-day reconciliation, and
-  cleanup before release. Imported daily totals must never be added to a
-  native meal total without explicit reconciliation.
+O catálogo inicial cobre cinco referências da tabela TACO da Unicamp.
+Alimentos de aspecto semelhante podem ser confundidos. A porção inicial
+de 100 g é a base da tabela. A foto não mede quantidades e não revela
+óleo ou molho com segurança. Cada sugestão exige um toque para entrar no
+rascunho. É possível ajustar alimento, porção, calorias e nutrientes ou
+registrar outros alimentos manualmente.
 
-Tests:
-`node v2/meal-pilot/meal-model.test.mjs`
-`npx playwright install chromium && node v2/meal-pilot/meal-ui.test.mjs`
+O botão fica fora da área rolável, dentro da porção visível da tela.
+A confirmação bloqueia o formulário até a resposta. Uma nova tentativa
+após perda de resposta conserva o identificador e o conteúdo da refeição.
+O chamador controla persistência, isolamento e conciliação das fontes.
+
+## Testes sintéticos
+
+A página local de teste não acessa a conta nem o banco de dados.
+Com Playwright e os navegadores instalados, execute na raiz do projeto
+
+```sh
+node v2/meal-pilot/meal-model.test.mjs
+node v2/meal-pilot/meal-vision.test.mjs
+node v2/meal-pilot/meal-ui.test.mjs
+LTS_MEAL_BROWSER=webkit node v2/meal-pilot/meal-ui.test.mjs
+```
+
+O teste de interface usa uma imagem artificial, reabre o formulário em
+modo manual e verifica a área de toque após a rolagem. O último cenário
+simula uma resposta perdida e recarrega o armazenamento isolado da aba
+para conferir a quantidade de refeições e o total.

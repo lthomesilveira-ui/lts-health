@@ -1,19 +1,37 @@
-name: LTS Health meal pilot synthetic
+name: LTS Health diary synthetic
 on:
   push:
-    branches: [feature/native-meals-local-pilot-20261216]
+    branches: [feature/native-meals-local-pilot-20261216, main]
+    paths: ['v2/meal-pilot/**', 'v2/native-diary*.mjs', 'v2/src/native-*.js', 'v2/src/week-*.js', '.github/workflows/meal-pilot-synthetic.yml']
 permissions:
   contents: read
 jobs:
   synthetic:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node v2/meal-pilot/meal-model.test.mjs
-      - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
-      - run: node v2/meal-pilot/meal-ui.test.mjs
+      - run: |
+          node v2/production-integration-contract.mjs
+          node v2/meal-pilot/meal-model.test.mjs
+          node v2/meal-pilot/meal-vision.test.mjs
+          node v2/native-meal-test.mjs
+          node v2/native-water-history-test.mjs
+          node v2/native-water-test.mjs
+          node v2/training-working-sets.test.mjs
+          node v2/week-reading-test.mjs
+          node v2/health-context-model-test.mjs
+      - run: |
+          npm install --no-save playwright@1.56.1
+          npm ci --prefix tools/pages-build --no-audit --no-fund
+          cp -r v2 /tmp/local-build
+          node tools/pages-build/build.mjs /tmp/local-build
+      - run: |
+          node v2/meal-pilot/meal-ui.test.mjs
+          LTS_MEAL_BROWSER=webkit node v2/meal-pilot/meal-ui.test.mjs
+          LTS_MEAL_BROWSER=webkit node v2/native-diary-local.mjs /tmp/local-build

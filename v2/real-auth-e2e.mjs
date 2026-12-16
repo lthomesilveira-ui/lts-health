@@ -1,4 +1,4 @@
-import {verifyNativeWaterMobile} from './native-water-auth.mjs';
+import {protectHealthRecords,verifyNativeDiaryMobile,checkTodayFrame,checkWorkComparisons} from './native-diary-auth.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { chromium, webkit, devices } from 'playwright';
 import {runDepthChecks} from './real-auth-depth-checks.mjs';
@@ -27,6 +27,7 @@ const runtimeErrorKinds={console:0,page:0};
 let verificationStage='authentication';
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:1000}});
+await protectHealthRecords(context);
 const page=await context.newPage();
 const runtimeCategories=observeRuntime(page);
 page.on('pageerror',()=>{runtimeErrorCount++;runtimeErrorKinds.page++;});
@@ -59,8 +60,13 @@ async function checkWeeklySurface(target,label){
     await target.locator('[data-week-back]').click();
     await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
     verificationStage='weekly-session';
-    await target.locator('[data-week-pane="session"]').first().click();
+    const session=target.locator('[data-week-pane="session"]').first();
+    if(label.includes('iPhone'))await session.tap();else await session.click();
     await target.locator('.wkExercise').first().waitFor();
+    if(label.includes('iPhone')){
+      await checkWorkComparisons(target);
+      console.log('One tap opened the published workout sheet; first comparison in view, pair or reason for every exercise.');
+    }
     await target.locator('[data-week-back]').click();
     await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
     verificationStage='weekly-refresh';
@@ -278,13 +284,19 @@ try{
   const mobileBrowser=await webkit.launch();
   try{
     const context=await mobileBrowser.newContext({...devices['iPhone 13'],timezoneId:'America/Sao_Paulo',storageState:await page.context().storageState()});
+    await protectHealthRecords(context);
+    await verifyNativeDiaryMobile(context,appUrl,expectedBuild);
     const mobilePage=await context.newPage();
-    await verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supabaseKey);
     const started=Date.now();
     await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
     await mobilePage.waitForFunction(()=>['energy','protein','closed'].every(key=>/\d/.test(document.querySelector('.wkCard[data-week-id="'+key+'"] strong')?.textContent||''))&&document.querySelector('.wkCard[data-week-id="water"] small')?.textContent.includes('com dados'));
     console.log('Cold authenticated WebKit weekly cards ready in '+(Date.now()-started)+' ms');
+    await mobilePage.waitForFunction(()=>/kg/.test(document.querySelector('[data-current-weight] strong')?.textContent||'')&&
+      /\d{2}\/\d{2}\/\d{4}/.test(document.querySelector('[data-current-weight] small')?.textContent||'')&&
+      [...document.querySelectorAll('.wkClosed .wkCard small')].filter(el=>/\d\/7/.test(el.textContent)).length===5);
+    await checkTodayFrame(mobilePage,expectedBuild);
+    console.log('Authenticated WebKit iPhone 13: exact deployed build, all five Today readings above the fold.');
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
   }finally{await mobileBrowser.close();}
 

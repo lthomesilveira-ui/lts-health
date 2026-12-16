@@ -49,3 +49,36 @@
 .wkHome .wkWater details summary{font-size:13px;font-weight:600;color:#075849}
 .wkHome .wkToday{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:380px){.wkHome .wkDrink .wkWaterEdit{flex-wrap:wrap}.wkHome .wkDrink .wkWaterEdit input{flex-basis:100%}}
+
+/* Keep the five current readings in the first mobile viewport. */
+.wkHome .wkToday,.wkHome .wkClosed{margin:6px 0 10px}
+.wkHome .wkToday .wkCard{justify-content:space-between;gap:2px;min-width:0}
+.wkHome .wkToday [data-current-training] span{color:#006652}
+.wkHome .wkToday [data-current-training][data-week-pane=session]{background:#e1f1e8;border-color:#9dc8b4}
+.wkHome .wkClosed{grid-template-columns:repeat(5,minmax(0,1fr))}
+#screenHost .nativeDiary{color:#143b30;border:1px solid #bcd1c8;border-radius:14px;padding:10px 12px;background:#fff;margin:8px 0;min-width:0;overflow-wrap:anywhere;font:15px/1.4 system-ui,sans-serif}
+.nativeDiary .mealTop,.nativeDiary .mealChoices{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nativeDiary .mealChoices{flex-wrap:wrap}
+#screenHost .nativeDiary button{font:600 14px system-ui,sans-serif;border-radius:11px;border:1px solid #a8c3b8;background:#fff;color:#075849;min-height:44px;padding:8px 12px;width:auto}
+#screenHost .nativeDiary button:is([data-meal-open],[aria-pressed=true]){color:white;background:#075849}
+#screenHost .nativeDiary button:disabled{opacity:.58}
+.nativeDiary .mealSum,.nativeDiary p,.nativeDiary details{margin:8px 0 0;font-size:14px}
+.nativeDiary summary{cursor:pointer;padding:8px 0}
+.nativeDiary small{color:#425f63;font-size:13px;display:block}
+@media(max-width:700px){
+ #screenHost .wkHome .wkHead{margin:0}
+ .wkHome .wkToday .wkCard{padding:9px 10px}
+ .wkHome .wkClosed{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wkHome .wkWeight{grid-column:span 2;display:grid;grid-template-columns:1fr auto;align-items:center}
+ .wkHome .wkWeight small{grid-column:1/-1}
+ .wkHome .wkWater{padding:10px 12px;margin:8px 0}
+ .wkHome .wkWaterHead{align-items:center}
+ .wkHome .wkWaterHead strong{font-size:21px}
+ .wkHome .wkWaterHead small,.wkHome .wkWaterHead span{font-size:12px}
+ .wkHome .wkWaterHead span{font-weight:650}
+ .wkHome .wkWaterWeekly{margin-top:7px;padding-top:6px;font-size:12px}
+ .wkHome .wkWater details{margin-top:2px;padding:0}
+ .wkHome .wkWaterActions,.wkHome .wkWaterEdit{margin-top:6px}
+ .wkHome .wkWaterEdit input{padding:8px}
+ .wkHome .wkWaterActions button,.wkHome .wkWaterEdit button{font-size:14px}
+}

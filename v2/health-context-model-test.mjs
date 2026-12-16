@@ -37,6 +37,27 @@ assert.match(contextChart([{date:'2025-02-02',value:1,cohort:'A'},{date:'2025-02
 assert.match(contextChart([{date:'2025-02-02',value:1}],{bar:true}),/<rect/);
 assert.match(pointChart([{date:'2025-02-02',value:1}]),/<circle/);
 assert.doesNotMatch(pointChart([{date:'2025-02-02',value:1},{date:'2025-02-03',value:2}],{connect:false}),/class="ltsDepthLine" d="M/);
+// A zero is an observation. Missing, non-numeric or absent days break the
+// trace without changing the date scale or source data.
+const samples=[0,2,null,4,5,false].map((value,i)=>({date:`2024-02-${24+i}`,value,cohort:'A'}));
+const original=structuredClone(samples);
+const dailySvg=contextChart(samples);
+assert.equal((dailySvg.match(/<circle /g)||[]).length,4);
+assert.equal((dailySvg.match(/class="ltsContextLine"/g)||[]).length,2);
+assert.match(dailySvg,/24\/02\/2024: 0,0/);
+assert.doesNotMatch(contextChart([samples[0],samples[3]]),/class="ltsContextLine"/);
+const depthSvg=pointChart(samples);
+assert.equal((depthSvg.match(/<circle /g)||[]).length,4);
+assert.equal(depthSvg.match(/class="ltsDepthLine" d="([^"]+)"/)[1].replace(/[^ML]/g,''),'MLML');
+assert.doesNotMatch(pointChart([samples[0],samples[3]]),/class="ltsDepthLine"/);
+const sessions=[samples[0],samples[3]],dates=sessions.map(p=>p.date);
+assert.match(pointChart(sessions,{sessionDates:dates}),/class="ltsDepthLine"/);
+assert.doesNotMatch(pointChart(sessions,{sessionDates:[...dates,samples[2].date]}),/class="ltsDepthLine"/);
+assert.equal((pointChart(sessions,{sessionDates:[...dates,samples[2].date]}).match(/<circle /g)||[]).length,2);
+const bars=contextChart(samples,{bar:true,bounds:{start:'2024-01-01',end:'2024-12-31'}});
+assert.equal((bars.match(/<rect /g)||[]).length,4);
+assert.ok(Number(bars.match(/<rect .*? width="([^"]+)"/)[1])<533/365,'each bar stays within a single calendar day');
+assert.deepEqual(samples,original);
 state.data=data;state.domainStatus={labs:'ready'};state.ui.productLabPeriod='all';state.ui.productLabMarker=norm('Hemoglobina Glicada (A1C)');
 assert.equal(labsModel().latest.collection_date,'2025-02-20');
 assert.equal(labsModel().recent.length,1);

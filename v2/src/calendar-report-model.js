@@ -80,6 +80,7 @@ function explicitUI(ui,current,previous=null){return {...ui,dashboardSources:{..
 function sum(items,key){return items.every(item=>item[key]!=null)?items.reduce((total,item)=>total+item[key],0):null;}
 function metricReadDiagnostics(metric,status){
   const domains=['water','protein','energy','carbs','fat','fiber'].includes(metric.key)?['nutrition','sourceMetrics']:['metrics','sourceMetrics'];
+  if(metric.key==='water'&&status.waterEntries)domains.push('waterEntries');
   const domainStates=Object.fromEntries(domains.map(domain=>[domain,state(status,domain)]));
   const readyDomains=domains.filter(domain=>domainStates[domain]==='ready'),failedDomains=domains.filter(domain=>domainStates[domain]==='error'),pendingDomains=domains.filter(domain=>domainStates[domain]==='loading');
   const readError=failedDomains.length>0,readPending=pendingDomains.length>0,readComplete=readyDomains.length===domains.length,readHasReadySource=readyDomains.length>0;

@@ -45,15 +45,26 @@ export const valueText = (value, unit='', digits=1, maxDigits=digits) => num(val
   `${fmtNum(value,digits,maxDigits)}${unit ? ` ${unit}` : ''}`;
 export const differenceText=(a,b,unit='',digits=1)=>num(a)==null||num(b)==null?'Sem comparação':`${num(a)-num(b)>0?'+':''}${fmtNum(num(a)-num(b),digits)}${unit?` ${unit==='%'?'p.p.':unit}`:''}`;
 
-export function pointChart(points,{unit='',label='Evolução',scope='',selected=null,connect=true}={}){
-  const clean=points.filter(p=>validDay(p.date)&&num(p.value)!=null).sort((a,b)=>validDay(a.date).localeCompare(validDay(b.date)));
+// A filtered-out observation must leave a gap, even if the remaining
+// observations come from the same source. Keep actual zeroes in the plot.
+export function chartObservations(points){
+  return points.filter(p=>validDay(p.date)&&['string','number'].includes(typeof p.value)&&num(p.value)!=null)
+    .sort((a,b)=>validDay(a.date).localeCompare(validDay(b.date)));
+}
+export function pointChart(points,{unit='',label='Evolução',scope='',selected=null,connect=true,sessionDates=null}={}){
+  const clean=chartObservations(points);
   if(!clean.length)return emptyCard('Não há pontos numéricos exatos nesta série e período. Os resultados continuam disponíveis no histórico.');
   const values=clean.map(p=>Number(p.value)),low=Math.min(...values),high=Math.max(...values);
   const span=high-low||Math.max(Math.abs(high)*.1,1),min=low-span*.12,max=high+span*.12;
   const w=660,h=190,l=12,r=12,t=12,b=12;
   const time=p=>Date.parse(`${validDay(p.date)}T12:00:00Z`),start=time(clean[0]),end=time(clean.at(-1));
   const x=p=>start===end?w/2:l+(time(p)-start)/(end-start)*(w-l-r),y=v=>t+(max-v)/(max-min)*(h-t-b);
-  const line=connect&&clean.length>=2?clean.map((p,i)=>`${i?'L':'M'}${x(p).toFixed(2)} ${y(p.value).toFixed(2)}`).join(' '):'';
+  // Sessions need not happen every day. Use every occurrence of the
+  // exercise, including sessions without a comparable working load.
+  const sessions=sessionDates&&new Map([...new Set(sessionDates.map(validDay).filter(Boolean))].sort().map((date,i)=>[date,i]));
+  const slot=p=>sessions?sessions.get(validDay(p.date)):time(p)/86400000;
+  const xy=p=>`${x(p).toFixed(2)} ${y(p.value).toFixed(2)}`;
+  const line=connect?clean.slice(1).map((p,i)=>slot(p)-slot(clean[i])===1?`M${xy(clean[i])}L${xy(p)}`:'').join(''):'';
   const mid=(min+max)/2,ticks=[max,mid,min];
   const index=selected!=null&&Number.isInteger(Number(selected))&&Number(selected)>=0&&Number(selected)<clean.length?Number(selected):clean.length-1;
   const focus=clean[index];

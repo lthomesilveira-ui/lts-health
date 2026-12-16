@@ -1,12 +1,14 @@
+import {mealFields} from './native-meal-model.js';
 import {fixtureMode,sb,state} from './core.js';
 import {waterScope} from './native-water-model.js';
 import {calendar,localDay,metrics,shift} from './week-model.js';
 
 const projection={
+  mealEntries:['health_meal_diary','entry_date',mealFields],
   waterEntries:['health_water_diary','entry_date','entry_id,entry_date,kind,volume_ml,created_at'],
   workouts:['health_workouts','workout_date','source_record_id,workout_date,workout_type,location,is_canonical,record_status,created_at,source,calories_kcal,heart_rate_avg,heart_rate_max,raw_exercises,measurement_issue_reported:source_payload->measurement_issue_reported,polar_measurement_issue_reported:source_payload->polar->measurement_issue_reported,polar_reliability:source_payload->>polar_reliability,energy_kind:source_payload->>energy_kind'],
   exercises:['health_workout_exercises','workout_date','source_record_id,workout_source_record_id,workout_date,order_index,exercise,machine,muscle_group,source,notes,source_text,primary_group:source_payload->>primary_muscle_group,secondary_groups:source_payload->secondary_muscle_groups'],
-  sets:['health_workout_sets','workout_date','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,set_index,phase,weight,weight_unit,reps_numeric,reps_raw,failure,near_failure,technique,notes,source,source_text,side:source_payload->>side,both_sides:source_payload->both_sides,reps_convention:source_payload->>reps_convention,load_convention:source_payload->>load_convention,rir:source_payload->rir,rir_min:source_payload->rir_min,rir_max:source_payload->rir_max,rest_seconds:source_payload->rest_seconds,rest_pause_seconds:source_payload->rest_pause_seconds'],
+  sets:['health_workout_sets','workout_date','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,set_index,phase,weight,weight_unit,weight_is_approximate:source_payload->weight_approximate,reps_numeric,reps_raw,failure,near_failure,technique,notes,source,source_text,side:source_payload->>side,both_sides:source_payload->both_sides,reps_convention:source_payload->>reps_convention,load_convention:source_payload->>load_convention,rir:source_payload->rir,rir_min:source_payload->rir_min,rir_max:source_payload->rir_max,rest_seconds:source_payload->rest_seconds,rest_pause_seconds:source_payload->rest_pause_seconds'],
   nutrition:['health_daily_nutrition','nutrition_date','source_record_id,nutrition_date,source,calories_kcal,protein_g,water_ml,created_at,known_partial:source_payload->partial_day'],
   body:['health_body_composition','measured_at','source_record_id,measured_at,weight_kg,skeletal_muscle_mass_kg,fat_mass_kg,body_fat_pct,source,device:source_payload->>device,conditions:source_payload->measurement_conditions'],
   labs:['health_lab_results','collection_date','source_record_id,collection_date,biomarker,result_raw,result_numeric,unit,reference_range,laboratory'],
@@ -24,14 +26,14 @@ export async function primeWeek(){
   await loadWeek(null,'7',{owner:data.session.user.id});
 }
 export function clearWeek(){epoch++;active=null;state.week=null;state.ui.weekPane=null;state.ui.weekPeriod='7';}
-export async function loadWeek(redraw,period='7',{refresh=false,consult=false,owner=state.session?.user?.id}={}){
+export async function loadWeek(redraw,period='7',{refresh=false,consult=false,session=false,owner=state.session?.user?.id}={}){
   if(!owner)return;
   const today=localDay(),cal=calendar(period,today),start=[cal.previousBounds.start,shift(today,-28)].sort()[0];
   const scope=waterScope(location.search);
   const signature=[owner,start,today,consult,scope].join('/');
   if(active?.signature===signature&&!refresh){
     if(redraw){active.redraw=redraw;redraw();}
-    return active.done;
+    return session?active.expand():active.done;
   }
   const old=state.week;
   const store={owner,signature,data:{},status:{},readAt:{}};
@@ -40,31 +42,44 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,ow
   state.week=store;
   const task={signature,redraw,done:null};active=task;
   const current=()=>state.week===store&&(!state.session||state.session.user?.id===owner);
-  async function read(key){
+  async function read(key,allDates=false){
     const type=metrics[key]?.[1];
     const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review']:projection[key];
-    store.status[key]='loading';
+    if(!allDates)store.status[key]='loading';
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
     try{
       const rows=[];
       for(let from=0;;from+=1000){
         let q=sb.from(table).select(fields).lte(date,today);
-        if(!['body','labs'].includes(key))q=q.gte(date,start);
+        if(!allDates&&!['body','labs'].includes(key))q=q.gte(date,start);
         if(key==='waterEntries')q=q.eq('scope',scope);
+        if(key==='mealEntries')q=q.eq('user_id',owner);
         if(key==='water')q=q.in('metric_type',['dietary_water_ml','dietary_water_source_total_ml']);
         else if(type)q=q.eq('metric_type',type);
         if(key==='workouts')q=q.eq('is_canonical',true);
-        const {data,error}=await q.order(date,{ascending:false}).order(key==='waterEntries'?'entry_id':'source_record_id').range(from,from+999).abortSignal(controller.signal);
+        const {data,error}=await q.order(date,{ascending:false}).order(['waterEntries','mealEntries'].includes(key)?'entry_id':'source_record_id').range(from,from+999).abortSignal(controller.signal);
         if(!current())return;
         if(error)throw error;
         rows.push(...data);
         if(data.length<1000)break;
       }
       store.data[key]=rows;store.status[key]='ready';store.readAt[key]=new Date().toISOString();
-    }catch(err){if(current()){console.warn('weekly_read_failed',key,err?.code||err?.name);store.status[key]='error';}}
+    }catch(err){if(current()){console.warn('weekly_read_failed',key,err?.code||err?.name);if(allDates)store.historyFailed=true;else store.status[key]='error';}}
     finally{clearTimeout(timer);if(current())task.redraw?.();}
   }
-  const keys=['energy','protein','water','waterEntries','workouts','exercises','sets','nutrition','total','active','sleep','evidence','body',...(consult?['labs']:[])];
-  task.done=Promise.all(keys.map(read));task.redraw?.();await task.done;
+  const keys=['energy','protein','water','waterEntries','mealEntries','workouts','exercises','sets','nutrition','total','active','sleep','evidence','body',...(consult?['labs']:[])];
+  // Keep the live week visible. Fetch older comparable sets once, only
+  // when opening a session. Do not reload unrelated domains on navigation.
+  const trainingKeys=['workouts','exercises','sets'];
+  const jobs=Object.fromEntries(keys.map(key=>[key,read(key)]));
+  task.done=Promise.all(Object.values(jobs));
+  task.expand=()=>task.expansion??=(async()=>{
+    store.historyLoading=true;task.redraw?.();
+    await Promise.all(trainingKeys.map(k=>jobs[k]));
+    if(!current())return;
+    await Promise.all(trainingKeys.map(k=>read(k,true)));
+    if(current()){store.historyLoading=false;task.redraw?.();}
+  })();
+  task.redraw?.();await (session?task.expand():task.done);
 }
 

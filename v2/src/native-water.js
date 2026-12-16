@@ -44,13 +44,23 @@ export async function waterAction(action,raw,redraw,refresh){
   }finally{clearTimeout(timeout);}
   persist(owner,null);notice='Registro salvo';
   if(state.session?.user?.id===owner){
-   // Force the shared daily and weekly readings to reread the canonical store.
-   await refresh(true);
-
+   // Invalidate the independent, all-dates report read, too.
+   delete state.domainStatus.waterEntries;
+   delete state.data.waterEntries;
+   // loadWeek marks the diary loading synchronously. Its own status locks
+   // further taps until that read returns, even if imports are still pending.
+   void refreshTotals(refresh,owner,redraw);
   }
  }catch(err){
   notice=err.message==='invalid_volume'?'Informe um volume inteiro, maior que zero.':err.message==='pending'?'Há um registro pendente. Tente novamente.':err.message==='not_found'?'Registro não encontrado. Atualize.':'Não foi possível confirmar. Tente novamente.';
  }finally{
   busy=false;if(state.session?.user?.id===owner)redraw();
+ }
+}
+
+async function refreshTotals(refresh,owner,redraw){
+ try{await refresh(true);}
+ catch{
+  if(state.session?.user?.id===owner){notice='Registro salvo. Atualize para rever o total.';redraw();}
  }
 }

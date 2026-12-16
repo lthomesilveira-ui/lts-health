@@ -1,3 +1,5 @@
+import {mealJournal} from './native-meal.js';
+import {workingSetReader,workSetComparison,featuredWorkSet} from './training-working-sets.js';
 import {waterUi} from './native-water.js';
 import {manualWaterDay,waterScope} from './native-water-model.js';
 import {displaySource} from './source-display.js';
@@ -21,32 +23,50 @@ const periodSelect=period=>`<label class="wkPeriod">Período <select data-week-p
 function metricCard(m,store,open=false){
   const p=m.today,v=open?p.value:m.value,status=m.status;
   const count=open?(v!=null?1:0):m.count,total=open?1:m.points.length;
-  const summary=m.key==='water'&&status==='error'?'Fonte indisponível':p.ambiguous&&open?'Conciliar':v!=null?fmt(m.key,v):empty(status,m.key);
-  return button('metric',`<span>${metrics[m.key][0]}</span><strong>${summary}</strong><small>${open?'Hoje':'Média · '+total+' dias'} · ${count}/${total} com dados</small>`,(open?'today-':'')+m.key,'wkCard');
+  const summary=p.ambiguous&&open?'Conciliar':v!=null?fmt(m.key,v):empty(status,m.key);
+  return button('metric',`<span>${metrics[m.key][0]}</span><strong>${summary}</strong><small>${open?'Hoje':'Média · '+total+' dias'} · ${count}/${total} com dados${m.incomplete?' · parcial':''}</small>`,(open?'today-':'')+m.key,'wkCard');
 }
 function workoutsCard(t,store,bounds,open){
   const status=store.status.workouts,rows=t.sessions;
   return button('sessions',`<span>Treinos</span><strong>${rows.length?quantity(rows.length,'sessão','sessões'):empty(status)}</strong><small>${open?'Hoje':bounds.days+' dias'} · ${t.days}/${bounds.days} com treino</small>`,open?'today':'closed','wkCard');
 }
+function todayCards(week,store,day,latestWeight){
+  const current=day.sessions[0],count=day.sessions.length;
+  const recent=latestWeight?fmtNum(latestWeight.weight_kg,1,2)+' kg':empty(store.status.body);
+  return `<div class="wkCards wkToday">
+    ${metricCard(week.metrics.energy,store,true)}${metricCard(week.metrics.protein,store,true)}
+    <button type="button" class="wkCard" data-current-training data-week-pane="${current?'session':'sessions'}" data-week-id="${current?esc(current.source_record_id):'today'}">
+      <span>Treino${current?' ›':''}</span><strong>${count?quantity(count,'sessão','sessões'):empty(store.status.workouts)}</strong><small>Hoje · ${count?1:0}/1 com treino</small>
+    </button>
+    <button type="button" class="wkCard" data-current-weight data-route="bio">
+      <span>Último peso</span><strong>${recent}</strong><small>${latestWeight?fmtDate(latestWeight.measured_at):'Sem pesagem'}</small>
+    </button>
+  </div>`;
+}
+function foodDay(store,week,date=week.today){
+  const point=key=>date===week.today?week.metrics[key].today:week.metrics[key].points.find(p=>p.date===date);
+  return mealJournal(store,date,{energy:point('energy'),protein:point('protein')},date===week.today);
+}
 function waterJournal(store,week,date=week.today,allowAdd=true){
   const m=week.metrics.water,point=date===week.today?m.today:m.points.find(p=>p.date===date)||{},manual=manualWaterDay(store.data.waterEntries,date),ui=waterUi();
-  const ready=store.status.waterEntries==='ready'&&store.status.water==='ready'&&store.status.nutrition==='ready';
+  const ready=store.status.waterEntries==='ready';
   const disabled=ui.busy||ui.pending||!ready?'disabled':'';
-  const label=!ready&&m.status==='error'?'Fonte indisponível':point.ambiguous?'Conciliar':point.value!=null?fmt('water',point.value):empty(m.status,'water');
+  const label=point.ambiguous?(point.needsReview?'Conciliar':'Sem total confirmado'):point.value!=null?fmt('water',point.value):empty(m.status,'water');
   const rolling=[...m.points.slice(-6),m.today].filter(p=>p.value!=null);
   const roll=rolling.length?fmt('water',rolling.reduce((sum,p)=>sum+p.value,0)/rolling.length):'Sem registro';
   const detail=`<details data-disclosure="native-water-${esc(date)}"><summary>Registros e fontes${manual.drinks.length?' · '+manual.drinks.length:''}</summary>
+    ${m.incomplete?'<p>Leitura parcial. Ainda falta conferir uma das fontes de água.</p>':''}
     ${point.source?`<p>Fonte: ${esc(displaySource(point.source))}</p>`:''}${point.needsReview?'<p>Use só o Health se todos os volumes do dia estiverem registrados nele.</p>':''}
     ${manual.drinks.map(r=>`<div class="wkDrink"><span>${num(r.volume_ml)} mL · ${stamp(r.created_at)}</span><div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Corrigir volume em mL" data-water-draft="${esc(r.entry_id)}" value="${r.volume_ml}"><button data-water-action="correct" data-water-id="${esc(r.entry_id)}" ${disabled}>Corrigir</button><button data-water-action="undo" data-water-id="${esc(r.entry_id)}" ${disabled}>Desfazer</button></div></div>`).join('')||'<p>Nenhum lançamento no Health.</p>'}
     ${manual.drinks.length?`<p>Total dos lançamentos Health: ${num(manual.total)} mL</p>`:''}
     ${point.overlap&&manual.drinks.length&&!point.needsReview?`<p>Fonte selecionada: ${manual.decision==='use_manual'?'Health':'Importada'}</p><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health</button> <button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>Só importado</button>`:''}
     </details>`;
-  return `<article class="wkWater"><div class="wkWaterHead"><div><span>Água · ${date===week.today?'Hoje':short(date)}</span><strong>${label}</strong><small>${point.value!=null?'1/1 dia com dados':'0/1 dia com dados'}</small></div>${button('metric','Detalhes ›','water')}</div>
+  return `<article class="wkWater"><div class="wkWaterHead"><div><span>Água · ${date===week.today?'Hoje':short(date)}</span><strong>${label}</strong>${m.incomplete?'<small data-water-partial>Total parcial</small>':''}<small>${point.value!=null?'1/1 dia com dados':'0/1 dia com dados'}</small></div>${button('metric','Detalhes ›','water')}</div>
     ${allowAdd?`<div class="wkWaterActions"><button data-water-action="add" data-water-value="250" ${disabled}>+250 mL</button><button data-water-action="add" data-water-value="500" ${disabled}>+500 mL</button></div><div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="Outro volume (mL)" aria-label="Outro volume em mL" data-water-draft="new-${esc(date)}"><button data-water-action="custom" ${disabled}>Registrar</button></div>`:''}
-    ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha o total do dia; não haverá soma automática.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
+    ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha qual total usar.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
     ${allowAdd&&manual.drinks.length?`<button class="wkUndo" data-water-action="undo" data-water-id="${esc(manual.drinks[0].entry_id)}" ${disabled}>Desfazer último</button>`:''}
     ${ui.notice?`<small role="status">${esc(ui.notice)}</small>`:''}${ui.pending&&!ui.busy?`<button data-water-action="retry">Tentar novamente</button>`:''}
-    ${allowAdd?`<div class="wkWaterWeekly"><span>7 dias até hoje · média parcial</span><b>${roll}</b><small>${rolling.length}/7 dias com dados</small></div>`:''}
+    ${allowAdd?`<div class="wkWaterWeekly"><span>${short(shift(week.today,-6))} a ${short(week.today)} · média parcial</span><b>${roll}</b><small>${rolling.length}/7 dias com dados</small></div>`:''}
     ${detail}</article>`;
 }
 function workoutButton(w,store){
@@ -83,9 +103,25 @@ function sessionView(w,store){
   let html=back()+title('Exercícios e séries',fmtDate(w.workout_date)+' · '+(w.location||w.workout_type||'Treino'))+'<p class="wkLead">'+esc(count)+'</p>';
   if(!s.available)html+='<p>'+empty(store.status.exercises==='error'||store.status.sets==='error'?'error':'loading')+'</p>';
   const disputed=hasReportedMeasurementIssue(w,store.data.evidence);
-  for(const ex of s.acceptedExercises){
+  const pending=store.historyLoading;
+  if(pending)html+='<p role="status" data-work-set-pending>Buscando séries anteriores…</p>';
+  else if(store.historyFailed)html+='<p role="status" data-work-set-partial>Histórico parcial. Só os registros recentes foram conferidos.</p>';
+  const compare=pending?()=>({}):workingSetReader(w,store.data,store.status);
+  if(s.available&&!s.acceptedExercises.length)html+='<p>Sem exercícios detalhados para comparar séries.</p>';
+  const rows=s.acceptedExercises.map(ex=>{
+    const result=compare(ex);
+    if(store.historyFailed&&result.kind==='matched'){
+      return {ex,result:{...result,kind:'descriptive',reason:'Referência parcial · histórico incompleto.'}};
+    }
+    return {ex,result};
+  });
+  const featured=featuredWorkSet(rows);
+  if(featured?.result.previous&&featured!==rows[0]){
+    html+=`<aside class="wkWorkingOverview"><b>${esc(featured.ex.exercise)}</b>${workSetComparison(featured.result)}</aside>`;
+  }
+  for(const {ex,result} of rows){
     const sets=s.acceptedSets.filter(x=>x.exercise_source_record_id===ex.source_record_id);
-    html+=`<article class="wkExercise"><h2>${esc(ex.exercise)}</h2><p>${esc([ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>${sets.map((x,i)=>{
+    html+=`<article class="wkExercise"><h2>${esc(ex.exercise)}</h2><p>${esc([ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>${pending?'':workSetComparison(result)}${sets.map((x,i)=>{
       const phase={working:'Trabalho',warmup:'Aquecimento',other:'Outra fase',rest_pause:'Rest-pause',drop:'Drop'}[x.phase]||'Fase não registrada';
       const rir=x.rir!=null?'RIR '+x.rir:x.rir_min!=null&&x.rir_max!=null?'RIR '+x.rir_min+'–'+x.rir_max:'';
       const side=({left:'esquerdo',right:'direito',both:'ambos'})[x.side]||x.side;
@@ -101,7 +137,9 @@ function metricDetail(m,store,period,open,week){
   const points=open?[m.today]:m.points;
   const extra=open?'Hoje, parcial':range(week.bounds);
   const last=m.latest;
-  return back()+title(metrics[m.key][0],extra)+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
+  const food=['energy','protein'].includes(m.key)
+    ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice).map(p=>foodDay(store,week,p.date)).join('')):'';
+  return back()+title(metrics[m.key][0],extra)+food+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
     (!open&&m.previous!=null?`<p>Média anterior · ${fmt(m.key,m.previous)} · ${range(m.previousBounds)}</p>`:'')+
     (m.key==='water'&&m.lastClosed?`<p>Último dia confirmado · ${fmtDate(m.lastClosed.date)} · ${fmt(m.key,m.lastClosed.value)}</p>`:'')+
     (last?`<p>Última leitura disponível · ${fmtDate(last.date)} · ${fmt(m.key,last.value)}${last.partial?' · parcial':''}</p>`:'')+
@@ -149,17 +187,22 @@ export function renderWeek(){
     const latestBody=(store.data.body||[])[0];
     const load=comparableLoad(store,fourBounds);
     const context4='<p>Sono · '+(priorSleep.count?num(priorSleep.value,1)+' h em '+priorSleep.count+' de 28 dias':empty(sleep.status))+'</p><p>Carga · '+(load?esc(load.exercise)+' · '+short(load.previous.date)+' e '+short(load.latest.date):'sem par de séries com execução comparável')+'</p><p>Composição · '+(latestBody?fmtDate(latestBody.measured_at)+' · '+esc(latestBody.device||latestBody.source||'Método não registrado'):empty(store.status.body))+'</p>';
-    const bodyDays=new Set((store.data.body||[]).filter(r=>r.measured_at.slice(0,10)>=week.bounds.start&&r.measured_at.slice(0,10)<=week.bounds.end).map(r=>r.measured_at.slice(0,10))).size;
-    const evolution=latestBody?.weight_kg!=null?num(latestBody.weight_kg,1)+' kg · '+short(latestBody.measured_at):'Sem registro';
+    const weights=(store.data.body||[]).filter(r=>Number(r.weight_kg)>0&&r.measured_at&&r.measured_at.slice(0,10)<=today);
+    const latestWeight=weights[0];
+    const thisWeek=weights.filter(r=>r.measured_at.slice(0,10)>=week.bounds.start&&r.measured_at.slice(0,10)<=week.bounds.end);
+    const bodyDays=new Set(thisWeek.map(r=>r.measured_at.slice(0,10))).size;
+    const weightContext=thisWeek.length?num(thisWeek[0].weight_kg,1)+' kg · '+short(thisWeek[0].measured_at):empty(store.status.body);
+    const sessions=(day.sessions.length?day.sessions:latest?[latest]:[]);
     html='<div class="wkHeading">'+title('Hoje',fmtDate(today)+' · parcial')+'<button type="button" data-home-refresh aria-label="Atualizar a semana">Atualizar</button></div>'+
-      waterJournal(store,week)+
-      '<div class="wkCards wkToday">'+metricCard(week.metrics.energy,store,true)+workoutsCard(day,store,dayBounds,true)+'</div>'+
-      '<h2>Últimos 7 dias encerrados</h2><p>'+range(week.bounds)+'</p><div class="wkCards">'+['water','energy'].map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds,false)+button('consult',`<span>Evolução</span><strong>${evolution}</strong><small>Bio · ${bodyDays}/7 dias com dados</small>`,'','wkCard')+'</div>'+
-      (latest?'<h2>Último treino</h2>'+workoutButton(latest,store):'')+
+      todayCards(week,store,day,latestWeight)+waterJournal(store,week)+foodDay(store,week)+
+      sessions.map(w=>workoutButton(w,store)).join('')+
+      '<h2>Últimos 7 dias encerrados</h2><p>'+range(week.bounds)+'</p><div class="wkCards wkClosed">'+
+      ['water','energy','protein'].map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds,false)+
+      button('consult',`<span>Último peso no período</span><strong>${weightContext}</strong><small>${bodyDays}/7 dias com dados</small>`,'','wkCard wkWeight')+'</div>'+
       '<details data-disclosure="wk-observations"><summary>O que observar</summary><div class="wkInsights">'+observationList(week,t,store)+'</div></details>'+
       '<details data-disclosure="wk-training"><summary>Treino da semana</summary>'+groupList(t,store)+'</details>'+
       '<details data-disclosure="wk-four"><summary>Frequência e séries nas últimas 4 semanas</summary><p>'+range(fourBounds)+'</p>'+groupList(last4,store)+context4+'</details>'+
-      '<details data-disclosure="wk-recovery"><summary>Gasto e recuperação</summary><div class="wkCards">'+['total','active','sleep','protein'].map(k=>metricCard(week.metrics[k],store)).join('')+'</div></details>'+
+      '<details data-disclosure="wk-recovery"><summary>Gasto e recuperação</summary><div class="wkCards">'+['total','active','sleep'].map(k=>metricCard(week.metrics[k],store)).join('')+'</div></details>'+
       button('consult','Visão para consulta ›','','wkLink')+'<button type="button" data-route="saude" class="wkLink">Exames e relatórios ›</button>'+button('legacy','Histórico e indicadores ›','','wkLink');
   }
   return `<section class="ltsHomeReference wkHome">${waterScope(location.search)!=='live'?'<p role="status" class="wkWaterStatus">Modo de teste de água · registros isolados do histórico real</p>':''}${html}</section>`;

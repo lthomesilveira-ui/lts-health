@@ -1,3 +1,4 @@
+import {renderWithDiaries} from './diary-history.js';
 import {state,fixtureMode,setGlobalPeriod} from './core.js';
 import {isRouteReady} from './data-layer.js';
 import {renderProductTraining} from './training-reference-v2.js';
@@ -47,7 +48,7 @@ if(!fixtureMode){
     const context=alreadyOwned?capture(host):{top:0,id:null,disclosures:[]};
     applying=true;
     try{
-      host.innerHTML=renderer();host.dataset.productLayout='v2';host.dataset.productLayoutRoute=key;syncRouteChrome(key);
+      host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayout='v2';host.dataset.productLayoutRoute=key;syncRouteChrome(key);
       lastData=next;lastRoute=key;restore(host,context);
       if(scroll==='top'){
         host.scrollTo({top:0,left:0,behavior:'auto'});

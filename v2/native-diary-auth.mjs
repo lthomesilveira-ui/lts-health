@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+
+// Apply to every authenticated browser context before loading the app. A normal
+// app open can request an automatic Polar sync. Keep its status query read-only.
+export async function protectHealthRecords(context){
+  await context.route(/\/rest\/v1\/|\/functions\/v1\/health-polar-connection(?:[?#]|$)/, route=>{
+    const request=route.request();
+    if(['GET','HEAD','OPTIONS'].includes(request.method()))return route.fallback();
+    if(new URL(request.url()).pathname.endsWith('/health-polar-connection')){
+      const action=request.postDataJSON()?.action;
+      if(action==='status')return route.fallback();
+      if(action==='sync')return route.fulfill({json:{synced:false},headers:{'access-control-allow-origin':'*'}});
+    }
+    return route.abort();
+  });
+}
+
+export async function checkTodayFrame(page,expectedBuild){
+  await page.waitForLoadState('load');
+  const result=await page.evaluate(async build=>{
+    await document.fonts.ready;
+    const selectors=['.wkWaterHead strong','[data-week-id=today-energy] strong','[data-week-id=today-protein] strong','[data-current-training] strong','[data-current-weight]'];
+    const bottom=Math.min(innerHeight,document.querySelector('#mobileNav')?.getBoundingClientRect().top||innerHeight);
+    const host=document.querySelector('#screenHost');
+    const fits=selectors.map(selector=>{
+      const node=document.querySelector(selector),rect=node?.getBoundingClientRect();
+      return !!node?.textContent.trim()&&rect.width>0&&rect.height>0&&rect.top>=-1&&rect.left>=-1&&rect.right<=innerWidth+1&&rect.bottom<=bottom+1;
+    });
+    return {build:document.querySelector('meta[name=lts-build]')?.content===build,fits,
+      overflow:host.scrollWidth>host.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
+  },expectedBuild);
+  assert.deepEqual(result,{build:true,fits:[true,true,true,true,true],overflow:false});
+}
+
+export async function checkWorkComparisons(page){
+  await page.locator('.wkExercise [data-work-set-comparison]').first().waitFor({timeout:60000});
+  const result=await page.evaluate(()=>{
+    const cards=[...document.querySelectorAll('.wkExercise')];
+    const checks=cards.map(card=>{
+      const block=card.querySelector('[data-work-set-comparison]');
+      const has=selector=>!!block?.querySelector(selector)?.textContent.trim();
+      return !!block?.getBoundingClientRect().height&&(
+        (has('[data-work-set-current]')&&has('[data-work-set-previous]'))||has('[data-work-set-reason]'));
+    });
+    const first=document.querySelector('.wkHome [data-work-set-comparison]')?.getBoundingClientRect();
+    const bottom=Math.min(innerHeight,document.querySelector('#mobileNav')?.getBoundingClientRect().top||innerHeight);
+    return {complete:checks.length>0&&checks.every(Boolean),aboveFold:!!first&&first.top>=0&&first.bottom<=bottom+1};
+  });
+  assert.deepEqual(result,{complete:true,aboveFold:true});
+}
+
+// This script runs on a disposable second tab. The real session and deployed
+// client remain in place. Only synthetic observations survive a reload, in
+// this tab's sessionStorage. No image, user identifier or auth material is kept.
+function isolateDiaries(){
+  const originalFetch=window.fetch.bind(window);
+  const storageKey='synthetic-diaries';
+  const store=JSON.parse(sessionStorage.getItem(storageKey)||'null')||{
+    meals:[],water:[],mealPosts:0,waterPosts:0,scenario:'empty',importRead:false
+  };
+  const save=()=>sessionStorage.setItem(storageKey,JSON.stringify(store));
+  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
+  const failure=()=>json({code:'synthetic',message:'Synthetic read failure'},403);
+  window.__diaryTest={
+    snapshot:()=>store,
+    scenario(value){
+      if(value==='manual'){store.meals=[];store.mealPosts=0;}
+      store.scenario=value;save();
+    }
+  };
+  window.fetch=async(input,init={})=>{
+    const url=new URL(input.url||input,location.href),method=(init.method||input.method||'GET').toUpperCase();
+    if(url.pathname.includes('/functions/v1/'))return json({configured:false,connected:false});
+    if(!url.pathname.startsWith('/rest/v1/'))return originalFetch(input,init);
+    const table=url.pathname.split('/').pop(),params=url.searchParams;
+    const meal=table==='health_meal_diary',water=table==='health_water_diary';
+    const object=new Headers(init.headers||input.headers).get('accept')?.includes('vnd.pgrst.object');
+    if(meal||water){
+      const rows=meal?store.meals:store.water;
+      const id=params.get('entry_id')?.replace(/^eq\./,'');
+      if(method==='GET'){
+        const result=id?rows.filter(row=>row.entry_id===id):rows;
+        return json(object?result[0]:result);
+      }
+      const text=init.body??await input.clone().text();
+      if(text.length>12000||/blob:|data:image|base64|\.png/i.test(text))throw Error('Unexpected media');
+      const payload=JSON.parse(text),row=Array.isArray(payload)?payload[0]:payload;
+      if(method==='PATCH'&&water){
+        const drink=rows.find(r=>r.entry_id===id);
+        if(!drink)return failure();
+        drink.volume_ml=row.volume_ml;save();return json(object?drink:[drink]);
+      }
+      if(method!=='POST'||!row.entry_id||!row.entry_date||!row.user_id)return failure();
+      delete row.user_id;
+      if(meal)store.mealPosts++;else store.waterPosts++;
+      row.created_at=new Date().toISOString();
+      if(!rows.some(r=>r.entry_id===row.entry_id))rows.unshift(row);
+      save();
+      await new Promise(resolve=>setTimeout(resolve,water&&store.waterPosts===1?1800:350));
+      return json(object?row:[row],201);
+    }
+    if(method!=='GET')return failure();
+    if(table==='health_daily_nutrition'){
+      if(['nutrition','both'].includes(store.scenario))return failure();
+      if(store.scenario==='waterOverlap'){
+        return json([{source_record_id:'synthetic-water',nutrition_date:store.water[0].entry_date,
+          source:'MyFitnessPal',water_ml:700}]);
+      }
+      if(store.scenario==='overlap'){
+        store.importRead=true;save();
+        return json([{source_record_id:'synthetic-mfp',nutrition_date:store.meals[0].entry_date,
+          source:'MyFitnessPal',calories_kcal:400,protein_g:26,water_ml:null}]);
+      }
+    }
+    if(table==='health_source_daily_metrics'&&params.get('metric_type')?.includes('dietary_water')&&['water','both'].includes(store.scenario))return failure();
+    return json([]);
+  };
+}
+
+async function photoFile(page){
+  const png=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=120;
+    const ctx=canvas.getContext('2d'),img=ctx.createImageData(120,120);
+    for(let y=0;y<120;y++)for(let x=0;x<120;x++){
+      const d=(x+y)%2?18:-18;
+      img.data.set(Math.hypot(x-60,y-60)<36?[226+d,222+d,211+d,255]:[245,245,245,255],4*(120*y+x));
+    }
+    ctx.putImageData(img,0,0);return canvas.toDataURL().split(',')[1];
+  });
+  return {name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')};
+}
+
+async function oneMeal(page,photo){
+  const dialog=page.locator('dialog.ltsMealPilot');
+  await page.locator('[data-meal-open]').first().tap();
+  await dialog.waitFor();
+  const input=name=>dialog.locator('[name='+name+']');
+  if(photo){
+    assert.equal(await dialog.locator('[data-photo=camera]').getAttribute('capture'),'environment');
+    await dialog.locator('[data-photo=gallery]').setInputFiles(await photoFile(page));
+    await dialog.locator('button[data-suggest="taco-3"]').tap();
+    await input('grams').fill('150');
+    assert.equal(await input('kcal').inputValue(),'192');
+  }else{
+    await input('food').fill('Refeição sintética');
+    await input('grams').fill('90');
+  }
+  const kcal=photo?200:150;
+  for(const [key,value] of Object.entries({kcal,protein:10,carbs:20,fat:4}))await input(key).fill(String(value));
+  const scroller=dialog.locator('.meal-scroll');
+  await scroller.evaluate(el=>{el.scrollTop=0;});
+  await scroller.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await page.waitForFunction(()=>document.querySelector('.ltsMealPilot .meal-scroll')?.scrollTop>0);
+  const confirm=dialog.locator('button[type=submit]');
+  assert.ok(await confirm.evaluate(button=>{
+    const r=button.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return r.top>=0&&r.bottom<=innerHeight+1&&r.height>=44&&button.contains(hit);
+  }));
+  assert.equal(await page.evaluate(()=>window.__diaryTest.snapshot().mealPosts),0);
+  await confirm.tap();
+  await dialog.waitFor({state:'detached'});
+  const assertSaved=async()=>{
+    await page.waitForFunction(kcal=>{
+      const diary=document.querySelector('[data-meal-diary]');
+      return diary?.querySelectorAll('[data-meal-row]').length===1&&
+        Number(document.querySelector('[data-meal-kcal]')?.dataset.mealKcal)===kcal&&
+        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===kcal+' kcal'&&
+        document.querySelector('[data-week-id=today-protein] strong')?.textContent.trim()==='10 g';
+    },kcal);
+    assert.ok(await page.evaluate(({kcal,photo})=>{
+      const {mealPosts,meals}=window.__diaryTest.snapshot(),item=meals[0]?.items?.[0];
+      return mealPosts===1&&meals.length===1&&meals[0].photo_used===photo&&item?.kcal===kcal&&
+        item.protein===10&&item.carbs===20&&item.fat===4&&item.grams===(photo?150:90);
+    },{kcal,photo}));
+  };
+  await assertSaved();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await assertSaved();
+}
+
+async function waterFailures(page){
+  const water=page.locator('.wkWater').first();
+  const add=water.locator('[data-water-action=add][data-water-value="250"]');
+  const ready=()=>page.waitForFunction(()=>!!document.querySelector('[data-water-action=add]:enabled'));
+  const total=async n=>{
+    await page.waitForFunction(n=>document.querySelector('.wkWaterHead strong')?.textContent.includes(n+' mL')&&
+      !!document.querySelector('.wkWaterHead [data-water-partial]')&&!!document.querySelector('[data-water-action=add]:enabled'),n);
+  };
+  for(const [scenario,expected] of [['nutrition',250],['water',500],['both',750]]){
+    await page.evaluate(s=>window.__diaryTest.scenario(s),scenario);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await ready();
+    if(expected===250){
+      const custom=water.locator('input[data-water-draft^="new-"]');
+      await custom.fill('375');
+      await page.locator('[data-home-refresh]').tap();
+      await ready();
+      assert.equal(await custom.inputValue(),'375');
+      await custom.fill('');
+    }
+    await add.tap();
+    if(expected===250)assert.ok(await add.isDisabled());
+    await total(expected);
+    assert.ok(await page.evaluate(n=>{
+      const {water,waterPosts}=window.__diaryTest.snapshot();
+      return waterPosts===n&&water.length===n&&water.every(row=>row.volume_ml===250)&&new Set(water.map(r=>r.entry_id)).size===n;
+    },expected/250));
+  }
+  await page.reload({waitUntil:'domcontentloaded'});
+  await total(750);
+  assert.match(await water.locator('.wkWaterWeekly small').textContent(),/1\/7/);
+  await water.locator('summary').first().tap();
+  const row=water.locator('.wkDrink').first();
+  await row.locator('input').fill('350');
+  await row.locator('[data-water-action=correct]').tap();
+  await total(850);
+  await row.locator('[data-water-action=undo]').tap();
+  await total(500);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await total(500);
+}
+
+export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
+  const page=await context.newPage();
+  let escaped=0,stage='setup';
+  try{
+    // Defense in depth. Even a regression bypassing fetch cannot write to
+    // production or upload the synthetic image over another channel.
+    await page.route('**/*',route=>{
+      const request=route.request(),url=new URL(request.url());
+      if(['GET','HEAD'].includes(request.method())&&(url.origin===new URL(appUrl).origin||url.hostname==='cdn.jsdelivr.net'||url.protocol==='blob:'))return route.fallback();
+      escaped++;return route.abort();
+    });
+    await page.addInitScript(isolateDiaries);
+    await page.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
+    await page.locator('[data-meal-open]:enabled').first().waitFor();
+    await checkTodayFrame(page,expectedBuild);
+    stage='photo';await oneMeal(page,true);
+    console.log('Published iPhone profile: synthetic photo suggestion, edit, scroll, touch, reload, one diary entry and correct day totals passed.');
+    stage='manual';
+    await page.evaluate(()=>window.__diaryTest.scenario('manual'));
+    await page.locator('[data-home-refresh]').tap();
+    await page.waitForFunction(()=>!document.querySelector('[data-meal-row]')&&!!document.querySelector('[data-meal-open]:enabled'));
+    await oneMeal(page,false);
+    console.log('Published iPhone profile: manual edit, scroll, touch, reload, one diary entry and correct day totals passed.');
+    stage='overlap';
+    await page.evaluate(()=>window.__diaryTest.scenario('overlap'));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('[data-meal-choice=use_imported]').first().waitFor();
+    assert.ok(await page.evaluate(()=>window.__diaryTest.snapshot().importRead));
+    await checkTodayFrame(page,expectedBuild);
+    assert.equal(await page.locator('[data-week-id=today-energy] strong').innerText(),'150 kcal');
+    for(const [choice,energy,protein] of [['use_imported',400,26],['use_native',150,10]]){
+      await page.locator('[data-meal-choice='+choice+']').first().tap();
+      const checkSource=()=>page.waitForFunction(({energy,protein,choice})=>
+        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===energy+' kcal'&&
+        document.querySelector('[data-week-id=today-protein] strong')?.textContent.trim()===protein+' g'&&
+        document.querySelector('[data-meal-choice='+choice+']')?.getAttribute('aria-pressed')==='true'&&
+        document.querySelectorAll('[data-meal-diary] [data-meal-row]').length===1,{energy,protein,choice});
+      await checkSource();
+      await page.reload({waitUntil:'domcontentloaded'});
+      await checkSource();
+    }
+    console.log('MyFitnessPal synthetic overlap: 150 or 400 kcal and matching protein after switching sources and reloading, never summed; one native meal.');
+    stage='water';await waterFailures(page);
+    console.log('Synthetic +250 once per tap with nutrition, imported water and both unavailable: partial readings, delayed lock, correction, undo and reload passed.');
+    for(const [route,selector] of [['nutricao','.nutritionIntake'],['analise','#reportHydration']]){
+      stage='water-'+route;
+      await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(selector=>{
+        const text=document.querySelector(selector)?.textContent||'';
+        return text.includes('500 mL')&&/parcial/i.test(text);
+      },selector);
+    }
+    console.log('Nutrition and historical report both show the same partial 500 mL diary total.');
+    stage='water-choice';
+    await page.evaluate(()=>window.__diaryTest.scenario('waterOverlap'));
+    await page.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
+    await page.reload({waitUntil:'domcontentloaded'});
+    const chooser=page.locator('.wkWaterActions [data-water-action=use_imported]').first();
+    await chooser.waitFor();
+    assert.equal(await page.locator('.wkWaterHead strong').innerText(),'Conciliar');
+    await chooser.tap();
+    await page.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent==='700 mL'&&!!document.querySelector('[data-water-action=add]:enabled'));
+    for(const [route,selector] of [['nutricao','.nutritionIntake dd'],['analise','#reportHydration .ltsReportValue']]){
+      stage='water-choice-'+route;
+      await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes('700 mL'),selector);
+    }
+    assert.equal(escaped,0);
+    console.log('Selected 700 mL import vs. 500 mL native: same single total in Today, Nutrition and historical report. No remote writes.');
+  }catch(error){
+    console.log('Isolated iPhone diary failure: '+stage+' ('+error.name+'), blocked external requests: '+escaped);
+    throw error;
+  }finally{await page.close();}
+}
