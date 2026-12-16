@@ -27,7 +27,7 @@ const reviewedProduction=new Map([
  ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc'],
  ['data-layer.js','a0ca32362d1c9809d66c359d7128bd693870705dd626afe44d9dccca858471b8'],
  ['data-screen.js','1d0684d06e2830e7b6284495dcca5837aa1950088bf29fa23a7d3aa9fbac12f5'],
- ['main.js','04479c92e32414dc337a370f0efbb1982949e71527a08ba99ebcb0b02fdc9a23'],
+ ['main.js','07b70051d9a70d06450c386bd551d14ec3d444108287b3cbdee5c04821082cf2'],
  ['product-layout-runtime.js','960c03f6902abd657fb052fff8671386d9b026e9e3965f926760d36ef8bd7236']
 ]);
 for(const file of fs.readdirSync(path.join(preview,'src')).filter(n=>n.endsWith('.js')&&n!=='preview-readonly.js')){
@@ -49,3 +49,4 @@ const entry=fs.readFileSync(path.join(root,'src/entry.js'),'utf8');
 for(const form of ['bodyEntryForm','workoutEntryForm','workoutPlanEntryForm','waterEntryForm','mfpWaterImportForm'])assert.ok(entry.includes(form));
 assert.ok(fs.readFileSync(path.join(preview,'index.html'),'utf8').includes('preview-readonly.js'),'preview remains isolated');
 console.log('Integrated production graph, preserved auth, operational forms, source parity, isolated preview: passed.');
+

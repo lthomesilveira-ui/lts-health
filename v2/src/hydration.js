@@ -1,4 +1,3 @@
-import {resolveWaterDay} from './native-water-model.js';
 import {day,num,norm} from './core.js';
 import {reviewedWaterConflictDates} from './water-source-review.js';
 
@@ -67,16 +66,6 @@ export function hydrationModel(data={}){
     if(reviewedConflicts.has(date)||hasInvalid||values.length!==1){conflicts.push({date,count:items.length});continue;}
     rows.push({date,value:values[0],source:items.map(item=>item.source).filter(Boolean).join(' + ')});
   }
-  for(const date of new Set((data.waterEntries||[]).map(r=>r.entry_date))){
-    const rowIndex=rows.findIndex(r=>r.date===date),conflictIndex=conflicts.findIndex(r=>r.date===date);
-    const imported=rows[rowIndex]||(conflictIndex>=0?{date,ambiguous:true}:null);
-    const overlap=!!imported||(data.sourceMetrics||[]).some(r=>r.metric_date===date&&String(r.metric_type).startsWith('dietary_water')&&Number(r.value)>0);
-    const result=resolveWaterDay(data.waterEntries,date,imported,overlap);
-    if(rowIndex>=0)rows.splice(rowIndex,1);
-    if(conflictIndex>=0)conflicts.splice(conflictIndex,1);
-    if(result.point?.value!=null)rows.push({date,value:result.point.value,source:result.point.source});
-    else if(result.point?.ambiguous)conflicts.push({date,count:2});
-  }
   rows.sort((a,b)=>a.date.localeCompare(b.date));
   conflicts.sort((a,b)=>a.date.localeCompare(b.date));
   return{rows,conflicts};
@@ -95,4 +84,3 @@ export function historicalMyFitnessPalWaterStatus(data={},domainStatus={}){
   );
   return imported?'imported':'pending';
 }
-

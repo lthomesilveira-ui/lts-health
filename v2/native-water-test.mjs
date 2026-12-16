@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import {resolveWaterDay,manualWaterDay,waterVolume,waterScope} from './src/native-water-model.js';
 import {readings} from './src/week-model.js';
-globalThis.location={search:'?fixture'};
-const {hydrationModel}=await import('./src/hydration.js');
 const date='2026-12-16',yesterday='2026-12-15';
 const event=(id,vol,kind='drink',day=date)=>({entry_id:id,entry_date:day,kind,volume_ml:vol,created_at:'2026-12-16T12:00:00Z'});
 let rows=[event('a',250),event('b',500),event('a',250)];
@@ -19,5 +17,4 @@ assert.equal(waterScope('?_test=x'),'live');assert.equal(waterScope('?water-test
 const store={data:{waterEntries:[event('old',1000,'drink',yesterday),...rows]},status:{water:'ready',waterEntries:'ready',nutrition:'ready'}};
 let model=readings(store,'7',date).metrics.water;
 assert.equal(model.today.value,750);assert.equal(model.count,1);assert.equal(model.value,1000);
-assert.equal(hydrationModel({waterEntries:rows}).rows[0].value,750);
 console.log('Native water: duplicate ID, correction, undo, no automatic sum, explicit reconciliation, coverage and scope passed.');

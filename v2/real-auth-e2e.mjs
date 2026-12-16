@@ -279,7 +279,7 @@ try{
   try{
     const context=await mobileBrowser.newContext({...devices['iPhone 13'],timezoneId:'America/Sao_Paulo',storageState:await page.context().storageState()});
     const mobilePage=await context.newPage();
-    await verifyNativeWaterMobile(mobilePage,appUrl);
+    await verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supabaseKey);
     const started=Date.now();
     await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();

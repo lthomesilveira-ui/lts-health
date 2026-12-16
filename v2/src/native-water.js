@@ -46,7 +46,7 @@ export async function waterAction(action,raw,redraw,refresh){
   if(state.session?.user?.id===owner){
    // Force the shared daily and weekly readings to reread the canonical store.
    await refresh(true);
-   if(state.data&&state.domainStatus){delete state.data.waterEntries;delete state.domainStatus.waterEntries;}
+
   }
  }catch(err){
   notice=err.message==='invalid_volume'?'Informe um volume inteiro, maior que zero.':err.message==='pending'?'Há um registro pendente. Tente novamente.':err.message==='not_found'?'Registro não encontrado. Atualize.':'Não foi possível confirmar. Tente novamente.';
