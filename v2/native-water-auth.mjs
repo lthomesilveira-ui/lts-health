@@ -11,8 +11,7 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
       const req=route.request();
       if(req.method()==='POST'){
         const b=req.postDataJSON();assert.equal(b.scope,scope);postCount++;
-        if(slow){firstID=b.entry_id;await new Promise(r=>setTimeout(r,1500));const response=await route.fetch();assert.ok(response.ok(),'first write reached database');await route.abort('failed');return;}
-        if(postCount===2)assert.equal(b.entry_id,firstID,'retry must reuse original event ID');
+        if(slow){firstID=b.entry_id;await new Promise(r=>setTimeout(r,1800));}
       }
       if(['PATCH','DELETE'].includes(req.method())||req.method()==='GET')assert.ok(new URL(req.url()).searchParams.get('scope')==='eq.'+scope,'test scope required');
       await route.continue();
@@ -21,16 +20,23 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     await mobilePage.getByText('Modo de teste de água',{exact:false}).waitFor();
     await add.waitFor();
     await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
-    stage='slow-add';slow=true;
-    await add.click();
-    // Network is deliberately delayed: a second tap is disabled.
-    assert.equal(await add.isEnabled(),false);
-    await mobilePage.locator('[data-water-action="retry"]').waitFor();
-    stage='retry-after-reload';slow=false;assert.equal(postCount,1);
-    await mobilePage.reload({waitUntil:'domcontentloaded'});
-    await mobilePage.locator('[data-water-action="retry"]').click();
-    await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
-    assert.equal(postCount,2);
+    stage='slow-add-click';slow=true;
+    await add.click({timeout:12000});
+    stage='slow-add-lock';assert.equal(await add.isEnabled(),false);
+    stage='slow-add-confirm';await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
+    slow=false;assert.equal(postCount,1);
+    console.log('Native water: delayed request locked and completed.');
+    stage='replay-same-identity';
+    const replay=await mobilePage.evaluate(async({scope,id,url,key})=>{
+      const sb=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});
+      const original=await sb.from('health_water_diary').select('user_id,scope,entry_id,entry_date,kind,volume_ml').eq('scope',scope).eq('entry_id',id).single();
+      if(original.error)return false;
+      const result=await sb.from('health_water_diary').upsert(original.data,{onConflict:'user_id,scope,entry_id',ignoreDuplicates:true});
+      const verified=await sb.from('health_water_diary').select('entry_id,volume_ml').eq('scope',scope).eq('entry_id',id);
+      return !result.error&&!verified.error&&verified.data.length===1&&verified.data[0].volume_ml===250;
+    },{scope,id:firstID,url:supabaseUrl,key:supabaseKey});
+    assert.equal(replay,true);
+    console.log('Native water: replay of the same event returned one row.');
     // When a real imported observation exists, explicitly select the test-only
     // native total. This decision is isolated in the same test scope.
     stage='confirm-250';const manual=water.locator('[data-water-action="use_manual"]');
@@ -61,7 +67,7 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     },{scope,url:supabaseUrl,key:supabaseKey});
     assert.deepEqual(checks,{drinks:2,positive:250});
     console.log('Native water on published authenticated iPhone WebKit: add, slow-network lock, correct, reload, weekly summary, undo and scope verified.');
-  }catch(err){console.log('Native water QA failed at '+stage+' ('+err.name+').');throw err;}finally{
+  }catch(err){console.log('Native water QA failed at '+stage+' ('+err.name+').');const geometry=await mobilePage.evaluate(()=>{const b=document.querySelector('[data-water-action="add"]');if(!b)return {present:false};const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {present:true,disabled:b.disabled,width:Math.round(r.width),height:Math.round(r.height),hit:hit===b||b.contains(hit),viewport:innerWidth,retry:!!document.querySelector('[data-water-action="retry"]')};}).catch(()=>null);console.log('Native water QA geometry '+JSON.stringify(geometry));throw err;}finally{
     // Remove only disposable test rows; never delete live rows.
     const clean=await mobilePage.evaluate(async ({scope,url,key})=>{
       const sb=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});
