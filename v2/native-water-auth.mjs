@@ -5,26 +5,40 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
   const water=mobilePage.locator('.wkWater').first();
   const total=water.locator('.wkWaterHead strong');
   const add=water.locator('[data-water-action="add"][data-water-value="250"]');
-  let slow=false,postCount=0,firstID=null,stage="route";
+  let firstID=null,stage="route";
   try{
-    await mobilePage.route('**/rest/v1/health_water_diary**',async route=>{
-      const req=route.request();
-      if(req.method()==='POST'){
-        const b=req.postDataJSON();assert.equal(b.scope,scope);postCount++;
-        if(slow){firstID=b.entry_id;await new Promise(r=>setTimeout(r,1800));}
-      }
-      if(['PATCH','DELETE'].includes(req.method())||req.method()==='GET')assert.ok(new URL(req.url()).searchParams.get('scope')==='eq.'+scope,'test scope required');
-      await route.continue();
-    });
+    // Delay app fetch itself, rather than rely on WebKit interception of
+    // cross-origin requests. Requests still execute against real Supabase.
+    await mobilePage.addInitScript(({scope})=>{
+      if(new URL(location.href).searchParams.get('water-test')!==scope.slice(3))return;
+      const original=window.fetch.bind(window);
+      const probe=window.__waterQaProbe={slow:false,posts:0,id:null};
+      window.fetch=async(input,init)=>{
+        const url=new URL(typeof input==='string'?input:input.url,location.href);
+        if(url.pathname.endsWith('/rest/v1/health_water_diary')){
+          const method=(init?.method||input?.method||'GET').toUpperCase();
+          if(method==='POST'){
+            const raw=init?.body??(typeof input==='object'?await input.clone().text():null);
+            const parsed=JSON.parse(raw),row=Array.isArray(parsed)?parsed[0]:parsed;
+            if(row.scope!==scope)throw new Error('test scope required');
+            probe.posts++;probe.id=row.entry_id;
+            if(probe.slow)await new Promise(r=>setTimeout(r,1800));
+          }else if(['PATCH','DELETE','GET'].includes(method)&&url.searchParams.get('scope')!=='eq.'+scope)throw new Error('test scope required');
+        }
+        return original(input,init);
+      };
+    },{scope});
     stage="open";await mobilePage.goto(testURL,{waitUntil:'domcontentloaded'});
     await mobilePage.getByText('Modo de teste de água',{exact:false}).waitFor();
     await add.waitFor();
     await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
-    stage='slow-add-click';slow=true;
+    stage='slow-add-click';await mobilePage.evaluate(()=>window.__waterQaProbe.slow=true);
     await add.click({timeout:12000});
     stage='slow-add-lock';assert.equal(await add.isEnabled(),false);
     stage='slow-add-confirm';await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
-    slow=false;assert.equal(postCount,1);
+    const trace=await mobilePage.evaluate(()=>{const p=window.__waterQaProbe;p.slow=false;return {posts:p.posts,id:p.id};});
+    console.log('Native water: intercepted POST count '+trace.posts);
+    assert.equal(trace.posts,1);assert.ok(trace.id);firstID=trace.id;
     console.log('Native water: delayed request locked and completed.');
     stage='replay-same-identity';
     const replay=await mobilePage.evaluate(async({scope,id,url,key})=>{
@@ -77,7 +91,6 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
       return !after.error&&after.data.length===0;
     },{scope,url:supabaseUrl,key:supabaseKey}).catch(()=>false);
     if(!clean)throw new Error('isolated QA cleanup not verified');
-    await mobilePage.unroute('**/rest/v1/health_water_diary**');
     await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
   }
 }
