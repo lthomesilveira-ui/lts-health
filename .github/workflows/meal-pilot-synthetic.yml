@@ -1,0 +1,19 @@
+name: LTS Health meal pilot synthetic
+on:
+  push:
+    branches: [feature/native-meals-local-pilot-20261216]
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node v2/meal-pilot/meal-model.test.mjs
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node v2/meal-pilot/meal-ui.test.mjs

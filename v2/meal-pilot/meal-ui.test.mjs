@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+const root=new URL('./',import.meta.url);
+const server=createServer(async(req,res)=>{try{const name=req.url.slice(1).split('?')[0]||'harness.html';if(!/^[\w.-]+$/.test(name))throw Error();res.setHeader('content-type',name.endsWith('.js')?'text/javascript':'text/html');res.end(await readFile(new URL(name,root)));}catch{res.statusCode=404;res.end('not found')}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({args:['--no-sandbox']});
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const url='http://127.0.0.1:'+server.address().port;let outside=0;
+ page.on('request',r=>{if(!r.url().startsWith(url)&&!r.url().startsWith('blob:'))outside++;});
+ await page.goto(url);
+ await page.locator('#open').click();
+ await page.locator('[data-photo=gallery]').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAALElEQVR4nO3NMQEAMAjAsDGt3PjDHSbgSwU0kV3vsn96BwAAAAAAAAAAAIsNQ4wBywJ+R54AAAAASUVORK5CYII=','base64')});
+ await page.locator('[data-preview] img').waitFor();await page.waitForFunction(()=>document.querySelector('[data-preview] img')?.naturalWidth>0);
+ await page.locator('select').selectOption('taco-3');
+ await page.locator('[name=grams]').fill('150');
+ await page.locator('[data-estimate]').click();
+ assert.equal(await page.locator('[name=kcal]').inputValue(),'192');
+ await page.locator('[name=kcal]').fill('200');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.locator('button[type=submit]').click();
+ const a=JSON.parse(await page.locator('#result').innerText());
+ assert.equal(a.photoUsed,true);assert.equal(a.totals.kcal,200);assert.equal(a.items[0].uncertainty.oil,true);assert.equal('photo' in a,false);
+ await page.locator('#open').click();
+ await page.locator('[name=food]').fill('Alimento sintético');await page.locator('[name=grams]').fill('100');
+ for(const [k,v] of Object.entries({kcal:'100',protein:'10',carbs:'10',fat:'2'}))await page.locator('[name='+k+']').fill(v);
+ await page.locator('button[type=submit]').click();
+ const b=JSON.parse(await page.locator('#result').innerText());assert.equal(b.photoUsed,false);assert.notEqual(a.entry_id,b.entry_id);assert.equal(outside,0);
+ console.log('Meal pilot synthetic mobile: photo selection, editable reference estimates, explicit uncertainty, manual entry, no outgoing photo/network requests passed.');
+}finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {estimate,mealDraft,reconcileMealDay} from './meal-model.js';
+const rice=estimate('taco-3',150);assert.deepEqual(rice,{kcal:192,protein:3.8,carbs:42.2,fat:0.3});
+const bean=estimate('taco-561',100);
+const data=mealDraft([{food:'Arroz',grams:150,...rice,referenceId:'taco-3',uncertainty:{portion:true,oil:true}},{food:'Feijão',grams:100,...bean,referenceId:'taco-561',uncertainty:{sauce:true}}],{photoUsed:true});
+assert.equal(data.totals.kcal,268);assert.equal(data.items[0].uncertainty.oil,true);
+assert.throws(()=>mealDraft([{food:'Alimento',grams:100,kcal:50,protein:'',carbs:1,fat:1}]));
+const row={id:'synthetic-1',date:'2026-01-01',totals:data.totals};
+assert.equal(reconcileMealDay([row,row],row.date,null).totals.kcal,268);
+assert.equal(reconcileMealDay([row],row.date,{kcal:1000}).status,'reconcile');
+assert.equal(reconcileMealDay([row],row.date,{kcal:1000},'native').totals.kcal,268);
+assert.equal(reconcileMealDay([row],row.date,{kcal:1000},'imported').totals.kcal,1000);
+assert.equal(reconcileMealDay([],'2026-01-01',null).status,'missing');
+console.log('Meal pilot: reference scaling, editable values, uncertainty, missing data, duplicate identity and no automatic addition passed.');

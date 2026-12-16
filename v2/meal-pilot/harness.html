@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Teste sintético de módulo de refeição</title><button id="open">Abrir piloto</button><output id="result"></output><script type="module">
+import {openMealPilot} from './meal-ui.js';
+document.getElementById('open').onclick=()=>openMealPilot({onConfirm:async payload=>{ document.getElementById('result').textContent=JSON.stringify(payload) }});
+</script>
