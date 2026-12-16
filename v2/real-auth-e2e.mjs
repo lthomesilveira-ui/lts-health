@@ -1,3 +1,4 @@
+import {verifyNativeWaterMobile} from './native-water-auth.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { chromium, webkit, devices } from 'playwright';
 import {runDepthChecks} from './real-auth-depth-checks.mjs';
@@ -278,10 +279,11 @@ try{
   try{
     const context=await mobileBrowser.newContext({...devices['iPhone 13'],timezoneId:'America/Sao_Paulo',storageState:await page.context().storageState()});
     const mobilePage=await context.newPage();
+    await verifyNativeWaterMobile(mobilePage,appUrl);
     const started=Date.now();
     await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
-    await mobilePage.waitForFunction(()=>['energy','protein','closed'].every(key=>/\d/.test(document.querySelector('.wkCard[data-week-id="'+key+'"] strong')?.textContent||''))&&document.querySelector('.wkCard[data-week-id="water"] small')?.textContent.includes('com registro'));
+    await mobilePage.waitForFunction(()=>['energy','protein','closed'].every(key=>/\d/.test(document.querySelector('.wkCard[data-week-id="'+key+'"] strong')?.textContent||''))&&document.querySelector('.wkCard[data-week-id="water"] small')?.textContent.includes('com dados'));
     console.log('Cold authenticated WebKit weekly cards ready in '+(Date.now()-started)+' ms');
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
   }finally{await mobileBrowser.close();}
@@ -642,3 +644,4 @@ try{
   try{await page.screenshot({path:`${evidenceDir}/e2e-failure.png`,fullPage:true});}catch{}
   throw new Error(`Real authenticated verification failed in ${verificationStage}; private details are withheld from public logs. Inspect the encrypted evidence.`);
 }finally{networkFailures.stop();await browser.close();}
+

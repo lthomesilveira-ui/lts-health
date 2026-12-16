@@ -1,3 +1,4 @@
+import {resolveWaterDay} from './native-water-model.js';
 import {nutritionSourceReview} from './nutrition-source-review.js';
 import {originalMyFitnessPalWater,canonicalTakeoutWater,reviewedWaterConflictDates} from './water-source-review.js';
 import {trainingSessionSummary} from './training-session-summary.js';
@@ -31,7 +32,7 @@ function dailyPoints(key,store,today){
   const conflicts=key==='water'?reviewedWaterConflictDates(store.data.water||[]):null;
   for(const row of store.data[key]||[]){
     if(row.metric_type!==type||row.unit?.toLowerCase()!==unit.toLowerCase()||!['canonical','candidate'].includes(row.canonical_status))continue;
-    if(key==='water'&&!originalMyFitnessPalWater(row)&&!canonicalTakeoutWater(row))continue;
+    if(key==='water'&&!originalMyFitnessPalWater(row)&&!canonicalTakeoutWater(row)&&!(row.source_family==='myfitnesspal'&&row.source_name==='MyFitnessPal'&&row.canonical_status==='canonical'&&row.confidence==='user_confirmed'&&row.source_record_id==='mfp-water:'+row.metric_date&&Number(row.value)>0))continue;
     const review=field?nutritionSourceReview(row):null;
     if(row.source_name?.includes('|')||review?.state==='review_invalid')continue;
     const rank=key==='water'&&originalMyFitnessPalWater(row)?0:row.canonical_status==='canonical'?1:2;
@@ -49,6 +50,16 @@ function dailyPoints(key,store,today){
     // Distinct totals of equal priority require reconciliation.
     const unique=new Map(top.map(r=>[JSON.stringify([r.id,r.cohort,r.value,r.partial]),r]));
     chosen.set(date,unique.size===1?[...unique.values()][0]:{date,ambiguous:true});
+  }
+  if(key==='water'&&store.status.waterEntries==='ready'){
+    const entries=store.data.waterEntries||[];
+    const dates=new Set(entries.map(r=>r.entry_date));
+    for(const date of dates){
+      const imported=chosen.get(date);
+      const overlap=!!imported||(store.data.water||[]).some(r=>r.metric_date===date&&r.metric_type.startsWith('dietary_water')&&Number(r.value)>0)||(store.data.nutrition||[]).some(r=>r.nutrition_date===date&&Number(r.water_ml)>0);
+      const result=resolveWaterDay(entries,date,imported,overlap);
+      if(result.point)chosen.set(date,{...result.point,partial:date===today||result.point.partial,manual:result.manual,needsReview:result.needsReview,imported:result.imported,overlap:result.overlap});
+    }
   }
   return chosen;
 }
@@ -77,7 +88,7 @@ export function readings(store,period='7',today=localDay()){
     const latest=ordered[0],lastClosed=ordered.find(p=>!p.partial);
     readings[key]={...current,key,points,today:map.get(today)||{date:today},latest,lastClosed,
       updated:points.filter(p=>p.value!=null&&p.updated).map(p=>p.updated).sort().at(-1),
-      status:store.status[key],previous:matched?previous.value:null,previousBounds};
+      status:key==='water'&&store.status.waterEntries&&store.status.waterEntries!=='ready'?store.status.waterEntries:store.status[key],previous:matched?previous.value:null,previousBounds};
   }
   return {metrics:readings,bounds,today};
 }
@@ -119,3 +130,4 @@ export function comparableLoad(store,bounds){
     return sides.size===1&&!(/unilateral/i.test(c.exercise)&&c.records.some(r=>!r.set.side&&!r.set.both_sides));
   }).sort((a,b)=>b.latest.date.localeCompare(a.latest.date))[0]||null;
 }
+

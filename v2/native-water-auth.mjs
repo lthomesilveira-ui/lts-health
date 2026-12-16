@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+export async function verifyNativeWaterMobile(mobilePage,appUrl){
+  const scope='qa-'+randomUUID(),testURL=appUrl+'?water-test='+scope.slice(3)+'#hoje';
+  const water=mobilePage.locator('.wkWater').first();
+  const total=water.locator('.wkWaterHead strong');
+  const add=water.locator('[data-water-action="add"][data-water-value="250"]');
+  let slow=false,postCount=0,firstID=null;
+  try{
+    await mobilePage.route('**/rest/v1/health_water_diary**',async route=>{
+      const req=route.request();
+      if(req.method()==='POST'){
+        const b=req.postDataJSON();assert.equal(b.scope,scope);postCount++;
+        if(slow){firstID=b.entry_id;await new Promise(r=>setTimeout(r,1500));const response=await route.fetch();assert.ok(response.ok(),'first write reached database');await route.abort('failed');return;}
+        if(postCount===2)assert.equal(b.entry_id,firstID,'retry must reuse original event ID');
+      }
+      if(['PATCH','DELETE'].includes(req.method())||req.method()==='GET')assert.ok(new URL(req.url()).searchParams.get('scope')==='eq.'+scope,'test scope required');
+      await route.continue();
+    });
+    await mobilePage.goto(testURL,{waitUntil:'domcontentloaded'});
+    await mobilePage.getByText('Modo de teste de água',{exact:false}).waitFor();
+    await add.waitFor();
+    await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
+    slow=true;
+    await add.click();
+    // Network is deliberately delayed: a second tap is disabled.
+    assert.equal(await add.isEnabled(),false);
+    await mobilePage.locator('[data-water-action="retry"]').waitFor();
+    slow=false;assert.equal(postCount,1);
+    await mobilePage.reload({waitUntil:'domcontentloaded'});
+    await mobilePage.locator('[data-water-action="retry"]').click();
+    await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
+    assert.equal(postCount,2);
+    // When a real imported observation exists, explicitly select the test-only
+    // native total. This decision is isolated in the same test scope.
+    const manual=water.locator('[data-water-action="use_manual"]');
+    if(await manual.count()){await manual.click();await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);}
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250'));
+    await water.locator('[data-water-action="add"][data-water-value="500"]').click();
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('750'));
+    await water.locator('summary').click();
+    const row=water.locator('.wkDrink').first();
+    await row.locator('input').fill('350');
+    await row.locator('[data-water-action="correct"]').click();
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('600'));
+    await mobilePage.reload({waitUntil:'domcontentloaded'});
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent.includes('600'));
+    assert.match(await water.locator('.wkWaterWeekly small').innerText(),/\/7 dias com dados/);
+    await water.locator('[data-water-action="undo"]').first().click();
+    await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250'));
+    await water.getByRole('button',{name:'Detalhes ›'}).click();
+    await mobilePage.locator('.wkDays').waitFor();
+    await mobilePage.locator('[data-week-back]').click();
+    await water.waitFor();
+    assert.ok(await mobilePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile overflow');
+    const checks=await mobilePage.evaluate(async scope=>{
+      const {sb}=await import('./src/core.js');
+      const {data,error}=await sb.from('health_water_diary').select('entry_id,kind,volume_ml').eq('scope',scope);
+      if(error)throw new Error('test diary read failed');
+      return {drinks:data.filter(x=>x.kind==='drink').length,positive:data.filter(x=>x.kind==='drink').reduce((a,b)=>a+b.volume_ml,0)};
+    },scope);
+    assert.deepEqual(checks,{drinks:2,positive:250});
+    console.log('Native water on published authenticated iPhone WebKit: add, slow-network lock, correct, reload, weekly summary, undo and scope verified.');
+  }finally{
+    // Remove only disposable test rows; never delete live rows.
+    const clean=await mobilePage.evaluate(async scope=>{
+      const {sb}=await import('./src/core.js');
+      const {error}=await sb.from('health_water_diary').delete().eq('scope',scope);
+      if(error)return false;
+      const after=await sb.from('health_water_diary').select('entry_id').eq('scope',scope);
+      return !after.error&&after.data.length===0;
+    },scope).catch(()=>false);
+    if(!clean)throw new Error('isolated QA cleanup not verified');
+    await mobilePage.unroute('**/rest/v1/health_water_diary**');
+    await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
+  }
+}

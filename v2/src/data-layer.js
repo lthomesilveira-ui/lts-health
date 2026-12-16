@@ -11,13 +11,13 @@ const routeDomains={
   bio:['bodyOriginals'],
   treinos:['trainingPlans','workoutPlans','polarSessions'],
   evolucao:['labs'],
-  analise:['nutrition','metrics','sourceMetrics','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans'],
+  analise:['nutrition','metrics','sourceMetrics','waterEntries','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans'],
   tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses'],
-  hoje:['nutrition','meals','metrics','sourceMetrics','labs','docs','uploads','treatments','regimens','goals','waterReferences','nutritionPlans','polarSessions'],
-  timeline:['nutrition','activity','metrics','sourceMetrics','labs','docs','treatments'],
+  hoje:['nutrition','meals','metrics','sourceMetrics','waterEntries','labs','docs','uploads','treatments','regimens','goals','waterReferences','nutritionPlans','polarSessions'],
+  timeline:['nutrition','activity','metrics','sourceMetrics','waterEntries','labs','docs','treatments'],
   saude:['labs','docs'],
-  nutricao:['nutrition','meals','sourceMetrics','goals','waterReferences','nutritionPlans'],
-  dados:['nutrition','meals','activity','metrics','sourceMetrics','labs','docs','uploads','previews','quality','treatments','regimens','polarSessions']
+  nutricao:['nutrition','meals','sourceMetrics','waterEntries','goals','waterReferences','nutritionPlans'],
+  dados:['nutrition','meals','activity','metrics','sourceMetrics','waterEntries','labs','docs','uploads','previews','quality','treatments','regimens','polarSessions']
 };
 
 export async function fetchAll(table,select='*',orderColumn=null,ascending=false,tieBreaker='source_record_id',client=sb,filters={}){
@@ -75,6 +75,7 @@ const loaders={
   meals:()=>fetchAll('health_nutrition_meals','source_record_id,meal_date,meal_name,calories_kcal,protein_g,carbs_g,fat_g,source,source_file,confidence,record_status','meal_date',false),
   activity:()=>fetchAll('health_activity_records','source_record_id,activity_date,activity_name,activity_type,calories_kcal,duration_minutes,steps,source,source_file,confidence,record_status,is_adjustment','activity_date',false),
   metrics:()=>fetchAll('health_metrics','source_record_id,measured_at,metric_type,value,unit,source,source_file,confidence,notes','measured_at',false),
+  waterEntries:()=>fetchAll('health_water_diary','entry_id,entry_date,kind,volume_ml,created_at','entry_date',false,'entry_id',sb,{scope:'live'}),
   sourceMetrics:()=>fetchAll('health_source_daily_metrics','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,canonical_status,confidence,source_file,updated_at,nutrition_review:source_payload->nutrition_review,known_partial:source_payload->partial_day','metric_date',false)
 };
 
@@ -266,3 +267,4 @@ export async function downloadStructuredBackup(onProgress=()=>{}){
   link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   return{filename,counts:backup.counts,complete:backup.complete,structuredComplete:backup.structured_complete,domainCount:backup.domain_count};
 }
+

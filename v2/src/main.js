@@ -34,6 +34,7 @@ import {saveGoals} from './personal-goals.js';
 import {isConfirmedFleuryUpload} from './fleury-preview.js';
 import {navigationState,canNavigateBack} from './navigation-history.js';
 
+import {waterAction} from './native-water.js';
 import {loadWeek,clearWeek} from './week-data.js';
 import {renderWeek} from './week-view.js';
 import {periods} from './week-model.js';
@@ -333,6 +334,15 @@ function openTimelineTarget(button){
 
 function bindStaticEvents(){
   document.addEventListener('click',async event=>{
+    const waterButton=event.target.closest('[data-water-action]');
+    if(waterButton&&weeklyRoute()){
+      event.preventDefault();
+      let action=waterButton.dataset.waterAction,raw=waterButton.dataset.waterValue;
+      if(action==='custom'){action='add';raw=waterButton.closest('.wkWaterEdit').querySelector('input').value;}
+      if(action==='correct'||action==='undo')raw={id:waterButton.dataset.waterId,value:waterButton.closest('.wkWaterEdit')?.querySelector('input')?.value};
+      if(action==='use_manual'||action==='use_imported')raw=waterButton.dataset.waterDate;
+      await waterAction(action,raw,render,refreshWeek);return;
+    }
     const pane=event.target.closest('[data-week-pane]');
     if(pane){openWeek(pane.dataset.weekPane,pane.dataset.weekId);return;}
     if(event.target.closest('[data-week-back]')){
@@ -597,4 +607,5 @@ async function boot(){
 
 window.addEventListener('beforeunload',()=>authSubscription?.unsubscribe?.());
 boot();
+
 

@@ -29,3 +29,23 @@
 .wkHome .wkGroupBar{justify-content:flex-start;flex-wrap:wrap;margin-top:7px}
 .wkHome .wkGroupBar button{font-size:13px;min-height:36px}
 .wkHome .wkHeading button{flex-shrink:0}
+
+.wkHome .wkWater{background:#fff;border:1px solid #bcd1c8;border-radius:16px;padding:14px;margin:8px 0 12px}
+.wkHome .wkWaterHead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.wkHome .wkWaterHead span,.wkHome .wkWaterHead small{display:block;color:#445d65;font-size:13px}
+.wkHome .wkWaterHead strong{display:block;font-size:clamp(24px,5vw,36px);color:#143b30;line-height:1.15}
+.wkHome .wkWaterHead button{flex-shrink:0}
+.wkHome .wkWaterActions,.wkHome .wkWaterEdit{display:flex;gap:8px;margin-top:8px;align-items:center}
+.wkHome .wkWaterActions button{flex:1;background:#075849;color:white;font-weight:650;min-width:0}
+.wkHome .wkWaterEdit input{flex:1;min-width:0;border:1px solid #bcd1c8;border-radius:10px;padding:10px;font:16px system-ui;min-height:44px;width:100%;color:#143b30;background:#fff}
+.wkHome .wkWaterEdit button{flex-shrink:0}
+.wkHome .wkWater button:disabled{opacity:.5;cursor:default}
+.wkHome .wkWater .wkUndo{min-height:44px;margin:6px 0 0;border:0;padding-left:0;font-size:13px;text-decoration:underline}
+.wkHome .wkWaterWeekly{display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:center;border-top:1px solid #dfe7e2;margin-top:10px;padding-top:8px;font-size:13px}
+.wkHome .wkWaterWeekly small{grid-column:1/-1}
+.wkHome .wkWaterStatus{padding:7px 0;font-size:13px;color:#805700}
+.wkHome .wkDrink{border-top:1px solid #dfe7e2;padding:8px 0;font-size:13px}
+.wkHome .wkWater details{padding:4px 0 0;border:0;margin:5px 0 0}
+.wkHome .wkWater details summary{font-size:13px;font-weight:600;color:#075849}
+.wkHome .wkToday{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:380px){.wkHome .wkDrink .wkWaterEdit{flex-wrap:wrap}.wkHome .wkDrink .wkWaterEdit input{flex-basis:100%}}
