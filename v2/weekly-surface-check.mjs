@@ -2,13 +2,15 @@ import {checkOpeningText} from './native-diary-auth.mjs';
 // Run only in the existing read-only browser context. Compare in the page
 // so no health values, targets, text or identifiers appear in job output.
 export async function checkWeeklyAgreement(page){
+  const week=page.locator('[data-disclosure="day-week"]');
+  if(!await week.evaluate(el=>el.open))await week.locator(':scope > summary').click();
   await page.waitForFunction(()=>{
     const root=document.querySelector('.wkHome');
     if(!root||root.querySelector('.wkSync')||root.querySelectorAll('.wkGap').length!==3)return false;
     const read=(key)=>root.querySelector('.wkClosed [data-week-id="'+key+'"] strong')?.textContent;
     const series=['energy','protein','water'].map(read);
     if(series.some(s=>!s||s.includes('Buscando')))return false;
-    const range=root.querySelector('.wkClosed')?.previousElementSibling?.textContent;
+    const range=root.querySelector('[data-week-range]')?.textContent;
     if(!range||/\b[01]\/1\b|Fonte indisponível/i.test(root.innerText))return false;
     const dates=root.querySelector('[data-training-dates]');
     if(dates&&dates.innerText!==range)return false;

@@ -283,13 +283,13 @@ export function renderWeek(){
       '<section class="dayIntake wkToday">'+metricCard(week.metrics.energy,store,refs)+metricCard(week.metrics.protein,store,refs)+
       mealActionButton(store)+waterJournal(store,week,today,true,refs)+'</section>'+
       dailyActivity(store,week,day,latest,weights)+foodDay(store,week,today,true)+
-      '<div class="wkWindowBar"><h2>Últimos 7 dias encerrados</h2>'+button('legacy','Comparar ›')+'</div><p>'+range(week.bounds)+'</p><div class="wkCards wkClosed">'+
+      '<div class="dayWeek"><details data-disclosure="day-week"><summary><h2>Últimos 7 dias encerrados</h2><span data-week-range>'+range(week.bounds)+'</span></summary><div class="wkCards wkClosed">'+
       ['water','energy','protein'].map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds)+
       (store.status.body==='error'&&!thisWeek.length?'':button('consult',`<span>Último peso no período</span><strong>${weightContext}</strong><small>${bodyDays}/7 dias com dados</small>`,'','wkCard wkWeight'))+'</div>'+
       observationList(week,t,store)+
       (t.groups.length?'<details data-disclosure="wk-training"><summary>Treino da semana <small data-training-dates>'+range(week.bounds)+'</small></summary>'+groupList(t,store)+'</details>':'')+
       (last4.groups.length?'<details data-disclosure="wk-four"><summary>Frequência e séries nas últimas 4 semanas</summary><p>'+range(fourBounds)+'</p>'+groupList(last4,store)+context4+'</details>':'')+
-      recoveryInsight(week);
+      recoveryInsight(week)+'</details>'+button('legacy','Comparar ›')+'</div>';
   }
   return `<section class="ltsHomeReference wkHome">${waterScope(location.search)!=='live'?'<p role="status" class="wkWaterStatus">Modo de teste de água · registros isolados do histórico real</p>':''}${html}</section>`;
 }

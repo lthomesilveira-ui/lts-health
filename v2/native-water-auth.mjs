@@ -82,6 +82,8 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     stage='correction-confirm';await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='persistence';await mobilePage.reload({waitUntil:'domcontentloaded'});
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
+    const week=mobilePage.locator('[data-disclosure="day-week"]');
+    if(!await week.evaluate(el=>el.open))await week.locator(':scope > summary').click();
     assert.match(await mobilePage.locator('.wkClosed [data-week-id="water"] small').innerText(),/\/7 dias com dados/);
     stage='undo';await water.locator('[data-water-action="undo"]').first().click();
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250')&&!document.querySelector('[data-water-action="add"]').disabled);

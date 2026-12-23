@@ -95,8 +95,18 @@
 #screenHost .dayActivity .dayTrace{flex:0 1 70px;min-width:36px;color:var(--hs-accent)}
 #screenHost .dayActivity .wkUpdateWeight{font:620 13px/1 var(--hs-font)}
 #screenHost .dayActivity .dayRegister{display:grid;place-items:center;min-width:44px;height:44px;background:var(--hs-soft);border-radius:100%;font-size:23px}
-#screenHost .wkHome .wkWindowBar h2{font:680 clamp(16px,4.8vw,20px)/1.16 var(--hs-font);letter-spacing:-.03em}
-#screenHost .wkHome .wkWindowBar+p{font-size:13px;margin:-4px 0 13px}
+#screenHost .wkHome .dayWeek{position:relative;margin-top:14px}
+#screenHost .wkHome .dayWeek>details{padding:0 var(--pad);margin:0;border-radius:var(--hs-round)}
+#screenHost .wkHome .dayWeek>details>summary{list-style:none;cursor:pointer;padding:15px 0;margin-right:76px;color:var(--hs-ink)}
+#screenHost .wkHome .dayWeek>details>summary::-webkit-details-marker{display:none}
+#screenHost .wkHome .dayWeek h2{margin:0;font:670 clamp(15px,4.2vw,18px)/1.18 var(--hs-font);letter-spacing:-.025em}
+#screenHost .dayWeek summary h2:after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 4px 9px;transform:rotate(45deg);border:solid var(--hs-muted);border-width:0 1.6px 1.6px 0}
+#screenHost .dayWeek [open]>summary h2:after{transform:rotate(225deg);margin-bottom:1px}
+#screenHost .dayWeek [data-week-range]{display:block;color:var(--hs-muted);font-size:13px;margin-top:4px}
+#screenHost .dayWeek>[data-week-pane=legacy]{position:absolute;right:var(--pad);top:12px;min-height:44px;font:620 13px/1 var(--hs-font);padding:0}
+#screenHost .wkHome .dayWeek .wkClosed{padding:0;border-top:1px solid var(--hs-line);border-radius:0}
+#screenHost .wkHome .dayWeek details details{border-top:1px solid var(--hs-line);border-radius:0;padding:10px 0;margin:0}
+#screenHost .wkHome .dayWeek details .wkInsights{padding-inline:0}
 #screenHost .wkHome .wkClosed{display:block;padding:2px var(--pad)}
 #screenHost .wkClosed .wkCard{width:100%;background:none;border-radius:0;padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
 #screenHost .wkClosed .wkCard+.wkCard{border-top:1px solid var(--hs-line)}
@@ -135,6 +145,10 @@
 #screenHost .dayActivity+.nativeDiary [aria-pressed=true]{background:var(--hs-accent)}
 #screenHost .dayIntake .wkCard[data-week-id=today-energy]:not(:has(.dayRing)){min-height:0;padding-right:0}
 @media(max-width:360px){
+ #screenHost .wkHome .dayWeek>details>summary{margin-right:68px}
+ #screenHost .wkHome .dayWeek h2{font-size:14px;letter-spacing:-.035em}
+ #screenHost .dayWeek summary h2:after{margin-left:5px}
+ #screenHost .dayWeek>[data-week-pane=legacy]{font-size:12px}
  #screenHost .dayActivity .dayWeight:has(.wkUpdateWeight){gap:4px}
  #screenHost .dayActivity .dayWeight:has(.wkUpdateWeight) .dayTrace{width:54px}
  #screenHost .dayActivity .dayWeight strong{font-size:18px}

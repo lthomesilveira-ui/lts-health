@@ -13,7 +13,7 @@ html body #app.app,html body #app.app #screenHost.screenHost{
 body #app :is(button,input,select,textarea){font-family:inherit;accent-color:var(--hs-accent)}
 body #app :is(button,summary,a){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body #app :focus-visible,#moreSheet :focus-visible{outline:2px solid var(--hs-accent);outline-offset:2px}
-html body #app.app > header.topbar{
+html body[data-product-route] #app.app > header.topbar{
  background:var(--hs-canvas)!important;color:var(--hs-ink)!important;
  display:flex!important;justify-content:space-between;align-items:center;position:relative!important;
  height:48px!important;min-height:48px!important;box-shadow:none!important;border:0!important;
@@ -91,7 +91,7 @@ html body #app.app > header.topbar{
 }
 @media(min-width:841px){
  html body[data-product-route] #app.app:not(.hidden){grid-template-rows:48px minmax(0,1fr)!important}
- html body #app.app > header.topbar{grid-column:2!important;grid-row:1!important;inset:auto!important;width:100%!important;justify-content:flex-end}
+ html body[data-product-route] #app.app > header.topbar{grid-column:2!important;grid-row:1!important;inset:auto!important;width:100%!important;justify-content:flex-end}
  html body #app.app > header.topbar .brand{display:none!important}
  html body #app #primaryNav.primaryNav button:before,html body #app #primaryNav.primaryNav button:after{display:none!important}
  html body #app #primaryNav.primaryNav .brandMark svg{display:block;width:100%;height:100%}

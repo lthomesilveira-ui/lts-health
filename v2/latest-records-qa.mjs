@@ -1,5 +1,6 @@
 import {readFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {publicEntry} from '../tools/pages-build/public-entry.mjs';
 import {chromium,webkit} from 'playwright';
 
 // Read-only verification of a pinned record day against the deployed app.
@@ -8,7 +9,7 @@ const appUrl='https://lthomesilveira-ui.github.io/lts-health/v2/';
 const evidenceDir='v2/latest-records-evidence';
 const date=process.env.HEALTH_RECORD_DATE;
 const expectedBuild=/name="lts-build" content="([^"]+)"/.exec(readFileSync('v2/index.html','utf8'))?.[1];
-const expectedIndexDigest=createHash('sha256').update(readFileSync('v2/index.html')).digest('hex');
+const expectedIndexDigest=createHash('sha256').update(publicEntry(readFileSync('v2/index.html','utf8'),expectedBuild)).digest('hex');
 const tokenHash=readFileSync('/tmp/lts-health-latest-token-hash','utf8').trim();
 if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!tokenHash||!expectedBuild)throw Error('qa-configuration');
 mkdirSync(evidenceDir,{recursive:true});
@@ -87,9 +88,20 @@ async function surface(page,label,truth){
 
  stage='composition-detail';
  await route(page,'bio','.ltsCompositionV2');
- check((await page.locator('.ltsCompositionHero').innerText()).includes(dayText(date)),'body-latest-date');
- await page.locator(`[data-depth-composition-record=${JSON.stringify(body.source_record_id)}]`).first().click();
+ // The pinned record can be older than both the hero and the first history page.
+ await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').click();
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+ const latestDate=truth.body.map(r=>r.measured_at).filter(d=>d&&d<=today).sort().at(-1);
+ check((await page.locator('.ltsCompositionHeroTop small').innerText()).trim()===dayText(latestDate),'body-latest-date');
+ await page.locator('[data-ux-scroll="productCompositionHistory"]').click();
+ await page.locator('#productCompositionYear').selectOption(date.slice(0,4));
+ const pinned=page.locator(`#productCompositionHistory [data-depth-composition-record=${JSON.stringify(body.source_record_id)}]`);
+ const next=page.locator('[data-depth-page="productCompositionPage"][aria-label="Próxima página"]');
+ for(let n=0;!await pinned.count()&&n<truth.body.length&&await next.isEnabled();n++)await next.click();
+ check(await pinned.count()===1&&(await pinned.locator('time').innerText()).trim()===dayText(date),'body-history-date');
+ await pinned.click();
  await page.locator('[data-composition-view="detail"]').waitFor();
+ check((await page.locator('.ltsCompositionV2 .ltsHistoryContext b').innerText()).includes(dayText(date)),'body-detail-date');
  const details=await page.locator('.ltsDetailGrid').innerText();
  for(const [key,unit] of [['weight_kg','kg'],['skeletal_muscle_mass_kg','kg'],['fat_mass_kg','kg'],['body_fat_pct','%'],['body_water_l','L']])check(space(details).includes(`${f(body[key])} ${unit}`),'body-detail-value');
  const regions=[['Braço direito','right_arm'],['Braço esquerdo','left_arm'],['Tronco','trunk'],['Perna direita','right_leg'],['Perna esquerda','left_leg']];
@@ -115,6 +127,10 @@ async function surface(page,label,truth){
  await page.locator('.ltsCompareDisclosure > summary').click();
  await page.locator('#productCompareA').selectOption(previous.source_record_id);
  await page.locator('#productCompareB').selectOption(body.source_record_id);
+ for(const [id,record] of [['productCompareA',previous],['productCompareB',body]]){
+  const picker=page.locator('#'+id);
+  check(await picker.inputValue()===record.source_record_id&&await picker.locator('option:checked').textContent()===dayText(record.measured_at),'comparison-selected-record');
+ }
  const comparison=space(await page.locator('.ltsCompareDisclosure').innerText());
  for(const [key,unit] of [['weight_kg','kg'],['skeletal_muscle_mass_kg','kg'],['fat_mass_kg','kg'],['body_fat_pct','p.p.']]){
   const delta=Number(body[key])-Number(previous[key]);
@@ -129,21 +145,32 @@ async function surface(page,label,truth){
  stage='medications';
  await route(page,'tratamentos','.protocolSummaryGrid');
  for(const [eventIndex,event] of truth.medications.entries()){
-  const card=page.locator('.protocolSummaryCard').filter({has:page.locator('h3').getByText(event.medication,{exact:true})});
+  const card=page.locator('.protocolSummaryCard').filter({has:page.getByRole('heading',{name:event.medication,exact:true})});
   check(await card.count()===1,'medication-card-unique');
-  const text=space(await card.innerText()),p=event.source_payload||{};
+  // Summary cards follow the newest application. Verify this event in its dated row.
+  const row=page.locator('#screenHost .timelineGroups .timelineItem').filter({has:page.getByText(dayText(date),{exact:true})})
+   .filter({has:page.getByText(event.medication,{exact:true})});
+  check(await row.count()===1,'medication-history-unique');
+  const text=space(await row.innerText()),p=event.source_payload||{};
   const site={abdomen:'abdômen',glute:'glúteo'}[p.site],side={left:'esquerdo',right:'direito'}[p.side];
   check(text.includes(dayText(date))&&text.includes(p.local_time)&&text.includes('Brasília')&&text.includes(`${site} ${side}`),'medication-time-site-side');
   await card.screenshot({path:`${evidenceDir}/${label}-medication-${eventIndex}.png`});
+  await row.screenshot({path:`${evidenceDir}/${label}-medication-history-${eventIndex}.png`});
  }
  await capture(page,label,'medications');
  outcomes.push({surface:label,case:'medication-time-and-side',passed:true});
 
  stage='workout-summary';
  await route(page,'treinos','.ltsTrainingV2');
- await page.locator('[data-depth-training-view="history"]').first().click();
- await page.locator(`[data-depth-workout=${JSON.stringify(w.source_record_id)}]`).first().click();
- await page.locator('.ltsTrainingV2[data-training-view="summary"]').waitFor();
+ await page.locator('#training-tab-history').click();
+ await page.locator('#productTrainingQuery').fill(dayText(date));
+ const target=page.locator(`.ltsTrainingHistory [data-depth-workout=${JSON.stringify(w.source_record_id)}]`);
+ await target.waitFor();
+ check(await target.count()===1&&(await target.locator('time').innerText()).trim()===dayText(date),'workout-history-date');
+ await target.click();
+ const selected=page.locator(`.ltsTrainingV2[data-workout-id=${JSON.stringify(w.source_record_id)}]`);
+ await selected.locator('.v2Session .ltsRefTrainHero').waitFor();
+ check(await selected.getAttribute('data-training-view')==='summary','workout-selected');
  const trainingDetails=page.locator('.v2TrainingMore');
  if(!await trainingDetails.evaluate(element=>element.open))await trainingDetails.locator(':scope > summary').click();
  const summary=space(await page.locator('.ltsTrainingV2').innerText());
@@ -158,8 +185,10 @@ async function surface(page,label,truth){
  await page.locator('.ltsRefHrPanel').screenshot({path:`${evidenceDir}/${label}-polar-source.png`});
 
  stage='workout-exercises';
- await page.locator('[data-depth-training-view="exercises"]').first().click();
- await page.locator('.ltsTrainingV2[data-training-view="exercises"]').waitFor();
+ await selected.locator('.v2ExerciseList').waitFor();
+ await selected.locator('#training-tab-exercises').click();
+ await selected.locator('.ltsRefExercisesPanel').waitFor();
+ check(await selected.getAttribute('data-training-view')==='exercises','exercise-selected-workout');
  const cards=page.locator('.ltsRefExerciseCard');check(await cards.count()===exercises.length,'workout-card-count');
  for(let i=0;i<exercises.length;i++){
   const e=exercises[i],card=cards.nth(i),expected=sets.filter(s=>s.exercise_source_record_id===e.source_record_id).sort((a,b)=>a.set_index-b.set_index);
@@ -168,17 +197,20 @@ async function surface(page,label,truth){
   const displayed=card.locator('.ltsRefSetTable > div');check(await displayed.count()===expected.length,'exercise-set-count');
   for(let j=0;j<expected.length;j++){
    const s=expected[j],r=displayed.nth(j),load=space(await r.locator('b').innerText());
-   check(load===`${Number(s.weight).toLocaleString('pt-BR',{maximumFractionDigits:20})} ${s.weight_unit}`,'set-load');
+   const unit=({plate_index:'placas',lb_per_side:'lb por lado'})[s.weight_unit]||s.weight_unit;
+   const approx=s.source_payload?.weight_approximate===true||/^(peso|carga)( informad[oa] como)? aproximad[oa]($|[.;,:\n])/i.test((s.notes||'').trim());
+   check(s.weight!=null&&load===`${approx?'≈ ':''}${Number(s.weight).toLocaleString('pt-BR',{maximumFractionDigits:20})} ${unit}`,'set-load');
    const reps=await r.locator('i').evaluate(el=>el.childNodes[0]?.textContent.trim());
-   check(reps===String(s.reps_raw??s.reps_numeric),'set-repetitions');
+   const recorded=String(s.reps_raw??s.reps_numeric).replace(/(\d+)\.(\d+)/g,'$1,$2');
+   check(reps===recorded,'set-repetitions');
    if(s.technique)check((await r.innerText()).includes(s.technique)||(e.notes?.includes(s.technique)&&(await card.locator('.ltsRefExerciseNotes').innerText()).includes(s.technique)),'set-execution-note');
   }
   await card.screenshot({path:`${evidenceDir}/${label}-exercise-${String(i+1).padStart(2,'0')}.png`});
  }
  await capture(page,label,'workout-exercises');
- await page.locator('[data-depth-training-view="history"]').first().click();
+ await page.locator('#training-tab-history').click();
  await page.locator('.ltsTrainingV2[data-training-view="history"]').waitFor();
- check(await page.locator(`[data-depth-workout=${JSON.stringify(w.source_record_id)}]`).count()===1,'workout-history-return');
+ check(await page.locator('#productTrainingQuery').inputValue()===dayText(date)&&await target.count()===1,'workout-history-return');
  outcomes.push({surface:label,case:'workout-sets-notes-polar-and-return',passed:true});
 }
 

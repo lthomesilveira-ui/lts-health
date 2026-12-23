@@ -146,6 +146,9 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
    await visit('nutricao');
    await activate(page.locator('.ltsHomePeriod [data-period="90"]'));
    await page.waitForFunction(()=>{const {state}=window.__ownerBrowserAudit;return state.ui.nutritionPeriod==='90'&&document.querySelector('.ltsHomePeriod [data-period="90"]')?.getAttribute('aria-pressed')==='true';});
+   const periodDetails=page.locator('[data-disclosure="nutrition-period"]');
+   if(!await periodDetails.evaluate(el=>el.open))await activate(periodDetails.locator(':scope > summary'));
+   await page.getByRole('heading',{name:'Água consumida',exact:true}).waitFor();
    const matches=await page.evaluate(async()=>{
     const {state,fmtDate,fmtNum}=await import('./src/core.js'),{homeCockpitModel}=await import('./src/home-cockpit.js');
     const c=homeCockpitModel(state.data,state.domainStatus,state.ui.nutritionPeriod||state.ui.analysisPeriod||'90',state.ui),last=c.evo.latestWater;

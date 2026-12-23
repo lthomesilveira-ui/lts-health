@@ -54,6 +54,12 @@ const routeReadySelectors=Object.freeze({
 
 async function checkWeeklySurface(target,label){
     verificationStage='weekly-period';
+    const showWeek=async()=>{
+      const disclosure=target.locator('[data-disclosure="day-week"]');
+      await disclosure.waitFor();
+      if(!await disclosure.evaluate(el=>el.open))await disclosure.locator(':scope > summary').click();
+    };
+    await showWeek();
     await target.locator('.wkCard[data-week-id="energy"]').waitFor();
     await target.locator('.wkCard[data-week-id="energy"]').click();
     await target.locator('[data-week-period]').selectOption('30');
@@ -72,6 +78,7 @@ async function checkWeeklySurface(target,label){
     await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
     verificationStage='weekly-refresh';
     await target.locator('[data-home-refresh]').click();
+    await showWeek();
     await target.locator('.wkCards [data-week-id="closed"] strong').filter({hasText:/sess(ão|ões)/i}).waitFor();
     console.log('Published weekly readings, period change, structured session, return and refresh passed on '+label+'.');
 }

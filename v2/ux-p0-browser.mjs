@@ -66,6 +66,12 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await checkTodayFrame(page,build);
     await snapshot('preview');
     assert.equal(await page.locator('.wkPreview').count(),3);
+    const weekToggle=page.locator('[data-disclosure="day-week"]>summary');
+    assert.ok(await weekToggle.isVisible());
+    assert.ok(!await page.locator('.wkClosed').isVisible());
+    assert.equal(await weekToggle.locator('[data-week-range]').innerText(),'15/12 a 21/12/2026');
+    await weekToggle.click();
+    await page.locator('.wkClosed').waitFor();
     assert.equal(await page.locator('[data-training-dates]').innerText(),'15/12 a 21/12/2026');
     assert.match(await page.locator('[data-current-weight]').innerText(),/Último peso há 9 dias/i);
     assert.equal(await page.locator('[data-recovery-insight],.wkWaterWeekly,[data-disclosure="wk-recovery"]').count(),0);
