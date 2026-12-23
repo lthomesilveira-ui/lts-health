@@ -296,7 +296,7 @@ export function renderTrainingScreen(){
       ${metric('Último treino',rows[0]?fmtDate(rows[0].workout_date):'—',rows[0]?.workout_type||'')}
     </div>
     <div class="grid split sectionGap domainPrimaryGrid">
-      <div class="card"><div class="cardHead"><div><b>Ritmo semanal</b><small>Sessões estruturadas por semana. Lacunas continuam neutras.</small></div></div>${trainingRhythm(periodRows)}</div>
+      <div class="card"><div class="cardHead"><div><b>Ritmo semanal</b><small>Semanas de calendário · segunda a domingo.</small></div></div>${trainingRhythm(periodRows)}</div>
       <div class="card"><div class="cardHead"><div><b>Sessões recentes</b><small>Abra uma sessão para ver o registro completo.</small></div><span class="pill">${countLabel(rows.length,'sessão','sessões')}</span></div><div class="list sessions">${rows.slice(0,8).map((workout,index)=>sessionCard(workout,index===0)).join('')}</div></div>
     </div>
     <details class="uxDisclosure sectionGap"><summary><span><b>Calendário e distribuição</b><small>Veja dias registrados e séries por grupo</small></span><i>Explorar</i></summary><div class="grid split disclosureBody"><div class="card"><div class="cardHead"><div><b>Calendário</b><small>Marcas indicam registros, não atividade total.</small></div></div>${trainingCalendar(periodRows)}</div><div class="card"><div class="cardHead"><div><b>Séries por grupo</b><small>Contagem da janela selecionada.</small></div></div><div class="barList">${volumeHtml}</div></div></div></details>

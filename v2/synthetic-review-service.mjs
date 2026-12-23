@@ -10,8 +10,8 @@ function installReviewService(db){
  const deny=target=>{window.__reviewDenied.push(target);throw Error('Synthetic QA forbids '+target);};
  const failure=message=>({data:null,error:{message}});
  function query(table){
-  let start=0,end=999,mode='read',payload;const filters=[],orders=[];
-  const rows=()=>[...(window.__reviewDb[table]||[])].filter(row=>filters.every(([key,value])=>row[key]===value)).sort((a,b)=>{for(const [key,asc]of orders){const result=String(a[key]??'').localeCompare(String(b[key]??''));if(result)return asc?result:-result;}return 0;});
+  let start=0,end=999,mode='read',payload;const filters=[],orders=[],where=[];
+  const rows=()=>[...(window.__reviewDb[table]||[])].filter(row=>where.every(check=>check(row))&&filters.every(([key,value])=>row[key]===value)).sort((a,b)=>{for(const [key,asc]of orders){const result=String(a[key]??'').localeCompare(String(b[key]??''));if(result)return asc?result:-result;}return 0;});
   const read=()=>window.__failTable===table?failure('Synthetic read failure'):{data:rows().slice(start,end+1),error:null};
   const write=()=>{
    if(table!=='health_personal_goals')return deny(table+' '+mode);
@@ -28,7 +28,12 @@ function installReviewService(db){
    localStorage.setItem('synthetic-review-goals',JSON.stringify(window.__reviewDb[table]));localStorage.setItem('synthetic-review-writes',JSON.stringify(window.__reviewWrites));
    return {data:saved,error:null};
   };
-  const q={select(){return q;},eq(key,value){filters.push([key,value]);return q;},is(key,value){filters.push([key,value]);return q;},order(key,options={}){orders.push([key,options.ascending!==false]);return q;},range(a,b){start=a;end=b;return q;},limit(count){end=start+count-1;return q;},
+  const q={
+   abortSignal(){return q;},
+   lte(key,end){where.push(row=>row[key]<=end);return q;},
+   gte(key,start){where.push(row=>row[key]>=start);return q;},
+   in(key,values){where.push(row=>values.includes(row[key]));return q;},
+   select(){return q;},eq(key,value){filters.push([key,value]);return q;},is(key,value){filters.push([key,value]);return q;},order(key,options={}){orders.push([key,options.ascending!==false]);return q;},range(a,b){start=a;end=b;return q;},limit(count){end=start+count-1;return q;},
    insert(row){if(table!=='health_personal_goals')return deny(table+' insert');mode='insert';payload=row;return q;},update(row){if(table!=='health_personal_goals')return deny(table+' update');mode='update';payload=row;return q;},
    upsert(){return deny(table+' upsert');},delete(){return deny(table+' delete');},
    async maybeSingle(){const result=read();return result.error?result:result.data.length>1?failure('Multiple rows'):{data:result.data[0]||null,error:null};},

@@ -30,13 +30,15 @@ function project(row,selection){
 const fakeClient={
   from(table){
     let selection='*',from=0,to=999;
+    const filters=[];
     const builder={
       select(value){selection=value;return builder;},
       range(start,end){from=start;to=end;return builder;},
       order(){return builder;},
+      eq(key,value){filters.push([key,value]);return builder;},
       then(resolve,reject){
         const error=errorsByTable.get(table)||null;
-        const source=rowsByTable.get(table)||[];
+        const source=(rowsByTable.get(table)||[]).filter(row=>filters.every(([key,value])=>row[key]===value));
         const data=error?null:source.slice(from,to+1).map(row=>project(row,selection));
         return Promise.resolve({data,error}).then(resolve,reject);
       }

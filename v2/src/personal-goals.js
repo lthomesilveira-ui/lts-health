@@ -1,3 +1,4 @@
+import {documentedNutritionPlanForDate} from './documented-nutrition-plan.js';
 import {state,sb,fixtureMode,num,esc,fmtDate,fmtNum} from './core.js';
 import {validDay} from './history-tools.js';
 import {localHealthDay} from './health-context.js';
@@ -36,13 +37,77 @@ export function validateGoals(input,today=localHealthDay()){
 export function isProtectedGoalReference(row){
   try{return ['historical_protocol','documented_water_base'].includes(JSON.parse(row?.notes||'').type);}catch{return false;}
 }
+const referenceKeys=['calories_kcal','protein_g','water_ml'];
+const referenceLabels=['Energia · kcal','Proteína · g','Água · mL'];
+const readySet=row=>referenceKeys.every(key=>num(row?.[key])>0);
+
+export function confirmedReferences(store={data:state.data,status:state.domainStatus},today=localHealthDay()){
+  const row=store.status.goals==='ready'&&goalForDate(store.data.goals,today);
+  return readySet(row)?row:null;
+}
+
+// This preview belongs to the signed-in account. No target values in the bundle.
+export function dailyReferences(store,today){
+  const current=confirmedReferences(store,today);
+  if(current)return {targets:current,confirmed:true};
+  if(store.status.goals!=='ready')return {};
+  const plan=documentedNutritionPlanForDate(store.data.nutritionPlans,today,store.status.nutritionPlans);
+  const personal=goalForDate(store.data.goals,today);
+  const targets=Object.fromEntries(referenceKeys.map(key=>[key,personal?.[key]??plan?.daily_targets[key].value]));
+  return {targets:readySet(targets)?targets:null,confirmed:false};
+}
+
+export function referenceEditor(store,today,refs=dailyReferences(store,today)){
+  if(refs.confirmed||store.status.goals!=='ready'||store.status.nutritionPlans==='loading')return '';
+  if(store.data.goals.some(r=>r.effective_from===today)){
+    return '<button type="button" data-route="nutricao">Revisar as metas de hoje em Nutrição</button>';
+  }
+  const fields=referenceKeys.map((key,i)=>{
+    const value=refs.targets?.[key];
+    return `<label>${referenceLabels[i]}<input type="text" inputmode="decimal" required autocomplete="off" id="ref-${key}" name="${key}" value="${esc(value==null?'':String(value).replace('.',','))}"></label>`;
+  }).join('');
+  return `<details class="wkReferences" data-disclosure="confirm-references"><summary>${refs.targets?'Prévia do plano · confirmar ou editar':'Definir referências diárias'}</summary>
+    <form id="confirmReferences" data-day="${today}"><p>Confira os valores para usar a partir de hoje, ${fmtDate(today)}.</p>
+      <div>${fields}</div><button type="submit">Confirmar referências</button><small role="status"></small>
+    </form></details>`;
+}
+
+let confirming=false;
+export async function confirmReferences(form){
+  const store=state.week,today=localHealthDay();
+  if(confirming||!store||store.owner!==state.session?.user?.id||!store.owner||
+     form.dataset.day!==today||confirmedReferences(store,today))throw new Error('stale_reference');
+  const input=Object.fromEntries(new FormData(form));
+  const personal=goalForDate(store.data.goals,today);
+  const values={effective_from:today,carbs_g:personal?.carbs_g,fat_g:personal?.fat_g,fiber_g:personal?.fiber_g};
+  for(const key of referenceKeys){
+    const raw=String(input[key]??'').trim();
+    const clean=/^\d{1,3}(\.\d{3})+(,\d)?$/.test(raw)?raw.replaceAll('.',''):raw;
+    if(!/^\d+([,.]\d)?$/.test(clean)||!(Number(clean.replace(',','.'))>0)){
+      const field=form.elements.namedItem(key);
+      field.setCustomValidity('Informe um número positivo com até uma casa decimal.');
+      field.oninput=()=>field.setCustomValidity('');
+      field.reportValidity();
+      return false;
+    }
+    values[key]=clean;
+  }
+  confirming=true;
+  try{
+    await persistGoals(validateGoals(values,today),store,true);
+    return true;
+  }finally{confirming=false;}
+}
+
 export async function saveGoals(form){
-  const values=validateGoals(Object.fromEntries(new FormData(form)));
+  return persistGoals(validateGoals(Object.fromEntries(new FormData(form))),{data:state.data,status:state.domainStatus});
+}
+async function persistGoals(values,store,insertOnly=false){
   if(!state.session?.user?.id)throw new Error('Entre novamente para salvar suas metas.');
   if(fixtureMode)throw new Error('Metas não são salvas no modo de demonstração.');
-  if(state.domainStatus.goals!=='ready')throw new Error('Aguarde o carregamento das metas ou atualize a página antes de salvar.');
+  if(store.status.goals!=='ready')throw new Error('Aguarde o carregamento das metas ou atualize a página antes de salvar.');
   const protectedMessage='Esta data contém uma referência histórica ou documentada que deve ser preservada. Escolha outra data para suas metas; alterar a fonte exige uma revisão específica.';
-  if((state.data.goals||[]).some(row=>row.effective_from===values.effective_from&&isProtectedGoalReference(row)))throw new Error(protectedMessage);
+  if((store.data.goals||[]).some(row=>row.effective_from===values.effective_from&&isProtectedGoalReference(row)))throw new Error(protectedMessage);
   const userId=state.session.user.id;
   let current;
   try{
@@ -52,6 +117,7 @@ export async function saveGoals(form){
     if(current&&(current.effective_from!==values.effective_from||(current.notes!==null&&typeof current.notes!=='string')))throw new Error('Invalid goal reference');
   }catch{throw new Error('Não foi possível conferir a referência atual desta data. Nenhuma meta foi salva; atualize e tente novamente.');}
   if(isProtectedGoalReference(current))throw new Error(protectedMessage);
+  if(state.session?.user?.id!==userId||insertOnly&&(current||store!==state.week||localHealthDay()!==values.effective_from))throw new Error('stale_reference');
   // Never upsert a reference by date. A concurrent insert must fail rather than
   // overwrite it; an update must still match the source metadata just checked.
   let query;
@@ -61,7 +127,15 @@ export async function saveGoals(form){
   }else query=sb.from('health_personal_goals').insert({...values,user_id:userId});
   const {data,error}=await query.select('effective_from,calories_kcal,protein_g,carbs_g,fat_g,fiber_g,water_ml,notes').single();
   if(error)throw new Error('Não foi possível salvar. Suas metas anteriores continuam preservadas.');
-  state.data.goals=[...(state.data.goals||[]).filter(r=>r.effective_from!==data.effective_from),data];state.domainStatus.goals='ready';return data;
+  if(state.session?.user?.id!==userId)throw new Error('stale_reference');
+  const replace=rows=>[...(rows||[]).filter(r=>r.effective_from!==data.effective_from),data];
+  state.data.goals=replace(store.data.goals);
+  state.domainStatus.goals='ready';
+  if(state.week?.owner===userId){
+    state.week.data.goals=replace(state.week.data.goals||store.data.goals);
+    state.week.status.goals='ready';
+  }
+  return data;
 }
 export function goalComparison(rows,goals,key,dateField='date'){
   const paired=rows.flatMap(r=>{const actual=num(r[key]),target=num(goalForDate(goals,r[dateField])?.[key]);return actual!=null&&target>0?[{date:r[dateField],actual,target}]:[];});
@@ -71,8 +145,8 @@ export function goalComparison(rows,goals,key,dateField='date'){
 }
 export function renderGoals(){
   const row=goalForDate(state.data.goals,localHealthDay())||{};
-  const historical=historicalGoalReference(state.data.goals);
+  const historical=!confirmedReferences()&&historicalGoalReference(state.data.goals);
   const unavailable=state.domainStatus.goals!=='ready';
   const documented=(state.data.goals||[]).filter(r=>documentedWaterBase(r)).sort((a,b)=>a.effective_from.localeCompare(b.effective_from)).at(-1),doc=documentedWaterBase(documented);
-  return `<details class="ltsGoalSettings" data-disclosure="personal-goals"><summary><span><b>Suas metas</b><small>${unavailable?'Metas indisponíveis nesta atualização':row.effective_from?`Vigentes desde ${fmtDate(row.effective_from)}`:historical?`Protocolo histórico de ${fmtDate(historical.meta.documented_on)} preservado`:'Use os valores definidos com seu profissional'}</small></span><i>＋</i></summary>${historical?`<p>Referências recuperadas de ${esc(historical.meta.source)} · ${fmtDate(historical.meta.documented_on)}. A vigência atual não foi confirmada; elas não são aplicadas como metas atuais ou retroativas.</p>`:''}${doc?`<p><b>Base de água documentada em ${fmtDate(doc.documented_on)}: ${fmtNum(documented.water_ml,0)} mL/dia.</b> ${esc(doc.source)}, página ${esc(doc.source_page)}. A data é a atualização do documento; início clínico não explicitado. Há adicional conforme exercício, não calculado automaticamente.</p>`:''}<form id="personalGoalsForm"><p>As metas são referências informadas por você. Campos em branco ficam sem meta. Uma nova data preserva o histórico; salvar na mesma data atualiza essa versão.</p><label>Válidas desde<input name="effective_from" type="date" required max="${localHealthDay()}" value="${esc(row.effective_from||localHealthDay())}"></label><div class="ltsGoalsGrid">${goalFields.map(([key,label,unit,max])=>`<label>${label} · ${unit}<input name="${key}" type="number" min="0.1" max="${max}" step="0.1" inputmode="decimal" value="${esc(row[key]??'')}" aria-label="${label} em ${unit}"></label>`).join('')}</div><label>Referência da meta<input name="notes" maxlength="500" value="${esc(row.notes||'')}" placeholder="Ex.: plano alimentar e data da consulta"></label><button type="submit" ${unavailable?'disabled':''}>Salvar metas</button><p id="personalGoalsMessage" role="status" aria-live="polite">${esc(state.ui.personalGoalsMessage||'')}</p></form>${state.data.goals?.length?`<details><summary>Histórico de metas</summary>${[...state.data.goals].sort((a,b)=>b.effective_from.localeCompare(a.effective_from)).map(r=>`<p><b>${fmtDate(r.effective_from)}</b>${goalReferenceMeta(r)?' · referência histórica, vigência atual não confirmada':documentedWaterBase(r)?' · base documentada; início clínico não explicitado':''} · ${goalFields.filter(([k])=>num(r[k])!=null).map(([k,l,u])=>`${l}: ${fmtNum(r[k],0)} ${u}`).map(esc).join(' · ')||'Sem metas a partir desta data'}</p>`).join('')}</details>`:''}</details>`;
+  return `<details class="ltsGoalSettings" data-disclosure="personal-goals"><summary><span><b>Suas metas</b><small>${unavailable?'Metas indisponíveis nesta atualização':row.effective_from?`Vigentes desde ${fmtDate(row.effective_from)}`:historical?`Protocolo histórico de ${fmtDate(historical.meta.documented_on)} preservado`:'Use os valores definidos com seu profissional'}</small></span><i>＋</i></summary>${historical?`<p>Referências recuperadas de ${esc(historical.meta.source)} · ${fmtDate(historical.meta.documented_on)}. A vigência atual não foi confirmada; elas não são aplicadas como metas atuais ou retroativas.</p>`:''}${doc?`<p><b>Base de água documentada em ${fmtDate(doc.documented_on)}: ${fmtNum(documented.water_ml,0)} mL/dia.</b> ${esc(doc.source)}, página ${esc(doc.source_page)}. A data é a atualização do documento; início clínico não explicitado. Há adicional conforme exercício, não calculado automaticamente.</p>`:''}<form id="personalGoalsForm"><p>As metas são referências informadas por você. Campos em branco ficam sem meta. Uma nova data preserva o histórico; salvar na mesma data atualiza essa versão.</p><label>Válidas desde<input name="effective_from" type="date" required max="${localHealthDay()}" value="${esc(row.effective_from||localHealthDay())}"></label><div class="ltsGoalsGrid">${goalFields.map(([key,label,unit,max])=>`<label>${label} · ${unit}<input name="${key}" type="number" min="0.1" max="${max}" step="0.1" inputmode="decimal" value="${esc(row[key]??'')}" aria-label="${label} em ${unit}"></label>`).join('')}</div><label>Referência da meta<input name="notes" maxlength="500" value="${esc(row.notes||'')}" placeholder="Ex.: plano alimentar e data da consulta"></label><button type="submit" ${unavailable?'disabled':''}>Salvar metas</button><p id="personalGoalsMessage" role="status" aria-live="polite">${esc(state.ui.personalGoalsMessage||'')}</p></form>${state.data.goals?.length?`<details><summary>Histórico de metas</summary>${[...state.data.goals].sort((a,b)=>b.effective_from.localeCompare(a.effective_from)).map(r=>`<p><b>${fmtDate(r.effective_from)}</b>${goalReferenceMeta(r)?' · referência histórica':documentedWaterBase(r)?' · base documentada; início clínico não explicitado':''} · ${goalFields.filter(([k])=>num(r[k])!=null).map(([k,l,u])=>`${l}: ${fmtNum(r[k],0,1)} ${u}`).map(esc).join(' · ')||'Sem metas a partir desta data'}</p>`).join('')}</details>`:''}</details>`;
 }

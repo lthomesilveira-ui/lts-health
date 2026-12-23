@@ -1,3 +1,4 @@
+import {checkWeeklyAgreement} from './weekly-surface-check.mjs';
 import {protectHealthRecords,verifyNativeDiaryMobile,checkTodayFrame,checkWorkComparisons} from './native-diary-auth.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { chromium, webkit, devices } from 'playwright';
@@ -298,6 +299,8 @@ try{
     await checkTodayFrame(mobilePage,expectedBuild);
     console.log('Authenticated WebKit iPhone 13: exact deployed build, all five Today readings above the fold.');
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
+    verificationStage='weekly-agreement';
+    await checkWeeklyAgreement(mobilePage);
   }finally{await mobileBrowser.close();}
 
   const integrity=await readIntegritySnapshot();

@@ -6,7 +6,13 @@ import {makeDocumentaryNumericPair} from './documentary-numeric-reading-fixture.
 // The inherited report reader imports the legacy shell; all report functions
 // remain data-only. These stubs prohibit real auth/network or browser use.
 globalThis.location={search:'?fixture'};globalThis.window={};
-const {calendarReport:report,calendarReportCalendar:calendar}=await import('../src/calendar-report-model.js');
+const {calendarReport,calendarReportCalendar:calendar}=await import('../src/calendar-report-model.js');
+// The archived preview keeps its original default. When these fixtures run
+// against v2 they exercise the same Monday–Sunday option explicitly, with
+// a separate acceptance suite for the new default, including mixed diaries.
+const production=import.meta.url.includes('/v2/');
+const report=(data,state,ui,today)=>calendarReport(data,state,production?{calendarReportSelection:'last',...ui}:ui,today);
+if(production)await import('../closed-week-report-test.mjs');
 const {calendarReportHighlights}=await import('../src/calendar-report-highlights.js');
 const today='2024-03-11';
 const domains=['body','nutrition','sourceMetrics','metrics','workouts','exercises','sets','workoutEvidence','polarSessions','labs','treatments','regimens','goals','nutritionPlans','meals'];
@@ -72,9 +78,10 @@ test('highlights exclude open, conflicting and incomplete days, failed reads and
   assert.deepEqual(calendarReportHighlights(inconsistent,m.calendar).ranges,[],'Ranges cannot describe a different sample from the cards');
 });
 
-test('default is the preceding complete Monday–Sunday week, including Sunday and year boundaries',()=>{
+test('closed windows and explicitly selected calendar weeks across Sunday and year boundaries',()=>{
+  assert.deepEqual(bounds(calendar({calendarReportSelection:'last'},'2024-03-10')),['2024-02-26','2024-03-03',7,7]);
   assert.deepEqual(bounds(calendar({},today)),['2024-03-04','2024-03-10',7,7]);
-  assert.deepEqual(bounds(calendar({},'2024-03-10')),['2024-02-26','2024-03-03',7,7]);
+  assert.deepEqual(bounds(calendar({},'2024-03-10')),production?['2024-03-03','2024-03-09',7,7]:['2024-02-26','2024-03-03',7,7]);
   assert.deepEqual(bounds(calendar({},'2026-01-05')),['2025-12-29','2026-01-04',7,7]);
   assert.deepEqual(bounds(calendar({},'2024-01-01')),['2023-12-25','2023-12-31',7,7]);
   assert.equal(calendar({},today).partial,false);
@@ -99,7 +106,7 @@ test('explicit history selects containing week/month, without reading generic gl
   assert.equal(calendar({calendarReportSelection:'date',calendarReportDate:today},today).partial,true);
 });
 test('invalid/future selected dates fall back visibly; malformed today is rejected',()=>{
-  for(const value of ['2024-02-30','2025-01-01','','not-a-date']){const result=calendar({calendarReportSelection:'date',calendarReportDate:value},today);assert.equal(result.selection,'last');assert.equal(result.selectionAdjusted,true);assert.ok(result.selectionNotice);}
+  for(const value of ['2024-02-30','2025-01-01','','not-a-date']){const result=calendar({calendarReportSelection:'date',calendarReportDate:value},today);assert.equal(result.selection,production?'rolling':'last');assert.equal(result.selectionAdjusted,true);assert.ok(result.selectionNotice);}
   for(const value of ['2024-02-30','bad','2024-03-11T10:00:00',new Date('bad')])assert.throws(()=>calendar({},value),RangeError);
 });
 test('instant dates use BRT at midnight, year transitions and timezone-independent calendar arithmetic',()=>{

@@ -71,7 +71,7 @@ const loaders={
   uploads:()=>fetchAll('health_uploads','id,source_type,original_filename,mime_type,size_bytes,status,created_at,processed_at,notes','created_at',false,'id'),
   previews:()=>fetchAll('health_ingestion_previews','upload_id,source_type,parser_version,detected_format,detected_schema,row_count,date_min,date_max,status,warnings,error_message,updated_at,lab_preview:sample->lab_preview','updated_at',false,'upload_id'),
   quality:()=>fetchAll('health_data_quality_issues','source_record_id,issue_code,category,severity,status,entity_name,record_ref,description,detected_at,resolution_notes','detected_at',false,'issue_code'),
-  nutrition:()=>fetchAll('health_daily_nutrition','source_record_id,nutrition_date,calories_kcal,protein_g,carbs_g,fat_g,fiber_g,water_ml,source,source_file,confidence','nutrition_date',false),
+  nutrition:()=>fetchAll('health_daily_nutrition','source_record_id,nutrition_date,calories_kcal,protein_g,carbs_g,fat_g,fiber_g,water_ml,source,source_file,confidence,created_at,known_partial:source_payload->partial_day','nutrition_date',false),
   meals:()=>fetchAll('health_nutrition_meals','source_record_id,meal_date,meal_name,calories_kcal,protein_g,carbs_g,fat_g,source,source_file,confidence,record_status','meal_date',false),
   activity:()=>fetchAll('health_activity_records','source_record_id,activity_date,activity_name,activity_type,calories_kcal,duration_minutes,steps,source,source_file,confidence,record_status,is_adjustment','activity_date',false),
   metrics:()=>fetchAll('health_metrics','source_record_id,measured_at,metric_type,value,unit,source,source_file,confidence,notes','measured_at',false),
@@ -163,6 +163,9 @@ async function loadKey(key,force=false){
   try{
     const rows=await loadRows(key),visibleRows=visibleRowsForDomain(key,rows);
     if(state.session?.user?.id!==owner)return;
+    // Keep the daily candidates for the common week reader. The archive
+    // retains its original per-source filters and the backup is unchanged.
+    if(key==='nutrition')state.data.weekNutrition=rows;
     state.data[key]=visibleRows;
     delete state.errors[key];state.domainStatus[key]='ready';
   }catch(error){

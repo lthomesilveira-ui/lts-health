@@ -82,3 +82,25 @@
  .wkHome .wkWaterEdit input{padding:8px}
  .wkHome .wkWaterActions button,.wkHome .wkWaterEdit button{font-size:14px}
 }
+
+/* Closed-week report */
+@media(max-width:549px){
+  .ltsCalendarCompact .ltsCalendarControls{grid-template-columns:minmax(0,1fr) auto}
+  .ltsCalendarCompact .ltsCalendarArrows{grid-column:2;grid-row:1}
+  .ltsCalendarCompact .ltsCalendarControls>label{grid-column:1/-1;grid-row:2}
+  .ltsCalendarCompact .ltsCalendarControls>label:has(input){grid-row:3}
+}
+
+.wkHome .wkReferences{margin:10px 0;border-color:#afcbc1;background:#edf6f1}
+.wkHome .wkReferences summary,.wkHome .wkReferences button{font-weight:650;color:#075849;font-size:14px}
+.wkHome .wkReferences form>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.wkHome .wkReferences label,.wkHome .wkReferences p,.wkHome .wkSync{font-size:13px}
+.wkHome .wkReferences input{display:block;width:100%;min-height:44px;border-radius:8px;border:1px solid #a7bcaf;background:#fff;color:#143b30;padding:8px;font:16px system-ui}
+.wkHome .wkReferences button{background:#075849;color:white;width:100%}
+.wkHome .wkReferences button:disabled{opacity:.55}
+.wkHome .wkReferences small,.wkHome .wkSync{color:#7d4d00}
+.wkHome .wkToday strong:has(+.wkGap),.wkHome .wkWaterHead strong:has(+.wkGap){font-size:clamp(15px,3.75vw,23px);line-height:1.2;letter-spacing:-.02em}
+.wkHome .wkToday .wkGap,.wkHome .wkWaterHead .wkGap{font-size:14px;line-height:1.3;font-weight:650;color:#05634d}
+.wkHome .wkWaterWeekly{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}
+.wkHome .wkWaterWeekly span{flex-basis:100%}
+@media(max-width:360px){.wkHome .wkReferences form>div{grid-template-columns:1fr}.wkHome .wkReferences label{display:flex;align-items:center;justify-content:space-between}.wkHome .wkReferences input{width:45%}}

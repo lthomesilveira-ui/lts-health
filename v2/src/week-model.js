@@ -17,11 +17,12 @@ export const metrics={
   active:['Gasto ativo','active_energy_kcal','kcal'],
   sleep:['Sono','sleep_duration_h','h']
 };
-export const periods={'7':'7 dias','30':'30 dias','60':'60 dias','90':'90 dias','6m':'6 meses','1y':'1 ano'};
+export const periods={'7':'Últimos 7 dias encerrados','30':'30 dias','60':'60 dias','90':'90 dias','6m':'6 meses','1y':'1 ano'};
 export function calendar(period='7',today=localDay()){
   return healthDashboardCalendar({}, {}, {dashboardPeriod:period},today);
 }
 function validNumber(value){return ['string','number'].includes(typeof value)&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;}
+const knownPartial=row=>row.known_partial===true||row.knownPartial===true||row.partial===true||row.is_partial===true||row.excludeFromClosedMeans===true;
 function dailyPoints(key,store,today){
   const [,type,unit,field]=metrics[key],byDay=new Map();
   function add(date,source,value,rank,partial,updated,id,cohort){
@@ -37,11 +38,11 @@ function dailyPoints(key,store,today){
     const review=field?nutritionSourceReview(row):null;
     if(row.source_name?.includes('|')||review?.state==='review_invalid')continue;
     const rank=key==='water'&&originalMyFitnessPalWater(row)?0:row.canonical_status==='canonical'?1:2;
-    add(row.metric_date,row.source_name,row.value,rank,row.known_partial===true||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id,JSON.stringify([row.source_family,row.source_name,row.canonical_status,unit,review?.sourceHash]));
+    add(row.metric_date,row.source_name,row.value,rank,knownPartial(row)||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id,JSON.stringify([row.source_family,row.source_name,row.canonical_status,unit,review?.sourceHash]));
   }
   if(field)for(const row of store.data.nutrition||[]){
     if(!row.source||row.source.includes('|'))continue;
-    add(row.nutrition_date,row.source,row[field],3,row.known_partial===true,row.created_at,row.source_record_id,JSON.stringify(['nutrition',row.source,unit]));
+    add(row.nutrition_date,row.source,row[field],3,knownPartial(row),row.created_at,row.source_record_id,JSON.stringify(['nutrition',row.source,unit]));
   }
   const chosen=new Map();
   for(const [date,rows] of byDay){
@@ -75,6 +76,13 @@ export function readingsForRecovery(store,bounds,today){
   return summarize(pointsIn(dailyPoints('sleep',store,today),bounds),false);
 }
 export function readings(store,period='7',today=localDay()){
+  // A failed refresh may leave the previous response in memory. Never
+  // promote those rows to a new daily balance or closed-day mean.
+  const data={...store.data};
+  for(const key of Object.keys(data)){
+    if(['loading','error'].includes(store.status[key]))data[key]=[];
+  }
+  store={...store,data};
   const {bounds,previousBounds}=calendar(period,today);
   const readings={};
   for(const key of Object.keys(metrics)){
@@ -94,6 +102,17 @@ export function readings(store,period='7',today=localDay()){
       status,incomplete:(key==='water'||!!metrics[key][3])&&!complete,previous:matched?previous.value:null,previousBounds};
   }
   return {metrics:readings,bounds,today};
+}
+// Adapt the historical routes to the exact same ranking, overlap resolution
+// and denominators as Hoje. Synthetic archive rows already exist in mealEntries.
+export function diaryReadings(data,status,period='7',today=localDay()){
+  const rows=data.sourceMetrics||[],daily={...data},health={...status};
+  for(const [key,[,type]] of Object.entries(metrics)){
+    daily[key]=rows.filter(r=>r.metric_type===type||key==='water'&&r.metric_type==='dietary_water_source_total_ml');
+    health[key]=status.sourceMetrics;
+  }
+  daily.nutrition=(data.weekNutrition||data.nutrition||[]).filter(row=>!String(row.source_record_id||'').startsWith('native-food:'));
+  return readings({data:daily,status:health},period,today);
 }
 function uniqueSessions(rows){
   const byId=new Map(),conflicts=new Set();

@@ -8,9 +8,12 @@ const {state}=await import('../src/core.js');
 const {renderCalendarOverview,renderCalendarSummaryPrint}=await import('../src/calendar-report-overview.js');
 const card=(html,key)=>html.match(new RegExp(`<article[^>]+data-calendar-metric="${key}"[^>]*>([\\s\\S]*?)<\\/article>`))?.[1]||'';
 const capture=value=>structuredClone(value);
+const production=import.meta.url.includes('/v2/');
+const calendarChoice=production?{calendarReportSelection:'last'}:{};
+
 // Arithmetic/gap assertions deliberately inspect an explicitly selected origin.
 const chosenSources={water:CALENDAR_SOURCES.food,protein:CALENDAR_SOURCES.food,energy:CALENDAR_SOURCES.food,carbs:CALENDAR_SOURCES.food,fat:CALENDAR_SOURCES.food,fiber:CALENDAR_SOURCES.food,steps:CALENDAR_SOURCES.watch,activeEnergy:CALENDAR_SOURCES.watch,sleep:CALENDAR_SOURCES.watch};
-const f=makeCalendarReportFixture(),before=capture(f.data),ui={calendarReportSources:chosenSources,analysisPeriod:'365',dashboardMode:'day',dashboardDate:'2026-10-01'},uiBefore=capture(ui),stateBefore=capture(state);
+const f=makeCalendarReportFixture(),before=capture(f.data),ui={...calendarChoice,calendarReportSources:chosenSources,analysisPeriod:'365',dashboardMode:'day',dashboardDate:'2026-10-01'},uiBefore=capture(ui),stateBefore=capture(state);
 const html=renderCalendarReport(f.data,f.status,ui,f.today),model=calendarReport(f.data,f.status,ui,f.today);
 assert.match(html,/<details class="ltsCalendarFullDetails" data-disclosure="calendar-full">/,'Detailed records start closed, with a native accessible disclosure');
 assert.ok(html.indexOf('ltsReportOverview')<html.indexOf('ltsCalendarFullDetails'),'The visual reading precedes the complete record workspace');
@@ -34,13 +37,21 @@ assert.equal(oneModel.training.sessions,1);assert.equal(oneModel.training.record
 const oneScreen=renderCalendarReport(one.data,one.status,oneUi,one.today),oneSummary=renderCalendarSummaryPrint(oneModel),oneFull=renderCalendarReportPrint(oneModel);
 for(const document of [oneScreen,oneSummary,oneFull]){
   assert.doesNotMatch(document,/1 sessões|1 exercícios|1 séries|1 prolongamentos|1 registros/,'Single records keep singular labels in every delivery');
-  assert.match(document,/1\/1 sessão com duração/);
+  if(production){
+    assert.match(document,/1 sessão com duração/);
+    assert.doesNotMatch(document,/1\/1 sessão/);
+  }else assert.match(document,/1\/1 sessão com duração/);
 }
 assert.match(oneScreen,/<b>1<\/b><small>sessão<\/small>/);assert.match(oneSummary,/<b>1<\/b><small>sessão<\/small>/);
 assert.match(oneFull,/1 exercício · 1 série \+ 1 prolongamento/);assert.match(oneFull,/1 sessão · 1 exercício · 1 série \+ 1 prolongamento/);
 assert.match(oneFull,/<b>1<\/b><span>dia com treino<\/span>/);assert.deepEqual(one.data,oneBefore,'Count labels never mutate the documented source');
 const zero=makeCalendarReportFixture('empty'),zeroModel=calendarReport(zero.data,zero.status,{},zero.today);
-for(const document of [renderCalendarSummaryPrint(zeroModel),renderCalendarReportPrint(zeroModel)])assert.match(document,/>sessões(?: registradas)?</,'A genuine empty diary remains plural zero, not a single session');
+for(const document of [renderCalendarSummaryPrint(zeroModel),renderCalendarReportPrint(zeroModel)]){
+  if(production){
+    assert.match(document,/Sem treino registrado no período/);
+    assert.doesNotMatch(document,/<b>0<\/b><(?:span|small)>sessões/);
+  }else assert.match(document,/>sessões(?: registradas)?</,'An empty preview diary retains its original count');
+}
 assert.match(renderCalendarReportPrint(model),/<b>3<\/b><span>sessões registradas<\/span>/,'Multiple sessions remain plural');
 
 const summary=renderCalendarSummaryPrint(model);
@@ -87,7 +98,7 @@ assert.match(renderCalendarReportPrint(model),/O que a média não mostra/,'The 
 
 const current=renderCalendarReport(f.data,f.status,{calendarReportSelection:'current'},f.today);
 assert.match(current,/12\/10\/2026 a 17\/10\/2026/);assert.match(current,/ltsCalendarToday/);assert.match(current,/Hoje · 17\/10\/2026 · parcial/);assert.match(current,/Fora das médias e comparações/);
-const monday=renderCalendarReport(f.data,f.status,{calendarReportSelection:'current'},'2026-10-19');assert.match(monday,/0\/0 dias encerrados com valor/);assert.doesNotMatch(monday,/NaN|Infinity|undefined/);
+const monday=renderCalendarReport(f.data,f.status,{calendarReportSelection:'current'},'2026-10-19');assert.match(monday,production?/Sem dias encerrados/:/0\/0 dias encerrados com valor/);assert.doesNotMatch(monday,/NaN|Infinity|undefined/);
 const month=renderCalendarReport(f.data,f.status,{calendarReportMode:'month'},f.today);assert.match(month,/01\/09\/2026 a 30\/09\/2026/);assert.match(month,/Mês do calendário/);
 const history=renderCalendarReport(f.data,f.status,{calendarReportMode:'month',calendarReportSelection:'date',calendarReportDate:'2024-02'},f.today);assert.match(history,/01\/02\/2024 a 29\/02\/2024/);assert.match(history,/type="month"/);assert.doesNotMatch(history,/ltsCalendarToday/);
 const empty=makeCalendarReportFixture('empty');const emptyHtml=renderCalendarReport(empty.data,empty.status,{},empty.today);assert.match(emptyHtml,/0\/7 dias encerrados com valor/);assert.match(emptyHtml,/Nenhuma coleta registrada/);assert.doesNotMatch(emptyHtml,/NaN|Infinity|undefined/);
@@ -96,7 +107,7 @@ const failed=renderCalendarReport(f.data,Object.fromEntries(Object.keys(f.status
 // CI1 regression: a successful empty metrics domain cannot disguise a failed
 // sourceMetrics read as an ordinary 0/N history gap. A surviving food source
 // remains usable, with a visible read limitation in both screen and PDF.
-const partiallyFailedStatus={...f.status,sourceMetrics:'error'},partiallyFailed=calendarReport(f.data,partiallyFailedStatus,{calendarReportSources:chosenSources},f.today),partiallyFailedHtml=renderCalendarReport(f.data,partiallyFailedStatus,{calendarReportSources:chosenSources},f.today);
+const partiallyFailedStatus={...f.status,sourceMetrics:'error'},partiallyFailed=calendarReport(f.data,partiallyFailedStatus,{...calendarChoice,calendarReportSources:chosenSources},f.today),partiallyFailedHtml=renderCalendarReport(f.data,partiallyFailedStatus,{...calendarChoice,calendarReportSources:chosenSources},f.today);
 assert.match(card(partiallyFailedHtml,'steps'),/Falha ao carregar/);assert.match(card(partiallyFailedHtml,'steps'),/Cobertura indisponível/);assert.doesNotMatch(card(partiallyFailedHtml,'steps'),/0\/7 dias encerrados/);
 assert.match(card(partiallyFailedHtml,'water'),/803 mL/);assert.match(card(partiallyFailedHtml,'water'),/4\/7 dias encerrados/);assert.match(card(partiallyFailedHtml,'water'),/não carregou/i);
 const failedPrint=renderCalendarReportPrint(partiallyFailed);assert.match(card(failedPrint,'steps'),/Falha ao carregar/);assert.match(failedPrint,/Os dias deste período não puderam ser verificados/);assert.match(failedPrint,/Cobertura indisponível/);
@@ -130,7 +141,7 @@ const injected={data:capture(f.data),status:capture(f.status),today:f.today};con
 injected.data.nutrition.forEach(row=>row.source=payload);injected.data.workouts.forEach(row=>{row.workout_type=payload;row.source=payload;row.location=payload;row.session_comment=payload;});injected.data.exercises.forEach(row=>{row.exercise=payload;row.machine=payload;row.muscle_group=payload;});injected.data.labs.forEach(row=>{row.biomarker=payload;row.result_raw=payload;row.reference_range=payload;row.method=payload;row.laboratory=payload;row.source_file=payload;});injected.data.treatments.forEach(row=>{row.medication=payload;row.source=payload;});
 for(const markup of [renderCalendarReport(injected.data,injected.status,{},injected.today),renderCalendarReportPrint(calendarReport(injected.data,injected.status,{},injected.today))]){assert.ok(markup.includes('&lt;img'));assert.doesNotMatch(markup,/<img|<script/);}
 
-assert.deepEqual(updateCalendarReportSelection(ui,'mode','month',f.today),{calendarReportMode:'month'});
+assert.deepEqual(updateCalendarReportSelection(ui,'mode','month',f.today),{...calendarChoice,calendarReportMode:'month'});
 assert.deepEqual(updateCalendarReportSelection(ui,'step',-1,f.today),{calendarReportSelection:'date',calendarReportDate:'2026-09-28'});
 assert.deepEqual(updateCalendarReportSelection({calendarReportMode:'month'},'step',1,f.today),{calendarReportSelection:'date',calendarReportDate:'2026-10-01'});
 assert.equal(updateCalendarReportSelection({calendarReportSelection:'current'},'step',1,f.today),null);
@@ -142,9 +153,9 @@ const handlers=new Map(),mediaHandlers=new Set(),classes=new Set(),children=[],m
 const active={isConnected:true,focus:()=>focused++};
 globalThis.document={title:'Original app title',activeElement:active,body:{appendChild:element=>children.push(element),classList:{add:value=>classes.add(value),remove:value=>classes.delete(value)}},createElement:()=>({id:'',innerHTML:'',remove(){const index=children.indexOf(this);if(index>=0)children.splice(index,1);}}),getElementById:id=>id==='calendarReportStatus'?message:children.find(item=>item.id===id)};
 globalThis.window={addEventListener:(type,fn)=>handlers.set(type,fn),removeEventListener:(type,fn)=>{if(handlers.get(type)===fn)handlers.delete(type);},matchMedia:()=>({addEventListener:(_,fn)=>mediaHandlers.add(fn),removeEventListener:(_,fn)=>mediaHandlers.delete(fn)}),print:()=>{calls++;assert.equal(children.length,1);assert.ok(classes.has('ltsCalendarPrinting'));assert.equal(document.title,calendarReportPrintTitle(model));assert.ok(children[0].innerHTML.includes('data-calendar-comparison-table'));if(shouldThrow)throw new Error('Synthetic print failure');}};
-assert.equal(printCalendarReport(f.data,f.status,{},f.today),true);assert.equal(calls,1,'window.print invoked before return');assert.equal(children.length,1,'do not remove document before async Safari preview finishes');handlers.get('afterprint')();assert.equal(children.length,0);assert.equal(document.title,'Original app title');assert.equal(classes.size,0);assert.equal(focused,1);assert.equal(mediaHandlers.size,0);
-shouldThrow=true;assert.equal(printCalendarReport(f.data,f.status,{},f.today),false);assert.equal(children.length,0);assert.equal(classes.size,0);assert.equal(document.title,'Original app title');assert.match(message.textContent,/Não foi possível abrir/);
-shouldThrow=false;assert.equal(printCalendarReport(f.data,f.status,{},f.today),true);assert.equal(children.length,1);assert.equal(printCalendarReport(f.data,f.status,{},f.today),true);assert.equal(children.length,1,'repeated export cleans the prior temporary document');for(const callback of [...mediaHandlers])callback({matches:false});assert.equal(children.length,0);assert.equal(document.title,'Original app title');
+assert.equal(printCalendarReport(f.data,f.status,calendarChoice,f.today),true);assert.equal(calls,1,'window.print invoked before return');assert.equal(children.length,1,'do not remove document before async Safari preview finishes');handlers.get('afterprint')();assert.equal(children.length,0);assert.equal(document.title,'Original app title');assert.equal(classes.size,0);assert.equal(focused,1);assert.equal(mediaHandlers.size,0);
+shouldThrow=true;assert.equal(printCalendarReport(f.data,f.status,calendarChoice,f.today),false);assert.equal(children.length,0);assert.equal(classes.size,0);assert.equal(document.title,'Original app title');assert.match(message.textContent,/Não foi possível abrir/);
+shouldThrow=false;assert.equal(printCalendarReport(f.data,f.status,calendarChoice,f.today),true);assert.equal(children.length,1);assert.equal(printCalendarReport(f.data,f.status,calendarChoice,f.today),true);assert.equal(children.length,1,'repeated export cleans the prior temporary document');for(const callback of [...mediaHandlers])callback({matches:false});assert.equal(children.length,0);assert.equal(document.title,'Original app title');
 delete globalThis.document;delete globalThis.window;
 
 const css=readFileSync(new URL('../calendar-reports.css',import.meta.url),'utf8'),source=readFileSync(new URL('../src/calendar-report-view.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),reports=readFileSync(new URL('../src/reports-screen.js',import.meta.url),'utf8');

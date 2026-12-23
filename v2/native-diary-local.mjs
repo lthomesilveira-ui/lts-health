@@ -35,3 +35,6 @@ try{
   await protectHealthRecords(context);
   await verifyNativeDiaryMobile(context,base,build);
 }finally{await browser.close();}
+
+// Exercise reference confirmation only in the fully synthetic local service.
+await import('./ux-p0-browser.mjs');

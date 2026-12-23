@@ -27,7 +27,9 @@ test('Every plan-bearing route waits for its independent document domain',()=>{
       state.domainStatus.nutritionPlans='loading';assert.equal(isRouteReady(route),false);
       state.domainStatus.nutritionPlans='error';assert.equal(isRouteReady(route),true,'failures render a clear unavailable state');
     }
-    assert.match(source,/water_ml,source,source_file,confidence','nutrition_date'/);
+    if(import.meta.url.includes('/v2/')){
+      assert.match(source,/water_ml,source,source_file,confidence,created_at,known_partial:source_payload->partial_day','nutrition_date'/);
+    }else assert.match(source,/water_ml,source,source_file,confidence','nutrition_date'/);
     assert.doesNotMatch(source,/confidence,updated_at','nutrition_date'/,'daily nutrition has no update timestamp column');
     assert.match(source,/source_file,updated_at,nutrition_review:source_payload->nutrition_review/);
   }finally{Object.assign(state,previous);}

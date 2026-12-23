@@ -53,6 +53,13 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    await chooseDashboardSource(page,'protein',originB);await page.locator('#dashboard-period').selectOption('90');await stable(page);assert.equal(await card.locator('.healthMetricValue strong').innerText(),'200');assert.match(await card.innerText(),/5\/90 dias usados/);assert.match(await card.locator('.healthPeriodSource').textContent(),/Escolhida por você/);
    // Calendar inherits explicit dashboard choice; never silently replaces it.
    await page.evaluate(()=>location.hash='#analise');await stable(page,'analise');
+   if(origin.pathname==='/v2/'){
+    assert.equal(await page.locator('#calendar-selection').inputValue(),'rolling');
+    assert.match(await page.locator('.ltsReportPeriodState').innerText(),/Últimos 7 dias encerrados/);
+    assert.equal(await page.locator('[data-report-kpi="protein"] b').innerText(),'200','selected source preserved on the closed week');
+    await page.locator('#calendar-selection').selectOption('last');await stable(page,'analise');
+    assert.match(await page.locator('.ltsReportPeriodState').innerText(),/Semana de calendário/);
+   }
    await page.locator('#calendarReport .ltsCalendarFullDetails > summary').click();await stable(page,'analise');
    const week=page.locator('[data-calendar-metric="protein"]');assert.match(await week.innerText(),/0\/7 dias encerrados/);assert.match(await week.innerText(),/Há registros em outra origem/);assert.match((await week.locator('#calendar-source-protein option').allTextContents()).join(' '),/Origin A.*7\/7/s);
    await quality(page,'#calendarReport');await week.locator('.ltsCalendarMetricValue').evaluate(element=>element.scrollIntoView({block:'center'}));await page.screenshot({path:`${directory}/${engine}-${width}-explicit-empty.png`});
@@ -62,7 +69,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    await page.evaluate(()=>location.hash='#hoje');if(origin.pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page);await chooseDashboardSource(page,'protein','');await page.locator('[data-dashboard-mode="day"]').click();await stable(page);
    assert.deepEqual(await geometry(page),baseline,'return to Dia preserves seven-card layout and dimensions');
    assert.equal(await page.locator('[data-dashboard-card] > .healthSourceWindow').count(),0);await quality(page,'[data-health-dashboard]');
-   await page.locator('[data-disclosure="dashboard-metric-protein"] > summary').click();await stable(page);assert.match((await page.locator('#dashboard-source-protein option').allTextContents()).join(' '),/Origin B.*1\/1 dias/,'today value counts as one recorded day without entering means');
+   await page.locator('[data-disclosure="dashboard-metric-protein"] > summary').click();await stable(page);assert.match((await page.locator('#dashboard-source-protein option').allTextContents()).join(' '),origin.pathname==='/v2/'?/Origin B.*Hoje/:/Origin B.*1\/1 dias/,'today value counts as one recorded day without entering means');
    assert.deepEqual(errors,[]);assert.deepEqual(blocked.filter(request=>!['GET','HEAD'].includes(request.method)),[]);
    assert.equal(await page.evaluate(()=>Boolean(window.__historyQA)),true,'synthetic write guard active');const writes=await page.evaluate(()=>window.__historyQA.writes);assert.deepEqual(writes,[]);
    results.push({engine,width,height,automaticWindowSwitch:true,explicitOriginPreserved:true,explicitEmptyExplained:true,weeklyRecovered:true,dailyGridPreserved:true,syntheticOnly:true});await context.close();

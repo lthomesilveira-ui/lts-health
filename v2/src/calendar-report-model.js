@@ -1,3 +1,5 @@
+import {calendar as closedCalendar,diaryReadings} from './week-model.js';
+import {dailyCoverageAudit} from './health-data-quality.js';
 import {healthDashboardModel,healthDashboardComparisonRule,nutritionReportMetrics} from './health-dashboard-model.js';
 import {dashboardContext} from './health-dashboard-context.js';
 import {trainingSessionSummary} from './training-session-summary.js';
@@ -48,39 +50,46 @@ function nominal(mode,anchor){
 }
 
 /** Calendar dates are interpreted in São Paulo, never the browser timezone.
- * `last` means the previous complete Monday–Sunday week / calendar month.
- * `date` selects the containing week/month; future and malformed selections
- * fall back explicitly to `last`. Current periods stop at today; means stop
- * yesterday. Month comparisons use only the common closed-day prefix. */
+ * The default week is exactly the closed window on Hoje. Arrows move it by
+ * seven days. Calendar weeks remain explicit options for historical reports.
+ * Current calendar periods stop today. Means stop yesterday. Month comparison
+ * uses only the common closed-day prefix. */
 export function calendarReportCalendar(ui={},today){
   today=localDay(today);
   const mode=ui.calendarReportMode==='month'?'month':'week';
-  const requestedSelection=ui.calendarReportSelection||'last';
-  let selection=['last','current','date'].includes(requestedSelection)?requestedSelection:'last';
+  const defaultSelection=mode==='week'?'rolling':'last';
+  const requestedSelection=ui.calendarReportSelection||defaultSelection;
+  const choices=mode==='week'?['rolling','rollingDate','last','current','date']:['last','current','date'];
   const rawDate=ui.calendarReportDate,requestedDate=date(mode==='month'&&typeof rawDate==='string'&&/^\d{4}-\d{2}$/.test(rawDate)?`${rawDate}-01`:rawDate);
-  const current=nominal(mode,today),selectionAdjusted=selection!==requestedSelection||selection==='date'&&(!requestedDate||requestedDate>today);
-  if(selectionAdjusted)selection='last';
-  const anchor=selection==='last'?add(current.start,-1):selection==='current'?today:requestedDate;
-  const whole=nominal(mode,anchor),previous=nominal(mode,add(whole.start,-1));
+  const selectionAdjusted=!choices.includes(requestedSelection)||
+    (requestedSelection==='date'&&(!requestedDate||requestedDate>today))||
+    (requestedSelection==='rollingDate'&&(!requestedDate||requestedDate>=today));
+  const selection=selectionAdjusted?defaultSelection:requestedSelection;
+  const rolling=selection==='rolling'||selection==='rollingDate';
+  const anchor=selection==='rolling'?add(today,-1):selection==='last'?add(nominal(mode,today).start,-1):selection==='current'?today:requestedDate;
+  const closed=rolling?closedCalendar('7',add(anchor,1)):null;
+  const whole=closed?.bounds||nominal(mode,anchor),previous=closed?.previousBounds||nominal(mode,add(whole.start,-1));
   const nominalBounds=bounds(whole.start,whole.end,today),currentBounds=bounds(whole.start,whole.end<today?whole.end:today,today);
   const previousBounds=bounds(previous.start,previous.end,today),comparisonDays=Math.min(currentBounds.closedDays,previousBounds.closedDays);
   const comparisonBounds=comparisonDays?bounds(currentBounds.start,add(currentBounds.start,comparisonDays-1),today):null;
   const previousComparisonBounds=comparisonDays?bounds(previousBounds.start,add(previousBounds.start,comparisonDays-1),today):null;
   const partial=whole.end>=today,unequalMonths=mode==='month'&&nominalBounds.days!==previousBounds.days;
   const comparisonTruncated=comparisonDays!==currentBounds.closedDays||comparisonDays!==previousBounds.closedDays;
-  const name=mode==='week'?'Semana':'Mês',label=mode==='week'?`Semana de ${display(whole.start)} a ${display(whole.end)}`:new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${whole.start}T12:00:00Z`));
+  const name=rolling?(selection==='rolling'?'Últimos 7 dias encerrados':'7 dias encerrados'):mode==='week'?'Semana de calendário':'Mês';
+  const label=mode==='week'?`${name} · ${display(whole.start)} a ${display(whole.end)}`:new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${whole.start}T12:00:00Z`));
   const comparisonNote=!comparisonDays?'Ainda não há dia encerrado neste período. Hoje aparece separado, sem média nem diferença.':
     `${comparisonTruncated||unequalMonths?'Somente os primeiros dias de cada período: ':''}${comparisonDays} dias encerrados, ${display(comparisonBounds.start)} a ${display(comparisonBounds.end)} versus ${display(previousComparisonBounds.start)} a ${display(previousComparisonBounds.end)}.${unequalMonths?' Os meses têm durações diferentes; os dias adicionais ficam na média do mês, fora da diferença.':''}${partial?' O período atual é parcial; os dias futuros não entram na cobertura.':''} A média do período inteiro e a média usada na diferença podem ser distintas.`;
-  return {mode,selection,date:anchor,today,timezone:'America/Sao_Paulo',label,name,partial,temporalStatus:partial?'partial':'complete',selectionAdjusted,
-    selectionNotice:selectionAdjusted?'Data ou seleção inválida/futura; exibido o último período completo.':null,
+  return {mode,rolling,selection,date:anchor,today,timezone:'America/Sao_Paulo',label,name,partial,temporalStatus:partial?'partial':'complete',selectionAdjusted,
+    selectionNotice:selectionAdjusted?'A seleção não é válida. Exibimos o último período completo.':null,
     nominalBounds,bounds:currentBounds,previousBounds,comparisonBounds,previousComparisonBounds,comparisonDays,comparisonTruncated,unequalMonths,comparisonNote,
     labelWithStatus:`${label} · ${partial?'parcial até '+display(today):'encerrado'}`};
 }
 function explicitUI(ui,current,previous=null){return {...ui,dashboardSources:{...ui.dashboardSources,...ui.calendarReportSources},dashboardCalendar:{bounds:current,previousBounds:previous}};}
 function sum(items,key){return items.every(item=>item[key]!=null)?items.reduce((total,item)=>total+item[key],0):null;}
 function metricReadDiagnostics(metric,status){
-  const domains=['water','protein','energy','carbs','fat','fiber'].includes(metric.key)?['nutrition','sourceMetrics']:['metrics','sourceMetrics'];
+  const domains=metric.byDiary&&['sleep','activeEnergy'].includes(metric.key)?['sourceMetrics']:['water','protein','energy','carbs','fat','fiber'].includes(metric.key)?['nutrition','sourceMetrics']:['metrics','sourceMetrics'];
   if(metric.key==='water'&&status.waterEntries)domains.push('waterEntries');
+  if(['energy','protein'].includes(metric.key)&&status.mealEntries)domains.push('mealEntries');
   const domainStates=Object.fromEntries(domains.map(domain=>[domain,state(status,domain)]));
   const readyDomains=domains.filter(domain=>domainStates[domain]==='ready'),failedDomains=domains.filter(domain=>domainStates[domain]==='error'),pendingDomains=domains.filter(domain=>domainStates[domain]==='loading');
   const readError=failedDomains.length>0,readPending=pendingDomains.length>0,readComplete=readyDomains.length===domains.length,readHasReadySource=readyDomains.length>0;
@@ -181,17 +190,51 @@ function protocolReport(data,status,calendar){
 }
 function summaryFor(calendar,metrics,training,labs){
   const observed=metrics.filter(metric=>metric.count>0),comparable=metrics.filter(metric=>metric.comparison.comparable);
-  const items=[calendar.partial?'Período ainda aberto: médias só dos dias encerrados. Os valores de hoje aparecem separados.':'Período de calendário encerrado. As médias descrevem somente os dias que têm valores válidos.'];
-  items.push(training.sessions==null?'Treinos indisponíveis nesta atualização.':`${training.sessions} ${training.sessions===1?'sessão registrada':'sessões registradas'} no período; ausência de registro não comprova descanso.`);
+  const items=[calendar.partial?'Período ainda aberto: médias só dos dias encerrados. Os valores de hoje aparecem separados.':'As médias usam apenas dias encerrados com registros válidos.'];
+  items.push(training.sessions==null?'Treinos indisponíveis nesta atualização.':!training.sessions?'Sem treino registrado no período.':`${training.sessions} ${training.sessions===1?'sessão registrada':'sessões registradas'} no período; ausência de registro não comprova descanso.`);
   const changed=comparable.filter(metric=>metric.comparison.delta!==0),highlights=(changed.length?changed:comparable).slice(0,2);
   const format=(value,unit)=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:unit==='passos'?0:1}).format(value);
   if(highlights.length)items.push(`${highlights.map(metric=>`${metric.label}: média registrada de ${format(metric.comparison.previous,metric.unit)} para ${format(metric.comparison.current,metric.unit)} ${metric.unit}`).join('; ')} nos dias equivalentes dos dois períodos. São diferenças descritivas, sem classificação de melhora ou piora.`);
   else items.push('Ainda não há base suficiente para comparar as médias diárias: são necessários a mesma origem, dias equivalentes e registros suficientes nos dois períodos.');
   const limited=metrics.filter(metric=>metric.expectedDays>0&&metric.count<metric.expectedDays).sort((a,b)=>a.count/a.expectedDays-b.count/b.expectedDays)[0];
   if(!observed.length)items.push(metrics.some(metric=>!metric.readComplete)?'As origens não estão totalmente disponíveis nesta atualização. Não é possível confirmar a presença de registros ou a cobertura do período.':'Não há valores diários válidos nas origens selecionadas para este período.');
-  else if(limited)items.push(limited.coverageUnavailable?`${limited.label}: ${limited.readNote}`:`${limited.label}: ${limited.count}/${limited.expectedDays} dias encerrados com valor. A falta de registro limita a leitura e não significa zero.`);
+  else if(limited)items.push(limited.coverageUnavailable?`${limited.label}: ${limited.readNote}`:`${limited.label}: ${limited.expectedDays>=7?limited.count+'/'+limited.expectedDays+' dias encerrados com valor':limited.count?limited.count+(limited.count===1?' dia com valor':' dias com valor'):'sem registro'}. A falta de registro limita a leitura e não significa zero.`);
   if(labs.available)items.push(labs.collectionCount?`${labs.collectionCount} ${labs.collectionCount===1?'data de coleta no período':'datas de coleta no período'}. Exames são lidos pela data e pelo contexto de cada laudo.`:'Sem coleta neste período; exames não precisam seguir uma cadência semanal ou mensal.');
-  return {headline:`Como foi ${calendar.mode==='week'?'sua semana':'seu mês'}${calendar.partial?' até agora':''}`,items};
+  return {headline:calendar.rolling?calendar.name:`Como foi ${calendar.mode==='week'?'sua semana de calendário':'seu mês'}${calendar.partial?' até agora':''}`,items};
+}
+
+// Reuse the actual diary sample, including held-out days, for the KPI,
+// graph, evidence list, coverage and PDF. The source picker still permits
+// inspection of a single uncombined origin without changing the diary.
+function weeklyMetric(metric,reading,calendar,status){
+  const {value,count,used,previous}=reading;
+  const mixed=new Set(used.map(point=>point.cohort)).size>1;
+  const matches=metric.sources.filter(source=>used.length&&!mixed&&source.label===used[0].source&&
+    used.every(day=>source.points.some(point=>point.date===day.date&&point.eligible&&point.value===day.value)));
+  const selected=matches.length===1?matches[0]:null;
+  const source=selected?{key:selected.key,label:selected.label,status:selected.status,domain:selected.domain}:
+    {key:'diary-'+metric.key,label:'Diário · uma origem por dia',status:'daily'};
+  const points=reading.points.map(p=>({
+    date:p.date,value:p.value??null,source:source.key,dailySource:p.source,receivedAt:p.updated,
+    hasReceivedValue:p.value!=null||Boolean(p.ambiguous),ambiguous:Boolean(p.ambiguous),
+    knownPartial:Boolean(p.partial),eligible:used.includes(p),open:false
+  }));
+  const ambiguousDays=points.filter(p=>p.ambiguous).length,knownPartial=points.some(p=>p.knownPartial);
+  const available=count>0||reading.status==='ready';
+  const result={...metric,byDiary:true,source,points,value,count,ambiguousDays,knownPartial,available,
+    partial:knownPartial||reading.incomplete,availability:!available?reading.status:knownPartial||reading.incomplete||ambiguousDays?'partial':count?'ready':'empty',
+    recordedTotal:count?used.reduce((n,p)=>n+p.value,0):null,lastDate:used.at(-1)?.date||null,
+    lastObservedDate:reading.latest?.date||null,lastReceivedDate:reading.latest?.date||null,
+    otherSourcesWithData:metric.sources.filter(s=>s.key!==source.key&&s.count>0).length,
+    coverageLabel:`${count}/7 dias encerrados com valor`};
+  const diagnostics=metricReadDiagnostics(result,status);
+  const comparable=previous!=null&&diagnostics.readComplete&&!mixed;
+  result.comparison={comparable,reason:comparable?'comparable':!diagnostics.readComplete?'partial_sources':mixed?'source_changed':'insufficient_coverage',
+    current:value,previous:comparable?previous:null,delta:comparable?value-previous:null,
+    currentDays:count,previousDays:comparable?count:null,currentBounds:calendar.bounds,previousBounds:calendar.previousBounds,
+    source:source.key,sourceLabel:source.label,unit:metric.unit,rule:healthDashboardComparisonRule};
+  result.coverageAudit=dailyCoverageAudit(result,{today:calendar.today,domains:Object.keys(diagnostics.domainStates),status});
+  return result;
 }
 
 /** Same inputs as healthDashboardModel, with independent calendarReport* UI.
@@ -209,23 +252,29 @@ export function calendarReport(data={},status={},ui={},today){
   // Pin the full-period origin when calculating the shorter comparison prefix.
   const comparisonUI={...ui,calendarReportSources:Object.fromEntries(dashboard.metrics.map(metric=>[metric.key,metric.source?.key||metric.requestedSource||'__unavailable__']))};
   const comparison=calendar.comparisonDays?withNutrients(explicitUI(comparisonUI,calendar.comparisonBounds,calendar.previousComparisonBounds)):null;
+  const weekly=calendar.rolling?diaryReadings(data,status,'7',add(calendar.bounds.end,1)).metrics:null;
   const metrics=keys.map(key=>{
-    const metric=dashboard.metricsByKey[key],compared=comparison?.metricsByKey[key].comparison||{...metric.comparison,reason:'no_closed_days'};
+    const reading=weekly?.[key==='activeEnergy'?'active':key],base=dashboard.metricsByKey[key];
+    const useDiary=reading&&base.sourceSelectionMode!=='explicit';
+    const metric=useDiary?weeklyMetric(base,reading,calendar,status):base;
+    const compared=useDiary?metric.comparison:comparison?.metricsByKey[key].comparison||{...metric.comparison,reason:'no_closed_days'};
     return {...metric,...metricReadDiagnostics(metric,status),comparison:{...compared,note:calendar.comparisonNote,fullPeriodMean:metric.value,fullPeriodDays:metric.count,commonPrefixDays:calendar.comparisonDays},
       coverage:metric.expectedDays?metric.count/metric.expectedDays:null,
       lastObservedOutsidePeriod:Boolean(metric.lastObservedDate&&!inside(metric.lastObservedDate,calendar.bounds))};
   });
   const todayMetrics=calendar.bounds.includesToday?keys.map(key=>{const metric=dashboard.todayMetrics.find(metric=>metric.key===key);return {...metric,...metricReadDiagnostics(metric,status)};}):[];
   const training=trainingReport(data,status,calendar),labs=labsReport(data,status,ui,calendar),protocol=protocolReport(data,status,calendar);
-  const nutritionPlan=nutritionPlanComparison(data,status,fullUI,calendar.today);
+  const nutritionPlan=nutritionPlanComparison(data,status,fullUI,calendar.today,weekly);
+  const originNote=calendar.rolling?'O diário usa uma origem por dia para energia, proteína, água, sono e calorias ativas. A seleção de uma origem específica mostra apenas os registros dela. As origens nunca são somadas.':
+    'A escolha explícita é mantida entre períodos. No modo automático, a origem pode mudar conforme a cobertura da janela. Origens e dispositivos ficam separados.';
   const notes=[calendar.comparisonNote,'Diferenças só aparecem com a mesma medida, origem e unidade, nos mesmos dias relativos dos dois períodos: pelo menos 5 dias e 70% dos dias em cada um. Hoje, registros incompletos e dias com valores conflitantes ficam fora.',
     'Ausência não significa zero. Dias com registros não comprovam diário completo. Duplicatas ambíguas e dias sabidamente parciais ficam fora das médias.',
-    'A escolha explícita é mantida entre períodos. No modo automático, a origem pode mudar conforme a cobertura da janela; origens e dispositivos não são somados. Quando a origem ainda precisa de revisão, essa informação permanece visível.',
+    originNote,
     'Somente referências alimentares documentadas são exibidas. Data de recebimento não confirma vigência, início de uso ou adesão. Retrospectivas exigem escolha explícita e ficam rotuladas.',
     'Energia ativa não é gasto total. Não calculamos balanço energético a partir dela.',
     'Sono segue a data registrada pela origem. O relatório não transfere registros para a noite anterior ou seguinte.',protocol.note];
   if(calendar.selectionNotice)notes.unshift(calendar.selectionNotice);
   return {schemaVersion:1,calendar,today:calendar.today,bounds:calendar.bounds,previousBounds:calendar.previousBounds,metrics,metricsByKey:Object.fromEntries(metrics.map(metric=>[metric.key,metric])),todayMetrics,
     training,labs,protocol,nutritionPlan,highlights:calendarReportHighlights(metrics,calendar),summary:summaryFor(calendar,metrics,training,labs),notes,comparisonRule:healthDashboardComparisonRule,
-    sourceSelectionRule:dashboard.sourceSelectionRule};
+    sourceSelectionRule:calendar.rolling?originNote:dashboard.sourceSelectionRule};
 }

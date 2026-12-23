@@ -17,7 +17,10 @@ test('Compact summary preserves six references; details use neutral comparisons 
   assert.match(html,/Início de uso não informado/);assert.match(html,/hoje parcial/);
   assert.match(html,/90% da referência/);assert.match(html,/diferença -200 kcal/);
   assert.match(html,/0% da referência · diferença -30 g/);assert.match(html,/>0 g<\/b>/,'zero is an observation');
-  assert.match(html,/1\/1 dias com registro · parcial/);
+  if(import.meta.url.includes('/v2/')){
+    assert.match(html,/Hoje · parcial/);
+    assert.doesNotMatch(html,/[01]\/1 dias com registro/);
+  }else assert.match(html,/1\/1 dias com registro · parcial/);
   assert.match(html,/<details data-disclosure="nutrition-plan-comparison">/,'comparison is initially collapsed');
   assert.match(html,/<details data-disclosure="nutrition-plan-meals">/);
   assert.match(html,/<details data-disclosure="nutrition-plan-provenance">/);

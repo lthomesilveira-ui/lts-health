@@ -1,4 +1,5 @@
 import {trainingSessionSummary} from './training-session-summary.js';
+import {calendar,shift,training} from './week-model.js';
 import {isSetExtension} from './training-session.js';
 
 // Documentary references are private records, never a public prescription or
@@ -52,7 +53,20 @@ export function selectPlanRecord(rows,status,today,type,validator){
   return {state:'ready',value};
 }
 export function planMonday(v){const d=planDay(v);if(!d)return null;const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10);}
-const shift=(v,n)=>new Date(Date.parse(v+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
+// The week defaults to the same closed dates as Hoje. A Monday is used
+// only when the owner explicitly chooses a calendar week in the plan.
+export function trainingPeriod(data,status,today,requested){
+  const monday=planMonday(requested),calendarWeek=Boolean(monday&&monday===requested&&monday<=today);
+  const bounds=calendarWeek?{start:monday,end:shift(monday,6)}:calendar('7',today).bounds;
+  const ready=status.workouts==='ready'&&Array.isArray(data.workouts);
+  const workouts=ready?data.workouts.filter(w=>w?.is_canonical===true&&planDay(w.workout_date)&&w.workout_date<=today
+    &&trainingSessionSummary(w,{workouts:data.workouts},status).sessionAvailable):[];
+  // Read only session identities and days here. Series are resolved separately
+  // for the selected session, which may be today's or outside the period.
+  const result=training({data:{workouts},status},bounds);
+  return {week:bounds.start,end:bounds.end,calendarWeek,weekly:result.sessions,
+    weeklyCount:result.sessions.length||null,days:result.days,sessions:result.all};
+}
 
 /** Exact names or an explicit temporary user link; no anatomy/synonym inference.
  * Existing canonical-session validation owns duplicates, phases and extensions. */
@@ -60,11 +74,9 @@ export function trainingPlanComparison(data={},status={},ui={},today){
   const selected=selectPlanRecord(data.trainingPlans,status.trainingPlans,today,'training_plan',documentedTrainingPlan);
   if(!selected.value)return {...selected,plan:null};
   const plan=selected.value,template=plan.sessions.find(s=>s.id===ui.trainingPlanTemplate)||plan.sessions[0];
-  const sessions=status.workouts==='ready'&&Array.isArray(data.workouts)?data.workouts.filter(w=>w.is_canonical===true&&w.record_status!=='quarantined'&&planDay(w.workout_date)&&w.workout_date<=today).filter(w=>trainingSessionSummary(w,data,status).sessionAvailable).sort((a,b)=>b.workout_date.localeCompare(a.workout_date)||a.source_record_id.localeCompare(b.source_record_id)):[];
-  const week=planMonday(ui.trainingPlanWeek)||planMonday(today),end=shift(week,6);
+  const {sessions,weekly,weeklyCount,days,week,end,calendarWeek}=trainingPeriod(data,status,today,ui.trainingPlanWeek);
   const weeks=[...new Set([planMonday(today),...sessions.map(w=>planMonday(w.workout_date))])].filter(Boolean).sort().reverse().slice(0,16);
-  if(!weeks.includes(week))weeks.unshift(week);
-  const weekly=[...new Map(sessions.filter(w=>w.workout_date>=week&&w.workout_date<=end).map(w=>[w.source_record_id,w])).values()];
+  if(calendarWeek&&!weeks.includes(week))weeks.unshift(week);
   const workout=ui.trainingPlanWorkout?sessions.find(w=>w.source_record_id===ui.trainingPlanWorkout)||null:sessions[0]||null;
   const summary=workout?trainingSessionSummary(workout,data,status):null,links=ui.trainingPlanLinks||{},exercises=summary?.acceptedExercises||[];
   const matches=template.exercises.map(e=>{
@@ -85,10 +97,10 @@ export function trainingPlanComparison(data={},status={},ui={},today){
       working:phaseComplete?working.length:null,knownWorking:working.length,unknownPhases:unknown.length,reps:measured,
       outsideRange:sameName&&working.length&&measured.length===working.length?measured.filter(n=>n<e.reps[0]||n>e.reps[1]).length:null};
   });
-  const failure=summary?.setsAvailable?summary.effort.failure:null,extensions=summary?.setsAvailable?summary.counts.extensions:null;
+  const failure=summary?.counts.primary?summary.effort.failure:null,extensions=summary?.counts.total?summary.counts.extensions:null;
   const gaps=weekly.length>1?weekly.slice().sort((a,b)=>a.workout_date.localeCompare(b.workout_date)).slice(1).map((w,i)=>({days:(Date.parse(w.workout_date)-Date.parse(weekly.slice().sort((a,b)=>a.workout_date.localeCompare(b.workout_date))[i].workout_date))/86400000})):[];
   return {state:'ready',plan,template,week,end,weeks,weekInProgress:end>=today,sessions,workout,summary,rows,
-    weeklyCount:status.workouts==='ready'&&Array.isArray(data.workouts)?weekly.length:null,shortDateGaps:gaps.filter(g=>g.days<2).length,
+    weeklyCount,days,calendarWeek,shortDateGaps:gaps.filter(g=>g.days<2).length,
     historical:week<plan.received_on||Boolean(workout&&workout.workout_date<plan.received_on),failure,extensions,
     observationNote:'O início do plano não foi confirmado. A referência inicial não avança pelo calendário; diferenças descrevem registros e não comprovam adesão, segurança ou treino completo.'};
 }

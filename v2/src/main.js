@@ -32,7 +32,7 @@ import {checkPolarConnection,actOnPolar,resetPolarConnection} from './polar-conn
 import {checkAutoExportConnection,actOnAutoExport,copyAutoExport,resetAutoExportConnection} from './health-auto-export-connection.js';
 import {checkGoogleHealthConnection,actOnGoogleHealth,resetGoogleHealthConnection} from './google-health-connection.js';
 import {downloadIntegratedSummary} from './integrated-review-view.js';
-import {saveGoals} from './personal-goals.js';
+import {saveGoals,confirmReferences} from './personal-goals.js';
 import {isConfirmedFleuryUpload} from './fleury-preview.js';
 import {navigationState,canNavigateBack} from './navigation-history.js';
 
@@ -53,7 +53,7 @@ function weekContext(){
   return {pane:state.ui.weekPane||null,period:state.ui.weekPeriod||'7',top:$('screenHost').scrollTop,windowTop:window.scrollY,
     open:[...$('screenHost').querySelectorAll('details[open][data-disclosure]')].map(el=>el.dataset.disclosure)};
 }
-let returnContext=null;
+let returnContext=null,referenceDraft=null;
 function restoreWeekPosition(){
   if(!returnContext)return;
   const c=returnContext,host=$('screenHost');
@@ -98,7 +98,7 @@ const mobileMoreRoutes=new Set(['timeline','nutricao','bio','saude','tratamentos
 
 function setSync(text){const el=$('syncText'),rail=$('railSyncText');if(el)el.textContent=text;if(rail)rail.textContent=text;}
 function completeStartup(){window.dispatchEvent(new Event('lts-health-ready'));}
-function showLogin(message=''){closeMeal();clearWeek();returnContext=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
+function showLogin(message=''){closeMeal();clearWeek();returnContext=null;referenceDraft=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');completeStartup();}
 
 function syncNav(){
@@ -226,7 +226,21 @@ function render(){
     // Weekly domains complete independently; a background repaint must not
     // erase an amount the user is typing, even when the keyboard loses focus.
     const drafts=[...host.querySelectorAll('.wkWater input[data-water-draft]')].filter(input=>input.value!==input.defaultValue).map(input=>({key:input.dataset.waterDraft,value:input.value,base:input.defaultValue}));
-    host.innerHTML=renderWeek();host.dataset.productLayoutRoute='hoje';
+    const editing=host.querySelector('.wkReferences[open] #confirmReferences');
+    if(editing)referenceDraft={owner:state.session?.user?.id,day:editing.dataset.day,
+      fields:[...editing.querySelectorAll('input')].map(input=>[input.id,input.value,input.defaultValue])};
+    else if(host.querySelector('#confirmReferences'))referenceDraft=null;
+    const pending=host.querySelector('#confirmReferences button:disabled');
+    host.innerHTML=renderWeek();
+    const form=host.querySelector('#confirmReferences');
+    if(referenceDraft&&(referenceDraft.owner!==state.session?.user?.id||form&&referenceDraft.day!==form.dataset.day))referenceDraft=null;
+    if(form&&referenceDraft)form.closest('details').open=true;
+    for(const [id,value,base] of referenceDraft?.fields||[]){
+      const field=host.querySelector('#'+id);
+      if(field&&field.defaultValue===base)field.value=value;
+    }
+    if(pending&&host.querySelector('#confirmReferences button'))host.querySelector('#confirmReferences button').disabled=true;
+    host.dataset.productLayoutRoute='hoje';
     for(const draft of drafts){
       const input=host.querySelector('[data-water-draft="'+CSS.escape(draft.key)+'"]');
       if(input&&input.defaultValue===draft.base)input.value=draft.value;
@@ -570,6 +584,23 @@ function bindStaticEvents(){
   });
 
   document.addEventListener('submit',async event=>{
+    if(event.target.id==='confirmReferences'){
+      event.preventDefault();
+      const form=event.target,button=form.querySelector('button');
+      if(button.disabled)return;
+      button.disabled=true;
+      form.querySelector('small').textContent='';
+      try{
+        if(await confirmReferences(form)){referenceDraft=null;form.closest('details').open=false;render();}
+      }catch(error){
+        const message=$('confirmReferences')?.querySelector('small');
+        if(message)message.textContent=userFacingError(error,'Não foi possível confirmar. Atualize a tela e confira os valores.');
+      }finally{
+        const submit=$('confirmReferences')?.querySelector('button');
+        if(submit)submit.disabled=false;
+      }
+      return;
+    }
     if(event.target.id==='personalGoalsForm'){
       event.preventDefault();const form=event.target,button=form.querySelector('[type="submit"]'),msg=form.querySelector('#personalGoalsMessage');button.disabled=true;msg.textContent='Salvando metas…';
       try{await saveGoals(form);state.ui.personalGoalsMessage='Metas salvas. As comparações usam a versão vigente em cada data.';render();const details=document.querySelector('.ltsGoalSettings');if(details)details.open=true;}

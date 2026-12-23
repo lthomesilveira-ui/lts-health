@@ -207,7 +207,7 @@ async function waterFailures(page){
   }
   await page.reload({waitUntil:'domcontentloaded'});
   await total(750);
-  assert.match(await water.locator('.wkWaterWeekly small').textContent(),/1\/7/);
+  assert.equal(await water.locator('.wkWaterWeekly').count(),0,'An incomplete, empty week is hidden. Today is not a closed day.');
   await water.locator('summary').first().tap();
   const row=water.locator('.wkDrink').first();
   await row.locator('input').fill('350');

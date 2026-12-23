@@ -113,11 +113,24 @@ function metricModel(definition,target,source,rows,calendar,requestedMissing,blo
     knownPartial,ambiguousDays:ambiguity,exportedAt:observed.at(-1)?.exportedAt||null,updatedAt:latestTimestamp(points.map(point=>point.updatedAt)),receivedDays:received.length,updateTimeComplete:received.length>0&&received.every(point=>point.updateTimeComplete===true)};
 }
 
-/** One documentary reference, one stable food origin, and independent water.
- * The existing calendar and dashboard source choices remain authoritative.
+// Project the resolved daily observations, never the raw imports. Carry no
+// meal rows or drink details into the documentary comparison.
+function diaryPoints(reading){
+  return reading.points.map(point=>({
+    date:point.date,value:point.value??null,eligible:reading.used.includes(point),
+    partial:Boolean(point.partial),knownPartial:Boolean(point.partial),
+    ambiguous:Boolean(point.ambiguous),hasRecord:point.value!=null||Boolean(point.ambiguous),
+    updatedAt:timestamp(point.updated),updateTimeComplete:Boolean(timestamp(point.updated)),
+    source:point.source||null
+  }));
+}
+
+/** One documentary reference, independent from personal targets. Weekly
+ * summaries can supply the same resolved diary as Hoje. A user-selected
+ * source still has priority for its own comparison.
  * Period values use observed closed days only; missing dates never become zero.
  * Earlier windows require explicit opt-in and are never historical adherence. */
-export function nutritionPlanComparison(data={},status={},ui={},today){
+export function nutritionPlanComparison(data={},status={},ui={},today,weekly=null){
   const calendar=healthDashboardCalendar(data,status,ui,today),selection=selectDocumentedNutritionPlan(data.nutritionPlans||[],calendar.today,status.nutritionPlans),plan=selection.plan;
   const base={state:selection.state,plan,calendar,isRetrospective:false,comparisonLabel:plan?`Comparação com o plano recebido ${displayDate(plan.received_on)}`:'Plano alimentar documentado',
     clinicalStartNote:'Início de uso não informado',lastUpdatedAt:null,foodSource:null,waterSource:null,foodSources:[],metrics:[],detailAvailability:{latestMealDate:null,hasRecentMeals:false,note:'Comparação por alimento ou refeição indisponível.'},notes:selection.reason?[selection.reason]:[]};
@@ -130,7 +143,22 @@ export function nutritionPlanComparison(data={},status={},ui={},today){
   const requested=requestedKey(ui.nutritionPlanFoodSource)||energy.requestedSource||energy.source?.key||null;
   const food=selectFood(foods,requested),foodSource=sourceView(food),waterSource=sourceView(water.source);
   const waterUpdatedAt=waterUpdates(data,status,waterSource,calendar.today);
+  const useWeek=calendar.mode==='period'&&calendar.bounds.closedDays===7&&
+    weekly?.energy?.points[0]?.date===calendar.bounds.start&&weekly.energy.points.at(-1)?.date===calendar.bounds.end;
+  const diaryFood=useWeek&&!requestedKey(ui.nutritionPlanFoodSource)&&!energy.requestedSource;
+  const diaryWater=useWeek&&!water.requestedSource;
+  const resolved={calories_kcal:diaryFood&&weekly.energy,protein_g:diaryFood&&weekly.protein,water_ml:diaryWater&&weekly.water};
   const metrics=nutritionPlanFields.map(definition=>{
+    const reading=resolved[definition.key];
+    if(reading){
+      const origin={key:'diary-'+reading.key,label:'Diário consolidado'};
+      const result=metricModel(definition,plan.daily_targets[definition.key].value,origin,diaryPoints(reading),calendar,false,blocked);
+      if(!blocked&&reading.incomplete){
+        result.partial=true;
+        result.reason='Parte dos registros não carregou.';
+      }
+      return result;
+    }
     const isWater=definition.key==='water_ml',source=isWater?waterSource:foodSource;
     const rows=isWater?water.points.map(point=>({...point,updatedAt:waterUpdatedAt.get(point.date)?.updatedAt||null,hasRecord:waterUpdatedAt.has(point.date),updateTimeComplete:waterUpdatedAt.get(point.date)?.updateTimeComplete===true})):food?.rowsByField.get(definition.key)||[];
     return metricModel(definition,plan.daily_targets[definition.key].value,source,rows,calendar,isWater?water.requestedSourceMissing:Boolean(requested&&!food),blocked);
@@ -143,11 +171,11 @@ export function nutritionPlanComparison(data={},status={},ui={},today){
   const notes=[
     'Referência documental, sem confirmação de início de uso ou adesão ao plano.',
     calendar.mode==='day'?'O valor é o registro do dia; hoje é parcial. Registros observados não comprovam diário completo.':'Média por dia encerrado com valor, com cobertura própria por nutriente. Dias ausentes não são zero; dias sabidamente parciais ficam fora da média.',
-    'Os cinco nutrientes usam a mesma origem alimentar. Água mantém a origem escolhida no painel; fontes espelhadas não são somadas.'
+    diaryFood||diaryWater?'O diário consolidado usa uma origem por dia para cada medida. Os registros espelhados não são somados.':'Os cinco nutrientes usam a mesma origem alimentar. Água mantém a origem escolhida no painel; fontes espelhadas não são somadas.'
   ];
   if(isRetrospective)notes.unshift(`Esta janela inclui datas anteriores ao plano recebido ${displayDate(plan.received_on)}. A comparação é retrospectiva com a versão mais recente; não indica adesão passada e não combina metas de versões anteriores.`);
   if(['nutrition','sourceMetrics'].some(domain=>status[domain]!=='ready'))notes.push('Parte das origens de consumo ainda não está disponível nesta atualização. Somente origens carregadas são exibidas.');
   return {...base,state:blocked?'retrospective_required':'ready',isRetrospective,
     comparisonLabel:isRetrospective?`Retrospectiva com o plano recebido ${displayDate(plan.received_on)}; não indica adesão passada`:base.comparisonLabel,
-    foodSource,waterSource,foodSources:foods.map(sourceView),metrics,lastUpdatedAt,detailAvailability:detailAvailability(data,status,foodSource,calendar),notes};
+    diaryFood,diaryWater,canSelectDiary:useWeek&&!energy.requestedSource,foodSource,waterSource,foodSources:foods.map(sourceView),metrics,lastUpdatedAt,detailAvailability:detailAvailability(data,status,foodSource,calendar),notes};
 }
