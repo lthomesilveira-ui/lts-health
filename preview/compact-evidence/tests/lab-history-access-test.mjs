@@ -15,7 +15,10 @@ let html=renderProductLabs();
 const positions=['class="ltsLabsHero"','id="productLabsTrend"','id="productLabQuery"','id="productLabMarkerSelect"','id="productLabsHistory"','id="productLabsCollection"'].map(x=>html.indexOf(x));
 assert.ok(positions.every((p,i)=>p>=0&&(!i||p>positions[i-1])),'selected result and chart precede catalogue and detailed history');
 for(const id of ['productLabsTrend','productLabsHistory','productLabsCollection'])assert.ok(html.includes(`data-ux-scroll="${id}"`));
-assert.match(html,/Período de Exames/);assert.match(html,/independente da Visão geral/);assert.doesNotMatch(html,/mesma janela selecionada|período global/);
+if(new URL('../',import.meta.url).pathname.endsWith('/v2/')){
+  assert.doesNotMatch(html,/Período de Exames|data-depth-period="productLabPeriod" data-value="(?:30|90)"/);
+  assert.match(html,/Histórico completo/);
+}else{assert.match(html,/Período de Exames/);assert.match(html,/independente da Visão geral/);}assert.doesNotMatch(html,/mesma janela selecionada|período global/);
 assert.match(html,/828 resultados/);assert.match(html,/data-lab-history-total="27"/);
 assert.equal(state.ui.homePeriod,'7');
 state.ui.homePeriod='90';assert.equal(labsModel().rows.length,828,'changing Home alone leaves laboratory history open');
@@ -24,7 +27,7 @@ state.ui.productLabPeriod='all';state.ui.productLabQuery='textual';model=labsMod
 state.ui.productLabMarker=model.matches[0].key;state.ui.productLabCohort=null;model=labsModel();assert.equal(model.recent.length,0);assert.match(renderProductLabs(),/Não reagente/,'text results remain available without manufacturing graph values');
 state.ui.productLabQuery='';state.ui.productLabMarker='marcador sintetico 01';state.ui.productLabAsOf='2024-01-12';model=labsModel();
 assert.equal(model.asOf,'2024-01-12');assert.equal(model.bounds.end,'2024-01-12');assert.equal(model.history.total,12);assert.ok(model.rows.every(r=>r.collection_date<='2024-01-12'));
-assert.match(renderProductLabs(),/data-lab-clear-asof/);assert.match(renderProductLabs(),/corte da leitura selecionada/);
+assert.match(renderProductLabs(),/data-lab-clear-asof/);assert.match(renderProductLabs(),/corte da leitura selecionada|Resultados até 12\/01\/2024/);
 state.ui.productLabAsOf=null;state.ui.productLabPage=3;model=labsModel();assert.equal(model.history.rows.length,7,'older records remain reachable through existing pagination');
 state.domainStatus.labs='error';assert.match(renderProductLabs(),/não carregaram agora/);assert.doesNotMatch(renderProductLabs(),/828 resultados/);
 assert.deepEqual(state.data,original,'read-only presentation cannot change clinical data or provenance');

@@ -10,6 +10,8 @@ import {recordedLoadUnits} from './training-comparability.js';
 import {stepsEvidenceNotice,renderStepsEvidence} from './steps-evidence-view.js';
 import {stepValueText} from './steps-evidence.js';
 import {renderCalendarOverview,renderCalendarSummaryPrint} from './calendar-report-overview.js';
+import {weeklyStory,renderWeeklyStory} from './calendar-report-story.js';
+export {shareWeeklyStory} from './calendar-report-sharing.js';
 
 // Presentation and local printing only. No data writes, storage or network I/O.
 const list=value=>Array.isArray(value)?value:[];
@@ -158,8 +160,9 @@ function reportContent(model,{print=false,detailOnly=false}={}){
 
 export function renderCalendarReport(data=state.data,status=state.domainStatus,ui=state.ui,today){
   const model=calendarReport(data,status,ui,today),c=model.calendar;
-  const heading=`<header class="ltsCalendarHeading ltsReportHeading">${controls(c)}<button type="button" id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir / salvar PDF do resumo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>PDF</button></header>`;
-  return `<section class="ltsCalendarReport ltsCalendarCompact" id="calendarReport" aria-label="Relatório semanal e mensal">${heading}${c.selectionNotice?note(c.selectionNotice):''}${renderCalendarOverview(model,{selected:ui.calendarReportChart})}<details class="ltsCalendarFullDetails" data-disclosure="calendar-full"><summary><span>Dados e origens<small>Dias, comparações, exames e contexto</small></span><span aria-hidden="true">＋</span></summary><div class="ltsCalendarDetailBody">${reportContent(model,{detailOnly:true})}</div></details><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p></section>`;
+  const story=renderWeeklyStory(weeklyStory(data,status,c.today,model));
+  const heading=`<header class="ltsCalendarHeading ltsReportHeading"><div class="ltsStoryHistory"><span>Explorar período</span><button type="button" id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir / salvar PDF do resumo do período"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>PDF</button></div>${controls(c)}</header>`;
+  return `<section class="ltsCalendarReport ltsCalendarCompact" id="calendarReport" aria-label="Relatório semanal e mensal">${story}${heading}${c.selectionNotice?note(c.selectionNotice):''}${renderCalendarOverview(model,{selected:ui.calendarReportChart})}<details class="ltsCalendarFullDetails" data-disclosure="calendar-full"><summary><span>Dados e origens<small>Dias, comparações, exames e contexto</small></span><span aria-hidden="true">＋</span></summary><div class="ltsCalendarDetailBody">${reportContent(model,{detailOnly:true})}</div></details><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p></section>`;
 }
 export function renderCalendarReportPrint(model){
   return `<article class="ltsCalendarReport ltsCalendarPrintDocument" aria-label="Relatório para impressão">${reportContent(model,{print:true})}</article>`;
@@ -200,12 +203,16 @@ let restorePrint=null;
 /** Keep the print invocation in the click's synchronous stack (Safari/iPhone).
  * No popup, upload or PDF service. All evidence is expanded in a fresh document.
  * afterprint also runs when the system dialog is canceled. */
-export function printCalendarReport(data=state.data,status=state.domainStatus,ui=state.ui,today,{summary=false}={}){
+export function printCalendarReport(data=state.data,status=state.domainStatus,ui=state.ui,today,{summary=false,story=false}={}){
   if(typeof document==='undefined'||typeof window==='undefined'||typeof window.print!=='function')return false;
   if(restorePrint)restorePrint();
-  const model=calendarReport(data,status,ui,today),previousTitle=document.title,active=document.activeElement,root=document.createElement('div');
-  root.id='calendarPrintRoot';root.innerHTML=summary?renderCalendarSummaryPrint(model):renderCalendarReportPrint(model);
-  document.body.appendChild(root);document.title=calendarReportPrintTitle(model);document.body.classList.add('ltsCalendarPrinting');
+  const previousTitle=document.title,active=document.activeElement,root=document.createElement('div');
+  root.id='calendarPrintRoot';
+  const model=story?weeklyStory(data,status,today):calendarReport(data,status,ui,today);
+  root.innerHTML=story?renderWeeklyStory(model,{print:true}):summary?renderCalendarSummaryPrint(model):renderCalendarReportPrint(model);
+  document.body.appendChild(root);
+  document.title=story?'LTS Health - Minha semana - '+model.start+' a '+model.end:calendarReportPrintTitle(model);
+  document.body.classList.add('ltsCalendarPrinting');
   const media=typeof window.matchMedia==='function'?window.matchMedia('print'):null;let finished=false;
   const cleanup=()=>{
     if(finished)return;finished=true;root.remove();document.title=previousTitle;document.body.classList.remove('ltsCalendarPrinting');

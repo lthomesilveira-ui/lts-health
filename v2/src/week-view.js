@@ -1,6 +1,6 @@
 import {dailyFocus} from './progress-home.js';
 import {weightAge,bioNote} from './body-guidance.js';
-import {dailyReferences,referenceEditor} from './personal-goals.js';
+import {dailyAmount,dailyReferences,referenceEditor} from './personal-goals.js';
 import {mealJournal,mealActionButton} from './native-meal.js';
 import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
 import {waterUi} from './native-water.js';
@@ -49,8 +49,7 @@ function indicator(key,percent){
 function dailyValue(m,refs,point=m.today){
   const unit=metrics[m.key][2],target=refs.targets?.[metrics[m.key][3]||'water_ml'];
   // Derive the balance before rounding its label or the displayed target.
-  const scale=m.key==='protein'||target!=null&&!Number.isInteger(Number(target))?10:1;
-  const missing=point.value==null,v=missing?null:Math.round(Number(point.value)*scale)/scale;
+  const missing=point.value==null,v=dailyAmount(m.key,point.value,target);
   if(point.ambiguous)return '<strong>'+(point.needsReview?'Conciliar':'Sem total confirmado')+'</strong>';
   if(m.incomplete||point.mealPending){
     if(missing)return m.status==='loading'?'<strong>Buscando registro…</strong>':'';
@@ -73,12 +72,15 @@ function dailyValue(m,refs,point=m.today){
   const line=`<b>${amount}</b> <span>de ${targetText} ${unit}</span>`;
   return `<strong class="dayReading"${inactive}>${line}</strong>${indicator(m.key,missing?null:100*v/target)}<small class="wkGap">${verdict}</small>`;
 }
-const previewTag=refs=>refs?.targets&&!refs.confirmed?'<em class="wkPreview">Prévia</em>':'';
+function previewTag(refs,field){
+  const source=refs?.sources?.[field];
+  return source?.preview?`<em class="wkPreview" role="note" aria-label="${esc(source.origin)}"></em>`:'';
+}
 function metricCard(m,store,refs){
   const total=m.points.length;
   if(m.status==='error'&&!m.count&&!refs)return '';
   const body=refs?dailyValue(m,refs):`<strong>${m.value!=null?fmt(m.key,m.value):empty(m.status)}</strong><small>Média · ${m.count}/${total} dias com dados${m.incomplete?' · parcial':''}</small>`;
-  return body?button('metric',`<span class="dayLabel">${refs&&m.key==='protein'?icon('protein'):''}${m.key==='energy'?'<span aria-label="Calorias consumidas">Calorias</span>':metrics[m.key][0]}${previewTag(refs)}</span>${body}`,(refs?'today-':'')+m.key,'wkCard'):'';
+  return body?button('metric',`<span class="dayLabel">${refs&&m.key==='protein'?icon('protein'):''}${m.key==='energy'?'<span aria-label="Calorias consumidas">Calorias</span>':metrics[m.key][0]}${previewTag(refs,metrics[m.key][3])}</span>${body}`,(refs?'today-':'')+m.key,'wkCard'):'';
 }
 function workoutsCard(t,store,bounds){
   const status=store.status.workouts,rows=t.sessions;
@@ -136,7 +138,7 @@ function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferen
     ${manual.drinks.length?`<p>Total dos lançamentos Health: ${num(manual.total)} mL</p>`:''}
     ${point.overlap&&manual.drinks.length&&!point.needsReview?`<p>Fonte selecionada: ${manual.decision==='use_manual'?'Health':'Importada'}</p><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health</button> <button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>Só importado</button>`:''}
     </details>`;
-  return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs):' · '+short(date)}</span>${label}${m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
+  return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
     ${allowAdd?`<div class="wkWaterActions"><button data-water-action="add" data-water-value="250" ${disabled}>+250 mL</button><button data-water-action="add" data-water-value="500" ${disabled}>+500 mL</button></div>`:''}
     ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha qual total usar.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
     ${allowAdd&&manual.drinks.length?`<button class="wkUndo" data-water-action="undo" data-water-id="${esc(manual.drinks[0].entry_id)}" ${disabled}>Desfazer último</button>`:''}
@@ -158,7 +160,7 @@ function observationList(week,t,store){
   if(workload)list.push(`<b>${esc(workload.label)} · esforço registrado</b><p>De ${range(week.bounds)}, ${workload.unknown} de ${workload.primary} séries ficaram sem fase. No próximo treino, marque as séries de trabalho para acompanhar o volume do grupo.</p>`);
   for(const k of ['protein','energy']){
     const m=week.metrics[k];if(m.previous==null||Math.abs(m.value-m.previous)<(k==='protein'?5:100))continue;
-    list.push(`<b>${metrics[k][0]} · ${m.value>m.previous?'aumento':'redução'} na média</b><p>${fmt(k,m.value)} de ${range(week.bounds)}, ante ${fmt(k,m.previous)} de ${range(m.previousBounds)}. ${m.count} dias comparáveis em cada período. Observe se a tendência se mantém na próxima semana.</p>${button('metric','Ver dias',k)}`);
+    list.push(`<b>${metrics[k][0]} · ${m.value>m.previous?'aumento':'redução'} no consumo</b><p>Média diária · ${fmt(k,m.value)} de ${range(week.bounds)}.<br>Semana anterior · ${fmt(k,m.previous)} por dia de ${range(m.previousBounds)}.<br>${m.count} dias comparáveis em cada semana.</p>${button('metric','Ver dias',k)}`);
   }
   if(!list.length)return '';
   return '<details data-disclosure="wk-observations"><summary>O que observar</summary><div class="wkInsights">'+
@@ -225,7 +227,7 @@ function metricDetail(m,store,period,open,week){
   const points=open?[m.today]:m.points;
   const refs=open&&m.key==='protein'?dailyReferences(store,localDay()):null;
   const target=refs?.targets?.protein_g;
-  const extra=open?'Hoje, parcial'+(target>0?' · '+(refs.confirmed?'Referência':'Prévia')+' de '+fmtNum(target,0,3)+' g':''):range(week.bounds);
+  const extra=open?'Hoje, parcial'+(target>0?' · '+fmtNum(target,0)+' g por dia · '+refs.sources.protein_g.origin:''):range(week.bounds);
   const last=m.latest;
   const food=['energy','protein'].includes(m.key)
     ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice).map(p=>foodDay(store,week,p.date)).join('')):'';
@@ -284,9 +286,9 @@ export function renderWeek(){
     const bodyDays=new Set(thisWeek.map(r=>r.measured_at.slice(0,10))).size;
     const weightContext=thisWeek.length?num(thisWeek[0].weight_kg,1)+' kg · '+short(thisWeek[0].measured_at):empty(store.status.body);
     const refs=dailyReferences(store,today);
-    html='<div class="dayIntro">'+currentHeading(today,week)+referenceEditor(store,today,refs)+'</div>'+dailyFocus(store,week,refs,t.sessions)+syncNotice(store)+
+    html='<div class="dayIntro">'+currentHeading(today,week)+'</div>'+dailyFocus(store,week,refs,t.sessions)+syncNotice(store)+
       '<section class="dayIntake wkToday">'+metricCard(week.metrics.energy,store,refs)+metricCard(week.metrics.protein,store,refs)+
-      mealActionButton(store)+waterJournal(store,week,today,true,refs)+'</section>'+
+      mealActionButton(store)+waterJournal(store,week,today,true,refs)+referenceEditor(store,today,refs)+'</section>'+
       dailyActivity(store,week,day,latest,weights)+foodDay(store,week,today,true)+
       '<div class="dayWeek"><details data-disclosure="day-week"><summary><h2>Últimos 7 dias encerrados</h2><span data-week-range>'+range(week.bounds)+'</span></summary><div class="wkCards wkClosed">'+
       ['water','energy','protein'].map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds)+

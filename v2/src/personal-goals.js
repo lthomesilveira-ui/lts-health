@@ -46,28 +46,67 @@ export function confirmedReferences(store={data:state.data,status:state.domainSt
   return readySet(row)?row:null;
 }
 
-// This preview belongs to the signed-in account. No target values in the bundle.
+// A reference comes from the current personal entry or, for an unset field,
+// the verified document. Diary totals and previous averages are never targets.
+export function referencesForDate(goals,status,today,plan){
+  if(status.goals!=='ready')return {};
+  const personal=goalForDate(goals,today),targets={},sources={};
+  for(const key of referenceKeys){
+    const own=num(personal?.[key])>0;
+    const date=own?personal.effective_from:plan?.referenceDate;
+    if(!date||date>today||(!own&&status.nutritionPlans!=='ready'))continue;
+    const value=num(own?personal[key]:plan.daily_targets[key]?.value);
+    if(!(value>0))continue;
+    targets[key]=value;
+    sources[key]={date,preview:!own,origin:own?'Meta pessoal desde '+fmtDate(date):'Plano de '+fmtDate(date)+' · a confirmar'};
+  }
+  return {targets:Object.keys(targets).length?targets:null,sources,personal,confirmed:readySet(personal)};
+}
+
 export function dailyReferences(store,today){
-  const current=confirmedReferences(store,today);
-  if(current)return {targets:current,confirmed:true};
-  if(store.status.goals!=='ready')return {};
   const plan=documentedNutritionPlanForDate(store.data.nutritionPlans,today,store.status.nutritionPlans);
-  const personal=goalForDate(store.data.goals,today);
-  const targets=Object.fromEntries(referenceKeys.map(key=>[key,personal?.[key]??plan?.daily_targets[key].value]));
-  return {targets:readySet(targets)?targets:null,confirmed:false};
+  return referencesForDate(store.data.goals,store.status,today,plan);
+}
+
+// Match the diary's precision before computing a balance. Imported readings
+// can carry extra decimal places that would otherwise change the rounded gap.
+export function dailyAmount(key,value,target){
+  if(value==null)return null;
+  const scale=key==='protein'||target!=null&&!Number.isInteger(Number(target))?10:1;
+  return Math.round(Number(value)*scale)/scale;
+}
+
+// Only compare against the current denominator when it covers the observed
+// dates. A mean of former personal goals belongs in the history, never as
+// a second current target. New plans cannot be applied retroactively.
+export function periodReference(refs,goals,field,week,metric){
+  const target=refs.targets?.[field],source=refs.sources?.[field];
+  if(!source||metric.incomplete||!metric.count)return {};
+  if(source.preview)return source.date<=week.bounds.start?{target}:{reason:'Plano recebido depois do início da semana'};
+  const values=metric.used.map(p=>num(goalForDate(goals,p.date)?.[field]));
+  if(values.every(value=>value===target))return {target};
+  if(!values.every(value=>value>0))return {reason:values.some(value=>value>0)?'Referência parcial':'Sem referência no período'};
+  return {reason:'A meta mudou',historical:values.reduce((sum,t)=>sum+t,0)/values.length};
 }
 
 export function referenceEditor(store,today,refs=dailyReferences(store,today)){
-  if(refs.confirmed||store.status.goals!=='ready'||store.status.nutritionPlans==='loading')return '';
+  if(store.status.goals!=='ready')return '';
+  const source=refs.sources?.protein_g;
+  if(refs.confirmed)return `<small class="daySource" data-reference-origin>${esc(source.origin)}</small>`;
+  if(store.status.nutritionPlans==='loading')return '';
   if(store.data.goals.some(r=>r.effective_from===today)){
-    return '<button type="button" data-route="nutricao">Revisar as metas de hoje em Nutrição</button>';
+    return '<button type="button" class="daySource" data-route="nutricao">Revisar as metas de hoje em Nutrição</button>';
   }
   const fields=referenceKeys.map((key,i)=>{
     const value=refs.targets?.[key];
     return `<label>${referenceLabels[i]}<input type="text" inputmode="decimal" required autocomplete="off" id="ref-${key}" name="${key}" value="${esc(value==null?'':String(value).replace('.',','))}"></label>`;
   }).join('');
-  return `<details class="wkReferences" data-disclosure="confirm-references"><summary aria-label="Referências diárias · confirmar ou editar">${refs.targets?'Prévia':'Referências'}</summary>
-    <form id="confirmReferences" data-day="${today}"><p>Confira os valores para usar a partir de hoje, ${fmtDate(today)}.</p>
+  const shared=source&&referenceKeys.every(key=>refs.sources[key]?.origin===source.origin);
+  const label=shared?source.origin:refs.targets?'Revisar referências':'Definir referências';
+  const origins=shared?'':referenceKeys.map((key,i)=>refs.sources?.[key]?
+    `<p>${referenceLabels[i].split(' · ')[0]} · ${esc(refs.sources[key].origin)}</p>`:'').join('');
+  return `<details class="wkReferences" data-disclosure="confirm-references"><summary data-reference-origin aria-label="${esc(label)} · confirmar ou editar">${esc(label)}</summary>
+    <form id="confirmReferences" data-day="${today}">${origins}<p>Confira os valores para usar a partir de hoje, ${fmtDate(today)}.</p>
       <div>${fields}</div><button type="submit">Confirmar referências</button><small role="status"></small>
     </form></details>`;
 }

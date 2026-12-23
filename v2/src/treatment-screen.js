@@ -1,101 +1,126 @@
-import {protocolDates} from './protocol-dates.js';
+import {currentChecklist} from './protocol-register.js';
 import {state,esc,fmtDate,norm,unique,countLabel} from './core.js';
 import {screenTitle as title} from './product-shell.js';
-import {validDay} from './history-tools.js';
 import {localHealthDay,medicationContext} from './health-context.js';
 import {renderCareFollowup} from './care-followup.js';
 import {renderCurrentTreatmentStatus} from './training-plan-view.js';
 
 const empty=text=>`<div class="empty">${esc(text)}</div>`;
-const failed=key=>state.domainStatus?.[key]==='error';
+const refresh='<button type="button" class="ptAction" data-home-refresh>Atualizar lista</button>';
+const search=()=>norm(state.ui.treatmentQuery||'');
+const timingLabel=kind=>kind==='scheduled'?'Agendada':kind==='estimate'?'Estimada':'Próxima';
 
-const isScheduled=row=>row.event_type==='scheduled';
-function query(){return norm(state.ui.treatmentQuery||'');}
-function events(){
-  const q=query();
-  return [...(state.data.treatments||[])].filter(r=>!q||norm(`${r.medication} ${r.source}`).includes(q)).sort((a,b)=>String(b.event_date).localeCompare(String(a.event_date)));
-}
-function regimens(){
-  const q=query();
-  return [...(state.data.regimens||[])].filter(r=>!q||norm(`${r.medication} ${r.source} ${r.source_file}`).includes(q)).sort((a,b)=>String(a.medication||'').localeCompare(String(b.medication||''),'pt-BR'));
-}
-function monthKey(date){return String(date||'').slice(0,7);}
-function monthLabel(key){if(!key)return' sem data';const[y,m]=key.split('-');return new Date(Number(y),Number(m)-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});}
 function timing(dates,brief=false){
   const next=dates.next?fmtDate(dates.next):'a confirmar';
   const note=dates.kind==='scheduled'?'Agendada':dates.kind==='estimate'?'Estimativa pelo intervalo documentado de '+countLabel(dates.days,'dia','dias')+'.':dates.past?'A previsão de '+fmtDate(dates.past)+' passou sem novo registro.':dates.reason;
-  const label=dates.kind==='scheduled'?'Agendada':dates.kind==='estimate'?'Estimada':'Próxima';
-  return `<div class="protocolDates" data-protocol-dates="${dates.kind||'unknown'}"><span data-next-application="${dates.next||''}">${brief?label:'Próxima aplicação'} <b>${next}</b></span>${dates.last?' · última em '+fmtDate(dates.last):''}${brief&&dates.next?'':`<small>${esc(note)}</small>`}</div>`;
+  return `<div class="protocolDates" data-protocol-dates="${dates.kind||'unknown'}"><span data-next-application="${dates.next||''}">${brief?timingLabel(dates.kind):'Próxima aplicação'} <b>${next}</b></span>${dates.last?' · última em '+fmtDate(dates.last):''}${brief?'':`<small>${esc(note)}</small>`}</div>`;
 }
-function itemSummary(name,allEvents,regimen,dates){
-  const related=allEvents.filter(r=>r.medication===name).sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date))),first=related[0]?.event_date||null;
-  const origins=unique([regimen?.source,regimen?.source_file,...related.map(r=>r.source)].filter(Boolean));
-  const latest=related.at(-1);
+function register(item,model,manual=false){
+  if(item.done)return '<span class="ptDone">✓ Registrado</span>';
+  if(!model.ready||!item.eligible)return manual?'':'<span class="ptReview">A conferir</span>';
+  const text=manual?'Registrar hoje':'Registrar';
+  return `<button type="button" class="ptAction" data-register-protocol="${esc(item.key)}" data-protocol-day="${model.today}"${manual?' data-protocol-manual="true"':''}
+    aria-label="${text} · ${esc(item.name)} · ${fmtDate(model.today)}"${model.busy?' disabled':''}>${text}</button>`;
+}
+function itemSummary(item,model){
+  const {name,dates}=item,known=dates.next||dates.last;
+  const related=model.events.filter(row=>row.medication===name&&row.event_type==='application').sort((a,b)=>a.event_date.localeCompare(b.event_date));
+  const origins=unique([...model.regimens.filter(row=>row.medication===name).map(row=>row.source),...related.map(row=>row.source)]);
   return `<article class="protocolSummaryCard">
-    <details><summary${dates?'':' data-protocol-dates="unknown"'}><h3>${esc(name)}</h3>${dates?timing(dates,true):''}</summary>
-      ${dates?.kind==='estimate'?`<p>Estimativa pelo intervalo documentado de ${countLabel(dates.days,'dia','dias')}.</p>`:''}
-      ${latest?`<p>${esc(medicationContext(latest))}</p>`:''}
-      <p>${countLabel(related.length,'registro','registros')}${first?' desde '+fmtDate(first):''} · ${origins.length?esc(origins.join(' · ')):'Origem não detalhada.'}</p>
+    <details data-disclosure="protocol-item-${esc(item.key)}"><summary${known?'':' data-protocol-dates="unknown"'}><div><h3>${esc(name)}</h3>${known?timing(dates,true):''}</div></summary>
+      ${!item.expected&&!item.done&&item.eligible&&model.ready?`<div class="ptManual"><small>Só se já ocorreu hoje, ${fmtDate(model.today)}.</small>${register(item,model,true)}</div>`:''}
+      ${dates.kind==='estimate'?`<p>Estimativa pelo intervalo documentado de ${countLabel(dates.days,'dia','dias')}.</p>`:dates.last&&!dates.next?`<p>${esc(dates.reason)}</p>`:''}
+      ${related.length?`<p>Último registro · ${esc(medicationContext(related.at(-1)))}</p><p>${countLabel(related.length,'registro')} desde ${fmtDate(related[0].event_date)}</p>`:''}
+      ${origins.length?`<p>${esc(origins.join(' · '))}</p>`:''}
     </details>
   </article>`;
 }
-
-// The overview uses the dates already computed for the individual rows.
-function lead(dates,firstDate,mostRecent){
-  const first=[...dates].filter(([,d])=>firstDate&&d.next===firstDate);
-  const kinds=new Set(first.map(([,d])=>d.kind));
-  const status=kinds.size===1?(kinds.has('scheduled')?'Agendada':'Estimada'):'Agendada ou estimada';
-  const lastLabel=first.every(([,d])=>d.last===mostRecent)?'Último registro em ':'Último registro geral em ';
-  return `<section class="clNext" data-protocol-verdict>
-    <div>Próxima aplicação ${firstDate?`<span>${status}</span>`:''}</div>
-    ${firstDate?`<time datetime="${firstDate}">${fmtDate(firstDate)}</time><h2>${esc(first.map(([name])=>name).join(' · '))}</h2>`:'<h2>Sem próxima data confirmada.</h2>'}
-    ${mostRecent?`<p>${lastLabel}${fmtDate(mostRecent)}</p>`:''}
+function lead(model){
+  const {today,items}=model;
+  const list=items.filter(item=>item.done||item.expected);
+  const pending=list.filter(item=>!item.done);
+  const next=items.map(item=>item.dates.next).filter(date=>date>today).sort()[0];
+  const upcoming=next?items.filter(item=>item.dates.next===next):[];
+  const forecasts=['scheduled','estimate'].map(kind=>{
+    const group=upcoming.filter(item=>item.dates.kind===kind);
+    if(!group.length)return '';
+    return `<small data-upcoming-kind="${kind}">Data ${kind==='scheduled'?'agendada':'estimada'} · ${fmtDate(next)}</small>${group.map(item=>`<span>${esc(item.name)}</span>`).join('')}`;
+  }).join('');
+  const canAdd=items.some(item=>item.eligible)&&model.ready;
+  const message=!model.ready?'A lista de hoje está incompleta.':pending.length?'Confira os registros de hoje.':
+    list.length?'Os itens de hoje têm registro.':items.length?'Sem previsão para hoje.':'Nenhum protocolo registrado.';
+  return `<section class="clNext ptToday" data-protocol-verdict>
+    <h2>${message}</h2>
+    <header>Hoje · ${fmtDate(today)}</header>
+    ${list.length?`<ul class="ptItems">${list.map(item=>`<li><div><b>${esc(item.name)}</b>
+      ${item.expected?`<small>${timingLabel(item.expected)}</small>`:''}</div>${register(item,model)}</li>`).join('')}</ul>`:''}
+    ${pending.some(item=>item.eligible)&&model.ready?'<p>Registre somente o que já ocorreu.</p>':''}
+    ${!model.ready||pending.some(item=>!item.eligible)?refresh:''}
+    ${forecasts?`<aside>${forecasts}</aside>`:''}
+    ${!list.length&&items.length&&model.ready?`<button type="button" data-report-section="protocol-list" class="ptBrowse">${canAdd?'Ver itens e registrar hoje':'Ver protocolos'}</button>`:''}
+    ${!items.length&&model.ready?'<button type="button" data-route="dados" class="ptBrowse">Ver dados e fontes</button>':''}
+    <p role="status" aria-live="polite">${model.busy?'Salvando registro…':esc(model.message)}</p>
   </section>`;
+}
+function adherence(model){
+  const a=model.adherence;
+  const heading=a.scheduled?'Adesão aos registros':'Ritmo semanal';
+  const description=a.scheduled?'Agendamentos com registro do mesmo item na mesma data. Cada item conta uma vez por dia.':
+    'Itens com intervalo semanal documentado e aplicação na semana anterior. Cada item conta uma vez se houver registro na semana, sem supor um dia específico.';
+  return `<details class="ptRate" data-disclosure="protocol-adherence" data-protocol-adherence>
+    <summary><span><b>${heading}</b><small>${fmtDate(a.start).slice(0,5)} a ${fmtDate(a.end)}</small>
+      ${a.total?`<small>${a.covered} de ${a.total} ${a.scheduled?(a.total===1?'agendamento':'agendamentos'):(a.total===1?'item':'itens')} com registro</small>`:'<small>Sem agenda suficiente para calcular</small>'}
+      </span>${a.percent===null?'':`<strong>${a.percent}%</strong>`}</summary>
+    <p>Últimos 7 dias encerrados. ${description} Uma lacuna no diário não comprova que a aplicação foi omitida.</p>
+    ${a.rows.map(row=>`<p><b>${esc(row.name)}</b>${row.date?' · '+fmtDate(row.date):''} · ${row.done?'Registrado':'Sem registro'}</p>`).join('')}
+    ${model.issues?'<p>Itens com registros conflitantes ou horários distintos ficaram fora da conta.</p>':''}
+  </details>`;
 }
 
 export function renderTreatmentHub(){
-  if(failed('treatments')||failed('regimens'))return `<section class="clProtocols">${title('Protocolos')}<div class="errorState"><b>O histórico de protocolos não carregou completamente.</b><span>Os demais dados continuam disponíveis. Tente atualizar para carregar esta área novamente.</span></div></section>`;
-  const allEvents=state.data.treatments||[],allRegimens=state.data.regimens||[],filteredEvents=events(),filteredRegimens=regimens(),names=unique([...allRegimens.map(r=>r.medication),...allEvents.map(r=>r.medication)]).filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR')),filteredNames=names.filter(name=>{const q=query();return !q||norm(name).includes(q)||filteredEvents.some(r=>r.medication===name)||filteredRegimens.some(r=>r.medication===name);}),groups=new Map();
-  for(const r of filteredEvents){if(isScheduled(r))continue;const k=monthKey(r.event_date);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
-  const regimenByName=new Map(allRegimens.map(r=>[r.medication,r]));
-  const today=localHealthDay(),applications=allEvents.filter(row=>row.event_type==='application'&&validDay(row.event_date)===row.event_date&&row.event_date<=today);
-  const intervals=state.domainStatus.protocolIntervals==='ready'?state.data.protocolIntervals:null;
-  const dates=new Map(names.map(name=>[name,protocolDates(name,allEvents,allRegimens,intervals,today)]));
-  // A scheduled first application is a dated row even without a prior event.
-  const dated=[],undated=[];
-  for(const name of filteredNames){
-    const timing=dates.get(name),known=timing.next||timing.last;
-    const list=known?dated:undated;
-    list.push(itemSummary(name,applications,regimenByName.get(name),known?timing:null));
+  if(['treatments','regimens'].some(key=>state.domainStatus[key]!=='ready'))return `<section class="clProtocols">${title('Protocolos')}<div class="errorState"><b>O histórico de protocolos não carregou.</b>${refresh}</div></section>`;
+  const today=localHealthDay(),model=currentChecklist(today),{events,regimens,items}=model;
+  const q=search(),filtered=items.filter(item=>!q||norm(item.name).includes(q)||[...events,...regimens].some(row=>row.medication===item.name&&norm(row.source).includes(q)));
+  const groups=new Map(),dates=new Map(items.map(item=>[item.name,item.dates]));
+  const selectedNames=new Set(filtered.map(item=>item.name));
+  for(const row of events.slice().sort((a,b)=>b.event_date.localeCompare(a.event_date))){
+    if(row.event_type==='scheduled'||!selectedNames.has(row.medication))continue;
+    const month=row.event_date.slice(0,7);
+    if(!groups.has(month))groups.set(month,[]);
+    groups.get(month).push(row);
   }
-  const firstDate=[...dates.values()].map(d=>d.next).filter(Boolean).sort()[0];
-  const mostRecent=applications.reduce((last,row)=>row.event_date>last?row.event_date:last,'');
+  const dated=[],undated=[];
+  for(const item of filtered)(item.dates.next||item.dates.last?dated:undated).push(itemSummary(item,model));
+  const applications=events.filter(row=>row.event_type==='application');
+  const mostRecent=applications.map(row=>row.event_date).sort().at(-1);
   const lastApplications=applications.filter(row=>row.event_date===mostRecent);
-  const nextDate=allEvents.filter(row=>row.event_type==='scheduled'&&validDay(row.event_date)===row.event_date&&row.event_date>=today).map(row=>row.event_date).sort()[0];
-  const nextEvents=nextDate?allEvents.filter(row=>row.event_type==='scheduled'&&row.event_date===nextDate):[];
+  const nextDate=items.filter(item=>item.dates.kind==='scheduled').map(item=>item.dates.next).sort()[0];
+  const nextEvents=nextDate?events.filter(row=>row.event_type==='scheduled'&&row.event_date===nextDate):[];
   const care=renderCareFollowup(state.data.docs||[],state.domainStatus?.docs,{nutritionPlans:state.data.nutritionPlans||[],nutritionPlanStatus:state.domainStatus?.nutritionPlans});
+  const monthLabel=key=>new Date(key+'-01T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
   return `<section class="clProtocols">${title('Protocolos')}
-    ${lead(dates,firstDate,mostRecent)}
-    <section class="clList">
+    ${lead(model)}
+    ${model.ready&&items.length?adherence(model):''}
+    ${items.length?`<section class="clList" id="protocol-list">
       <h2>Seus protocolos</h2>
-      <p>Confira as datas estimadas no plano vigente.</p>
-      <input id="treatmentQuery" type="search" aria-label="Buscar protocolo ou origem" placeholder="Buscar protocolo ou origem" value="${esc(state.ui.treatmentQuery||'')}">
+      ${items.length>5||q?`<input id="treatmentQuery" type="search" aria-label="Buscar protocolo ou origem" placeholder="Buscar protocolo ou origem" value="${esc(state.ui.treatmentQuery||'')}">`:''}
       <div class="protocolSummaryGrid">
         ${dated.join('')}
         ${undated.length?`<div role="group" data-protocol-undated aria-labelledby="undatedLabel"><p id="undatedLabel">Sem aplicação registrada</p>${undated.join('')}</div>`:''}
-        ${filteredNames.length?'':empty(query()?'Nenhum registro corresponde à busca.':'Nenhum protocolo registrado.')}
+        ${filtered.length?'':empty('Nenhum registro corresponde à busca.')}
       </div>
-    </section>
-    ${renderCurrentTreatmentStatus(state.data,state.domainStatus)}
+    </section>`:''}
     <div class="clHistory">
     <details data-disclosure="protocol-applications"><summary>Aplicações e agendamentos</summary>
-    <section class="card sectionGap" data-latest-applications><div class="cardHead"><div><h2>Últimas aplicações</h2>${mostRecent?`<time datetime="${esc(mostRecent)}">${fmtDate(mostRecent)}</time>`:''}</div></div>${lastApplications.map(row=>`<p><b>${esc(row.medication||'Aplicação registrada')}</b> · ${esc(medicationContext(row))}</p>${dates.has(row.medication)?timing(dates.get(row.medication)):''}`).join('')||empty('Nenhuma aplicação registrada até hoje.')}</section>
-    ${nextEvents.length?`<section class="card sectionGap" data-next-protocol><h2>Próximo evento agendado</h2>${nextEvents.map(row=>`<p><b>${esc(row.medication||'Evento agendado')}</b> · ${fmtDate(nextDate)}${row.local_time?' · '+esc(row.local_time):''}</p>`).join('')}</section>`:''}
+    <section class="card sectionGap" data-latest-applications><div class="cardHead"><div><h2>Últimas aplicações</h2>${mostRecent?`<time datetime="${mostRecent}">${fmtDate(mostRecent)}</time>`:''}</div></div>${lastApplications.map(row=>`<p><b>${esc(row.medication)}</b> · ${esc(medicationContext(row))}</p>${timing(dates.get(row.medication))}`).join('')||empty('Nenhuma aplicação registrada até hoje.')}</section>
+    ${nextEvents.length?`<section class="card sectionGap" data-next-protocol><h2>Próximo evento agendado</h2>${nextEvents.map(row=>`<p><b>${esc(row.medication)}</b> · ${fmtDate(nextDate)}${row.local_time?' · '+esc(row.local_time):''}</p>`).join('')}</section>`:''}
     </details>
     <details data-disclosure="protocol-events"><summary>Histórico de eventos</summary>
-    <section class="card sectionGap"><div class="cardHead"><div><b>Linha do tempo de eventos</b><small>Somente ocorrências históricas efetivamente registradas.</small></div></div><div class="timelineGroups">${[...groups.entries()].map(([month,items])=>`<section class="timelineDay"><div class="timelineDate"><b>${esc(monthLabel(month))}</b><span>${countLabel(items.length,'registro','registros')}</span></div><div class="card timelineDayCard">${items.map(r=>`<div class="timelineItem rich"><span>${fmtDate(r.event_date)}</span><div><b>${esc(r.medication||'Registro de protocolo')}</b><em>${esc(medicationContext(r))}</em><details><summary>Sobre estes dados</summary><p>Data, horário e local são registros históricos, não recomendações.</p><small>${esc(r.source||'Origem não informada')}</small></details></div></div>`).join('')}</div></section>`).join('')||empty('Nenhum evento histórico corresponde à busca.')}</div></section>
+    <section class="card sectionGap"><div class="timelineGroups">${[...groups.entries()].map(([month,rows])=>`<section class="timelineDay"><div class="timelineDate"><b>${esc(monthLabel(month))}</b><span>${countLabel(rows.length,'registro')}</span></div><div class="card timelineDayCard">${rows.map(row=>`<div class="timelineItem rich"><span>${fmtDate(row.event_date)}</span><div><b>${esc(row.medication)}</b><em>${esc(medicationContext(row))}</em><small>${esc(row.source||'Origem não informada')}</small></div></div>`).join('')}</div></section>`).join('')||empty('Nenhum evento histórico corresponde à busca.')}</div></section>
     </details>
     ${care?`<details data-disclosure="protocol-care"><summary>Acompanhamento da consulta</summary>${care}</details>`:''}
-    </div>
-    <p class="footerNote">Protocolos são usados apenas como contexto temporal. Cadastro de contexto não significa uso atual, e o aplicativo não fornece instruções de uso ou mudança de tratamento.</p></section>`;
+    <details data-disclosure="protocol-about"><summary>Sobre estes dados</summary>
+      ${renderCurrentTreatmentStatus(state.data,state.domainStatus)}
+      <p>Cadastro de contexto não significa uso atual. Datas estimadas usam os intervalos documentados e não orientam mudanças no tratamento.</p></details>
+    </div></section>`;
 }

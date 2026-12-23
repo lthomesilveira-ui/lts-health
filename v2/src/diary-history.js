@@ -33,9 +33,10 @@ async function withHistory(route,progress,force){
   const owner=state.session?.user?.id;
   // reloadRoute resets domainStatus synchronously; capture it afterwards.
   const base=(force?reloadRoute:loadRoute)(route,progress);
-  if(fixtureMode||!owner||!routes.has(route))return base;
-  await Promise.all([base,...Object.keys(projections).map(key=>readDiary(key,owner,force))]);
-  if(Object.keys(projections).some(key=>state.domainStatus[key]==='error'))progress?.('Atualização parcial');
+  if(fixtureMode||!owner||(!routes.has(route)&&route!=='dados'))return base;
+  const keys=route==='dados'?['waterEntries']:Object.keys(projections);
+  await Promise.all([base,...keys.map(key=>readDiary(key,owner,force))]);
+  if(keys.some(key=>state.domainStatus[key]==='error'))progress?.('Atualização parcial');
 }
 
 export const ensureRouteData=(route,progress)=>withHistory(route,progress,false);

@@ -2,7 +2,9 @@ import {setupQuickWater,syncQuickWater,clearQuickWater} from './quick-water.js';
 import {handleGoalAction,closeGoalEditor} from './progress-goal.js';
 import {renderEvolutionOverview} from './evolution-overview.js';
 import {dashboardChangeAction} from './dashboard-changes.js';
-import {printCalendarReport,updateCalendarReportSelection} from './calendar-report-view.js';
+import {downloadCollectionReminder} from './lab-review.js';
+import {handleProtocolRegistration} from './protocol-register.js';
+import {shareWeeklyStory,printCalendarReport,updateCalendarReportSelection} from './calendar-report-view.js';
 import {userFacingError} from './user-facing-errors.js';
 import {bodyIntervalModel} from './body-interval-model.js';
 import {downloadReferencePeriodSummary} from './home-reference-experience.js';
@@ -441,7 +443,13 @@ function bindStaticEvents(){
       if(picker){for(let parent=picker.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;picker.scrollIntoView({block:'center'});picker.focus({preventScroll:true});}
       return;
     }
-    const calendarPrint=event.target.closest('[data-calendar-print]');if(calendarPrint){renderWithDiaries(()=>printCalendarReport(state.data,state.domainStatus,state.ui,undefined,{summary:calendarPrint.dataset.calendarPrint==='summary'}));return;}
+    const registration=event.target.closest('button[data-register-protocol]');
+    if(registration){event.preventDefault();await handleProtocolRegistration(registration,refresh,scheduleRender);return;}
+    const reminder=event.target.closest('[data-collection-reminder]');
+    if(reminder){event.preventDefault();downloadCollectionReminder(reminder);return;}
+    const storyShare=event.target.closest('[data-story-share]');
+    if(storyShare){event.preventDefault();void shareWeeklyStory(storyShare);return;}
+    const calendarPrint=event.target.closest('[data-calendar-print]');if(calendarPrint){renderWithDiaries(()=>printCalendarReport(state.data,state.domainStatus,state.ui,undefined,{summary:calendarPrint.dataset.calendarPrint==='summary',story:calendarPrint.dataset.calendarPrint==='story'}));return;}
     const calendarChart=event.target.closest('[data-calendar-chart]');if(calendarChart&&['energy','protein','carbs','fat','fiber'].includes(calendarChart.dataset.calendarChart)){state.ui.calendarReportChart=calendarChart.dataset.calendarChart;render();return;}
     const calendarMode=event.target.closest('[data-calendar-mode]');if(calendarMode){const patch=updateCalendarReportSelection(state.ui,'mode',calendarMode.dataset.calendarMode);if(patch)Object.assign(state.ui,patch);render();return;}
     const calendarStep=event.target.closest('[data-calendar-step]');if(calendarStep&&!calendarStep.disabled){const patch=updateCalendarReportSelection(state.ui,'step',calendarStep.dataset.calendarStep);if(patch)Object.assign(state.ui,patch);render();return;}
@@ -551,7 +559,7 @@ function bindStaticEvents(){
       event.preventDefault();
       if(routeButton.dataset.route==='saude'&&!dashboardLab&&!routeButton.hasAttribute('data-study-lab-context')){
         Object.assign(state.ui,{productLabMarker:null,productLabCohort:null,productLabPoint:null,productLabQuery:'',
-          productLabCollection:null,productLabPage:1,productLabAsOf:null});
+          productLabCollection:null,productLabPage:1,productLabAsOf:null,productLabPeriod:'all'});
       }
       if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}
       const destination=routeButton.dataset.route;

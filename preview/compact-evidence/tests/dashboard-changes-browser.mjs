@@ -48,7 +48,7 @@ try{
   assert.equal(await page.locator('[data-dashboard-card]').count(),7);assert.equal(await page.locator('[data-dashboard-change-domain]').count(),3);
   assert.match(await page.locator('[data-dashboard-change-domain="body"]').innerText(),/diminuiu 1 kg/);
   assert.match(await page.locator('[data-dashboard-change-domain="labs"]').innerText(),/13 u/);
-  await page.locator('.healthGuidance').scrollIntoViewIfNeeded();await page.screenshot({path:`${directory}/changes-${width}.png`});
+  await page.locator('.healthGuidance').evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await page.screenshot({path:`${directory}/changes-${width}.png`});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow');
   const targets=await page.locator('.healthGuidance').evaluate(root=>[...root.querySelectorAll('button,summary')].filter(el=>el.checkVisibility({checkVisibilityCSS:true})).map(el=>({text:el.textContent,rect:el.getBoundingClientRect().toJSON()})));
   assert.ok(targets.every(t=>t.rect.height>=43.5&&t.rect.width>=43.5),'visible insight actions have 44px targets');

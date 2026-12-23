@@ -92,10 +92,14 @@ export async function checkVerdicts(page,build){
     return !!overview.querySelector('time')&&!marker&&document.querySelector('#productLabMarkerSelect')?.value===''&&!!document.querySelector('[data-lab-catalogue]')&&count>0&&count<=3;
   }))throw Error('Latest collection and comparable changes did not precede the marker.');
   await ready('tratamentos','[data-protocol-verdict]');
-  await page.locator('[data-disclosure="protocol-applications"] > summary').click();
+  const applications=page.locator('[data-disclosure="protocol-applications"]');
+  if(!await applications.evaluate(el=>el.open))await applications.locator(':scope > summary').click();
+  await page.locator('[data-latest-applications]').waitFor();
   if(!await page.evaluate(()=>{
     const cards=[...document.querySelectorAll('.protocolSummaryCard')];
     const timing=[...document.querySelectorAll('[data-latest-applications] [data-protocol-dates]')];
+    const forecasts=[...document.querySelectorAll('[data-upcoming-kind]')].map(e=>e.dataset.upcomingKind);
+    if(new Set(forecasts).size!==forecasts.length||document.querySelector('.careMessages'))return false;
     return cards.length&&cards.every(c=>c.querySelector('[data-protocol-dates]'))&&timing.length&&timing.every(el=>{
       if(el.dataset.protocolDates!=='estimate')return ['scheduled','unknown'].includes(el.dataset.protocolDates);
       const [next,last]=[...el.innerText.matchAll(/(\d{2})\/(\d{2})\/(\d{4})/g)].map(m=>Date.parse([m[3],m[2],m[1]].join('-')));
@@ -107,6 +111,15 @@ export async function checkVerdicts(page,build){
   console.log(estimated?'Documented next dates verified in protected session.':'Protocol dates checked, no current interval estimate.');
   await ready('dados','[data-app-version]');
   if(!(await page.locator('[data-app-version]').innerText()).endsWith(build.slice(build.lastIndexOf('.'))))throw Error('Visible version differs from deployed build.');
+  if(!await page.evaluate(()=>{
+    const summary=document.querySelector('.dsCoverage');
+    const water=summary?.querySelector('[data-water-priority]');
+    const sources=[...document.querySelectorAll('.dsCoverage [data-source-key]')];
+    return water?.querySelector('button')&&sources.length===5&&new Set(sources.map(el=>el.dataset.sourceKey)).size===5&&
+      sources.every(el=>water.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING&&
+        el.querySelector('details > summary i[aria-label]')&&el.querySelector('details > summary small')?.innerText&&
+        (!['late','waiting','unknown'].includes(el.dataset.freshness)||el.querySelectorAll(':scope > button').length===1));
+  }))throw Error('Water priority, source recency or follow-up actions missing.');
   const navigation=await page.evaluate(()=>{
     const keys=id=>[...document.querySelectorAll(id+' [data-route]')].map(b=>b.dataset.route);
     return keys('#mobileNav').join(',')==='hoje,nutricao,treinos,evolucao,mais'&&

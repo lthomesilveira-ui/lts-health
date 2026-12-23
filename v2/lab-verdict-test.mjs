@@ -31,7 +31,7 @@ assert.deepEqual(labels(summary.outside),['Marcador B','Marcador C','Marcador D'
 assert.deepEqual(labels(summary.closer),['Marcador A','Marcador C','Marcador G']);
 assert.deepEqual(labels(summary.farther),['Marcador B','Marcador D']);
 assert.deepEqual(summary.largest.map(item=>[item.label,item.movement,Math.round(item.percent)]),
-  [['Marcador F','crossed',460],['Marcador E','inside',90],['Marcador D','farther',75]]);
+  [['Marcador F','crossed',460],['Marcador B','left',-50],['Marcador D','farther',75]]);
 assert.deepEqual(summarize([...fixture].reverse()).largest,summary.largest);
 for(const extra of [{reference_range:'10 a 22 u/L'},{method:null},{unit:'mg/L'},{laboratory:'Outro laboratório'},{result_raw:'>21'}]){
   const s=summarize(pair('Controle',17,21,extra));
@@ -102,17 +102,22 @@ state.ui={productLabPeriod:'all',productLabMarker:'marcador c',productLabCollect
 state.data={labs:fixture};
 const snapshot=structuredClone(state.data);
 const html=renderProductLabs();
-const top=html.split('<nav class="ltsLabsJump"')[0];
+state.ui.productLabMarker='';
+const top=renderProductLabs().split('<nav class="ltsLabsJump"')[0];
 assert.ok(top.includes('Última coleta')&&!top.includes('ltsLabsHero'));
 assert.match(top,/12\/09\/2024/);assert.match(top,/04\/08\/2024/);assert.match(top,/6 de 9 fora da faixa/);
 assert.match(top,/10 marcadores na coleta · 1 sem classificação/);
 assert.equal((top.split('class="ltsLabVerdictChanges"')[1].split('</div>')[0].match(/<button /g)||[]).length,3);
+assert.equal((top.match(/data-tier=/g)||[]).length,4);
+assert.equal((top.match(/data-lab-summary-marker=/g)||[]).length,10);
+assert.match(top,/data-collection-reminder/);
+state.ui.productLabMarker='marcador c';
 assert.equal(labsModel().item.group.label,'Marcador C');
-const summaryMarkers=[...top.matchAll(/data-lab-(?:summary-)?marker="([^"]+)"/g)].map(m=>m[1]);
+const summaryMarkers=[...top.matchAll(/data-lab-summary-marker="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(summaryMarkers.length,new Set(summaryMarkers).size,'one detail link per marker in the summary');
 assert.match(html,/Coleta de 04\/08\/2024/);
 assert.deepEqual(state.data,snapshot);
-state.ui.productLabAsOf=first;
+state.ui.productLabMarker='';state.ui.productLabAsOf=first;
 const asOf=renderProductLabs();
 assert.doesNotMatch(asOf,/12\/09\/2024/);assert.match(asOf,/Sem coleta anterior no período/);
 state.ui={productLabMarker:'vitamina b12',productLabQuery:'B12'};
@@ -125,6 +130,8 @@ state.data={labs:pair('<script>injetado</script>',15,22)};
 assert.doesNotMatch(renderProductLabs(),/<script>injetado/);
 state.data={labs:[row('Resultado textual',last,null,{result_raw:'Não detectado'})]};
 assert.match(renderProductLabs(),/sem classificação/i);
+const clinical=summarize([...pair('Ácido ascórbico',1,117),...pair('Hematócrito',20,21),...pair('Hemoglobina',21,22)]);
+assert.deepEqual(labels(clinical.largest),['Hematócrito','Hemoglobina','Ácido ascórbico']);
 state.domainStatus.labs='error';
 assert.doesNotMatch(renderProductLabs(),/Última coleta/);
 console.log('Latest collection, partial coverage, consecutive dates, conservative movement, ranking, duplicate labels, navigation and read-only state passed.');

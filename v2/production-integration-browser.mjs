@@ -282,7 +282,7 @@ for(const width of [320,393,1440]){
  await googleConnect.waitFor();
  assert.ok((await googleConnect.boundingBox()).height>=44,'Google connect button has a mobile touch target');
  assert.equal(await googleCard.getByRole('button',{name:'Conferir água dos últimos 30 dias'}).count(),0,'a disconnected account cannot read water');
- const mfpCard=page.locator('.sourceStatus.ready').filter({hasText:'Totais identificados como MyFitnessPal'});
+ const mfpCard=page.locator('.sourceStatus[data-source-key="myfitnesspal"] > details').filter({hasText:'Totais identificados como MyFitnessPal'});
  await mfpCard.locator(':scope > summary').click();
  const mfpText=await mfpCard.innerText();
  assert.ok(mfpText.includes('Histórico por arquivo até: 01/03/2001'));

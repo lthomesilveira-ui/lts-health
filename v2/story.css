@@ -1,0 +1,63 @@
+/* The daily diary and the calendar picker are separate reading windows. */
+#screenHost .ltsReportsExperience>.screenTitle{padding-right:0}
+#calendarReport .ltsWeeklyStory{
+ padding:19px 18px 15px;margin:0 0 22px;background:var(--hs-paper);
+ border-radius:var(--hs-round);box-shadow:var(--hs-shadow);min-width:0;
+ font:450 15px/1.4 var(--hs-font);color:var(--hs-ink);text-align:left
+}
+#calendarReport .ltsWeeklyStory header{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+#calendarReport .ltsWeeklyStory h2,#calendarReport .ltsStoryHistory>span{
+ margin:0;font:680 19px/1.2 var(--hs-font);letter-spacing:-.025em;color:var(--hs-ink)
+}
+#calendarReport .ltsWeeklyStory p,#calendarReport .ltsWeeklyStory small{
+ margin:0;font:500 13px/1.35 var(--hs-font);color:var(--hs-muted)
+}
+#calendarReport .ltsWeeklyStory .ltsStoryLabel{margin:5px 0 10px}
+#calendarReport .ltsWeeklyStory ul{margin:0;padding:0;list-style:none;display:block}
+#calendarReport .ltsWeeklyStory li{margin:0;padding:0;border:0;list-style:none}
+#calendarReport .ltsWeeklyStory li+li{border-top:1px solid var(--hs-line)}
+#calendarReport [data-story-line]{display:flex;gap:4px 8px;align-items:baseline;justify-content:space-between}
+#calendarReport li>[data-story-line]{padding:12px 0}
+#calendarReport [data-story-line]>span{min-width:0;overflow-wrap:anywhere}
+#calendarReport [data-story-line] b{font-weight:680;white-space:nowrap}
+#calendarReport .ltsWeeklyStory small{white-space:nowrap}
+#calendarReport .ltsWeeklyStory button,#calendarReport .ltsStoryHistory #calendar-summary-export{
+ border:0;box-shadow:none;border-radius:18px;position:static;
+ min-height:44px;width:auto;background:var(--hs-soft);color:var(--hs-accent);
+ margin:0;padding:9px 12px;font:630 14px/1.25 var(--hs-font)
+}
+#calendarReport .ltsWeeklyStory li button{
+ width:100%;background:none;padding:9px 0;display:flex;align-items:center;gap:10px;
+ justify-content:space-between;text-align:left;font:520 15px/1.35 var(--hs-font)
+}
+#calendarReport .ltsWeeklyStory li button>[aria-hidden]{font-size:20px;line-height:1}
+#calendarReport .ltsStoryActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 0}
+#calendarReport .ltsWeeklyStory [data-story-share]{background:var(--hs-accent);color:var(--hs-paper)}
+#calendarReport [data-story-status]:not(:empty){margin-top:10px}
+#calendarReport [data-story-copy]{width:100%;margin-top:8px;font:400 16px/1.45 var(--hs-font)}
+#calendarReport [data-story-copy][hidden]{display:none}
+#calendarReport .ltsStoryHistory{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+@media(max-width:360px){
+ #calendarReport .ltsWeeklyStory{padding:16px 13px}
+ #calendarReport .ltsStoryActions button{padding:9px 5px;font-size:13px}
+ #calendarReport [data-story-line]{flex-wrap:wrap}
+}
+@media print{
+ #calendarPrintRoot .ltsWeeklyPaper{margin:12pt 0;font-family:Arial,Helvetica,sans-serif;break-inside:avoid}
+ #calendarPrintRoot .ltsWeeklyPaper>p{font-size:11pt;letter-spacing:.4pt}
+ #calendarPrintRoot .ltsWeeklyPaper h2{margin:18pt 0 4pt;font-size:26pt;letter-spacing:-.6pt}
+ #calendarPrintRoot .ltsWeeklyPaper header p{margin:0 0 26pt;font-size:14pt}
+ #calendarPrintRoot .ltsWeeklyPaper ul{padding:0;margin:0;list-style:none}
+ #calendarPrintRoot .ltsWeeklyPaper li{padding:16pt 0;margin:0;border-top:1pt solid #c9d4d2;font:14pt/1.45 Arial,Helvetica,sans-serif}
+ #calendarPrintRoot .ltsWeeklyPaper small{font-size:11pt;white-space:nowrap}
+}
+#calendarReport .ltsStoryOrigin{margin:5px 0 -6px;padding:0;background:none;border:0}
+#calendarReport .ltsStoryOrigin summary{
+ min-height:44px;display:flex;align-items:center;gap:9px;cursor:pointer;
+ padding:0;margin:0;font:550 13px/1.25 var(--hs-font);color:var(--hs-muted)
+}
+#calendarReport .ltsStoryOrigin summary::after{
+ content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+}
+#calendarReport .ltsStoryOrigin[open] summary::after{transform:rotate(225deg)}
+#calendarReport .ltsStoryOrigin p{padding-bottom:8px}

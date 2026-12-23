@@ -272,12 +272,12 @@ try{
       await selectPeriod(page,'90');
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="saude"]').click();}else await page.locator('#primaryNav [data-route="saude"]').click();
       await page.waitForSelector('.ltsLabsV2');assert.equal(await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').getAttribute('aria-pressed'),'true','labs default to full history despite Home 90 days');assert.equal(await page.locator('#productLabCollection option').count(),2);
-      await page.locator('[data-depth-period="productLabPeriod"][data-value="90"]').click();assert.equal(await page.locator('#productLabCollection option').count(),2);
-      await page.locator('[data-depth-period="productLabPeriod"][data-value="30"]').click();assert.equal(await page.locator('#productLabCollection option').count(),1);
+      assert.equal(await page.locator('[data-depth-period="productLabPeriod"]:not([data-value="all"])').count(),0,'lab access uses actual collections, independent from Home');
+      assert.equal(await page.locator('#productLabCollection option').count(),2);
       await page.locator('.ltsLabsV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'90');
       await selectPeriod(page,'7');
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="saude"]').click();}else await page.locator('#primaryNav [data-route="saude"]').click();
-      await page.waitForSelector('.ltsLabsV2');assert.equal(await page.locator('[data-depth-period="productLabPeriod"][data-value="30"]').getAttribute('aria-pressed'),'true','labs keep their chosen window after Home changes');assert.equal(await page.locator('#productLabCollection option').count(),1);
+      await page.waitForSelector('.ltsLabsV2');assert.equal(await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').getAttribute('aria-pressed'),'true','labs keep full history after Home changes');assert.equal(await page.locator('#productLabCollection option').count(),2);
       await page.locator('.ltsLabsV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'7');
       await selectPeriod(page,'90');
       if(width<=840){await page.locator('#mobileNav [data-route="nutricao"]').click();}else await page.locator('#primaryNav [data-route="nutricao"]').click();

@@ -114,14 +114,19 @@ try{
       assert.equal(await page.locator('.ltsLabsHistoryRow').count(),10);
       await page.locator('[data-depth-page="productLabPage"][data-page="3"]').click();await stable(page);
       assert.equal(await page.locator('.ltsLabsHistoryRow').count(),7,'oldest records remain reachable');
+      if(origin.pathname==='/v2/'){
+        assert.equal(await page.locator('[data-depth-period="productLabPeriod"]:not([data-value="all"])').count(),0);
+        assert.equal(await page.locator('#productLabMarkerSelect option').count(),35);
+      }else{
       await page.locator('[data-depth-period="productLabPeriod"][data-value="30"]').click();await stable(page);
       assert.match(await page.locator('.ltsLabsV2').innerText(),/Nenhum resultado laboratorial nesta janela/);
+      }
       assert.deepEqual(await page.evaluate(()=>({home:window.__languageApp.state.ui.homePeriod,dashboard:window.__languageApp.state.ui.dashboardPeriod})),homeBefore,'lab period never changes either Home period control');
       await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();await stable(page);
       await page.evaluate(()=>{location.hash='#hoje';});if(origin.pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page,'hoje');
       await page.locator('#dashboard-period').selectOption('90');await stable(page,'hoje');
       await page.evaluate(()=>{location.hash='#saude';});await stable(page);
-      assert.equal(await page.evaluate(()=>window.__languageApp.state.ui.productLabPeriod),'all','Home never changes laboratory history');
+      assert.equal(await page.evaluate(()=>window.__languageApp.state.ui.productLabPeriod??'all'),'all','Home never changes laboratory history');
       assert.equal(await page.locator('#productLabMarkerSelect option').count(),35);
       assert.equal(await page.evaluate(()=>JSON.stringify(window.__languageApp.state.data.labs)),before,'viewing/filtering never changes clinical records');
       assert.equal(await page.evaluate(()=>window.__historyQA.writes.length),0,'SDK read-only boundary remains intact');

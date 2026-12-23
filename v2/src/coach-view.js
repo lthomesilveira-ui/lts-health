@@ -125,7 +125,7 @@ function progressCard(p,start,end,available,v){
       ${!available?'<span class="tcNotice">A ficha não carregou por completo.</span>':!p.total?'<span class="tcNotice">Sem exercícios nas quatro semanas encerradas.</span>':score||
         `<span class="tcNoBase"><b aria-label="${total}">0<span>/${p.total}</span><small>comparáveis</small></b>
           <span>Sem base para concluir<small>${history}</small></span></span>`}
-      ${highlights?`<span class="tcHighlights${p.top.length?'':' tcRefs'}">${!p.top.length?'<small>Somente referência'+(signals?' · reps na mesma carga':'')+'</small>':''}${signals&&!p.top.length?`<span class="tcSignalGrid">${highlights}</span>`:highlights}</span>`:''}
+      ${highlights?`<span class="tcHighlights${p.top.length?'':' tcRefs'}">${!p.top.length?'<small>Nos registros'+(signals?' · reps na mesma carga':'')+'</small>':''}${signals&&!p.top.length?`<span class="tcSignalGrid">${highlights}</span>`:highlights}</span>`:''}
       ${p.total&&available?(p.compared?`<span class="tcCaption">${total}${p.mixed?' · '+countLabel(p.mixed,'misto'):''}${p.references?' · '+countLabel(p.references,'referência'):''}</span>`:
          '<span class="tcCaption">Complete as fichas com ordem, máquina e amplitude.</span>'):''}
       ${volumeCard(v,start,end)}
@@ -177,7 +177,7 @@ function balanceCard(b,weekText){
         ${coverage?`<p>${coverage}.</p>`:''}
         <p data-coach-week>${esc(weekText)}</p>
         ${counts.length>2?`<p>${counts.join(' · ')}.</p>`:''}
-        <p>A faixa sombreada é a referência semanal inicial. Cada série entra em um grupo. Aquecimentos e prolongamentos ficam de fora.</p>
+        <p>A área sombreada mostra o objetivo semanal. Cada série entra em um grupo. Aquecimentos e prolongamentos ficam de fora.</p>
         ${ranked.some(g=>g.displaySets===0)?'<p>Zero indica que não há séries registradas no grupo. O treino pode ter ocorrido sem registro.</p>':''}
         ${b.unknownSets?'<p>O resumo inclui as séries sem tipo, indicadas pelas listras. A seta só aparece se todo o intervalo ficar fora da faixa.</p>':''}
         ${b.partial?`<p>Parcial · ${[b.inferredSets?countLabel(b.inferredSets,'série com grupo estimado pelo nome','séries com grupo estimado pelo nome'):'',b.unknownSets?countLabel(b.unknownSets,'série sem tipo','séries sem tipo'):'',b.unassignedSets?countLabel(b.unassignedSets,'série sem grupo','séries sem grupo'):''].filter(Boolean).join(' · ')||'Há fichas incompletas'}.</p>`:''}
@@ -258,8 +258,8 @@ function nextCard(next,alert,b){
       <span class="tcTargets">${rows.map(r=>`<span class="tcHighlight"><span>${esc(shortName(r.name))}</span><strong>${esc(r.target)}</strong></span>`).join('')}</span>
     </summary>
     <div class="tcMore">
-      <p>${esc(g.name)} · último registro em ${fmtDate(g.last)} (${age(g.days)}). Na semana, ${recorded} para uma faixa inicial de ${g.min}–${g.max}.${title!==g.name?' O treino inclui grupos relacionados abaixo da faixa.':''}</p>
-      <p>${allRepeat?'Repita a carga e as repetições da série registrada no mesmo equipamento.':'Metas para uma série no mesmo equipamento. Aumento só com base comparável.'}${allUnknown?' As séries de referência não têm tipo informado.':''}${rows.length<3?' Só há base para estes movimentos no grupo.':''}</p>
+      <p>${esc(g.name)} · último registro em ${fmtDate(g.last)} (${age(g.days)}). Na semana, ${recorded} para um objetivo de ${g.min}–${g.max}.${title!==g.name?' O treino inclui grupos relacionados abaixo da faixa.':''}</p>
+      <p>${allRepeat?'Repita a carga e as repetições da série registrada no mesmo equipamento.':'Metas para uma série no mesmo equipamento. Só sugerimos aumento nas mesmas condições.'}${allUnknown?' O tipo de série não foi registrado.':''}${rows.length<3?' Só há base para estes movimentos no grupo.':''}</p>
       ${alert?`<p>${esc(alert)}</p>`:''}
       ${rows.map(r=>`<div class="tcDetail">
         <b>${esc(r.name)}</b><strong>Meta ${esc(r.target)}</strong>
@@ -277,7 +277,7 @@ function volumeCard(v,start,end){
   const sub=n?'Por série '+signed(n.percent)+'%':'Sem tendência';
   return `<details class="tcVolume" data-disclosure="coach-volume">
     <summary>${heading('Volume e sono',dates(start,end))}
-      ${v.reference?'<small>Volume registrado · só referência</small>':''}
+      ${v.reference?'<small>Volume registrado</small>':''}
       <span class="tcTrend"><b>${sub}</b><span>${v.sleepTrend?'Sono '+signed(v.sleepMinutes)+' min/noite':''}</span></span>
       ${v.interpretation?`<span class="tcReading">${esc(v.interpretation)}</span>`:''}
       ${peak?`<span class="tcChart">${weeks.map(w=>`<span><b>${w.kg==null?'Sem dado':(w.kg<100?fmt(w.kg)+' kg':fmt(w.kg/1000)+' t')+(w.partial?'*':'')}</b>

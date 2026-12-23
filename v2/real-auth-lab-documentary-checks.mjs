@@ -54,6 +54,7 @@ export async function verifyReviewedLaboratoryPresentation(page,{waitForRoute,ev
   if(before.targets.some(row=>!row.accepted||!row.cohort))fail('eligibility');
   for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
     await page.setViewportSize(viewport);
+    if(!await page.locator('#productLabCollection').isVisible())await page.locator('[data-ux-scroll="productLabsCollection"]').click();
     await page.locator('#productLabCollection').selectOption(before.targets[0].date);
     await page.waitForFunction(date=>document.querySelector('#productLabCollection')?.value===date&&
       document.querySelector('#productLabsCollection h2')?.textContent?.includes(date.split('-').reverse().join('/')),before.targets[0].date);

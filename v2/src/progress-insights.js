@@ -26,12 +26,12 @@ function foodInfo(data,status,today,week){
   const macros=nutritionPlanComparison(data,status,{dashboardPeriod:'7'},today,diaryReadings(data,status,'7',today).metrics);
   const supplemental=macros.metrics.filter(x=>['carbs_g','fat_g'].includes(x.key));
   const notes=[p,e].map(m=>m.value==null?m.label+' sem registro.':
-    m.label+' · '+n(m.value)+(m.target>0?' de '+n(m.target):'')+' '+m.unit+' por dia em '+m.count+' de 7 dias.');
+    m.label+' · '+n(m.value)+(m.target>0&&m.delta!=null?' de '+n(m.target):'')+' '+m.unit+' por dia em '+m.count+' de 7 dias.');
   for(const m of supplemental){
     if(m.value==null)continue;
     notes.push(m.label+' · '+n(m.value)+' de '+n(m.target)+' g em '+m.days+' de 7 dias no plano recebido.');
   }
-  if(week.preview)notes.push('O plano está em prévia. Confirme ou edite os valores na tela Hoje.');
+  if(p.origin)notes.push(p.origin+'.');
   if(good(p)&&p.previous!=null)notes.push('Proteína na semana anterior · '+n(p.previous)+' g por dia.');
   const label=p.target>0&&p.value!=null?n(p.value)+' de '+n(p.target)+' g por dia':'';
   const shortfall=good(p)&&Math.round(p.delta)<0;
@@ -58,7 +58,7 @@ function groupInfo(coach){
     focus?focus.name+' com '+focus.displaySets+(focus.displaySets===1?' série':' séries')+(focus.light==='high'?', acima do plano.':', abaixo do esperado.'):
     groups.length?'Os grupos registrados ficaram dentro do esperado.':'Registre as séries para ver o equilíbrio.';
   const notes=focus?[
-    focus.name+' · último registro '+lastTime(focus.days)+'. A faixa de partida é de '+focus.min+' a '+focus.max+' séries por semana.',
+    focus.name+' · último registro '+lastTime(focus.days)+'. Para começar, usamos '+focus.min+' a '+focus.max+' séries por semana.',
     comparison?comparison.name+' · '+(comparison.direction==='same'?'resultado mantido':comparison.label)+' nas últimas quatro semanas.':
       'Ainda não dá para concluir se o desempenho desse grupo mudou.',
     'A medição do corpo inteiro não mostra qual exercício fez diferença. Uma semana sem séries anotadas não prova que você deixou de treinar.'
@@ -90,7 +90,7 @@ export function progressSummary(today){
     body.forecast||'Ainda não há uma direção repetida no mesmo aparelho para projetar a próxima medição.',
     month?month+(month===1?' treino registrado':' treinos registrados')+' entre as medições.':'',
     conditionsText,measurement];
-  const bodyContext=body.period+' · '+(body.before?'sinal a confirmar':'falta repetir');
+  const bodyContext=body.period+(body.before?'':' · repita a medição');
   const observe=body.date&&body.date<week.start?'A semana veio depois da medição. ':'';
   const effect=food.shortfall?'Tente aproximar a proteína da meta e acompanhe o músculo na próxima medição.':
     'Na próxima medição, confira se a gordura e o músculo seguiram na direção do seu objetivo.';
@@ -114,7 +114,7 @@ export function progressSummary(today){
   const target=goal?link('Editar objetivo','data-edit-phase'):link('Escolher objetivo','data-edit-phase');
   return `<section class="pgSummary" data-progress-summary><h2>Está funcionando?</h2>
     ${answer('body','Estou melhorando?',body.headline,bodyContext,bioNotes,measure+target)}
-    ${answer('food','Minha alimentação está em linha?',food.line,span+' · '+protein.count+' de 7 dias'+(week.preview?' · prévia':''),[...food.notes,observe+effect],meal)}
+    ${answer('food','Minha alimentação está em linha?',food.line,span+' · '+protein.count+' de 7 dias',[...food.notes,observe+effect],meal)}
     ${answer('attention','O que merece atenção?',alert,span+' · '+(v?.alert?'sono e treino':shortPlan?'ritmo da semana':'diário'),notice,v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}
     ${answer('balance','Que grupo ficou para trás?',groups.line,span+' · séries registradas',groups.notes,groups.groups.length?training:logWorkout)}
     ${answer('next','Qual é o próximo treino?',nextLine,reasonText||'Sugestão pelo histórico',notes,choice?training:logWorkout)}

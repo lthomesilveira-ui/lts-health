@@ -111,7 +111,7 @@ function recordedMuscleGroups(summaries){
     exercises:sum(group.items,'exercises'),primary:sum(group.items,'primary'),extensions:sum(group.items,'extensions'),total:sum(group.items,'total')}))
     .sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
 }
-function trainingReport(data,status,calendar){
+export function trainingReport(data,status,calendar){
   const received=dashboardContext(data,status,{bounds:calendar.bounds,today:calendar.today}).training;
   const reviewed=received.history.map(row=>{
     const original=(data.workouts||[]).find(workout=>workout.source_record_id===row.sourceRecordId);

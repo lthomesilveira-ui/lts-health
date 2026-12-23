@@ -29,9 +29,11 @@ for(const [engine,name]of [[chromium,'chromium'],[webkit,'webkit']]){
       return{message:uploadOutcomeMessageFromState({id:'invented-preview',processing:'started'}),status:state.data.uploads[0].status,labCount:state.data.labs.length};
     });
     assert.match(receipt.message,/Laudo recebido e conferido/);assert.equal(receipt.status,'review_required');assert.equal(receipt.labCount,1);
-    const source=page.locator('.sourceStatus').filter({has:page.locator('[data-source-upload="fleury"]')});
-    assert.equal(await source.locator('summary time').innerText(),'03/02/2001');
-    await source.locator(':scope > summary').click();
+    const source=page.locator('[data-source-key="fleury"]');
+    const origin=source.locator(':scope > details > summary');
+    assert.equal(await origin.locator('small').innerText(),'03/02/2001');
+    await origin.click();
+    assert.ok(await source.locator('[data-source-upload="fleury"]').isVisible());
     assert.match(await source.innerText(),/com dados/);assert.match(await source.innerText(),/03\/02\/2001/);
     assert.match(await page.locator('.uploadAuditRow').innerText(),/laudo conferido/);
     assert.doesNotMatch(await page.locator('.uploadAuditRow').innerText(),/aguardando leitura segura/);
@@ -67,7 +69,9 @@ for(const [engine,name]of [[chromium,'chromium'],[webkit,'webkit']]){
       const sample=state.data.previews[0].lab_preview;sample.source_verified=false;sample.history_available=false;sample.unsupported_count=1;sample.conflicts=[{reason:'conflicting_source_copies'}];
       document.querySelector('#screenHost').innerHTML=renderDataHub();
     });
+    await origin.click();
     assert.match(await source.innerText(),/aguardando leitura/);
+    assert.ok(await source.locator('[data-report-section="dsFileHistory"]').isVisible());
     assert.match(await page.locator('.uploadAuditRow').innerText(),/aguardando leitura segura/);
     const incompleteReceipt=await page.evaluate(async()=>{const {uploadOutcomeMessageFromState}=await import('./src/main.js');return uploadOutcomeMessageFromState({id:'invented-preview',processing:'started'});});
     assert.match(incompleteReceipt,/Ainda não entrou nas análises/);

@@ -362,6 +362,29 @@ try{
         await mobilePage.locator('[data-quick-close]').tap();
       }
     }
+    for(const [route,selector] of Object.entries({saude:'.lrOverview',tratamentos:'[data-protocol-verdict]',analise:'[data-weekly-story]',dados:'[data-freshness]'})){
+      verificationStage='phase2-390-'+route;
+      await mobilePage.locator('#mobileNav [data-route="mais"]').tap();
+      await mobilePage.locator('#moreSheet [data-route="'+route+'"]').tap();
+      await mobilePage.locator(selector).first().waitFor({timeout:45000});
+      await mobilePage.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);window.scrollTo(0,0);});
+      await mobilePage.waitForTimeout(550);
+      const ok=await mobilePage.evaluate(route=>{
+        const host=document.querySelector('#screenHost'),one=q=>host.querySelector(q),all=q=>[...host.querySelectorAll(q)];
+        if(innerWidth!==390||host.scrollWidth>host.clientWidth+1)return false;
+        if(route==='saude'){
+          const groups=all('[data-tier] summary b'),head=one('[data-lab-total]');
+          return !!head&&groups.length===4&&groups.reduce((n,b)=>n+Number(b.textContent),0)===Number(head.dataset.labTotal)&&
+            !one('[data-depth-period="productLabPeriod"][data-value="30"],[data-depth-period="productLabPeriod"][data-value="90"]')&&!!one('[data-collection-reminder]');
+        }
+        if(route==='analise')return all('[data-story-line]').length===5&&!!one('[data-story-share]')&&!!one('[data-calendar-print="story"]');
+        if(route==='tratamentos')return !one('a[href^="tel:"],a[href*="wa.me"]')&&!!one('[data-protocol-adherence]');
+        return !!one('[data-review-inbox]')&&all('[data-freshness]').length>1;
+      },route);
+      if(!ok)throw Error('Phase 2 phone check failed for '+route);
+      await mobilePage.screenshot({path:evidenceDir+'/fase2-390-'+route+'.png',scale:'css'});
+    }
+    console.log('Phase 2 authenticated WebKit 390: Labs, Protocols, Reports and Sources. Private captures ready for sealing.');
     console.log('Phase 1 authenticated WebKit 390: Hoje, water panel, Nutrition, Training and five Progress answers before the chart. Private captures ready for sealing.');
   }finally{await mobileBrowser.close();}
 

@@ -27,7 +27,10 @@ export async function verifyDocumentedPlanFlows(page,navigate){
   await page.waitForSelector('.nutritionPlanExpanded');
  if(!await page.locator('[data-plan-metric="protein_g"]').isVisible()||await page.locator('[data-plan-metric]').count()!==6)throw Error('Real dietary comparison is not visible');
  if(!await originalMatches('nutrition-plan'))throw Error('Real dietary original link is absent or differs from the validated source');
- await navigate('tratamentos');await page.waitForSelector('[data-current-treatment-status="ready"]');
+ await navigate('tratamentos');
+ const about=page.locator('[data-disclosure="protocol-about"]');
+ if(!await about.evaluate(element=>element.open))await about.locator(':scope > summary').click();
+ await page.waitForSelector('[data-current-treatment-status="ready"]');
  const status=await page.evaluate(async()=>{const {state}=await import('./src/core.js'),{documentedTreatmentStatus}=await import('./src/documented-training-plan.js');const rows=state.data.treatmentStatuses||[],latest=rows.slice().sort((a,b)=>b.document_date.localeCompare(a.document_date))[0],s=documentedTreatmentStatus(latest),root=document.querySelector('[data-current-treatment-status="ready"]');return Boolean(s&&s.in_use.every(name=>root?.textContent.includes(name))&&root?.querySelectorAll('.planReviewFacts article').length===s.in_use.length&&s.other_protocol_medications==='not_started'&&s.effective_start===null);});
  if(!status)throw Error('Real current-use statement is not reflected independently of prescriptions and applications');
 }

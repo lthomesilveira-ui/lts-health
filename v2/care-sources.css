@@ -1,0 +1,86 @@
+/* Protocolos and Dados share the v2 text scale and action colors. */
+#app #screenHost .clProtocols .ptToday header,
+#app #screenHost .dsCoverage h3{
+  margin:0;color:var(--hs-muted);font:580 14px/1.3 var(--hs-font);letter-spacing:-.01em
+}
+#app #screenHost .clProtocols .ptToday h2,
+#app #screenHost .dsCoverage .dsWater h2{
+  font:680 23px/1.18 var(--hs-font);letter-spacing:-.045em;color:var(--hs-ink);margin:5px 0 12px
+}
+#app #screenHost .clProtocols :is(.ptAction,.ptBrowse),#app #screenHost .dsCoverage .dsFreshAction{
+  display:inline-flex;justify-content:center;align-items:center;cursor:pointer;box-sizing:border-box;
+  width:auto!important;flex:none;height:auto!important;min-height:44px!important;max-width:100%;
+  padding:10px 15px!important;margin:0;border:0!important;border-radius:22px!important;box-shadow:none!important;
+  background:var(--hs-soft)!important;color:var(--hs-accent)!important;white-space:normal;
+  font:625 14px/1.25 var(--hs-font)!important;letter-spacing:-.015em;text-align:center
+}
+#app #screenHost .clProtocols .ptBrowse{
+  padding:8px 0!important;justify-content:start;background:none!important
+}
+#app #screenHost .clProtocols .ptAction:disabled{opacity:.6}
+#app #screenHost .clProtocols .ptItems{padding:0;margin:5px 0;list-style:none}
+#app #screenHost .clProtocols :is(.ptItems li,.ptManual),#app #screenHost .dsWater>div{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0
+}
+#app #screenHost .clProtocols .ptItems li{border-top:1px solid var(--hs-line);padding:9px 0;min-height:60px}
+#app #screenHost .clProtocols .ptItems b{display:block;font:610 16px/1.3 var(--hs-font);letter-spacing:-.025em}
+#app #screenHost .clProtocols :is(.ptDone,.ptReview){flex:none;color:var(--hs-accent);font:610 14px/1.3 var(--hs-font)}
+#app #screenHost .clProtocols .ptReview{color:var(--hs-muted)}
+#app #screenHost .clProtocols .ptToday p:empty{display:none}
+#app #screenHost .clProtocols .ptToday aside{display:grid;gap:5px;border-top:1px solid var(--hs-line);padding:12px 0 3px;margin-top:10px}
+#app #screenHost .clProtocols .ptToday aside>span{font-size:15px;overflow-wrap:anywhere}
+#app #screenHost .clProtocols .ptToday aside>span+small{margin-top:6px}
+#app #screenHost .clProtocols .ptRate{
+  background:var(--hs-paper);border-radius:var(--hs-round);box-shadow:var(--hs-shadow);margin-bottom:16px;padding:0 18px
+}
+#app #screenHost .clProtocols .ptRate summary{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 0;color:var(--hs-ink)
+}
+#app #screenHost .clProtocols .ptRate summary::after,#app #screenHost .dsFreshRow>details>summary::after,
+#app #screenHost .dsCriteria>summary::after{
+  content:"";flex:none;width:7px;height:7px;box-sizing:border-box;
+  border:solid var(--hs-muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-right:3px
+}
+#app #screenHost .clProtocols .ptRate[open] summary::after,
+#app #screenHost .dsCriteria[open]>summary::after,
+#app #screenHost .dsFreshRow>details[open]>summary::after{transform:rotate(135deg)}
+#app #screenHost .clProtocols .ptRate summary>span{margin-right:auto}
+#app #screenHost .clProtocols .ptRate summary b{font-size:16px;font-weight:640;letter-spacing:-.025em}
+#app #screenHost .clProtocols .ptRate summary small{display:block;margin-top:2px}
+#app #screenHost .clProtocols .ptRate strong{font:680 30px/1.1 var(--hs-font);letter-spacing:-.05em;white-space:nowrap;flex:none}
+#app #screenHost .clProtocols .ptRate p{padding-bottom:12px;margin:0}
+#app #screenHost .clProtocols .ptManual{margin-bottom:8px}
+#app #screenHost .clProtocols .clHistory .planReview{
+  padding:0!important;margin-bottom:12px;box-shadow:none!important
+}
+#app #screenHost .dsWater{margin-bottom:22px}
+#app #screenHost .dsWater>div>span{font:500 13px/1.35 var(--hs-font);color:var(--hs-muted)}
+#app #screenHost .dsCoverage .dsWater .dsFreshAction,
+#app #screenHost .clProtocols .ptItems li:only-child .ptAction{
+  color:white!important;background:var(--hs-accent)!important
+}
+#app #screenHost .dsCoverage h3{margin:3px 0 7px}
+#app #screenHost .dsCoverage .dsOrigin.dsFreshRow{display:block;position:relative}
+#app #screenHost .dsFreshRow>details{display:block;border:none;padding:0;margin:0;background:none;box-shadow:none}
+#app #screenHost .dsFreshRow>details>summary{
+  display:flex;align-items:center;gap:10px;cursor:pointer;min-height:63px;padding:8px 0;margin:0;
+  list-style:none;box-sizing:border-box;line-height:1.25
+}
+#app #screenHost :is(.dsFreshRow>details,.dsCriteria,.ptRate)>summary::-webkit-details-marker{display:none}
+#app #screenHost :is(.dsFreshRow>details,.dsCriteria,.ptRate)>summary::marker{content:""}
+#app #screenHost .dsFreshRow>details:not(:only-child)>summary{margin-right:115px}
+#app #screenHost .dsFreshRow>details>summary i{display:block;flex:none;width:9px;height:9px;border-radius:50%;background:#87949b}
+#app #screenHost .dsFreshRow[data-freshness=recent]>details>summary i{background:#129264}
+#app #screenHost .dsFreshRow[data-freshness=waiting]>details>summary i{background:#dea016}
+#app #screenHost .dsFreshRow[data-freshness=late]>details>summary i{background:#b6463d}
+#app #screenHost .dsFreshRow>details>summary>span{min-width:0;margin-right:auto;overflow-wrap:anywhere}
+#app #screenHost .dsFreshRow>details>summary b{color:var(--hs-ink);font:590 15px/1.25 var(--hs-font);letter-spacing:-.015em}
+#app #screenHost .dsFreshRow>details>summary small{display:block;margin-top:2px;color:var(--hs-muted);font:480 13px/1.3 var(--hs-font)}
+#app #screenHost .dsCoverage .dsFreshRow .dsFreshAction{position:absolute;top:10px;right:0;max-width:110px}
+#app #screenHost .dsCriteria{border:0;border-top:1px solid var(--hs-line);padding:0;margin:0}
+#app #screenHost .dsCriteria summary{display:flex;align-items:center;justify-content:space-between;list-style:none;font:580 14px/1.4 var(--hs-font);color:var(--hs-accent);cursor:pointer;padding:13px 0}
+#app #screenHost .dsCriteria p{font:460 13px/1.45 var(--hs-font);color:var(--hs-muted);margin:0 0 10px}
+@media(max-width:360px){
+  #app #screenHost .dsFreshRow>details:not(:only-child)>summary{margin-right:96px;gap:6px}
+  #app #screenHost .dsCoverage .dsFreshRow .dsFreshAction{padding:8px!important;max-width:94px;font-size:13px!important}
+}

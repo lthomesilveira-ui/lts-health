@@ -1,6 +1,6 @@
 import {state,fixtureMode,esc,fmtDate,fmtNum} from './core.js';
 import {readings,localDay,shift} from './week-model.js';
-import {dailyReferences,goalForDate} from './personal-goals.js';
+import {dailyReferences} from './personal-goals.js';
 import {waterScope} from './native-water-model.js';
 import {waterAction,waterUi,clearWaterReceipt} from './native-water.js';
 
@@ -34,6 +34,16 @@ export function waterPace(goal,value,hour,partial=false){
   return {steps,due,next,phase};
 }
 
+// The compact control always describes the diary. Projected volumes and
+// times are separate, explicitly labelled in the detail sheet only.
+export function waterStatus(water){
+  const point=water.today;
+  if(point.ambiguous)return 'Conciliar';
+  if(water.status==='loading')return 'Atualizando';
+  if(water.incomplete||point.incomplete)return point.value>0?'Total parcial':'Sem total';
+  return point.value>0?ml(point.value):'Sem registro';
+}
+
 // Restrict the historical nutrition feed to the same eight dates as the
 // live diary. Use its existing conflict resolver and never sum two sources.
 function model(){
@@ -50,19 +60,16 @@ function model(){
     waterEntries:status.waterEntries||'loading',nutrition:status.nutrition||'loading'};
   const water=readings({data:daily,status:freshness},'7',today).metrics.water;
   const refs=dailyReferences({data,status},today);
-  const personal=status.goals==='ready'&&goalForDate(data.goals,today);
-  const amount=Number(refs.targets?.water_ml??personal?.water_ml);
+  const personal=refs.personal;
+  const amount=Number(refs.targets?.water_ml);
   const goal=amount>0&&Number.isFinite(amount)?amount:null;
   const body=status.body==='ready'?(data.body||[]).filter(r=>Number(r.weight_kg)>0&&r.measured_at&&r.measured_at.slice(0,10)<=today)
     .sort((a,b)=>b.measured_at.localeCompare(a.measured_at))[0]:null;
   const hour=Number(clock.format(new Date()));
   const point=water.today,partial=water.incomplete||point.ambiguous||point.incomplete;
-  const value=point.value??null;
+  const value=point.value>0?point.value:null;
   const pace=waterPace(goal,value,hour,partial);
-  const selected=pace.phase==='behind'?pace.due:pace.next;
-  const statusText=point.ambiguous?'Conciliar':water.status==='loading'?'Atualizando':partial?'Total parcial':
-    !goal?'Ver água':pace.phase==='done'?'Meta atingida':pace.phase==='on'?'No ritmo':
-    pace.phase==='behind'?'Abaixo do ritmo':ml(Math.round(selected.target))+' até '+selected.h+'h';
+  const statusText=waterStatus(water);
   const days=water.points.map(p=>{
     const date=p.date;
     const kind=p.ambiguous?'review':water.incomplete||p.partial?'partial':p.value==null?'none':'logged';
@@ -75,22 +82,18 @@ function model(){
 
 function bottle(m){
   const level=25-18*percent(m.value,m.goal)/100;
-  const mark=m.pace.due?25-18*percent(m.pace.due.target,m.goal)/100:null;
   return `<svg width="20" height="28" viewBox="0 0 20 28" aria-hidden="true">
     <defs><clipPath id="qwSilhouette"><path d="M7 5h6v2l3 3v13q0 2-2 2H6q-2 0-2-2V10l3-3Z"/></clipPath></defs>
     <rect clip-path="url(#qwSilhouette)" x="4" y="${level}" width="12" height="${25-level}" fill="currentColor" opacity=".65"/>
     <path d="M7 2h6M7 5h6v2l3 3v13q0 2-2 2H6q-2 0-2-2V10l3-3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"/>
-    ${mark!=null?`<path d="M12 ${mark}h5" stroke="currentColor" stroke-width="2"/>`:''}
   </svg>`;
 }
 function compact(m){
-  const value=m.value==null?'Sem registro':ml(m.value);
-  const target=m.goal?' de '+ml(m.goal)+(m.personal?.water_ml?'':' em prévia'):'';
   const disabled=canAddQuickWater()?'':'disabled';
   return `<button type="button" data-quick-add="250" aria-label="Registrar 250 mL de água" ${disabled}>${bottle(m)}+250 mL</button>
-    <button type="button" data-quick-open aria-haspopup="dialog" aria-controls="quickWaterPanel" data-pace="${m.pace.phase}"
-      aria-label="Água de hoje · ${esc(value+target+' · '+m.statusText)}. Ver ritmo, meta e últimos sete dias">
-      <span>${esc(m.statusText)}</span>
+    <button type="button" data-quick-open aria-haspopup="dialog" aria-controls="quickWaterPanel"
+      aria-label="Água de hoje · ${esc(m.statusText)}. Ver detalhes">
+      <span data-water-status>${esc(m.statusText)}</span>
       <span class="qwDots" aria-hidden="true">${m.days.map(d=>`<i data-day-kind="${d.kind}"></i>`).join('')}</span>
     </button>`;
 }
@@ -99,12 +102,12 @@ function details(m){
   const {goal,value,point,personal,body,pace,water,days}=m;
   const total=point.ambiguous?'Conciliar fontes':value!=null?ml(value):
     water.status==='loading'?'Atualizando':water.incomplete?'Total indisponível':'Sem registro';
-  const origin=personal?.water_ml?'Meta pessoal desde '+fmtDate(personal.effective_from):'Prévia do plano alimentar';
+  const origin=m.refs.sources?.water_ml?.origin;
   const ratio=body?' ≈ '+fmtNum(goal/Number(body.weight_kg),0)+' mL/kg para '+fmtNum(body.weight_kg,1,2)+' kg':'';
   const hydration=goal?`<p class="qwGoal">${fmtNum(goal/1000,1,3)} L${ratio}</p>
     <p>${esc(origin)}${body?' · peso de '+fmtDate(body.measured_at):''}</p>`:
     '<p>Sem meta disponível para calcular o ritmo.</p>';
-  const track=goal?`<div class="qwSteps">
+  const track=goal?`<h3 data-water-pace>Ritmo previsto</h3><div class="qwSteps" data-pace="${pace.phase}">
     ${pace.steps.map(step=>{
       const done=value!=null&&!water.incomplete&&!point.ambiguous&&value>=step.target;
       return `<span data-quick-milestone="${step.h}" data-step="${done?'done':step.h<=m.hour?'due':'later'}">
@@ -115,9 +118,9 @@ function details(m){
   const blocked=supported&&Notification.permission==='denied';
   const wording=enabled?'Desativar avisos':supported&&!blocked?'Ativar avisos':'Avisos indisponíveis';
   return `<header><h2 id="qwHeading">Água de hoje</h2><button type="button" data-quick-close aria-label="Fechar">×</button></header>
-    <div class="qwToday"><strong>${total}</strong>${goal?'<span> de '+ml(goal)+'</span>':''}</div>
-    <p>${esc(m.statusText)}</p>${track}
-    <section>${hydration}<button type="button" data-quick-goal>${personal?.water_ml?'Editar meta':goal?'Revisar prévia':'Ver metas'}</button></section>
+    <div class="qwToday"><strong>${total}</strong>${value!=null&&!point.ambiguous?(water.incomplete||point.incomplete?'<span> · parcial</span>':goal?'<span> de '+ml(goal)+'</span>':''):''}</div>
+    ${track}
+    <section>${hydration}<button type="button" data-quick-goal>${personal?.water_ml?'Editar meta':goal?'Revisar plano':'Ver metas'}</button></section>
     <section><h3>Últimos 7 dias encerrados</h3>
       <div class="qwDays">${days.map(d=>`<span data-quick-day="${d.date}" title="${esc(d.label)}">
         <i data-day-kind="${d.kind}"></i><small>${short(d.date)}</small></span>`).join('')}</div>

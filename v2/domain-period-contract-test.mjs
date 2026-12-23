@@ -22,7 +22,7 @@ for(const [period,count] of [['30',1],['90',2],['365',3],['all',4]]){
  assert.equal(b.period,period);assert.equal(l.period,period);assert.deepEqual(b.bounds,h.bounds);assert.deepEqual(l.bounds,h.bounds);
  assert.equal(b.windowRows.length,count);assert.equal(b.recent.length,count);assert.equal(l.rows.length,count);assert.equal(l.recent.length,count);
  assert.equal(b.history.total,4);assert.equal(l.history.total,4);assert.equal(state.ui.homePeriod,'7');assert.equal(state.ui.dashboardPeriod,'7');
- assert.match(renderProductComposition(),/independente da Visão geral/);assert.match(renderProductLabs(),/independente da Visão geral/);
+ assert.match(renderProductComposition(),/independente da Visão geral/);assert.doesNotMatch(renderProductLabs(),/Período de Exames/);assert.match(renderProductLabs(),/data-lab-catalogue/);
 }
 state.ui.productCompositionPeriod='30';state.ui.productLabPeriod='365';setGlobalPeriod('90');
 assert.equal(state.ui.homePeriod,'90');assert.equal(compositionModel().period,'30');assert.equal(labsModel().period,'365');

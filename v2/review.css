@@ -1,0 +1,37 @@
+/* Phase 2. Scope to the live laboratory landing and body graph. */
+#app #screenHost .pgChartCaption{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;order:2;line-height:1.4}
+#app #screenHost .pgChartCaption small{color:var(--hs-muted);font:500 13px/1.35 var(--hs-font);flex:1;min-width:132px}
+#app #screenHost .pgChartCaption button{display:block;min-height:44px;background:none;box-shadow:none;padding:0 2px;color:var(--hs-accent);border:0;font:650 13px/1.25 var(--hs-font);white-space:normal}
+#app #screenHost .lrOverview{display:flex;flex-direction:column;gap:0;min-width:0;padding:18px;background:var(--hs-paper);border-radius:22px;box-shadow:var(--hs-shadow);border:none}
+#app #screenHost .lrOverview h2{display:block;font:690 22px/1.17 var(--hs-font);letter-spacing:-.035em;color:var(--hs-ink);margin:0 0 14px;text-wrap:pretty}
+#app #screenHost .lrOverview .lrDate{color:var(--hs-muted);font:550 13px/1.4 var(--hs-font);display:flex;align-items:center;gap:6px}
+#app #screenHost .lrOverview .lrCount{display:block;color:var(--hs-ink);font:680 24px/1.3 var(--hs-font);letter-spacing:-.04em;margin:2px 0 4px}
+#app #screenHost .lrOverview p{margin:2px 0 12px;color:var(--hs-muted);font:500 13px/1.35 var(--hs-font)}
+#app #screenHost .lrOverview :is(details,.lrTiers),#app #screenHost .lrCollection{display:block;background:transparent;padding:0;border:none;box-shadow:none;border-radius:0}
+#app #screenHost .lrOverview details{border-top:1px solid var(--hs-line);margin:0}
+#app #screenHost .lrOverview summary,#app #screenHost .lrCollection>summary,#app #screenHost .lrHow summary{display:flex;gap:10px;align-items:center;padding:0;min-height:44px;color:var(--hs-ink);font:600 15px/1.2 var(--hs-font);letter-spacing:-.01em}
+#app #screenHost .lrTier summary i{height:9px;width:9px;border-radius:50%;background:#73838c}
+#app #screenHost .lrTier[data-tier=attention] summary i{background:#b23c30}
+#app #screenHost .lrTier[data-tier=monitor] summary i{background:#b47c09}
+#app #screenHost .lrTier[data-tier=within] summary i{background:#00796b}
+#app #screenHost .lrTier summary b,#app #screenHost .lrReminder summary span{margin-left:auto;font-variant-numeric:tabular-nums}
+#app #screenHost :is(.lrTier,.lrReminder,.lrHow,.lrCollection)>summary:after{position:static!important;content:'';display:block;flex:none;width:7px;height:7px;border:solid var(--hs-muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 3px 1px}
+#app #screenHost :is(.lrTier,.lrReminder,.lrHow,.lrCollection)[open]>summary:after{transform:rotate(225deg);margin-top:5px}
+#app #screenHost .lrOverview h3{font:650 17px/1.24 var(--hs-font);margin:13px 0 1px}
+#app #screenHost .lrOverview .lrWindow{margin:2px 0 6px}
+#app #screenHost .lrOverview .ltsLabVerdictChanges{display:block;margin:0 0 8px;padding:0;background:none;box-shadow:none;border:none}
+#app #screenHost .lrOverview button.lrResult{display:grid;gap:3px 10px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;width:100%;height:auto;align-items:center;text-align:left;min-height:51px;
+  margin:0;padding:9px 0;color:var(--hs-ink);border:0;border-top:1px solid var(--hs-line);border-radius:0;background:none;box-shadow:none;white-space:normal}
+#app #screenHost .lrOverview .lrResult :is(b,span){display:block;font:600 15px/1.23 var(--hs-font);letter-spacing:-.02em;color:inherit;overflow-wrap:anywhere;grid-area:auto}
+#app #screenHost .lrOverview .lrResult b{text-align:right;font-weight:650;font-variant-numeric:tabular-nums;max-width:42vw}
+#app #screenHost .lrOverview .lrResult small{display:block;font:500 13px/1.2 var(--hs-font);grid-column:1/-1;color:var(--hs-muted)}
+#app #screenHost .lrOverview .lrResult[data-reading=attention] small{color:#9d352e}
+#app #screenHost .lrReminder :is(button,summary span),#app #screenHost .lrHow summary,#app #screenHost .lrCollection>summary{color:var(--hs-accent);font-size:14px}
+#app #screenHost .lrReminder label{color:var(--hs-muted);display:block;min-width:0;font-size:14px}
+#app #screenHost .lrReminder button{background:none;border:none;box-shadow:none;padding:4px 0;min-height:44px}
+#app #screenHost .lrReminder small{display:block;padding-bottom:12px}
+#app #screenHost .lrCollection{padding:0 10px}
+#app #screenHost .lrCollection>summary{justify-content:space-between}
+#app #screenHost .ltsLabsV2 .ltsLabsMarkers>.lrHow{background:none;box-shadow:none;border:0;padding:0}
+#app #screenHost .ltsLabsV2 .ltsLabsJump{display:flex;gap:6px 18px;justify-content:flex-start;flex-wrap:wrap}
+#app #screenHost .ltsLabsV2 .ltsLabsJump button{min-height:44px;white-space:normal;height:auto;padding:0 3px}

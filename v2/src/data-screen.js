@@ -1,4 +1,5 @@
 import {latestIPhoneWaterDate,originalMyFitnessPalWater} from './water-source-review.js';
+import {readings,localDay} from './week-model.js';
 import {validDay} from './history-tools.js';
 import {state,esc,fmtDate,norm,countLabel,num} from './core.js';
 import {directMyFitnessPal,authenticatedAutoExport,sourceStatusFor,sourceCoverageFor,sourceTransportCoverageFor,uploadBucket} from './source-status.js';
@@ -22,7 +23,34 @@ function sourceState(){
   ];
 }
 
-function statusCard(source){
+// The age measures observed records, not connectivity. Laboratories do not
+// have an assumed testing frequency.
+export function sourceFreshness(source,today){
+  const date=validDay(source.confirmedDate);
+  const lab=['fleury','einstein'].includes(source.key);
+  const age=date&&date<=today?(Date.parse(today)-Date.parse(date))/86400000:null;
+  if(source.status==='attention')return {light:'late',text:'Revisar arquivo'};
+  if(source.status==='processing')return {light:'waiting',text:'Processando'};
+  if(source.status==='received')return {light:'waiting',text:'Arquivo recebido'};
+  if(source.status==='candidate')return {light:'waiting',text:'Em conferência'};
+  if(source.status==='missing')return {light:'neutral',text:'Sem registro'};
+  if(source.status!=='ready'||age===null)return {light:'unknown',text:'Não verificado'};
+  if(lab)return {light:'neutral',text:fmtDate(date)};
+  const [recent,limit]=source.key==='polar_flow'?[7,14]:[1,7];
+  const light=age<=recent?'recent':age<=limit?'waiting':'late';
+  const text=!age?'Hoje':age===1?'Ontem':age<=30?'Há '+age+' dias':fmtDate(date);
+  return {light,text,date};
+}
+function sourceAction(source,fresh){
+  const action=(attr,text)=>`<button type="button" class="dsFreshAction" ${attr} aria-label="${esc(text+' · '+source.name)}">${esc(text)}</button>`;
+  if(fresh.light==='unknown')return action('data-home-refresh','Atualizar');
+  if(['processing','attention','received'].includes(source.status))return action('data-report-section="dsFileHistory"','Ver arquivo');
+  if(source.status==='ready'&&['recent','neutral'].includes(fresh.light))return '';
+  if(source.key==='apple_health')return action('data-report-section="health-auto-export-title"','Conferir');
+  if(source.key==='polar_flow')return action('data-report-section="dsAccounts"','Ver conexão');
+  return action('data-source-upload="'+source.key+'"','Enviar');
+}
+function statusCard(source,today){
   const labels={ready:'com dados',candidate:'registros adicionais',processing:'processando',attention:'aguardando leitura',received:'arquivo recebido',unknown:'não foi possível verificar',missing:'ainda não conectado'};
   const detail=source.status==='ready'?source.readyDetail:source.status==='candidate'?(source.candidateDetail||'Há registros adicionais desta origem, mantidos separadamente.'):source.status==='processing'?'O arquivo foi recebido e ainda está sendo processado.':source.status==='attention'?'O arquivo está guardado e ainda não entrou nas análises.':source.status==='received'?'O arquivo foi recebido e ainda não foi incluído nos resumos.':source.status==='unknown'?'Não foi possível verificar essa origem agora.':source.missingDetail;
   const kind=source.status==='ready'?'ok':source.status==='attention'||source.status==='unknown'?'warn':'';
@@ -36,30 +64,65 @@ function statusCard(source){
   }else if(source.status==='ready'&&source.confirmedDate)coverage.push(`Registros disponíveis até: ${fmtDate(source.confirmedDate)}`);
   if((source.status==='ready'||source.status==='candidate')&&source.preservedDate&&(!source.confirmedDate||source.preservedDate>source.confirmedDate))coverage.push(`${source.confirmedDate?'Registros adicionais guardados até':'Registros guardados até'}: ${fmtDate(source.preservedDate)}`);
   const freshness=coverage.length?`<small class="sourceFreshness">${coverage.map(esc).join('<br>')}</small>`:'';
-  const date=source.status==='ready'&&source.confirmedDate?source.confirmedDate:null;
   const label=labels[source.status]||'não verificado';
-  return `<details class="sourceStatus dsOrigin ${source.status==='ready'?'ready':''}" data-disclosure="origin-${esc(source.key)}">
-    <summary><b>${esc(source.name)}</b><span>${date?`<time datetime="${esc(date)}">${fmtDate(date)}</time>`:esc(label)}</span></summary>
-    <div class="dsDetail">
-      ${date?pill(label,kind):''}<p>${esc(detail)}</p>${freshness}
-      <button type="button" data-source-upload="${esc(source.key)}">${esc(source.action)}</button>
-      <details class="sourceMore"><summary>O que entra dessa fonte</summary><small class="sourceScope">${esc(source.scope)}</small></details>
-    </div>
-  </details>`;
+  const fresh=sourceFreshness(source,today);
+  const action=sourceAction(source,fresh);
+  const indicator={recent:'Recente',waiting:'A conferir',late:'Atenção',neutral:'Sem prazo',unknown:'Não verificado'}[fresh.light];
+  return `<article class="sourceStatus dsOrigin dsFreshRow" data-freshness="${fresh.light}" data-source-key="${source.key}">
+    <details data-disclosure="origin-${esc(source.key)}">
+      <summary><i role="img" aria-label="${indicator}"></i><span><b>${esc(source.name)}</b><small>${esc(fresh.text)}</small></span></summary>
+      <div class="dsDetail">
+        ${pill(label,kind)}<p>${esc(detail)}</p>${freshness}
+        ${action?'':`<button type="button" data-source-upload="${esc(source.key)}">${esc(source.action)}</button>`}
+        <details class="sourceMore"><summary>O que entra dessa fonte</summary><small class="sourceScope">${esc(source.scope)}</small></details>
+      </div>
+    </details>${action}
+  </article>`;
 }
 
-// Historical coverage uses the same source states as the drill-down. An upload
-// alone is not a confirmed record, and a measurement date is not a sync time.
+// Reuse the same source choice and conflict checks as Hoje. The mere fact
+// that a file arrived or a connection was checked does not log any water.
+export function waterFreshness(data,status,today){
+  const keys=['waterEntries','sourceMetrics','nutrition'];
+  if(keys.some(key=>status[key]!=='ready'||!Array.isArray(data[key])))return {kind:'unknown'};
+  const valid=date=>date&&validDay(date)===date&&date<=today;
+  const water=data.sourceMetrics.filter(row=>valid(row.metric_date)&&row.metric_type?.startsWith('dietary_water_'));
+  const nutrition=(data.weekNutrition||data.nutrition).filter(row=>valid(row.nutrition_date)&&Number(row.water_ml)>0);
+  const {metrics}=readings({data:{water,waterEntries:data.waterEntries,nutrition},
+    status:{water:'ready',waterEntries:'ready',nutrition:'ready'}},'7',today);
+  const point=metrics.water.today;
+  if(point.ambiguous||point.needsReview)return {kind:'conflict'};
+  const latest=metrics.water.latest;
+  if(!point.value&&latestIPhoneWaterDate(water)===today)return {kind:'iphone'};
+  if(!latest||!(latest.value>0)||latest.value>100000||!valid(latest.date))return {kind:'missing'};
+  return {kind:latest.date===today?'recent':'missing',date:latest.date};
+}
+function waterPriority(today){
+  const {kind,date}=waterFreshness(state.data,state.domainStatus,today);
+  const [message,action]={
+    unknown:['Não foi possível conferir a água.','Atualizar'],
+    iphone:['Há água no Saúde do iPhone para conferir.','Ver origem'],
+    conflict:['Há registros de água para conferir.','Ver água'],
+    recent:['Há água registrada hoje.','Ver hoje'],
+    missing:['Sem registro de água hoje.','Registrar água']
+  }[kind];
+  return `<div class="dsWater" data-water-priority="${kind}">
+    <h2 id="dsTitle">${message}</h2>
+    <div><span>${kind==='missing'?(date?'Último registro em '+fmtDate(date):'Sem histórico confirmado'):kind==='conflict'?'Confira o diário de hoje.':kind==='unknown'?'Confira as fontes novamente.':fmtDate(today)}</span>
+      <button type="button" class="dsFreshAction" ${kind==='unknown'?'data-home-refresh':kind==='iphone'?'data-report-section="health-auto-export-title"':'data-route="hoje"'}>${action}</button>
+    </div>
+  </div>`;
+}
 function sourceSummary(){
-  const sources=sourceState(),ready=sources.filter(s=>s.status==='ready').length;
-  const unknown=sources.filter(s=>s.status==='unknown').length;
+  const sources=sourceState(),today=localDay();
   return `<section class="dsCoverage" aria-labelledby="dsTitle">
-    <h2 id="dsTitle">Fontes com dados confirmados</h2>
-    <div class="dsCount"><strong>${unknown===sources.length?'—':ready}</strong> de ${sources.length}</div>
-    ${unknown?`<small>${unknown===1?'Uma fonte não verificada':unknown+' fontes não verificadas'}</small>`:''}
-    <div class="dsMeter" aria-hidden="true">${sources.map((_,i)=>`<i class="${i<ready?'filled':''}"></i>`).join('')}</div>
-    <div class="dsLegend"><span>Origem</span><span>Último registro</span></div>
-    ${sources.map(statusCard).join('')}
+    ${waterPriority(today)}
+    <h3>Último registro por fonte</h3>
+    ${sources.map(source=>statusCard(source,today)).join('')}
+    <details class="dsCriteria" data-disclosure="freshness-rules"><summary>Sobre estes dados</summary>
+      <p>Verde indica registro de hoje ou ontem. Amarelo indica até sete dias sem registro ou arquivo em conferência. Vermelho indica um intervalo maior ou arquivo para revisar.</p>
+      <p>No Polar, usamos sete e quatorze dias porque os treinos podem ser espaçados. Os exames ficam em cinza, sem prazo presumido. A data é a do registro, não a da sincronização.</p>
+    </details>
   </section>`;
 }
 
@@ -323,7 +386,7 @@ export function renderDataHub(){
 
     <details class="card sectionGap reviewDetails provenancePanel"><summary><span><b>Detalhes por origem</b><small>Abra se quiser entender de qual dispositivo ou aplicativo vieram os registros.</small></span><span>Ver detalhes</span></summary><div class="reviewDetailsBody">${provenanceOverview(sourceMetrics,workoutEvidence)}</div></details>
 
-    <section class="card sectionGap"><div class="cardHead"><div><b>Histórico de arquivos</b><small>Veja o que foi recebido e filtre por situação ou origem.</small></div></div>${failed('uploads')?'<div class="errorState"><b>Não foi possível verificar os arquivos agora.</b><span>Atualize para tentar novamente.</span></div>':`${uploadFilters(uploads)}<div class="uploadAuditList">${uploadRows(filtered,previews)}</div>`}</section>
+    <section class="card sectionGap" id="dsFileHistory"><div class="cardHead"><div><b>Histórico de arquivos</b><small>Veja o que foi recebido e filtre por situação ou origem.</small></div></div>${failed('uploads')?'<div class="errorState"><b>Não foi possível verificar os arquivos agora.</b><span>Atualize para tentar novamente.</span></div>':`${uploadFilters(uploads)}<div class="uploadAuditList">${uploadRows(filtered,previews)}</div>`}</section>
 
     <details class="card sectionGap reviewDetails"><summary><span><b>Qualidade e limitações</b><small>Observações sobre os registros e o que já foi resolvido.</small></span><span>Ver detalhes</span></summary><div class="reviewDetailsBody">${qualitySections(issues)}</div></details>`;
 }

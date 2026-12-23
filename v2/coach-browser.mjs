@@ -179,7 +179,7 @@ try{
       assert.doesNotMatch(await progress.locator('[data-coach-verdict]').innerText(),/Subiram|Caíram|Subir carga/);
       assert.equal(await volume.locator('.tcAlert').count(),0);
       assert.equal(await progress.locator('.tcSignal:visible').count(),2);
-      assert.match(await volume.locator(':scope > summary').innerText(),/só referência/);
+      assert.match(await volume.locator(':scope > summary').innerText(),/Volume registrado/);
     }else{
       assert.match(overview,/9 de 10 comparáveis/);
       assert.deepEqual(await progress.locator('.tcHighlights strong').allInnerTexts(),['+2 reps','+5 kg','+10 kg']);

@@ -17,7 +17,7 @@ export function bodyEvidenceCohort(row){
 }
 export function bodySourceLabel(row){
   const device=String(row?.device_name||'').trim();
-  if(device)return device;
+  if(device)return device.replace(/bioimpedance scan/gi,'· bioimpedância').replace(/^InBody(\d+)/i,'InBody $1');
   const source=String(row?.source_name||row?.source||'').trim();
   return norm(source).includes('inbody')?'InBody · modelo não informado':source||'Origem não informada';
 }

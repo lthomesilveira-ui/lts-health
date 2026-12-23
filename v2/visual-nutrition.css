@@ -162,3 +162,7 @@
 #screenHost .ltsNutritionProduct .nvDetails .ltsGoalSettings>summary small {font-size:12px; font-weight:450}
 #screenHost .ltsNutritionProduct .nvHead summary {position:relative}
 #screenHost .ltsNutritionProduct .nvHead summary::before {content:''; position:absolute; inset:-8px -2px}
+
+#screenHost .ltsNutritionProduct .nvTargetHistory{margin:4px 0 0;border:0;background:none;padding:0}
+#screenHost .ltsNutritionProduct .nvTargetHistory summary{font-size:13px;color:var(--hs-accent);padding:8px 0;cursor:pointer}
+#screenHost .ltsNutritionProduct .nvTargetHistory p{font-size:13px;color:var(--nv-sub);margin:0}

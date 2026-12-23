@@ -23,8 +23,6 @@ html body #app #quickWater [data-quick-open] {
 }
 html body #app #quickWater [data-quick-open]>span {display:block!important;color:inherit!important;max-width:100%;font:inherit!important}
 html body #app #quickWater [data-quick-open]>.qwDots {display:flex!important;gap:5px}
-html body #app #quickWater [data-pace=on],html body #app #quickWater [data-pace=done] {color:var(--hs-accent)!important}
-html body #app #quickWater [data-pace=behind] {color:#82510d!important}
 #quickWater [data-day-kind],#quickWaterPanel [data-day-kind] {
   display:block!important;background:none;width:6px;height:6px;border-radius:100%;box-sizing:border-box;border:1px solid #8fa3a7
 }
@@ -64,6 +62,7 @@ html body #app #quickWater button:active,#quickWaterPanel button:active {backgro
 #quickWaterPanel p {font:500 13px/1.5 var(--hs-font);color:var(--hs-muted)}
 #quickWaterPanel .qwToday {color:var(--hs-muted);font:550 16px/1.2 var(--hs-font)}
 #quickWaterPanel .qwToday strong {color:var(--hs-ink);font:700 32px/1.2 var(--hs-font);letter-spacing:-.045em}
+#quickWaterPanel [data-water-pace] {margin:16px 0 0}
 #quickWaterPanel section {border-top:1px solid var(--hs-line);padding-top:12px;margin-top:10px}
 #quickWaterPanel button {padding:0!important}
 #quickWaterPanel [data-quick-close] {background:var(--hs-soft)!important;font-size:22px!important}

@@ -11,19 +11,19 @@
 #screenHost .wkHome .dayIntro{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 var(--flow)}
 #screenHost .dayHeading h1{font:725 33px/1.14 var(--hs-font);letter-spacing:-.052em;color:var(--hs-ink);margin:0}
 #screenHost .dayHeading p{font-size:14px;margin:4px 0 0;letter-spacing:-.01em}
-#screenHost .wkHome .dayIntro:has([open]){display:block}
-#screenHost .dayIntro .wkReferences{margin:0;background:none;padding:0}
-#screenHost .dayIntro .wkReferences summary{
- display:flex;align-items:center;gap:8px;min-height:44px;list-style:none;
- background:var(--hs-soft);
- font:650 13px/1 var(--hs-font);border-radius:24px;padding:8px 14px;position:relative
+#screenHost .wkHome .dayIntake :is(.wkReferences,.daySource){
+ grid-column:1/-1;min-width:0;margin:0 0 -8px;padding:0;background:none;border:0
 }
-#screenHost .wkHome .dayIntro summary::-webkit-details-marker,#screenHost .wkHome .dayIntake .wkWater summary::-webkit-details-marker{display:none}
-#screenHost .dayIntro .wkReferences summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-#screenHost .dayIntro .wkReferences[open]{margin-top:10px;background:white;padding:0 16px 16px}
-#screenHost .dayIntro .wkReferences[open] summary{background:none;padding-inline:0;font-size:15px}
-#screenHost .dayIntro .wkReferences[open] summary:after{transform:translateY(1px) rotate(225deg)}
-#screenHost .dayIntro .wkReferences[open] button{color:white;background:var(--hs-accent)}
+#screenHost .dayIntake .wkReferences summary,#screenHost .dayIntake .daySource{
+ display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;list-style:none;
+ color:var(--hs-accent);font:560 12px/1.3 var(--hs-font);text-align:center;cursor:pointer
+}
+#screenHost .wkHome .dayIntake small.daySource{color:var(--hs-muted);cursor:default;min-height:34px}
+#screenHost .wkHome .wkReferences summary::-webkit-details-marker,#screenHost .wkHome .dayIntake .wkWater summary::-webkit-details-marker{display:none}
+#screenHost .dayIntake .wkReferences summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#screenHost .dayIntake .wkReferences[open] summary:after{transform:translateY(1px) rotate(225deg)}
+#screenHost .dayIntake .wkReferences[open] button{color:white;background:var(--hs-accent)}
+#screenHost .dayIntake .wkReferences[open] form{padding-bottom:8px}
 #screenHost .wkHome .dayIntake,#screenHost .wkHome .dayActivity,#screenHost .wkHome .wkClosed{
  padding:var(--pad);background:white;border-radius:var(--hs-round);margin:0
 }
@@ -166,4 +166,9 @@
  #app #screenHost .dayHeading h1{min-height:34px;font-size:28px!important}
  #screenHost .dayHeading p{margin-top:0}
  #screenHost .wkHome .dayIntro{align-items:center}
+}
+@media(max-height:735px) and (max-width:840px){
+ #screenHost .wkHome .dayIntake :is(.wkWaterHead+.wkWaterActions,button[data-meal-open],.wkWater>details){grid-row:2}
+ #app #screenHost .wkHome:has(.pgDaily) .dayIntake:has(.wkWaterHead .pgBlank){grid-template-columns:1.15fr .94fr 1.1fr}
+ #app #screenHost .dayIntake .wkWaterHead small.wkGap.pgBlank{letter-spacing:-.04em;text-wrap:balance}
 }
