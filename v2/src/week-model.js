@@ -23,7 +23,7 @@ export function calendar(period='7',today=localDay()){
 }
 function validNumber(value){return ['string','number'].includes(typeof value)&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=0;}
 const knownPartial=row=>row.known_partial===true||row.knownPartial===true||row.partial===true||row.is_partial===true||row.excludeFromClosedMeans===true;
-function dailyPoints(key,store,today){
+export function dailyPoints(key,store,today){
   const [,type,unit,field]=metrics[key],byDay=new Map();
   function add(date,source,value,rank,partial,updated,id,cohort){
     if(!date||date>today||!source||!validNumber(value))return;

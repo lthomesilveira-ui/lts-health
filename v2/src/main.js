@@ -43,7 +43,8 @@ import {navigationState,canNavigateBack} from './navigation-history.js';
 import {waterAction} from './native-water.js';
 import {loadWeek,clearWeek} from './week-data.js';
 import {renderWeek} from './week-view.js';
-import {periods} from './week-model.js';
+import {localDay,periods} from './week-model.js';
+import {bindInsightLinks} from './insight-protocol.js';
 
 function weeklyRoute(){return !fixtureMode&&state.route==='hoje'&&state.ui.weekPane?.kind!=='legacy';}
 function refreshWeek(refresh=false){
@@ -365,6 +366,7 @@ function openTimelineTarget(button){
 }
 
 function bindStaticEvents(){
+  bindInsightLinks(state,localDay,render);
   // WebKit can retarget a tap to the scroll host when the focused upload
   // receipt loses focus. Recover only the same stationary, uncancelled press.
   let inventoryPress=null;

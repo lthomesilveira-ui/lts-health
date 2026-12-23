@@ -11,7 +11,7 @@ const initialKeys=['body','segmental','workouts','workoutEvidence','exercises','
 const routeDomains={
   bio:['bodyOriginals'],
   treinos:['trainingPlans','workoutPlans','polarSessions','sourceMetrics'],
-  evolucao:['labs','nutrition','meals','sourceMetrics','nutritionPlans','goals','trainingPlans','workoutPlans','polarSessions'],
+  evolucao:['labs','treatments','regimens','nutrition','meals','sourceMetrics','nutritionPlans','goals','trainingPlans','workoutPlans','polarSessions'],
   analise:['nutrition','metrics','sourceMetrics','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans'],
   tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses','protocolIntervals'],
   hoje:['nutrition','meals','metrics','sourceMetrics','labs','docs','uploads','treatments','regimens','goals','waterReferences','nutritionPlans','polarSessions'],

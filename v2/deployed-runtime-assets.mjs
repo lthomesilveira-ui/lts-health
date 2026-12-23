@@ -21,7 +21,10 @@ export function deployedRuntimeAssets(html,read,root){
   if(relative.endsWith('.webmanifest')){
    const manifest=JSON.parse(body);
    for(const icon of manifest.icons||[])add(icon.src,url);
-   if(relative==='manifest.webmanifest')add('./sw.js');
+   if(relative==='manifest.webmanifest'){
+    const build=html.match(/name="lts-build" content="(health-integrated-\d{8}\.\d+)"/)?.[1];
+    add(build?'./sw.js?v='+build:'./sw.js');
+   }
   }
   if(relative.endsWith('.css')){
    for(const [,asset]of body.matchAll(/@import\s*["']([^"']+)["']/g))add(asset,url);

@@ -112,7 +112,7 @@ export function progressSummary(today){
   const notes=next?[...next.rows.map(r=>r.name+' · '+r.target+' com o mesmo equipamento usado em '+short(r.date)+'.'),caution,
     'Sugestão pelo intervalo entre treinos e pelas séries da semana. Aumentos exigem repetição do exercício nas mesmas condições.']:[];
   const target=goal?link('Editar objetivo','data-edit-phase'):link('Escolher objetivo','data-edit-phase');
-  return `<section class="pgSummary" data-progress-summary><h2>Está funcionando?</h2>
+  return `<section class="pgSummary" data-progress-summary><div class="ixJump"><h2>Está funcionando?</h2><button type="button" data-report-section="insights">Insights ↓</button></div>
     ${answer('body','Estou melhorando?',body.headline,bodyContext,bioNotes,measure+target)}
     ${answer('food','Minha alimentação está em linha?',food.line,span+' · '+protein.count+' de 7 dias',[...food.notes,observe+effect],meal)}
     ${answer('attention','O que merece atenção?',alert,span+' · '+(v?.alert?'sono e treino':shortPlan?'ritmo da semana':'diário'),notice,v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}

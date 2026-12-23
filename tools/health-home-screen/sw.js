@@ -5,7 +5,18 @@ self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url),scope=new URL(self.registration.scope);
   if(event.request.method!=='GET'||event.request.mode!=='navigate'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
-  event.respondWith(fetch(new Request(event.request,{cache:'no-store'})).catch(()=>new Response(offline,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})));
+  // New URL on each cold Home Screen launch, even if a proxy still has
+  // the unversioned document. Only the public shell is fetched this way.
+  // Keep callbacks and all other scoped navigations intact.
+  const shell=[scope.pathname,scope.pathname+'index.html'].includes(url.pathname)&&
+    (!url.search||url.search==='?quick=water'||url.searchParams.has('health_upgrade')&&
+      [...url.searchParams.keys()].every(k=>k==='quick'||k==='health_upgrade'));
+  let request;
+  if(shell){
+    url.searchParams.set('health_shell',String(Date.now()));
+    request=new Request(url.href,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  }else request=new Request(event.request,{cache:'no-store'});
+  event.respondWith(fetch(request).catch(()=>new Response(offline,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})));
 });
 
 /* A reminder opens the signed-in app. Only an explicit tap there can write. */

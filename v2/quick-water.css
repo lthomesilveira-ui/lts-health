@@ -15,7 +15,16 @@ html body #app #quickWater button,#quickWaterNotice button,#quickWaterPanel butt
   font:650 14px/1.2 var(--hs-font)!important;touch-action:manipulation;border-radius:24px!important;
 }
 html body #app #quickWater button {height:44px!important;width:auto!important;padding:0 7px!important;white-space:nowrap;gap:4px}
-html body #app #quickWater [data-quick-add] {flex:none}
+html body #app #quickWater [data-quick-add] {flex:none;background:var(--hs-soft)!important;height:40px!important}
+html body #app #quickWater [data-quick-add] .qwName {display:inline!important;color:inherit!important;font:inherit!important}
+@media (max-width:374px),(min-width:491px) and (max-width:540px){
+  html body #app #quickWater [data-quick-add] .qwName {display:none!important}
+}
+/* A deferred update used to cover the entire water action. */
+html body #healthAppUpdate:not([hidden]) {top:auto;bottom:calc(82px + var(--health-safe-bottom,0px));color:var(--hs-ink);border-color:var(--hs-line)}
+html body #healthAppUpdate button {color:var(--hs-accent);background:var(--hs-soft);border:0}
+html body #healthAppUpdate button:first-child {background:var(--hs-accent);color:white}
+body:has(#quickWaterNotice:not([hidden]),#entryModal:not(.hidden),dialog[open]) #healthAppUpdate {visibility:hidden}
 html body #app #quickWater button svg {display:block!important;width:20px;height:28px;flex:none;color:inherit!important}
 html body #app #quickWater [data-quick-open] {
   min-width:0!important;flex:1 1 auto;flex-direction:column;gap:4px;color:var(--hs-ink)!important;

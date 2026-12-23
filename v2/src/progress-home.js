@@ -1,3 +1,4 @@
+import {insightOfDay} from './insight-view.js';
 import {esc,fmtNum} from './core.js';
 import {currentGoal,phasePicker} from './progress-goal.js';
 import {bodyReadout} from './progress-body.js';
@@ -35,6 +36,10 @@ export function dailyFocus(store,week,refs,sessions){
     text=store.status.mealEntries==='error'?'O diário de refeições não carregou.':'Buscando as refeições de hoje…';
     label='Atualizar';action='data-home-refresh';
   }
+  const insight=insightOfDay(store,week.today);
+  if(insight)return `<section class="pgDaily pgWithInsight" data-today-verdict>
+    <div class="ixFocus"><h2>${esc(text)}</h2><button type="button" ${action}>${label} ›</button></div>
+    ${insight}${phasePicker()}</section>`;
   const sessionCount=store.status.workouts==='ready'?sessions.length:null;
   const cross=report&&sessionCount&&(weekly-p.value)/weekly>=.005?
     'Na semana, '+sessionCount+(sessionCount===1?' treino':' treinos')+' e proteína '+count((weekly-p.value)/weekly*100)+'% abaixo da referência.':

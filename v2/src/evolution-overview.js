@@ -1,3 +1,4 @@
+import {progressInsights} from './insight-view.js';
 import {progressSummary} from './progress-insights.js';
 import {currentGoal} from './progress-goal.js';
 import {weightAge} from './body-guidance.js';
@@ -26,6 +27,7 @@ export function renderEvolutionOverview(){
  return `<section class="ltsEvolutionOverview ltsCompositionV2 bodyVisual">
  <header class="ltsPageHeader"><h1 tabindex="-1">Progresso</h1>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso</button>':''}</header>
  ${progressSummary(today)}
+ ${progressInsights(today)}
  <div class="pgMeasurements"><p data-weight-verdict>${esc(verdict)}</p>
  <button data-route="bio">Medições e fotos ›</button></div>
  <section class="ltsSection ltsEvolutionBody">

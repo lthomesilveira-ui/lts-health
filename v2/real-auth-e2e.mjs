@@ -335,7 +335,14 @@ try{
       await mobilePage.locator(selector).first().waitFor({timeout:60000});
       if(route==='hoje'||route==='nutricao'){
         await mobilePage.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
-        if(route==='hoje')await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
+        if(route==='hoje'){
+          await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
+          await mobilePage.locator('details[data-daily-insight] > summary, [data-daily-insight] details > summary').first().waitFor({timeout:60000});
+        }
+      }
+      if(route==='evolucao'){
+        await mobilePage.locator('[data-insight-section]').waitFor({timeout:60000});
+        await mobilePage.waitForFunction(()=>document.querySelectorAll('[data-insight-section] [data-primary-insights] > details[data-insight]').length>=3,null,{timeout:60000});
       }
       await mobilePage.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);window.scrollTo(0,0);});
       await mobilePage.waitForTimeout(420);
@@ -349,11 +356,43 @@ try{
             answers.at(-1).getBoundingClientRect().top<host.querySelector('.ltsEvolutionBody').getBoundingClientRect().top;
         }
         if(route==='treinos')return node.getBoundingClientRect().top<host.querySelector('[data-coach-verdict]').getBoundingClientRect().top;
-        const b=document.querySelector('#quickWater [data-quick-add]'),r=b.getBoundingClientRect();
-        return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        const b=document.querySelector('#quickWater [data-quick-add="250"]:enabled'),r=b?.getBoundingClientRect();
+        if(!r||r.width<44||r.height<44||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>bottom||
+          r.bottom>host.getBoundingClientRect().top+1||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||
+          !/Água\s*\+250\s*mL/.test(b.innerText)||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return false;
+        if(route==='hoje'){
+          const teaser=host.querySelector('details[data-daily-insight] > summary, [data-daily-insight] details > summary'),box=teaser?.getBoundingClientRect();
+          return !!teaser?.innerText.trim()&&box.width>0&&box.height>0&&box.top>=0&&box.bottom<=bottom+1&&
+            box.left>=0&&box.right<=innerWidth+1&&teaser.scrollWidth<=teaser.clientWidth+1&&teaser.scrollHeight<=teaser.clientHeight+1&&
+            teaser.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+        }
+        return true;
       },{route,selector});
       if(!valid)throw new Error('Mobile layout validation failed in '+route);
       await mobilePage.screenshot({path:evidenceDir+'/fase1-390-'+slug+'.png',scale:'css'});
+      if(route==='evolucao'){
+        verificationStage='insights-390';
+        const section=mobilePage.locator('[data-insight-section]');
+        // Scroll only. Leave every disclosure closed, including association
+        // controls. Keep all text, measurements and records inside the page.
+        await section.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+        const fits=await section.evaluate(async el=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const host=document.querySelector('#screenHost'),bottom=document.querySelector('#mobileNav').getBoundingClientRect().top;
+          const cards=[...el.querySelectorAll('[data-primary-insights] > details[data-insight]')];
+          if(innerWidth!==390||host.scrollWidth>host.clientWidth+1||cards.length<3||cards.length>5)return false;
+          return cards.every((card,i)=>{
+            const summary=card.querySelector(':scope > summary'),box=summary?.getBoundingClientRect();
+            if(card.open||!summary?.innerText.trim()||!box.width||!box.height||box.left<0||box.right>innerWidth+1||
+              summary.scrollWidth>summary.clientWidth+1||summary.scrollHeight>summary.clientHeight+1)return false;
+            if(i===0&&(box.top<0||box.bottom>bottom+1||
+              !summary.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2))))return false;
+            return true;
+          });
+        });
+        if(!fits)throw Error('Progress insights failed the 390 px layout check.');
+        await mobilePage.screenshot({path:evidenceDir+'/insights-390-progresso.png',scale:'css'});
+      }
       if(route==='hoje'){
         await mobilePage.locator('#quickWater [data-quick-open]').tap();
         await mobilePage.locator('#quickWaterPanel[open]').waitFor();
@@ -384,6 +423,7 @@ try{
       if(!ok)throw Error('Phase 2 phone check failed for '+route);
       await mobilePage.screenshot({path:evidenceDir+'/fase2-390-'+route+'.png',scale:'css'});
     }
+    console.log('WebKit 390: visible daily insight, unclipped Progress summaries and 44 px water actions on Today and Nutrition verified.');
     console.log('Phase 2 authenticated WebKit 390: Labs, Protocols, Reports and Sources. Private captures ready for sealing.');
     console.log('Phase 1 authenticated WebKit 390: Hoje, water panel, Nutrition, Training and five Progress answers before the chart. Private captures ready for sealing.');
   }finally{await mobileBrowser.close();}

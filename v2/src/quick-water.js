@@ -90,7 +90,7 @@ function bottle(m){
 }
 function compact(m){
   const disabled=canAddQuickWater()?'':'disabled';
-  return `<button type="button" data-quick-add="250" aria-label="Registrar 250 mL de água" ${disabled}>${bottle(m)}+250 mL</button>
+  return `<button type="button" data-quick-add="250" aria-label="Registrar 250 mL de água" ${disabled}>${bottle(m)}<span class="qwName">Água</span>+250 mL</button>
     <button type="button" data-quick-open aria-haspopup="dialog" aria-controls="quickWaterPanel"
       aria-label="Água de hoje · ${esc(m.statusText)}. Ver detalhes">
       <span data-water-status>${esc(m.statusText)}</span>
