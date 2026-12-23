@@ -18,6 +18,10 @@ async function trainingFinalRendererGuard(page,label){
     document.querySelector('#screenHost').innerHTML=training.renderProductTraining();
   });
   await page.waitForSelector('.ltsTrainingReference',{timeout:5000});
+  const latest=page.locator('[data-coach-latest]');
+  if(await latest.evaluate(el=>el.open))throw new Error('Latest session should open on demand');
+  await latest.locator(':scope > summary').click();
+  await page.locator('.v2ExerciseList').waitFor();
   const result=await page.evaluate(()=>{
     const rgb=s=>{const m=String(s||'').match(/rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)/);return m?[+m[1],+m[2],+m[3]]:null;};
     const lum=v=>{const c=v/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4;};

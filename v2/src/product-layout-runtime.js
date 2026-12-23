@@ -116,7 +116,7 @@ if(!fixtureMode){
       if(route()==='saude'&&target.closest('[data-lab-dismiss]')){selectMarker('');return;}
       const marker=target.closest('[data-lab-marker],[data-lab-summary-marker]');if(marker&&route()==='saude'){selectMarker(marker.dataset.labMarker||marker.dataset.labSummaryMarker);return;}
       const view=target.closest('[data-depth-training-view]');
-      if(view){state.ui.productTrainingView=view.dataset.depthTrainingView;redraw('top');if(view.getAttribute('role')==='tab')document.getElementById(view.id)?.focus({preventScroll:true});return;}
+      if(view){state.ui.productTrainingView=view.dataset.depthTrainingView;if(state.ui.productTrainingView==='summary')state.ui.openWorkout=null;redraw('top');if(view.getAttribute('role')==='tab')document.getElementById(view.id)?.focus({preventScroll:true});return;}
       const workout=target.closest('[data-depth-workout]');
       if(workout){state.ui.openWorkout=workout.dataset.depthWorkout;state.ui.productTrainingView='session';redraw('top');return;}
       const exercise=target.closest('[data-depth-exercise]');

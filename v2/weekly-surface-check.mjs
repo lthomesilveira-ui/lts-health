@@ -60,7 +60,10 @@ export async function checkVerdicts(page,build){
     },selector);
     if(!ok)throw new Error('Missing or clipped opening verdict on '+route);
   };
-  await ready('treinos','.ltsTrainingReference [data-training-verdict]');
+  await ready('treinos','.ltsTrainingReference [data-coach-verdict]');
+  const latest=page.locator('[data-coach-latest]');
+  if(!await latest.evaluate(el=>el.open))await latest.locator(':scope > summary').click();
+  await page.locator('[data-training-verdict]').first().waitFor();
   await checkTrainingRecords(page);
   await ready('evolucao','[data-weight-verdict]');
   await page.locator('[data-evolution-week]').filter({hasText:'7 dias encerrados'}).waitFor({timeout:30000});

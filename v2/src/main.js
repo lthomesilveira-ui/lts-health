@@ -21,7 +21,7 @@ import {renderTodayHub} from './today-screen.js';
 import {renderDataHub} from './data-screen.js';
 import {renderTimelineHub} from './timeline-screen.js';
 import {renderProductHomeReference} from './home-reference.js?v=real-hierarchy-20261014.57';
-import {renderProductTraining} from './training-reference-v2.js?v=mobile-insight-20261013.51';
+import {renderProductTraining} from './training-reference-v2.js';
 import {renderProductComposition} from './composition-layout-v2.js';
 import {renderProductLabs} from './labs-layout-v2.js';
 import {renderRecoveryDepth} from './recovery-layout-v2.js';
@@ -347,7 +347,7 @@ async function doLogin(){
 
 function openTimelineTarget(button){
   const route=button.dataset.timelineRoute,kind=button.dataset.timelineKind,ref=button.dataset.timelineRef||'',date=button.dataset.timelineDate||'';
-  if(kind==='workout'){setGlobalPeriod('all');state.ui.openWorkout=ref;}
+  if(kind==='workout'){setGlobalPeriod('all');state.ui.openWorkout=ref;state.ui.productTrainingView='session';}
   else if(kind==='body'){state.ui.selectedBodyDate=ref||date;}
   else if(kind==='nutrition'){
     setGlobalPeriod('all');
@@ -494,7 +494,7 @@ function bindStaticEvents(){
     const homeWorkout=event.target.closest('[data-home-workout]');
     if(homeWorkout){
       state.ui.openWorkout=homeWorkout.dataset.homeWorkout;
-      state.ui.productTrainingView=homeWorkout.hasAttribute('data-home-exercises')?'exercises':'summary';
+      state.ui.productTrainingView=homeWorkout.hasAttribute('data-home-exercises')?'exercises':'session';
       state.ui.trainingReturnRoute='hoje';
       setRoute('treinos',{replace:false});
       return;

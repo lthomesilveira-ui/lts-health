@@ -286,7 +286,7 @@ export function setupEntryController({onSaved}={}){
       }
       else {
         const saved=await saveWorkout({...collectWorkout(form),...workoutSubmitExtras(form)});
-        if(saved?.source_record_id){state.ui.openWorkout=saved.source_record_id;state.ui.productTrainingView='summary';}
+        if(saved?.source_record_id){state.ui.openWorkout=saved.source_record_id;state.ui.productTrainingView='session';}
       }
     }catch(error){
       modal.dataset.saving='false';

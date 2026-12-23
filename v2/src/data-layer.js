@@ -10,7 +10,7 @@ import {labOriginalColumns,labOriginalDocumentColumns,attachLabOriginals} from '
 const initialKeys=['body','segmental','workouts','workoutEvidence','exercises','sets'];
 const routeDomains={
   bio:['bodyOriginals'],
-  treinos:['trainingPlans','workoutPlans','polarSessions'],
+  treinos:['trainingPlans','workoutPlans','polarSessions','sourceMetrics'],
   evolucao:['labs'],
   analise:['nutrition','metrics','sourceMetrics','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans'],
   tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses','protocolIntervals'],

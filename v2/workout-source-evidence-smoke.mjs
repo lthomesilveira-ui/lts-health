@@ -98,6 +98,7 @@ await page.waitForSelector('#app:not(.hidden) .ltsTrainingReference');
 await page.waitForFunction(()=>document.querySelector('#syncText')?.textContent==='Atualizado');
 await page.waitForSelector('.ltsTrainingReference[data-workout-id="workout-2"]');
 assert.equal(await page.locator('.ltsTrainingReference').getAttribute('data-workout-id'),'workout-2');
+await page.locator('[data-coach-latest]>summary').click();
 await page.locator('.v2TrainingMore>summary').click();
 assert.equal(await page.locator('.ltsRefHrPanel header>small').innerText(),'Polar Flow','confirmed telemetry origin is readable in the actual training summary');
 await page.locator('[data-depth-training-view="history"]').first().click();
