@@ -224,7 +224,7 @@
 #app #screenHost .tcBoard :is(summary,p,small,details),#app #screenHost .tcLastSession{
  padding:0;margin:0;color:inherit;border:none;box-shadow:none;background:none
 }
-#app #screenHost .tcBoard summary,#app #screenHost .tcLastSession>summary.tcCard{
+#app #screenHost .tcBoard summary,#app #screenHost .tcLastSession>summary{
  display:grid;min-height:48px;cursor:pointer;list-style:none;padding:13px 19px;box-sizing:border-box;gap:6px;
  border-radius:var(--hs-round);text-align:left
 }
@@ -278,12 +278,6 @@
 #app #screenHost .tcTrack>span{position:absolute;left:0;top:0;height:6px;background:var(--mint);border-radius:5px}
 #app #screenHost .tcTrack>span:after{content:"";position:absolute;right:-3px;top:-2px;width:10px;height:10px;background:var(--mint);border:1.5px solid white;border-radius:50%;box-sizing:border-box}
 #app #screenHost .tcSR{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
-#app #screenHost .tcBoard .tcConsistency>summary{
- display:grid;grid-template-columns:1fr 1fr auto;gap:9px;align-items:center;border-top:1px solid var(--rule);
- margin:0 19px;padding:10px 0 11px;border-radius:0
-}
-#app #screenHost .tcConsistency b{font:680 27px/1.2 var(--hs-font);letter-spacing:-.045em}
-#app #screenHost .tcConsistency strong{color:var(--muted);font-size:15px;font-weight:560}
 #app #screenHost .tcNext .tcHeading small{color:var(--mint);font-weight:600}
 #app #screenHost .tcNext .tcHighlight strong{font-size:17px;letter-spacing:-.03em}
 #app #screenHost .tcNext .tcHighlight{font-size:15px}
@@ -299,16 +293,16 @@
 #app #screenHost .tcSessionBody{margin-top:12px}
 #app #screenHost .tcLastSession>summary>span+span{color:var(--muted)}
 @media(max-width:360px){
- #app #screenHost .tcBoard summary,#app #screenHost .tcLastSession>summary.tcCard{padding:13px 14px}
+ #app #screenHost .tcBoard summary,#app #screenHost .tcLastSession>summary{padding:13px 14px}
  #app #screenHost .tcNumbers b{font-size:33px}
  #app #screenHost .tcNumbers>span+span{padding-left:8px}
- #app #screenHost .tcBoard .tcConsistency>summary{margin:0 14px}
  #app #screenHost .tcHeading>b{font-size:16px}
  #app #screenHost .tcGroup{grid-template-columns:minmax(0,1fr) minmax(23px,max-content) minmax(0,1fr) 4.5em;gap:5px}
 }
 @media(min-width:800px){
  #app #screenHost .tcBoard{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
- #app #screenHost .tcBoard>.tcCard{align-self:stretch}
+ #app #screenHost .tcBoard>.tcProgress{grid-column:1/-1}
+ #app #screenHost .tcBoard>.tcCard:not([open]){align-self:start}
  #app #screenHost .tcSessionBody{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 
@@ -333,7 +327,6 @@
 #app #screenHost .tcConsistency .tcPace{display:inline-block;margin-left:6px;font-weight:580;color:var(--ink)}
 #app #screenHost .tcBoard .tcRefs{padding-top:6px}
 #app #screenHost .tcBoard .tcRefs>small{margin:0}
-#app #screenHost .tcBoard .tcConsistency>summary{gap:4px 8px}
 #app #screenHost .tcStreak{grid-column:1/-1}
 #app #screenHost .tcBoard .tcGroup{grid-template-columns:minmax(0,1fr) minmax(35px,max-content) minmax(0,.94fr) 4.3em;gap:6px}
 #app #screenHost .tcBoard .tcGroup[data-zone=missing] b{font-size:13px;white-space:nowrap;color:var(--muted)}
@@ -343,9 +336,8 @@
 #app #screenHost .tcNext .tcTargets strong{font-size:15px}
 #app #screenHost .tcNext .tcTargets .tcHighlight{font-size:14px}
 @media(max-width:480px){
- #app #screenHost .tcBoard summary{padding:10px 16px;gap:4px}
+ #app #screenHost .tcBoard summary{padding:13px 16px;gap:5px}
  #app #screenHost .tcBoard .tcBars{gap:6px}
- #app #screenHost .tcBoard .tcConsistency>summary{padding:8px 0 10px;margin:0 16px}
  #app #screenHost .tcBoard{gap:10px}
  #app #screenHost .tcBoard .tcGroup>small{gap:2px}
 }
@@ -353,4 +345,65 @@
  #app #screenHost .tcBoard summary{padding-inline:12px}
  #app #screenHost .tcBoard .tcGroup{grid-template-columns:minmax(0,1fr) minmax(30px,max-content) minmax(0,.62fr) 4.2em;gap:4px}
  #app #screenHost .tcNoBase{gap:8px}
+}
+
+/* The month is a single line, followed by three questions. Only the
+   expanded disclosures carry the comparison and coverage breakdowns. */
+#app #screenHost [data-training-coach] .tcConsistency{
+ padding:0;margin:0;border:none;color:var(--muted);border-radius:0;background:none;box-shadow:none;
+ font:500 14px/1.4 var(--hs-font);min-width:0
+}
+#app #screenHost .tcConsistency>summary{
+ list-style:none;display:flex;align-items:center;justify-content:space-between;gap:4px;cursor:pointer;
+ min-height:26px;padding:0 6px;margin:0;color:var(--muted);font:510 14px/1.35 var(--hs-font);letter-spacing:-.025em
+}
+@media(max-width:389px){
+ #app #screenHost .tcPlanLabel{display:none}
+}
+#app #screenHost .tcConsistency>summary strong{font-weight:680;color:var(--mint)}
+#app #screenHost .tcConsistency>summary::marker{content:""}
+#app #screenHost [data-training-coach] summary::-webkit-details-marker{display:none}
+#app #screenHost .tcShortMonth{display:none}
+#app #screenHost .tcConsistency .tcMore{padding:12px 8px 0}
+#app #screenHost .tcStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+#app #screenHost .tcStats b{font:680 27px/1.15 var(--hs-font);letter-spacing:-.045em;color:var(--ink)}
+#app #screenHost .tcStats strong{font-size:15px;font-weight:560}
+#app #screenHost .tcStats small{display:block;font-size:13px}
+#app #screenHost .tcConsistency p{font:500 13px/1.45 var(--hs-font);margin:10px 0}
+#app #screenHost .tcBoard .tcAnswer{font-size:23px;line-height:1.19;letter-spacing:-.045em;font-weight:690}
+#app #screenHost .tcBoard .tcSupport{font-size:14px;line-height:1.4;color:var(--muted)}
+#app #screenHost .tcSupport span{display:block;color:var(--ink)}
+#app #screenHost .tcBoard .tcHow{color:var(--mint);font-size:13px;font-weight:630;margin-top:2px}
+#app #screenHost .tcBoard .tcMore :is(.tcCaption,.tcHighlights){margin-block:8px}
+#app #screenHost .tcBoard .tcVolume{border-block:1px solid var(--rule);margin:12px 0}
+#app #screenHost .tcVolume>summary{padding:13px 0}
+#app #screenHost .tcBoard .tcVolume .tcMore{padding:0}
+#app #screenHost .tcMuscles{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);
+ grid-auto-flow:column;column-gap:32px;row-gap:6px;padding-block:5px 6px;position:relative
+}
+#app #screenHost .tcMuscles::after{content:"";position:absolute;inset:6px 50% 6px auto;border-left:1px solid var(--rule)}
+#app #screenHost .tcMuscle{display:flex;gap:8px;align-items:center;font-size:14px;line-height:1.45;font-weight:510}
+#app #screenHost .tcMuscle b{margin-left:auto;font-weight:665;font-size:15px}
+#app #screenHost .tcDot{display:inline-block;width:9px;height:9px;flex:none;box-sizing:border-box;border-radius:50%;background:#88969d}
+#app #screenHost [data-light=ok] .tcDot{background:#14945d}
+#app #screenHost [data-light=low] .tcDot{background:#ecad18}
+#app #screenHost [data-light=high] .tcDot{border-radius:0;clip-path:polygon(50% 0,100% 95%,0 95%);background:var(--ink)}
+#app #screenHost [data-light=unknown] .tcDot{background:none;border:1px solid currentColor}
+#app #screenHost .tcLegend{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:center;color:var(--muted);font-size:12px}
+#app #screenHost .tcLegend>span{display:inline-flex;align-items:center;gap:6px}
+#app #screenHost .tcLegend .tcDot{width:7px;height:7px}
+#app #screenHost .tcNext .tcTargets{gap:5px;margin-top:3px}
+#app #screenHost .tcNext .tcTargets strong{font-size:16px}
+#app #screenHost .tcLastSession>summary{background:none;border:none;padding:10px 5px}
+#app #screenHost .tcLastSession .tcHeading>b{font-size:15px}
+@media(max-width:370px){
+ #app #screenHost .tcMuscles{column-gap:18px}
+ #app #screenHost .tcMuscle{font-size:13px;gap:5px}
+ #app #screenHost .tcBoard .tcSupport{font-size:13px}
+ #app #screenHost .tcConsistency>summary{font-size:13px}
+ #app #screenHost .tcMonth{display:none}
+ #app #screenHost .tcShortMonth{display:inline}
+ #app #screenHost .tcLegend{column-gap:11px}
+ #app #screenHost .tcNext .tcHeading small{font-size:12px}
 }

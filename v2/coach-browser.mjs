@@ -85,48 +85,114 @@ try{
   await page.waitForTimeout(450);
   if(errors.length||process.env.DEBUG_COACH)console.log(errors,(await page.locator('body').innerText()).slice(0,1200));
   await page.evaluate(()=>document.fonts.ready);
+  const board=page.locator('.tcBoard');
+  const progress=board.locator('.tcProgress'),groups=board.locator('[data-coach-groups]'),next=board.locator('.tcNext');
+  const pace=page.locator('[data-coach-pace]');
+  await page.locator('[data-coach-verdict]').waitFor();
+  await capture(({full:'01-Resumo',refs:'05-Referencias',empty:'06-Vazio'})[scenario]);
+  assert.deepEqual(await board.locator(':scope > .tcCard').evaluateAll(cards=>cards.map(el=>
+    ['.tcProgress','[data-coach-groups]','.tcNext'].find(selector=>el.matches(selector)))),
+    ['.tcProgress','[data-coach-groups]','.tcNext'],'three questions in order');
+  assert.equal(await board.locator('[data-coach-pace]').count(),0,'pace stays outside the three blocks');
+  const questions=[
+    [progress,'Seu treino está funcionando?'],
+    [groups,'Você está treinando tudo?'],
+    [next,'Próximo treino']
+  ];
+  const forbidden=/comparáv(?:el|eis)|tonelagem|faixa\s+inicial|estimad[oa]|parcia(?:l|is)|critério|referência|[()*]|\d\s*(?:[–—−-]|a|até)\s*\d/iu;
+  for(const [card,title] of questions){
+    const disclosure=card.locator(':scope > summary');
+    const header=scenario==='empty'&&!await disclosure.count()?card:disclosure;
+    assert(await header.isVisible(),title);
+    assert.equal(await card.getAttribute('open'),null,'details require a tap');
+    const copy=(await header.innerText()).replace(/\s+/g,' ');
+    assert(copy.includes(title)&&copy.length>title.length,title+' and its answer');
+    assert.doesNotMatch(copy,forbidden,title);
+  }
   if(scenario!=='empty'){
-    await page.locator('[data-coach-verdict]').waitFor();
-    await capture(scenario==='full'?'01-Resumo':'05-Referencias');
-    const overview=await page.locator('[data-coach-verdict]').innerText();
-    const summary=await page.locator('[data-coach-next]>summary').innerText();
-    assert(await page.locator('.tcGroup>b').evaluateAll(items=>items.every(el=>el.getClientRects().length&&el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.25)));
-    assert.equal(await page.locator('.tcTargets strong').count(),3);
-    if(width===390)assert(await page.evaluate(()=>document.querySelector('[data-coach-next]').getBoundingClientRect().bottom<=document.querySelector('#mobileNav').getBoundingClientRect().top));
-    if(scenario==='refs'){
-      assert.match(overview,/0\s*\/10/);
-      assert.match(overview,/10 com histórico/);
-      assert.match(overview,/Sem base para concluir/);
-      assert.doesNotMatch(overview,/Subiram|Caíram|Subir carga/);
-      assert.match(summary,/Sugestão/);
-      assert.match(summary,/36 kg × 8/);
-      assert.doesNotMatch(summary,/38 kg × 8/);
-      assert.equal(await page.locator('.tcAlert').count(),0);
-      assert.equal(await page.locator('.tcSignal').count(),2);
-      assert.equal(await page.locator('.tcGroup .tcTrack em').count(),3);
-      assert.match(await page.locator('[data-coach-groups]>summary').innerText(),/Costas\*/);
-      assert.match(await page.locator('.tcVolume>summary').innerText(),/só referência/);
-      await reveal('.tcVolume');
-      await capture('09-Volume-parcial');
-    }
+    const paceHeader=pace.locator(':scope > summary');
+    assert(await paceHeader.isVisible());
+    assert.doesNotMatch(await paceHeader.innerText(),forbidden);
+    assert(await paceHeader.evaluate(el=>{
+      const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+      const centers=[];
+      while(walker.nextNode()){
+        const t=walker.currentNode;
+        if(!t.textContent.trim()||t.parentElement.closest('.tcSR,[aria-hidden="true"]'))continue;
+        const range=document.createRange();range.selectNodeContents(t);
+        for(const r of range.getClientRects())if(r.width>1&&r.height>1)centers.push(r.top+r.height/2);
+      }
+      return centers.length>0&&Math.max(...centers)-Math.min(...centers)<parseFloat(getComputedStyle(el).fontSize)*.8;
+    }),'pace fits a single line');
     assert.equal(await page.locator('[data-coach-latest]').getAttribute('open'),null);
-    if(scenario==='full'){
+    assert.equal(await progress.locator('.tcHighlights').isVisible(),false);
+    assert.equal(await progress.locator('.tcVolume>summary').isVisible(),false);
+    assert.equal(await groups.locator('.tcGroup').first().isVisible(),false);
+    const muscles=groups.locator(':scope > summary .tcMuscle');
+    assert.equal(await muscles.count(),3);
+    for(const name of ['Costas','Peito','Pernas']){
+      const row=muscles.filter({hasText:name});
+      assert(await row.isVisible(),name);
+      assert.match(await row.getAttribute('data-light'),/^(ok|low|none|high|unknown)$/);
+      assert(await row.locator('.tcDots,.tcDot,[role="img"]').first().isVisible(),'status indicator for '+name);
+      const sets=row.locator('b');
+      assert.match((await sets.innerText()).trim(),/^(?:\d+|—)$/u);
+      if(scenario==='full'){
+        const [light,count]=({Costas:['low','9'],Peito:['ok','12'],Pernas:['high','17']})[name];
+        assert.equal(await row.getAttribute('data-light'),light);
+        assert.equal((await sets.innerText()).trim(),count);
+      }
+    }
+    const targets=next.locator(':scope > summary .tcTargets .tcHighlight');
+    assert.equal(await targets.count(),3);
+    assert.equal(await targets.locator('strong').count(),3);
+    const summary=await next.locator(':scope > summary').innerText();
+    assert.match(summary,/Costas/i);
+    assert.match(summary,/dias?|semana|falt|pouc|menos|abaixo|ainda|tempo|prioridade/i,'group choice explained');
+    assert.match(summary,/36 kg × 8/,'hold the recorded load with a recovery alert or insufficient evidence');
+    assert.doesNotMatch(summary,/38 kg × 8/);
+    if(width===390)assert(await next.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#mobileNav').getBoundingClientRect().top));
+    await reveal('.tcProgress');
+    await capture(scenario==='full'?'07-Avancos':'10-Sinais');
+    const overview=await progress.innerText();
+    const volume=progress.locator('.tcVolume');
+    assert(await volume.locator(':scope > summary').isVisible());
+    assert(await progress.locator('.tcHighlights').isVisible());
+    if(scenario==='refs'){
+      assert.match(overview,/0\s*(?:de|\/)\s*10/);
+      assert.match(overview,/10 com histórico/);
+      assert.doesNotMatch(await progress.locator('[data-coach-verdict]').innerText(),/Subiram|Caíram|Subir carga/);
+      assert.equal(await volume.locator('.tcAlert').count(),0);
+      assert.equal(await progress.locator('.tcSignal:visible').count(),2);
+      assert.match(await volume.locator(':scope > summary').innerText(),/só referência/);
+    }else{
       assert.match(overview,/9 de 10 comparáveis/);
-      assert.deepEqual(await page.locator('.tcHighlights strong').allInnerTexts(),['+2 reps','+5 kg','+10 kg']);
-      assert.match(summary,/36 kg × 8/,'recovery alert holds the recorded load');
-      assert.match(await page.locator('.tcAlert').innerText(),/Mais volume e menos sono/);
-      assert.deepEqual(await page.locator('.tcGroup').evaluateAll(list=>list.map(row=>row.dataset.zone)),['below','above','within']);
-      await reveal('.tcProgress');
-      await capture('07-Avancos');
-      await reveal('.tcProgress');
+      assert.deepEqual(await progress.locator('.tcHighlights strong').allInnerTexts(),['+2 reps','+5 kg','+10 kg']);
+    }
+    await reveal('.tcProgress .tcVolume');
+    await capture(scenario==='full'?'04-Volume':'09-Volume-parcial');
+    if(scenario==='full'){
+      assert(await volume.locator('.tcAlert').isVisible());
+      assert.match(await volume.locator('.tcAlert').innerText(),/Mais volume e menos sono/);
+    }
+    await reveal('.tcProgress');
+    await reveal('[data-coach-groups]');
+    await capture(scenario==='full'?'02-Grupos':'11-Grupos-parciais');
+    assert.equal(await groups.locator('.tcGroup:visible').count(),3);
+    assert(await groups.locator('.tcGroup>b').evaluateAll(items=>items.every(el=>
+      el.getClientRects().length&&el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.25)));
+    if(scenario==='refs'){
+      assert.equal(await groups.locator('.tcGroup .tcTrack em').count(),3);
+      assert.match(await groups.innerText(),/Costas\*/);
+    }else{
+      assert.deepEqual(await groups.locator('.tcGroup').evaluateAll(list=>list.map(row=>row.dataset.zone).sort()),['above','below','within']);
       await reveal('[data-coach-groups]');
-      await capture('02-Grupos');
-      await reveal('.tcConsistency');
+      await reveal('[data-coach-pace]');
       await capture('08-Consistencia');
+      await reveal('[data-coach-pace]');
       await reveal('[data-coach-next]');
       await capture('03-Proximo');
-      await reveal('.tcVolume');
-      await capture('04-Volume');
+      await reveal('[data-coach-next]');
       await reveal('[data-coach-latest]');
       assert(await page.locator('[data-training-verdict]').first().isVisible());
       assert.equal(await page.evaluate(widthEvidence),null);
@@ -136,7 +202,7 @@ try{
       await page.locator('#training-tab-summary').click();
       await page.locator('[data-coach-verdict]').waitFor();
     }
-  }else await capture('06-Vazio');
+  }
   assert.deepEqual(errors,[]);
   assert.deepEqual(await page.evaluate(()=>[window.__reviewWrites,window.__reviewDenied]),[[],[]]);
   console.log('OK',scenario,width);

@@ -202,3 +202,41 @@ test('Current weekly frequency gives a prorated month-to-date reference, not a d
   assert.equal(unavailable.streak,4);
   assert.equal(read(fixture([]),december).weeklyGap,null);
 });
+
+test('Summary combines typed and untyped primary records once without changing strict set counts or zones',()=>{
+  const f=fixture([
+    ['2026-12-16','Peito',['working',null,'unknown','warmup','other','drop','rest_pause',null,null,null]],
+    ['2026-12-17','Peito',work(7)],
+    ['2026-12-18','Bíceps',work(10)],
+    ['2026-12-19','Tríceps',work(11)],
+    ['2026-12-20',null,[null,null],{exercise:'Shoulder press'}],
+    ['2026-12-12','Panturrilhas',work(3)],
+    ['2026-12-22','Abdômen',['warmup','other']]
+  ]);
+  f.data.sets[7].notes='Ajuste de carga';
+  f.data.sets[8].technique='Rest pause';
+  f.data.sets[9].notes='Aquecimento com halteres';
+  f.data.sets.push({...f.data.sets[1]});
+  const before=structuredClone(f);
+  const g=Object.fromEntries(read(f,december).groups.map(row=>[row.name,row]));
+  assert.deepEqual(f,before);
+  assert.deepEqual([g.Peito.sets,g.Peito.possible,g.Peito.zone],[8,2,'partial']);
+  assert.deepEqual([g.Peito.displaySets,g.Peito.light],[10,'ok']);
+  assert.deepEqual([g.Bíceps.displaySets,g.Bíceps.light],[10,'ok']);
+  assert.deepEqual([g.Tríceps.displaySets,g.Tríceps.light],[11,'high']);
+  assert.deepEqual([g.Ombros.sets,g.Ombros.displaySets,g.Ombros.light],[null,2,'low']);
+  assert.deepEqual([g.Panturrilhas.sets,g.Panturrilhas.displaySets,g.Panturrilhas.light],[null,0,'none']);
+  assert.deepEqual([g.Abdômen.sets,g.Abdômen.displaySets,g.Abdômen.light],[0,0,'none']);
+});
+test('Unavailable week, today-only group, missing links and failed reads do not manufacture recorded zeros',()=>{
+  const past=['2026-12-13','Peito',work(1)],recent=['2026-12-21','Costas',work(1)];
+  const unknown=row=>assert.deepEqual([row.displaySets,row.light],[null,'unknown']);
+  unknown(read(fixture([past]),december).groups[0]);
+  unknown(read(fixture([recent,['2026-12-23','Tríceps',work(1)]]),december).groups.find(g=>g.name==='Tríceps'));
+  const missing=fixture([past,recent,['2026-12-19','Ombros',[]]]);
+  read(missing,december).groups.forEach(unknown);
+  const failed=fixture([past,recent]);failed.status.sets='error';
+  read(failed,december).groups.forEach(unknown);
+  const noBand=read(fixture([recent]),{...december,bands:{}}).groups[0];
+  assert.deepEqual([noBand.displaySets,noBand.light],[1,'unknown']);
+});

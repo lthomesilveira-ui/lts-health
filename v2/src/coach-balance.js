@@ -182,7 +182,12 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
     // zero identified working sets. No recorded exercise remains null.
     const sets=g.sets??(weekRecorded&&!possible&&!partial?0:null);
     const zone=sets===null&&!possible?'missing':!min?'unrated':partial?'partial':sets<min?'below':sets>max?'above':'within';
-    const row={name,last,days,sets,possible,inferred,lastInferred,min,max,partial,zone,weekRecorded,inWindow,recentDays:g.recent.size};
+    // The summary counts eligible records, including untyped primary sets.
+    // Zero means none logged for this recent group in an observable week.
+    const displaySets=week&&inWindow&&!result.incomplete?(sets??0)+possible:null;
+    const light=displaySets===null||!Number.isFinite(min)||!Number.isFinite(max)||min<=0||max<min?'unknown':
+      displaySets===0?'none':displaySets<min?'low':displaySets>max?'high':'ok';
+    const row={name,last,days,sets,possible,inferred,lastInferred,min,max,partial,zone,displaySets,light,weekRecorded,inWindow,recentDays:g.recent.size};
     result.groups.push(row);
     if(row.recentDays&&min&&days>0&&!(sets>max))candidates.push(row);
   }
