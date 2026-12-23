@@ -157,10 +157,12 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    if(['review','refresh-failure','metadata-failure'].includes(mode))await page.screenshot({path:output+'/upload-'+name+'-'+mode+'-'+width+'.png'});
    const history=page.locator('#dataHistoryInventory');
-   assert.equal(await history.evaluate(el=>el.open),false,'inventory is secondary to the receipt');
+   assert.equal(await history.locator('#inventoryRows').isVisible(),false,'inventory is secondary to the receipt');
    // This disclosure is below both the receipt and the backup action.
    // Settle the inner scroller before sending a real touch on phone widths.
-   const summary=history.locator(':scope > summary');
+   const summary=history.getByRole('button',{name:'O que já está no seu histórico'});
+   assert.equal(await summary.getAttribute('aria-expanded'),'false');
+   assert.equal(await summary.getAttribute('aria-controls'),'inventoryRows');
    await summary.evaluate(el=>{
      el.scrollIntoView({block:'center',behavior:'instant'});
      return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))));
@@ -170,8 +172,19 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
      return el.contains(document.elementFromPoint(x,y));
    });
    assert.ok(target,'inventory summary must be reachable above the navigation bar');
+   await summary.evaluate(el=>{
+     window.__uploadQA.inventoryEvents=[];
+     for(const type of ['pointerdown','click'])document.addEventListener(type,event=>{
+       window.__uploadQA.inventoryEvents.push([type,event.target.id||event.target.tagName,el.isConnected]);
+     },{once:true,capture:true});
+   });
    if(width<=840)await summary.tap();else await summary.click();
-   await page.waitForFunction(()=>document.querySelector('#dataHistoryInventory')?.open,null,{timeout:5000});
+   try{
+     await page.waitForFunction(()=>document.querySelector('#inventoryToggle')?.getAttribute('aria-expanded')==='true',null,{timeout:5000});
+   }catch(error){
+     console.error('Inventory interaction',await page.evaluate(()=>JSON.stringify(window.__uploadQA.inventoryEvents)));
+     throw error;
+   }
    await history.locator('.sourceCard').first().waitFor({state:'visible'});
    const inventory=await page.locator('#dataHistoryInventory .sourceCard>div').evaluateAll(nodes=>nodes.map(el=>{
     const title=el.querySelector('b'),detail=el.querySelector('small');

@@ -85,3 +85,16 @@ body[data-product-route=dados] #app #screenHost #dsAccounts .sourceStatus{border
  #app #screenHost .dsLegend{margin-right:20px}
  #app #screenHost .dsCoverage .dsOrigin>summary{min-height:46px}
 }
+#app #screenHost #inventoryRows[hidden]{display:none!important}
+body[data-product-route=dados] #app #screenHost #dataHistoryInventory{padding:6px 20px!important}
+body[data-product-route=dados] #app #screenHost #dataHistoryInventory #inventoryToggle{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px!important;
+ color:var(--hs-ink)!important;text-align:left;background:transparent!important;touch-action:manipulation;
+ font:590 15px/1.35 var(--hs-font)!important;padding:0!important;border-radius:0!important
+}
+#app #screenHost #inventoryToggle:after{
+ content:"";flex:none;width:6px;height:6px;border:solid var(--hs-accent);border-width:0 1.6px 1.6px 0;
+ transform:rotate(45deg);margin-right:3px
+}
+#app #screenHost #inventoryToggle[aria-expanded=true]:after{transform:rotate(225deg)}
+#app #screenHost #inventoryRows{padding-bottom:12px}

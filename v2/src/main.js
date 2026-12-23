@@ -361,6 +361,14 @@ function openTimelineTarget(button){
 
 function bindStaticEvents(){
   document.addEventListener('click',async event=>{
+    const inventoryToggle=event.target.closest('#inventoryToggle');
+    if(inventoryToggle){
+      const rows=$('inventoryRows');if(!rows)return;
+      state.ui.inventoryVisible=rows.hidden;
+      rows.hidden=!state.ui.inventoryVisible;
+      inventoryToggle.setAttribute('aria-expanded',String(state.ui.inventoryVisible));
+      return;
+    }
     const mealButton=event.target.closest('[data-meal-open],[data-meal-choice]');
     if(mealButton&&!fixtureMode){
       event.preventDefault();
