@@ -47,7 +47,15 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
   });
   const snapshot=async name=>{
     const wide=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1||document.getElementById('screenHost').scrollWidth>document.getElementById('screenHost').clientWidth+1);
-    assert.ok(!wide,name+' overflow '+width);
+    if(wide){
+      const geometry=await page.evaluate(()=>{
+        const host=document.getElementById('screenHost'),limit=host.getBoundingClientRect().right;
+        return [innerWidth,document.documentElement.scrollWidth,host.clientWidth,host.scrollWidth,
+          ...[...host.querySelectorAll('*')].filter(n=>n.getBoundingClientRect().right>limit+1)
+            .slice(0,12).map(n=>[n.tagName,n.getAttribute('class'),Math.ceil(n.getBoundingClientRect().right)])];
+      });
+      assert.fail(name+' overflow '+width+' '+JSON.stringify(geometry));
+    }
     if(process.env.LTS_EVIDENCE)await page.screenshot({path:path.join(process.env.LTS_EVIDENCE,name+'-'+width+'.png')});
   };
   const checkNoFraction=async()=>{

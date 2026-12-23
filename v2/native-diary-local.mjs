@@ -37,4 +37,5 @@ try{
 }finally{await browser.close();}
 
 // Exercise reference confirmation only in the fully synthetic local service.
+console.log('Checking diary and P1 route widths for',build,'on',engine.name());
 await import('./ux-p0-browser.mjs');
