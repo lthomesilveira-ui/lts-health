@@ -9,7 +9,7 @@ const {localDay,shift}=await import('./src/week-model.js');
 const today=localDay(),date=i=>shift(today,i);
 const fmt=d=>d.split('-').reverse().join('/');
 const top=html=>html.match(/<section class="nutritionIntake nutritionVerdict"[\s\S]*?<\/section>/)?.[0]||'';
-const row=(html,key)=>html.match(new RegExp('<li data-week-intake="'+key+'">([\\s\\S]*?)</li>'))?.[1]||'';
+const row=(html,key)=>html.match(new RegExp('<li data-week-intake="'+key+'">([\\s\\S]*?)</li>'))?.[1]?.replace(/<[^>]*>/g,'')||'';
 const goals={effective_from:date(-7),calories_kcal:1900,protein_g:112.5,water_ml:1500};
 function setup(){
   state.ui={analysisPeriod:'90'};
@@ -30,6 +30,8 @@ test('Nutrition opens on the same seven completed days as Hoje, retaining the cu
   assert.match(row(panel,'energy'),/1\.800 kcal[\s\S]*100 kcal abaixo/);
   assert.match(panel,/Água hoje[\s\S]*<dd>500 mL<\/dd>/);
   assert.ok(html.indexOf('data-nutrition-verdict')<html.indexOf('data-meal-diary'));
+  assert.equal(panel.match(/class="nvTrack"/g).length,3);
+  assert.match(panel,/width:94\.74%/);
   assert.deepEqual(state.data,original);
 });
 
@@ -71,7 +73,7 @@ test('Empty, failed and partially read inputs never generate an adherence verdic
   state.data.nutrition=[];state.data.waterEntries=[];
   const empty=top(renderProductNutrition());
   assert.match(empty,/Sem totais confirmados/);
-  assert.doesNotMatch(empty,/acima|abaixo|>0 kcal|>0 mL/);
+  assert.doesNotMatch(empty,/acima|abaixo|>0 kcal|>0 mL|nvTrack/);
 });
 
 test('Explicit longer periods remain available with the original water panel and full archive',()=>{

@@ -190,12 +190,14 @@ async function waterFailures(page){
     await page.reload({waitUntil:'domcontentloaded'});
     await ready();
     if(expected===250){
+      await water.locator('summary').first().click();
       const custom=water.locator('input[data-water-draft^="new-"]');
       await custom.fill('375');
       await page.locator('[data-home-refresh]').tap();
       await ready();
       assert.equal(await custom.inputValue(),'375');
       await custom.fill('');
+      await water.locator('summary').first().click();
     }
     await add.tap();
     if(expected===250)assert.ok(await add.isDisabled());

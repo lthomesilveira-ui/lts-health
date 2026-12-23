@@ -116,6 +116,8 @@ export async function checkVerdicts(page,build){
 // Navigate the actual session list. All IDs, dates and values stay in the
 // read-only page. Find a usable pair instead of hardcoding one person's log.
 export async function checkTrainingRecords(page){
+  const progress=page.locator('details[data-training-verdict]');
+  if(!await progress.evaluate(element=>element.open))await progress.locator(':scope > summary').click();
   const accounted=await page.evaluate(async()=>{
     const {workoutRows,exercisesFor}=await import('./src/core.js');
     const selected=document.querySelector('.ltsTrainingReference')?.dataset.workoutId;

@@ -44,7 +44,7 @@ const routeReadySelectors=Object.freeze({
   timeline:'.timelineSummary',
   treinos:'.ltsTrainingReference',
   bio:'.ltsCompositionV2',
-  nutricao:'.ltsNutritionDiary',
+  nutricao:'.ltsNutritionProduct',
   saude:'.ltsLabsV2',
   analise:'.ltsRecoveryV2',
   tratamentos:'.protocolSummaryGrid',
@@ -404,9 +404,13 @@ try{
   await assertLightReadableCards('.reviewInbox,.reviewStat,.sourceStatus','desktop Data');
 
   await waitForRoute('nutricao');
-  await assertMinimumReadableType('.ltsNutritionDiaryMetrics span,.ltsNutritionDiaryMetrics small,.ltsNutritionMeals p',10.5,'desktop Nutrition');
   if(await page.locator('#routeAction').isVisible())throw new Error('desktop Nutrition duplicates its import action in the top bar');
   await page.screenshot({path:`${evidenceDir}/desktop-nutrition.png`});
+  if(!await page.locator('[data-disclosure="nutrition-archive"]').evaluate(el=>el.open)){
+    await page.locator('[data-disclosure="nutrition-archive"]>summary').click();
+  }
+  await page.locator('.ltsNutritionDiary').waitFor();
+  await assertMinimumReadableType('.ltsNutritionDiaryMetrics span,.ltsNutritionDiaryMetrics small,.ltsNutritionMeals p',10.5,'desktop Nutrition');
   await waitForRoute('evolucao');
   if(await page.locator('.ltsEvolutionOverview').count()){
     await auditIntegratedEvolution(page);
@@ -488,11 +492,15 @@ try{
 
   await waitForRoute('nutricao');
   await assertNoHorizontalOverflow();
-  await assertMinimumReadableType('.ltsNutritionDiaryMetrics span,.ltsNutritionDiaryMetrics small,.ltsNutritionMeals p',10.5,'mobile Nutrition');
   if(await page.locator('#routeAction').isVisible())throw new Error('mobile Nutrition duplicates its import action in the top bar');
   await page.evaluate(()=>document.querySelector('#screenHost')?.scrollTo(0,0));
   await assertStableMobileShell('mobile Nutrition');
   await page.screenshot({path:`${evidenceDir}/mobile-nutrition.png`});
+  if(!await page.locator('[data-disclosure="nutrition-archive"]').evaluate(el=>el.open)){
+    await page.locator('[data-disclosure="nutrition-archive"]>summary').click();
+  }
+  await page.locator('.ltsNutritionDiary').waitFor();
+  await assertMinimumReadableType('.ltsNutritionDiaryMetrics span,.ltsNutritionDiaryMetrics small,.ltsNutritionMeals p',10.5,'mobile Nutrition');
   await page.locator('.ltsNutritionDiary').scrollIntoViewIfNeeded();
   await assertStableMobileShell('mobile Nutrition history');
   await page.screenshot({path:`${evidenceDir}/mobile-nutrition-history.png`});

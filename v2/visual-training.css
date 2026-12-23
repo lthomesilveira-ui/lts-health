@@ -1,0 +1,154 @@
+/* Training visual layer, scoped to the production training renderer. */
+#screenHost .ltsTrainingReference {
+ --ink:#14272c; --muted:#586a71; --mint:#00796b; --rule:#e6ecec; --wash:#e3efec;
+ color:var(--ink); display:grid; grid-template-columns:minmax(0,1fr);
+ gap:16px; max-width:900px; line-height:1.32; font-variant-numeric:tabular-nums;
+}
+#screenHost .ltsTrainingReference :is(button,summary){cursor:pointer;box-shadow:none}
+#screenHost .ltsTrainingReference .ltsRefTrainHeader{
+ display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 8px;align-items:center;margin:0;
+}
+#screenHost .ltsRefTrainHeader[data-root-training]{grid-template-columns:minmax(0,1fr) auto}
+#screenHost .ltsRefTrainHeader[data-root-training] .ltsRefTrainBack{display:none}
+#screenHost .ltsRefTrainHeader h1{font-size:23px!important;letter-spacing:-.04em;font-weight:700;line-height:1.12;color:var(--ink);min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere;}
+#screenHost .ltsRefTrainHeader[data-root-training] h1{font-size:32px!important}
+#screenHost .ltsTrainingReference .ltsRefTrainHeader p{margin:0;grid-column:1/-1;color:var(--muted)!important;font-size:13px!important;white-space:normal;overflow-wrap:anywhere}
+#screenHost .ltsRefTrainHeader .ltsRefTrainBack{height:44px;width:44px;background:white;color:var(--mint);border-radius:50%;border:none}
+#screenHost .ltsRefTrainHeader .ltsRefTrainAdd{
+ display:inline-flex!important;justify-content:center;align-items:center;gap:4px;border:none!important;white-space:nowrap;
+ border-radius:24px!important;color:white!important;background:var(--mint)!important;height:44px!important;min-height:44px!important;width:auto!important;
+ font-size:13px!important;font-weight:650;padding:0 15px!important;grid-column:-2;grid-row:1;margin:0;
+}
+#screenHost .ltsRefTrainHeader:not([data-root-training]) .ltsRefTrainAdd{width:44px!important;font-size:0!important;padding:0!important;gap:0}
+#screenHost .v2TrainWeek{grid-column:1/-1;color:var(--muted);font-size:13px;min-width:0;margin:-3px 0 -9px}
+#screenHost .v2TrainWeek summary,#screenHost .v2Progress summary,#screenHost .v2TrainingMore>summary{
+ display:flex;align-items:center;min-height:44px;gap:8px;list-style:none;letter-spacing:-.012em;font-weight:550;
+}
+#screenHost .ltsTrainingReference summary::-webkit-details-marker{display:none}
+#screenHost :is(.v2TrainWeek,.v2Progress,.v2TrainingMore)>summary::after{
+ content:'';width:6px;height:6px;display:block;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);flex:none;margin-right:3px;
+}
+#screenHost :is(.v2TrainWeek,.v2Progress,.v2TrainingMore)[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
+#screenHost .v2TrainWeek[open]{margin-bottom:2px}
+#screenHost .ltsTrainingReference .ltsRefTrainTabs{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;position:static!important;gap:2px;
+ padding:4px!important;min-height:0;margin:0;background:#e6ecec!important;border:0;box-shadow:none!important;border-radius:16px!important;
+}
+#screenHost .ltsTrainingReference .ltsRefTrainTabs button{
+ min-width:0;min-height:44px!important;margin:0;padding:3px 0;border-radius:12px!important;letter-spacing:-.02em;
+ font-size:clamp(11.5px,3.4vw,14px)!important;line-height:1.15;white-space:normal;background:none!important;border:none!important;box-shadow:none!important;font-weight:560;color:var(--muted)!important;
+}
+#screenHost .ltsTrainingReference .ltsRefTrainTabs button.active{background:#fff!important;color:var(--mint)!important;font-weight:700}
+#screenHost .ltsTrainingReference .ltsRefTrainTabs button::after{display:none}
+#screenHost .ltsTrainingReference .ltsRefExerciseNav{grid-template-columns:1fr 1.6fr 1fr!important}
+#screenHost #training-tab-panel{min-width:0;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#screenHost .v2Session {background:white;color:var(--ink);border-radius:22px;padding:19px 20px 3px;min-width:0}
+#screenHost .v2Session .ltsRefTrainHero{
+ display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:12px;align-items:center;
+ background:transparent!important;box-shadow:none!important;border:0;border-radius:0;min-height:0!important;padding:0!important;margin:0;color:var(--ink)!important;
+}
+#screenHost .v2Session .ltsRefTrainHero::before,#screenHost .v2Session .ltsRefTrainHero::after{display:none}
+#screenHost .v2Session .ltsRefTrainHero .ltsTrainingSessionIcon{
+ width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--wash)!important;color:var(--mint)!important;
+}
+#screenHost .v2Session .ltsRefTrainHero>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#screenHost .v2Session .ltsRefTrainHero>div :is(small,span){
+ color:var(--muted)!important;font-size:12px!important;font-weight:500;text-transform:none;letter-spacing:0;line-height:1.3;margin:0;white-space:normal;opacity:1;
+}
+#screenHost .v2Session .ltsRefTrainHero>div strong{
+ font-size:20px!important;font-weight:680;letter-spacing:-.035em;white-space:normal;overflow-wrap:anywhere;line-height:1.15;margin:0;color:var(--ink)!important;
+}
+#screenHost .v2Session .ltsRefTrainHero>button{
+ display:grid;place-items:center;width:44px;min-height:44px;color:var(--muted)!important;background:transparent;border:none;padding:0;margin-right:-10px;
+}
+#screenHost .v2Session .ltsRefOverviewGrid{
+ display:grid!important;grid-template-columns:1fr 1fr 1.2fr;align-items:stretch;gap:0!important;min-width:0;margin:20px 0 16px!important;
+}
+#screenHost .v2Session .ltsRefOverviewGrid>div{
+ display:block!important;text-align:left;min-height:0!important;background:white!important;margin:0;border-radius:0;border:0;
+ padding:0 0 0 16px!important;box-shadow:none;border-left:1px solid var(--rule);
+}
+#screenHost .v2Session .ltsRefOverviewGrid>div:first-child{border:0;padding:0!important}
+#screenHost .v2Session .ltsRefOverviewGrid>div b{display:inline!important;line-height:1.08;font-size:clamp(29px,8.6vw,37px)!important;font-weight:670;letter-spacing:-.05em;color:var(--ink)!important}
+#screenHost .v2Session .ltsRefOverviewGrid>div:nth-child(2) b{color:var(--mint)!important}
+#screenHost .v2Session .ltsRefOverviewGrid>div span{font-weight:500;font-size:12px!important;color:var(--muted)!important;margin:0 0 0 3px;line-height:1.2;display:inline}
+#screenHost .v2Session .ltsRefOverviewGrid>div span:first-child{display:block;margin:0 0 4px}
+#screenHost .v2Progress{border-top:1px solid var(--rule);font-size:14px;color:var(--mint)}
+#screenHost .v2Progress>summary{font-weight:650;justify-content:space-between}
+#screenHost .v2Progress[data-training-incomplete]{color:var(--muted)}
+#screenHost .v2Progress[data-training-incomplete]>summary{font-weight:500}
+#screenHost .v2Progress small,#screenHost .v2Partial{display:block;font-size:13px;line-height:1.42;color:var(--muted);margin:0 0 10px}
+#screenHost .ltsTrainingReference .ltsRefTrainPanel{
+ min-width:0;margin:0;padding:16px!important;background:#fff!important;color:var(--ink);border:none!important;border-radius:22px;box-shadow:none!important;
+}
+#screenHost .ltsTrainingReference .ltsRefTrainPanel>header{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0;flex-wrap:wrap;margin:0 0 9px}
+#screenHost .ltsTrainingReference .ltsRefTrainPanel>header h2{
+ font-size:19px!important;line-height:1.2;letter-spacing:-.035em;color:var(--ink)!important;margin:0;font-weight:670;
+}
+#screenHost .ltsTrainingReference .ltsRefTrainPanel>header button{
+ display:inline-flex;gap:2px;align-items:center;white-space:nowrap;min-height:44px;padding:0;color:var(--mint)!important;background:none!important;border:0;font-weight:650;font-size:13px!important;
+}
+#screenHost .ltsTrainingReference .ltsRefSessionOverview,#screenHost .ltsTrainingReference .ltsRefExercisesPanel{
+ padding:0!important;background:none!important;
+}
+#screenHost .ltsTrainingReference .ltsRefSessionOverview>header{margin:-4px 2px 6px}
+#screenHost .v2ExerciseList{border-radius:22px;background:white;padding:0 8px 0 18px}
+#screenHost .v2ExerciseList .ltsRefExercisePreview{
+ display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;gap:0!important;align-items:start;border:none!important;box-shadow:none;
+ border-radius:0!important;min-width:0;padding:0!important;margin:0!important;background:transparent!important;
+}
+#screenHost .v2ExerciseList .ltsRefExercisePreview+.ltsRefExercisePreview{border-top:1px solid var(--rule)!important}
+#screenHost .v2ExerciseList .ltsRefExercisePreview>div{width:100%;min-width:0;display:block}
+#screenHost .v2ExerciseList .ltsRefExercisePreview>button{
+ grid-column:2;grid-row:1;display:grid!important;place-items:center;padding:0!important;border:0!important;height:56px!important;
+ min-height:44px!important;width:44px!important;margin:0;background:transparent!important;color:var(--muted)!important;
+}
+#screenHost .v2ExerciseList details>summary{
+ display:flex;align-items:center;justify-content:space-between;min-height:56px;gap:8px;list-style:none;padding:10px 0;
+}
+#screenHost .v2ExerciseList details>summary span{min-width:0;font-size:15px;line-height:1.25;font-weight:600;color:var(--ink);letter-spacing:-.02em;overflow-wrap:anywhere}
+#screenHost .v2ExerciseList .v2NoComparison{display:block;margin:2px 0 0;color:var(--muted);font-size:12px!important;line-height:1.2;font-weight:450;letter-spacing:0}
+#screenHost .v2ExerciseList details>summary strong{flex-shrink:0;font-size:14px;font-weight:560;text-align:right;max-width:49%;color:var(--ink);line-height:1.25;overflow-wrap:anywhere}
+#screenHost [data-lift-direction]{font-style:normal;color:var(--mint);font-size:16px;font-weight:700}
+#screenHost [data-lift-direction="down"],#screenHost [data-lift-direction="mixed"]{color:var(--muted)}
+#screenHost .v2ExerciseList details[open]{padding-bottom:13px}
+#screenHost .v2ExerciseList details>p{margin:0 0 9px;font-size:13px;line-height:1.4;color:var(--muted)}
+#screenHost .v2TrainingMore{padding:0 18px;background:white;border-radius:20px}
+#screenHost .v2TrainingMore>summary{justify-content:space-between;color:var(--ink);font-size:15px;font-weight:600;min-height:54px}
+#screenHost .v2TrainingMore .ltsRefTrainPanel{border-radius:0;padding:16px 0!important;border-top:1px solid var(--rule)!important;}
+#screenHost .v2TrainingMore :is(.ltsRefTrainMetric,.ltsRefHrNumbers>div){background:#fff!important;border:none!important;box-shadow:none!important}
+#screenHost .v2TrainingMore :is(.ltsRefTrainMetric strong,.ltsRefHrNumbers b){color:var(--ink)!important}
+#screenHost .v2TrainingMore :is(.ltsTrainingBarMark,.ltsTrainingRecentTrack i){fill:var(--mint)!important;background:var(--mint)!important}
+#screenHost .v2TrainingMore :is(.ltsTrainingBarTrack,.ltsTrainingRecentTrack){fill:var(--wash)!important;background:var(--wash)!important}
+#screenHost .v2TrainingMore :is(.ltsTrainingRecentBars button,.ltsTrainingRecentBars button.selected){color:var(--ink)!important;min-width:0;background:none;border:none}
+#screenHost .v2TrainingMore .ltsRefTrainMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#screenHost .ltsTrainingReference .trainingRecords{
+ min-height:48px;color:var(--mint);font-size:15px;border:0;background:none;justify-content:center;
+}
+#screenHost .ltsTrainingReference .ltsTrainingExerciseGroup{font-size:16px;letter-spacing:-.02em;padding:6px 0;color:var(--muted);background:none}
+#screenHost .ltsTrainingReference .ltsRefExerciseCard{border-radius:20px;background:white;box-shadow:none;border:0;padding:14px}
+#screenHost .ltsTrainingReference .ltsRefExerciseCard .ltsRefExerciseNumber,#screenHost .ltsTrainingReference .ltsRefExerciseHistory{
+ color:var(--mint)!important;background:var(--wash)!important;border:0;
+}
+#screenHost .ltsTrainingReference [data-work-set-comparison]{background:#f4f6f7;padding:9px 10px;border:0}
+#screenHost .ltsTrainingReference [data-work-set-comparison="matched"]{background:var(--wash)}
+#screenHost .ltsTrainingReference [data-work-set-change]{color:var(--mint)}
+#screenHost .ltsTrainingReference [data-work-set-unmatched]{font-size:13px;font-weight:530;color:var(--muted)}
+#screenHost .ltsTrainingReference [data-work-set-reason]{font-size:12px;color:var(--muted)}
+@media(max-width:359px){
+ #screenHost .v2Session{padding:16px 14px 3px}
+ #screenHost .v2Session .ltsRefTrainHero{gap:8px;grid-template-columns:auto minmax(0,1fr) 27px}
+ #screenHost .v2Session .ltsRefTrainHero .ltsTrainingSessionIcon{width:38px;height:38px}
+ #screenHost .v2Session .ltsRefOverviewGrid>div{padding-left:9px!important}
+ #screenHost .v2ExerciseList details>summary span{font-size:14px}
+ #screenHost .v2ExerciseList details>summary strong{font-size:13px}
+ #screenHost .v2ExerciseList{padding-left:14px}
+}
+@media(min-width:840px){
+ #screenHost .ltsTrainingReference[data-training-view="summary"] #training-tab-panel{grid-template-columns:1fr 1.1fr;align-items:start}
+ #screenHost .ltsTrainingReference[data-training-view="summary"] .ltsRefSessionOverview{grid-column:2;grid-row:1 / span 4}
+ #screenHost .ltsTrainingReference .v2Session{padding:24px 22px 4px}
+}
+
+#screenHost .v2Session .ltsTrainingSessionIcon svg{color:var(--mint)!important;stroke:currentColor!important}
+#screenHost .v2TrainingMore .ltsRefSessionContextNote b+span{margin-left:.35em}

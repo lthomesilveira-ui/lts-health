@@ -54,6 +54,7 @@ for(const config of [
     const hostStyle=getComputedStyle(document.querySelector('#screenHost'));
     return{
       appHeight:app?.height,hostTop:host?.top,hostBottom:host?.bottom,navTop:nav?.top,
+      barTop:rect('.topbar')?.top,barBottom:rect('.topbar')?.bottom,barHeight:rect('.topbar')?.height,
       headerTop:header?.top,cardsTop:cards?.top,
       hostPaddingBottom:parseFloat(hostStyle.paddingBottom),
       hostPaddingTop:parseFloat(hostStyle.paddingTop),
@@ -64,13 +65,14 @@ for(const config of [
   });
   writeFileSync(`${evidenceDir}/${config.label}-home-geometry.json`,JSON.stringify(home,null,2));
   for(const key of ['hostTop','hostBottom','navTop','headerTop','cardsTop'])assert.ok(Number.isFinite(home[key]),`${config.label}: ${key} must exist`);
-  if(home.hostTop>2)throw new Error(`${config.label}/home: hidden topbar still reserves ${Math.round(home.hostTop)}px`);
-  // Approved current mobile spacing is 6px of shell inset plus 14px of
-  // dashboard padding, not the retired reference Home's <=18px combined gap.
-  // These emulated viewports have no hardware safe-area inset.
-  assert.equal(home.hostPaddingTop,6,`${config.label}: preserve the compact shell inset`);
+  // The v2 header is shared by every product route. With no hardware inset,
+  // its lower edge must meet the scrolling content without a second reserve.
+  assert.equal(home.barTop,0,`${config.label}: header starts at the viewport top`);
+  assert.equal(home.barHeight,48,`${config.label}: shared header has the approved height`);
+  assert.ok(Math.abs(home.hostTop-home.barBottom)<=1,`${config.label}: content begins below the visible header`);
+  assert.equal(home.hostPaddingTop,8,`${config.label}: preserve the compact shell inset`);
   assert.equal(home.dashboardPaddingTop,14,`${config.label}: preserve accepted dashboard spacing`);
-  assert.ok(home.headerTop>=19&&home.headerTop<=21,`${config.label}: expected accepted 20px content inset; geometry=${JSON.stringify(home)}`);
+  assert.ok(Math.abs(home.headerTop-70)<=1,`${config.label}: expected header plus 22px inset; geometry=${JSON.stringify(home)}`);
   assert.ok(Math.abs(home.headerTop-(home.hostTop+home.hostPaddingTop+home.dashboardPaddingTop))<=1,`${config.label}: no extra hidden margin above the first useful content`);
   if(home.hostBottom>home.navTop+1)throw new Error(`${config.label}/home: content overlaps navigation`);
   if(home.hostPaddingBottom>30)throw new Error(`${config.label}/home: duplicate bottom reserve ${home.hostPaddingBottom}px`);

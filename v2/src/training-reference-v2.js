@@ -1,4 +1,4 @@
-import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
+import {workingSetReader,workSetComparison,changeInSet,exerciseLabel,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
 import {sourceDisplayLabel} from './source-display.js';
 import {confirmedTelemetryEvidence} from './workout-evidence.js';
 import {state,esc,fmtDate,fmtNum,num,workoutRows,exercisesFor,setsFor} from './core.js';
@@ -38,10 +38,30 @@ function metric(value,unit,label){
   return `<div class="ltsRefTrainMetric"><strong>${esc(value)}</strong>${unit?`<span>${esc(unit)}</span>`:''}<small>${esc(label)}</small></div>`;
 }
 
-function sessionHero(workout,latest){
-  const reportedClock=String(workout.reported_start_clock||'');
-  const start=/^([01]\d|2[0-3]):[0-5]\d$/.test(reportedClock)?'Início informado às '+reportedClock:'';
-  return `<section class="ltsRefTrainHero"><span class="ltsTrainingSessionIcon" aria-hidden="true">↗</span><div><span>${latest?'Último treino':'Sessão registrada'}</span><strong>${fmtDate(workout.workout_date)}</strong><small>${start?esc(start)+' · ':''}${esc(workout.location||'Local não informado')}</small></div><button type="button" data-depth-training-view="history">Outras sessões ›</button></section>`;
+const glyph=(path,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const lift=glyph('<g transform="rotate(-38 12 12)"><path d="M1.5 12H3m4 0h10m4 0h1.5"/><rect x="3" y="5" width="4" height="14" rx="1.5"/><rect x="17" y="5" width="4" height="14" rx="1.5"/></g>',27);
+const arrow=glyph('<path d="m9 6 6 6-6 6"/>',17);
+function sessionHero(workout,latest,model,textualSets,rows){
+  const clock=String(workout.reported_start_clock||'');
+  const start=/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)?clock+' · ':'';
+  const {exercises,primary}=model.counts;
+  const duration=num(workout.duration_minutes);
+  return `<div class="v2Session">
+    <section class="ltsRefTrainHero">
+      <span class="ltsTrainingSessionIcon">${lift}</span>
+      <div><span>${latest?'Último treino':'Sessão'} · ${fmtDate(workout.workout_date)}</span>
+        <strong>${esc(workout.workout_type||'Treino')}</strong>
+        <small>${start}${esc(workout.location||'Local não informado')}</small></div>
+      <button type="button" data-depth-training-view="history" aria-label="Outras sessões">${arrow}</button>
+    </section>
+    <div class="ltsRefOverviewGrid">
+      <div><span>${exercises===1?'Exercício':'Exercícios'}</span><b>${exercises??'—'}</b></div>
+      <div><span>${textualSets?'Em texto':primary===1?'Série':'Séries'}</span><b>${primary==null||textualSets?'—':primary}</b></div>
+      <div><span>Duração</span><b>${duration==null?'—':(workout.telemetry_duration_is_approximate?'≈ ':'')+fmtNum(duration,0)}</b>${duration==null?'':'<span>min</span>'}</div>
+    </div>
+    ${model.partial?'<p class="v2Partial">Dados parciais · só registros disponíveis</p>':''}
+    ${trainingVerdict(rows,workout.workout_date,true)}
+  </div>`;
 }
 
 function deviceReferences(workout, evidence){
@@ -90,10 +110,26 @@ function hrPanel(workout, evidence){
   </section>`;
 }
 
-function summaryExercisePreview(exercises,acceptedSets=[],setsAvailable=false){
-  if(!exercises.length)return'';
-  const exercise=exercises[0],sets=acceptedSets.filter(set=>set.exercise_source_record_id===exercise.source_record_id),counts=trainingSetCounts(sets);
-  return `<article class="ltsExerciseCard ltsRefExercisePreview"><div><span>Primeiro exercício</span><b>${esc(exercise.exercise||'Exercício')}</b><small>${!setsAvailable?'Séries indisponíveis agora':sets.length?`${counts.primary} ${counts.primary===1?'série registrada':'séries registradas'}${counts.extensions?` + ${counts.extensions} prolong.`:''}`:String(exercise.source_text||'').trim()?'Séries preservadas em texto':'Ainda não há séries detalhadas'}</small></div><button type="button" data-depth-training-view="exercises">Ver todos ›</button></article>`;
+// Show only the same recorded work set the comparison engine selected.
+// No fallback to a warmup, peak or estimated load when the work set is missing.
+function compactExercise({ex,result},acceptedSets,setsAvailable){
+  const current=result.current,change=changeInSet(result);
+  const sets=acceptedSets.filter(s=>s.exercise_source_record_id===ex.source_record_id);
+  const count=trainingSetCounts(sets).primary;
+  const value=current?.set?recordedWeight(current.set)+' × '+formatReps(current.reps)
+    :current?(current.approximate?'≈ ':'')+fmtNum(current.weight,0,20)+' '+(current.unit==='plate_index'?'placas':current.unit)+' × '+formatReps(current.reps)
+    :!setsAvailable?'Indisponível':count?count+(count===1?' série':' séries'):ex.source_text?'Em texto':'Sem séries';
+  const direction=change?({up:'↑',down:'↓',same:'=',mixed:'↕'})[change.direction]:'';
+  const name=exerciseLabel(ex.exercise)||'Exercício';
+  return `<article class="ltsExerciseCard ltsRefExercisePreview">
+    <div><details data-disclosure="v2-lift-${esc(ex.source_record_id)}"><summary>
+      <span>${esc(name)}${change?'':'<small class="v2NoComparison">Sem comparação</small>'}</span><strong>${esc(value)}${change?` <i data-lift-direction="${change.direction}" aria-label="${change.verb}">${direction}</i>`:''}</strong>
+    </summary>
+    <p>${esc([name!==ex.exercise?ex.exercise:null,ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>
+    ${workSetComparison(result)}
+    </details></div>
+    <button type="button" data-depth-exercise="${esc(ex.source_record_id)}" aria-label="Histórico de ${esc(name)}">${arrow}</button>
+  </article>`;
 }
 
 function recordedSessionContext(workout){
@@ -110,15 +146,11 @@ function recordedSessionContext(workout){
     phases.unknown>0?`${phases.unknown} sem tipo informado`:null
   ].filter(Boolean);
   const failure=effort.failure>0?`<p class="ltsRefSessionContextNote">Falha relatada em ${effort.failure} ${effort.failure===1?'série principal':'séries principais'}. É uma observação registrada, sem avaliação de intensidade ou recuperação.</p>`:'';
-  const distribution=`<details class="ltsRefSessionContext" data-disclosure="training-distribution-${esc(workout.source_record_id)}"><summary>Distribuição das séries desta sessão</summary>${model.partial?'<p class="ltsRefSessionContextNote">Parte dos detalhes desta sessão não está disponível. A distribuição mostra somente os detalhes disponíveis.</p>':''}${groupRows.length?`<ul class="ltsRefSessionGroups">${groupRows.map(row=>`<li><b>${esc(row.label)}</b><span>${esc(countText(row))}</span><small>${row.exercises} ${row.exercises===1?'exercício':'exercícios'}</small></li>`).join('')}</ul>`:`<p class="ltsRefSessionContextNote">${model.counts?.exercises==null?'Os exercícios não carregaram nesta atualização.':'Ainda não há exercícios com séries detalhadas para distribuir.'}</p>`}${qualifiers.length?`<p class="ltsRefSessionContextNote">${esc(qualifiers.join(' · '))}. Séries sem tipo informado não são classificadas como séries de trabalho.</p>`:''}${failure}<p class="ltsRefSessionContextNote">Cada série aparece uma vez, no grupo informado para seu exercício. O registro não distingue a participação principal e secundária dos músculos. A distribuição não indica, sozinha, necessidade de aumentar ou reduzir o treino.</p></details>`;
+  const total=model.counts?.primary;
+  const volume=`<p class="ltsRefSessionContextNote"><b>${total??'—'}</b><span>${total===1?'série registrada':'séries registradas'}</span></p>`;
+  const distribution=`<details class="ltsRefSessionContext" data-disclosure="training-distribution-${esc(workout.source_record_id)}"><summary>Distribuição das séries desta sessão</summary>${volume}${model.partial?'<p class="ltsRefSessionContextNote">Parte dos detalhes desta sessão não está disponível. A distribuição mostra somente os detalhes disponíveis.</p>':''}${groupRows.length?`<ul class="ltsRefSessionGroups">${groupRows.map(row=>`<li><b>${esc(row.label)}</b><span>${esc(countText(row))}</span><small>${row.exercises} ${row.exercises===1?'exercício':'exercícios'}</small></li>`).join('')}</ul>`:`<p class="ltsRefSessionContextNote">${model.counts?.exercises==null?'Os exercícios não carregaram nesta atualização.':'Ainda não há exercícios com séries detalhadas para distribuir.'}</p>`}${qualifiers.length?`<p class="ltsRefSessionContextNote">${esc(qualifiers.join(' · '))}. Séries sem tipo informado não são classificadas como séries de trabalho.</p>`:''}${failure}<p class="ltsRefSessionContextNote">Cada série aparece uma vez, no grupo informado para seu exercício. O registro não distingue a participação principal e secundária dos músculos. A distribuição não indica, sozinha, necessidade de aumentar ou reduzir o treino.</p></details>`;
   const original=model.originalReport?`<details class="ltsRefSessionContext" data-disclosure="training-original-${esc(workout.source_record_id)}"><summary>Relato original deste treino</summary><p class="ltsRefSessionOriginal">${esc(model.originalReport)}</p></details>`:'';
   return `${comment}${distribution}${original}`;
-}
-
-function workSetOverview(rows){
-  if(!rows.length)return '';
-  const first=featuredWorkSet(rows);
-  return `<section class="ltsRefTrainPanel ltsWorkingOverview"><header><h2>${esc(first.ex.exercise||'Exercício')}</h2><button type="button" data-depth-training-view="exercises">Ver ficha ›</button></header>${workSetComparison(first.result)}</section>`;
 }
 
 function summaryView(workout,latest){
@@ -130,9 +162,13 @@ function summaryView(workout,latest){
   const model=trainingSessionSummary(workout,state.data,state.domainStatus);
   const compare=workingSetReader(workout,state.data,state.domainStatus);
   const rows=exercises.map(ex=>({ex,result:compare(ex)}));
-  return `${trainingVerdict(rows,workout.workout_date)}
-    ${sessionHero(workout,latest)}
-    ${workSetOverview(rows)}
+  return `${sessionHero(workout,latest,model,textualSets,rows)}
+    <section class="ltsRefTrainPanel ltsRefSessionOverview">
+      <header><h2>Exercícios</h2><button type="button" data-depth-training-view="exercises">Ver séries ${arrow}</button></header>
+      <div class="v2ExerciseList">${rows.map(row=>compactExercise(row,acceptedSets,setsAvailable)).join('')||'<p class="ltsRefTrainEmpty">Sem ficha estruturada disponível.</p>'}</div>
+    </section>
+    <details class="v2TrainingMore" data-disclosure="v2-workout-${esc(workout.source_record_id)}">
+    <summary>Detalhes do treino</summary>
     <section class="ltsRefTrainMetrics">
       ${metric(num(workout.duration_minutes)!=null?fmtNum(workout.duration_minutes,0):'—','min',workout.telemetry_duration_is_approximate?'Duração aproximada':'Duração')}
       ${metric(num(workout.calories_kcal)!=null?fmtNum(workout.calories_kcal,0):'—','kcal',workout.telemetry_energy_is_estimated?'Energia estimada':'Energia')}
@@ -143,13 +179,9 @@ function summaryView(workout,latest){
     ${deviceReferences(workout,evidence)}
     <div class="ltsTrainingReportGrid">${sessionGroupChart(model)}${sessionHistoryChart(workout)}</div>
     ${hrPanel(workout,evidence)}
-    <section class="ltsRefTrainPanel ltsRefSessionOverview">
-      <header><div><span>Seu treino</span><h2>Exercícios da sessão</h2></div><button type="button" data-depth-training-view="exercises">Abrir exercícios ›</button></header>
-      <div class="ltsRefOverviewGrid"><div><b>${exerciseCount==null?'—':exerciseCount}</b><span>${exerciseCount===1?'exercício registrado':'exercícios registrados'}</span></div><div><b>${setCount==null||textualSets?'—':setCount}</b><span>${textualSets?'séries preservadas em texto':setCount===1?'série registrada':'séries registradas'}</span></div></div>
       ${extensionCount?`<p class="ltsRefExtensionNote">${extensionCount} prolongamento${extensionCount===1?'':'s'} por drop ou rest-pause, separado${extensionCount===1?'':'s'} das séries. Aquecimentos e ajustes informados entram na contagem das séries.</p>`:''}
       ${recordedSessionContext(workout)}
-      ${summaryExercisePreview(exercises,acceptedSets,setsAvailable)}
-    </section>`;
+    </details>`;
 }
 
 function exerciseCards(workout){
@@ -207,11 +239,13 @@ export function renderProductTraining(){
   const selected=rows.find(w=>w.source_record_id===state.ui.openWorkout)||rows[0]||null;
   const requested=state.ui.productTrainingView;
   const view=['summary','exercises','history','exercise','progress','plan'].includes(requested)?requested:(requested==='session'?'summary':'summary');
-  const heading=view==='plan'?'Plano x realizado':view==='progress'?'Histórico por exercício':view==='history'?'Treinos':view==='exercise'?exerciseHistoryTitle():selected?safe(selected.workout_type,'Sessão'):'Treinos';
+  const firstPage=view==='summary'&&selected===rows[0];
+  const heading=firstPage?'Treinos':view==='plan'?'Plano x realizado':view==='progress'?'Histórico por exercício':view==='history'?'Treinos':view==='exercise'?exerciseHistoryTitle():selected?safe(selected.workout_type,'Sessão'):'Treinos';
   const subtitle=view==='summary'?trainingWeekText(state.data,state.domainStatus):view==='plan'?'Planeje suas sessões e consulte a comparação com o plano recebido.':view==='progress'?'Escolha um exercício para ver datas, cargas e repetições registradas.':view==='history'?'Busque qualquer sessão por ano, exercício ou local.':view==='exercise'?'Datas, cargas e repetições registradas por sessão.':selected?`${fmtDate(selected.workout_date)}${selected.location?` · ${selected.location}`:''}`:'Selecione uma sessão.';
   const returnRoute=state.ui.trainingReturnRoute==='analise'?'analise':'hoje';
   return `<section class="ltsTrainingV2 ltsTrainingReference" data-training-design="visual-session" data-training-view="${view}" data-workout-id="${esc(selected?.source_record_id||'')}">
-    <header class="ltsRefTrainHeader"><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><div><span>Treinos</span><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino"><span aria-hidden="true">+</span> Registrar treino</button></header>
+    <header class="ltsRefTrainHeader" ${firstPage&&returnRoute==='hoje'?'data-root-training':''}><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino">${glyph('<path d="M12 5v14M5 12h14"/>',17)} Registrar treino</button>
+    ${subtitle&&view==='summary'?`<details class="v2TrainWeek"><summary>${esc(subtitle.split(' · ')[2]||subtitle)} · ${esc(subtitle.split(' · ')[1]||'')}</summary><p>${esc(subtitle)}</p></details>`:view==='exercises'?`<p>${esc(subtitle)}</p>`:''}</header>
     ${view==='exercise'?exerciseNav():tabs(view==='progress'?'history':view)}
     <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Ainda não há treinos registrados.</div>'}
     ${['summary','exercises','history'].includes(view)&&!failed(state,'exercises')&&state.data.exercises?.length?'<button type="button" class="trainingRecords" data-depth-training-view="progress">Ver todos os registros <span aria-hidden="true">›</span></button>':''}</div>

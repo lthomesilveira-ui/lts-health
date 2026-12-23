@@ -91,6 +91,10 @@ try{
     await page.goto(base+'#'+route);
     await page.waitForFunction(consumerRouteSettled,{route,selector});
     assert.ok(await page.locator(lead).first().isVisible(),route+' lead is visible');
+    if(route==='nutricao'&&origin.pathname==='/v2/'){
+     await page.locator('[data-disclosure="nutrition-archive"]>summary').click();
+     assert.ok(await page.locator(detail).isVisible(),'nutrition archive expands on demand');
+    }
     const layout=await page.evaluate(([a,b])=>{
      const first=document.querySelector(a),second=document.querySelector(b);
      return {first:first.getBoundingClientRect().top,second:second.getBoundingClientRect().top,fits:document.documentElement.scrollWidth<=innerWidth+1};

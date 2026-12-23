@@ -22,7 +22,9 @@ export async function verifyDocumentedPlanFlows(page,navigate){
  if(!await personalPlanForm.locator('[name="title"]').isEditable())throw Error('Private workout planner is not available');
  await page.locator('#closeEntry').click();
  await personalPlanForm.waitFor({state:'hidden'});
- await navigate('nutricao');await page.waitForSelector('.nutritionPlanExpanded');
+ await navigate('nutricao');
+  await page.locator('[data-disclosure="nutrition-document"]>summary').click();
+  await page.waitForSelector('.nutritionPlanExpanded');
  if(!await page.locator('[data-plan-metric="protein_g"]').isVisible()||await page.locator('[data-plan-metric]').count()!==6)throw Error('Real dietary comparison is not visible');
  if(!await originalMatches('nutrition-plan'))throw Error('Real dietary original link is absent or differs from the validated source');
  await navigate('tratamentos');await page.waitForSelector('[data-current-treatment-status="ready"]');

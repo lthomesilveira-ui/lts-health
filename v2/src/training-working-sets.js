@@ -283,7 +283,7 @@ export function workingSetReader(workout,data,status){
   return ex=>({...compare(ex),sessionDate});
 }
 
-function changeInSet({kind,current,previous}){
+export function changeInSet({kind,current,previous}){
   if(kind!=='matched'||!current||!previous)return null;
   const weight=current.weight-previous.weight,reps=current.reps-previous.reps;
   const change=n=>(n>0?'+':'−')+fmtNum(Math.abs(n),0,6);
@@ -305,7 +305,7 @@ const shortReasons=new Map([
   ['Técnica, lado ou forma de contar diferentes entre as fichas.','com técnica, lado ou contagem diferentes']
 ]);
 
-export function trainingVerdict(rows,date){
+export function trainingVerdict(rows,date,compact=false){
   if(!rows.length)return '';
   const counts={up:0,same:0,down:0,mixed:0},reasons=new Map();
   const label=(n,one,many)=>n+' '+(n===1?one:many);
@@ -327,6 +327,9 @@ export function trainingVerdict(rows,date){
     const tip=reasons.has('sem máquina informada')||reasons.has('sem modelo da máquina')||reasons.has('sem registro anterior da variação')
       ?'Registre a máquina e a variação no próximo treino para facilitar a comparação.'
       :reasons.has('sem série de trabalho identificada')?'Marque as séries de trabalho na próxima ficha.':'';
+    if(compact)return `<details class="v2Progress" data-training-verdict data-training-incomplete>
+      <summary>Sem comparação segura</summary>
+      <small>0 de ${total} com comparação segura</small>${details}${tip?`<small>${tip}</small>`:''}</details>`;
     return `<section class="trainingVerdict" data-training-verdict data-training-incomplete>
       <b>${prefix}Sem veredito de progressão</b>
       <small>0 de ${total} com comparação segura</small>
@@ -334,6 +337,10 @@ export function trainingVerdict(rows,date){
   }
   const changes=[label(counts.up,'subiu','subiram'),label(counts.same,'se manteve','se mantiveram'),label(counts.down,'caiu','caíram')];
   if(counts.mixed)changes.push(label(counts.mixed,'misto','mistos'));
+  if(compact)return `<details class="v2Progress" data-training-verdict>
+    <summary>${changes.filter((_,i)=>Object.values(counts)[i]).join(' · ')}</summary>
+    <small>${compared} de ${total} com comparação · última série de trabalho comparável</small>
+    ${details}${counts.mixed?'<small>Nos mistos, carga e repetições mudaram em sentidos opostos.</small>':''}</details>`;
   return `<section class="trainingVerdict" data-training-verdict>
     <b>${prefix}${changes.join(' · ')}</b>
     <small>${compared} de ${total} com comparação · última série de trabalho comparável</small>

@@ -6,8 +6,8 @@
   "start_url": "./#hoje",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f8fe",
-  "theme_color": "#07131f",
+  "background_color": "#f4f6f7",
+  "theme_color": "#f4f6f7",
   "lang": "pt-BR",
   "icons": [
     {

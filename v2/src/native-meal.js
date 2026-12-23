@@ -9,7 +9,11 @@ const macros=t=>number(t.protein)+' g de proteína · '+number(t.carbs)+' g de c
 const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
 let writing=false,modal=null,message='',messageOwner;
 export function closeMeal(){modal?.close();modal=null;message='';}
-export function mealJournal(store,date=localDay(),points={},allowAdd=true){
+export function mealActionButton(store){
+  const disabled=writing||store.status.mealEntries!=='ready'?'disabled':'';
+  return `<button type="button" data-meal-open ${disabled}>+ Refeição</button>`;
+}
+export function mealJournal(store,date=localDay(),points={},allowAdd=true,separateAction=false){
   const day=mealDays(store.data.mealEntries).get(date);
   const rows=day?.meals||[],total=day?.totals,status=store.status.mealEntries;
   const disabled=writing||status!=='ready'?'disabled':'';
@@ -20,7 +24,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true){
     <div class="mealChoices"><button data-meal-choice="use_native" data-date="${date}" aria-pressed="${day.choice!=='use_imported'}" ${disabled}>Health · ${number(total.kcal)} kcal</button>
     <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${day.choice==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value!=null?' · '+number(imported.value)+' kcal':' indisponível'}</button></div>`:'';
   return `<section class="nativeDiary" data-meal-diary>
-    <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd?`<button type="button" data-meal-open ${disabled}>+ Refeição</button>`:''}</div>
+    <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):''}</div>
     ${message&&messageOwner===state.session?.user?.id?`<p role="status">${esc(message)}</p>`:''}
     ${status==='error'?'<p>Diário indisponível. Atualize antes de registrar.</p>':''}
     ${day?.invalid?'<p>Registro incompleto. Total parcial.</p>':''}

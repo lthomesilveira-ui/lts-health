@@ -63,6 +63,8 @@ export async function verifyTrainingDeviceRecords(page){
     await page.locator('[data-depth-clear="training"]').click();
     await page.locator('#productTrainingQuery').fill(sample.date);
     await page.locator('.ltsWorkoutList '+sample.selector).click();
+    const details=page.locator('.v2TrainingMore');
+    if(!await details.evaluate(element=>element.open))await details.locator(':scope > summary').click();
     const panel=page.locator('.ltsTrainingReference .ltsDeviceRecords');
     if(!await panel.evaluate(element=>element.open))await panel.locator('summary').click();
     await panel.locator('li').first().waitFor({state:'visible'});

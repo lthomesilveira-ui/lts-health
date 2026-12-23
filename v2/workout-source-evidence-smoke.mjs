@@ -98,12 +98,14 @@ await page.waitForSelector('#app:not(.hidden) .ltsTrainingReference');
 await page.waitForFunction(()=>document.querySelector('#syncText')?.textContent==='Atualizado');
 await page.waitForSelector('.ltsTrainingReference[data-workout-id="workout-2"]');
 assert.equal(await page.locator('.ltsTrainingReference').getAttribute('data-workout-id'),'workout-2');
+await page.locator('.v2TrainingMore>summary').click();
 assert.equal(await page.locator('.ltsRefHrPanel header>small').innerText(),'Polar Flow','confirmed telemetry origin is readable in the actual training summary');
 await page.locator('[data-depth-training-view="history"]').first().click();
 await page.waitForSelector('[data-training-total="2"]');
 assert.deepEqual(await page.locator('[data-depth-workout]').evaluateAll(nodes=>nodes.map(node=>node.dataset.depthWorkout)),['workout-2','workout-1'],'complementary evidence must not create or remove a canonical session');
 await page.locator('[data-depth-workout="workout-1"]').click();
 await page.waitForSelector('.ltsTrainingReference[data-workout-id="workout-1"]');
+await page.locator('.v2TrainingMore>summary').click();
 assert.equal(await page.locator('.ltsRefHrPanel header>small').innerText(),'Registro LTS · dados da sessão: origem não informada','unproven historical telemetry stays explicitly unknown with human source wording');
 
 const contract=await page.evaluate(async()=>{

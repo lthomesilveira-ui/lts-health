@@ -463,9 +463,9 @@ function bindStaticEvents(){
     const polarAction=event.target.closest('[data-polar-action]');
     if(polarAction){polarAction.disabled=true;const updated=await actOnPolar(polarAction.dataset.polarAction);if(updated){if(weeklyRoute())await refreshWeek(true);else await refreshData(state.route,setSync);}scheduleRender();return;}
     if(event.target.closest('[data-reference-export]')){downloadReferencePeriodSummary();return;}
+    if(event.target.closest('[data-home-refresh]:not(#refreshBtn)')){refresh();return;}
     const homeInsight=event.target.closest('[data-home-insight-details]');
     if(homeInsight){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reportLoadPage=1;const start=homeInsight.dataset.bodyStart,end=homeInsight.dataset.bodyEnd;if(start&&end&&start<end){state.ui.bodyIntervalStart=start;state.ui.bodyIntervalEnd=end;state.ui.reviewView='interval';}else{state.ui.reviewView='overview';}setRoute('analise',{replace:false});return;}
-    if(event.target.closest('[data-home-refresh]')){refresh();return;}
     if(event.target.closest('[data-home-consultation]')){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reviewView='consultation';setRoute('analise',{replace:false});return;}
     if(event.target.closest('[data-home-goals]')){const details=document.querySelector('.ltsGoalSettings');if(details){details.open=true;details.scrollIntoView({block:'start',behavior:'auto'});details.querySelector('input')?.focus({preventScroll:true});}return;}
     const homeWorkout=event.target.closest('[data-home-workout]');

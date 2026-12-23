@@ -363,6 +363,7 @@ for(const width of [320,393,1440]){
   await refreshData('nutricao');
  });
  await navigate('nutricao');
+ await page.locator('[data-disclosure="nutrition-water-history"]>summary').click();
  const waterHistory=page.getByRole('region',{name:'Histórico de água por origem',exact:true});
  assert.ok((await waterHistory.innerText()).includes('O registro de água mais recente recebido do iPhone é de 11/02/2030.'));
  const historyToggle=waterHistory.getByText('Comparar registros de 2 dias');

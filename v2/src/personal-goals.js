@@ -66,7 +66,7 @@ export function referenceEditor(store,today,refs=dailyReferences(store,today)){
     const value=refs.targets?.[key];
     return `<label>${referenceLabels[i]}<input type="text" inputmode="decimal" required autocomplete="off" id="ref-${key}" name="${key}" value="${esc(value==null?'':String(value).replace('.',','))}"></label>`;
   }).join('');
-  return `<details class="wkReferences" data-disclosure="confirm-references"><summary>${refs.targets?'Prévia do plano · confirmar ou editar':'Definir referências diárias'}</summary>
+  return `<details class="wkReferences" data-disclosure="confirm-references"><summary aria-label="Referências diárias · confirmar ou editar">${refs.targets?'Prévia':'Referências'}</summary>
     <form id="confirmReferences" data-day="${today}"><p>Confira os valores para usar a partir de hoje, ${fmtDate(today)}.</p>
       <div>${fields}</div><button type="submit">Confirmar referências</button><small role="status"></small>
     </form></details>`;

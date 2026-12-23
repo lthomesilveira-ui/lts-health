@@ -41,12 +41,14 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     await add.waitFor();
     await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
     stage='custom-draft';
+    await water.locator('summary').first().click();
     const custom=water.locator('input[data-water-draft^="new-"]');
     await custom.fill('375');
     await mobilePage.locator('[data-home-refresh]').click();
     await mobilePage.waitForFunction(()=>!document.querySelector('[data-water-action="add"]').disabled);
     assert.equal(await custom.inputValue(),'375');
     await custom.fill('');
+    await water.locator('summary').first().click();
     stage='slow-add-click';await mobilePage.evaluate(()=>window.__waterQaProbe.slow=true);
     await add.click({timeout:12000});
     stage='slow-add-lock';assert.equal(await add.isEnabled(),false);
@@ -83,10 +85,10 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     assert.match(await mobilePage.locator('.wkClosed [data-week-id="water"] small').innerText(),/\/7 dias com dados/);
     stage='undo';await water.locator('[data-water-action="undo"]').first().click();
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250')&&!document.querySelector('[data-water-action="add"]').disabled);
-    stage='week-detail';await water.getByRole('button',{name:'Detalhes ›'}).click();
+    stage='week-detail';await water.locator('.wkWaterHead [data-week-pane=metric]').click();
     await mobilePage.locator('.wkDays').waitFor();
     await mobilePage.locator('[data-week-back]').click();
-    await water.waitFor();
+    await total.waitFor();
     assert.ok(await mobilePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile overflow');
     stage='verify-db';const checks=await mobilePage.evaluate(async ({scope,url,key})=>{
       const sb=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});

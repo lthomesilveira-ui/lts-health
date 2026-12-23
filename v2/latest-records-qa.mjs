@@ -144,6 +144,8 @@ async function surface(page,label,truth){
  await page.locator('[data-depth-training-view="history"]').first().click();
  await page.locator(`[data-depth-workout=${JSON.stringify(w.source_record_id)}]`).first().click();
  await page.locator('.ltsTrainingV2[data-training-view="summary"]').waitFor();
+ const trainingDetails=page.locator('.v2TrainingMore');
+ if(!await trainingDetails.evaluate(element=>element.open))await trainingDetails.locator(':scope > summary').click();
  const summary=space(await page.locator('.ltsTrainingV2').innerText());
  check(summary.includes(w.location)&&summary.includes(dayText(date)),'workout-date-location');
  check(await page.locator('.ltsRefOverviewGrid div:first-child b').innerText()===String(exercises.length),'workout-exercise-count');
