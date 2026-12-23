@@ -41,10 +41,18 @@ state.data.body=[...body,{...body[0],source_record_id:'duplicate'}];m=compositio
 state.errors.body='test';assert.ok(!renderProductComposition().includes('ltsCompositionHero'));state.errors={};
 
 const workouts=Array.from({length:40},(_,i)=>({source_record_id:`w-${i}`,workout_date:`2025-01-${String(i%28+1).padStart(2,'0')}`,workout_type:`Sessão ${i}`,location:i===3?'Outro local':'Local',is_canonical:true,record_status:'validated'}));
-const exercises=workouts.map((w,i)=>({source_record_id:`ex-${i}`,workout_source_record_id:w.source_record_id,exercise:'Exercício',machine:i===4?'Outro equipamento':i===5?'':'Equipamento'}));
+const exercises=workouts.map((w,i)=>({source_record_id:`ex-${i}`,workout_source_record_id:w.source_record_id,exercise:'Exercício',machine:i===4?'Outro equipamento':i===5?'':'Modelo sintético A'}));
 const sets=exercises.map((e,i)=>({source_record_id:`s-${i}`,exercise_source_record_id:e.source_record_id,workout_source_record_id:e.workout_source_record_id,phase:i===6?'drop':i===7?'warmup':'working',weight:i,weight_unit:i===8?'plate_index':'kg',reps_numeric:10}));
 state.data={workouts,exercises,sets};state.ui={productTrainingPage:4};state.domainStatus={workouts:'ready',exercises:'ready',sets:'ready'};
 const before=JSON.stringify(state.data),history=trainingHistoryModel();assert.equal(history.page.total,40);assert.equal(history.page.rows.length,4);state.ui.productTrainingQuery='Exercício';assert.equal(trainingHistoryModel().rows.length,40);
 const exerciseModel=exerciseHistoryModel('ex-0','kg');assert.equal(exerciseModel.occurrences.length,40);assert.equal(exerciseModel.same.length,37);assert.ok(exerciseModel.units.includes('plate_index'));assert.ok(!exerciseModel.points.some(p=>[3,4,5,6,7,8].includes(p.value)));
 assert.equal(exerciseHistoryModel('ex-5','kg').key,null);assert.equal(JSON.stringify(state.data),before,'presentation cannot mutate health data');
+for(const machine of ['Equipamento','Máquina','Aparelho','Machine']){
+  state.data={workouts,exercises:exercises.map(ex=>({...ex,machine})),sets};
+  const reference=exerciseHistoryModel('ex-0','kg');
+  assert.equal(reference.occurrences.length,40,'unknown equipment still preserves each occurrence');
+  assert.equal(reference.key,null,'a generic equipment label cannot identify a machine');
+  assert.equal(reference.same.length,0);
+  assert.equal(reference.points.length,0,'no comparison curve for unspecified machines');
+}
 console.log('Functional depth contracts passed: full history, exact dates, missing/error states, units, methods, provenance and nonmutation.');
