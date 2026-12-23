@@ -144,6 +144,7 @@ async function surface(page,label,truth){
 
  stage='medications';
  await route(page,'tratamentos','.protocolSummaryGrid');
+ await page.locator('[data-disclosure="protocol-events"] > summary').click();
  for(const [eventIndex,event] of truth.medications.entries()){
   const card=page.locator('.protocolSummaryCard').filter({has:page.getByRole('heading',{name:event.medication,exact:true})});
   check(await card.count()===1,'medication-card-unique');

@@ -127,6 +127,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await snapshot('composition');
     await page.goto(base+'#tratamentos');
     await page.locator('[data-protocol-verdict]').waitFor();
+    await page.locator('[data-disclosure="protocol-applications"] > summary').click();
     assert.match(await page.locator('[data-latest-applications] [data-protocol-dates]').innerText(),/27\/12\/2026.*20\/12\/2026/);
     assert.equal(await page.locator('.protocolSummaryCard [data-protocol-dates]').count(),2);
     await snapshot('protocols');
@@ -145,7 +146,9 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     assert.match(await energy.textContent(),/1.100 de 2.000 kcal.*Faltam 900 kcal/);
     assert.match(await protein.textContent(),/85 de 130,5 g.*Faltam ~46 g/);
-    assert.match(await page.locator('.wkWaterHead').textContent(),/Nada registrado.*Faltam 2.400 mL/);
+    assert.match(await page.locator('.wkWaterHead').textContent(),/0 de 2.400 mL.*Faltam 2.400 mL/);
+    assert.equal(await page.locator('.wkWaterHead [data-empty-diary]').count(),1);
+    assert.match(await page.locator('.dayHeading').textContent(),/Sem registro de água/);
     assert.equal(await page.locator('.wkWaterWeekly').count(),0);
     assert.match(await page.locator('.wkClosed [data-week-id="water"]').textContent(),/1.400 mL.*1\/7/);
     await page.locator('.wkReferences summary').click();

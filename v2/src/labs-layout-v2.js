@@ -218,7 +218,7 @@ export function labsModel(){
   const history=pageOf([...(labGroups(allRows).find(g=>g.key===item.group.key)?.rows||[])].reverse(),state.ui.productLabPage,10);
   return{allRows,rows,bounds,groups,ranked,item,cohort,latestRows,latest,lastDate,period,recent,history,matches,asOf};
 }
-const header=()=>`<header class="ltsPageHeader"><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button><div><h1 tabindex="-1" id="productLabsTitle">Exames</h1><p>Seus resultados, referências e coletas anteriores.</p></div><button class="ltsRoundAction" data-route="dados" aria-label="Dados e fontes">i</button></header>`;
+const header=()=>`<header class="ltsPageHeader"><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button><div><h1 tabindex="-1" id="productLabsTitle">Exames</h1></div><button class="ltsRoundAction" data-route="dados" aria-label="Dados e fontes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></svg></button></header>`;
 // Translate the importer flag without changing its stored value or free-form source text.
 function labFlagText(flag){
   if(flag===true)return 'Sinalizado no laudo';
@@ -286,8 +286,8 @@ function renderCollectionSummary(summary){
   const coverage=countLabel(total,'marcador','marcadores')+' na coleta'+(total>classified?' · '+(total-classified)+' sem classificação':'');
   const comparison=!previousDate?'Sem coleta anterior no período.':
     !compared?`Sem pares comparáveis com a coleta de ${fmtDate(previousDate)}.`:
-    `Em relação a ${fmtDate(previousDate)} · ${compared} de ${total} ${compared===1?'comparável':'comparáveis'}`;
-  const movement={returned:'Voltou à faixa',left:'Saiu da faixa',closer:'Mais perto da faixa',farther:'Mais longe da faixa',inside:'Dentro da faixa nas duas coletas',crossed:'Mudou de lado da faixa',unchanged:'Mesma distância da faixa'};
+    `vs. ${fmtDate(previousDate)} · ${compared} de ${total} ${compared===1?'comparável':'comparáveis'}`;
+  const movement={returned:'Voltou à faixa',left:'Saiu da faixa',closer:'Mais perto da faixa',farther:'Mais longe da faixa',inside:'Na faixa em ambas',crossed:'Mudou de lado da faixa',unchanged:'Mesma distância da faixa'};
   const direction=m=>m.position==='above'?'Acima':m.position==='below'?'Abaixo':'';
   const attention=markers.filter(m=>(direction(m)||m.movement==='returned')&&!largest.some(change=>change.key===m.key));
   const otherOutside=attention.filter(direction).length;
@@ -296,17 +296,27 @@ function renderCollectionSummary(summary){
   const fartherText=farther.length&&farther.every(m=>m.movement==='left')?(farther.length===1?'saiu da faixa':'saíram da faixa'):'mais longe da faixa';
   const value=n=>n.toLocaleString('pt-BR',{maximumSignificantDigits:12});
   const relative=n=>Math.abs(n)<.1?`${n>0?'↑':'↓'} &lt;0,1%`:`${n>0?'+':'−'}${fmtNum(Math.abs(n),0,1)}%`;
+  const arc=classified?100*outside.length/classified:null;
+  const summaryTitle=classified?`<strong>${outside.length} <span>de ${classified}</span></strong>fora da faixa do laudo`:esc(verdict);
   return `<section class="ltsLabVerdict" aria-labelledby="labVerdictTitle" data-lab-total="${total}" data-lab-classified="${classified}" data-lab-outside="${outside.length}">
-    <div class="ltsLabVerdictDate">Última coleta · <time datetime="${date}">${fmtDate(date)}</time></div>
-    <h2 id="labVerdictTitle">${esc(verdict)}</h2>
-    ${coverage?`<p>${esc(coverage)}</p>`:''}
+    <div class="ltsLabVerdictDate">Última coleta <time datetime="${date}">${fmtDate(date)}</time></div>
+    <div class="clReading">
+      <h2 id="labVerdictTitle" aria-label="${esc(verdict)}">${summaryTitle}</h2>
+      ${classified?`<svg class="clRing" viewBox="0 0 76 76" aria-hidden="true" fill="none" stroke-width="7">
+        <circle cx="38" cy="38" r="33" stroke="var(--hs-soft)"/>
+        ${arc?`<circle cx="38" cy="38" r="33" pathLength="100" stroke="currentColor" stroke-dasharray="${arc} 100" stroke-linecap="round" transform="rotate(-90 38 38)"/>`:''}
+        <path d="M34 25h8m-7 0v9l-7 12q-2 4 3 4h14q5 0 3-4l-7-12v-9M32 40h12" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+      </svg>`:''}
+    </div>
+    ${total>classified?`<p>${esc(coverage)}</p>`:''}
     <div class="ltsLabVerdictCompare">
       <p>${esc(comparison)}</p>
       ${compared?`<div><span><strong>${closer.length}</strong> ${closerText}</span><span><strong>${farther.length}</strong> ${fartherText}</span></div>`:''}
     </div>
-    ${largest.length?`<h3>${largest.length===1?'Maior mudança percentual':'Maiores mudanças percentuais'}</h3>
+    ${largest.length?`<h3>${largest.length===1?'Maior variação':'Maiores variações'}</h3>
     <div class="ltsLabVerdictChanges">${largest.map(m=>`<button type="button" data-lab-marker="${esc(m.key)}"><span>${esc(m.label)}</span><b>${relative(m.percent)}</b><small>${value(m.previous)} → ${value(m.current)} ${esc(m.unit)} · ${position(m)}</small></button>`).join('')}</div>`:''}
     <details data-disclosure="lab-verdict"><summary>${otherOutside?`Ver ${largest.some(direction)?'mais ':''}${otherOutside} fora da faixa e critérios`:attention.length?'Ver retornos à faixa e critérios':'Como ler a coleta'}</summary>
+      ${total===classified?`<p>${esc(coverage)}</p>`:''}
       ${attention.map(m=>`<button type="button" data-lab-summary-marker="${esc(m.key)}"><span>${esc(m.label)}</span><small>${position(m)}</small></button>`).join('')}
       <p>A faixa é a do próprio laudo. Resultados ambíguos ou sem faixa aplicável ficam sem classificação. Só há comparação quando marcador, laboratório, método, unidade e faixa coincidem nas duas coletas. Variações dentro da faixa e mudanças de um extremo ao outro não entram na contagem de aproximações ou afastamentos.</p>
       <p>Mostramos até três mudanças por ordem de variação percentual absoluta. Se o valor anterior era zero, não há cálculo percentual. A ordem não indica gravidade.</p>
@@ -328,15 +338,15 @@ function collectionOverview(rows,identityConflicts=new Set()){
 export function renderProductLabs(){
   if(failed(state,'labs'))return `<section class="ltsLabsV2">${header()}${errorCard('Os resultados laboratoriais não carregaram agora.')}</section>`;
   const m=labsModel();
-  const windowControl=`${m.asOf?`<p class="ltsDepthNote" data-lab-asof>Consulta até ${esc(fmtDate(m.asOf))}, data da leitura selecionada. <button type="button" data-lab-clear-asof>Ver histórico sem este corte</button></p>`:''}<div class="ltsLabsWindow"><span class="ltsLabsWindowLabel">Período de Exames</span>${periodControl('productLabPeriod',m.period)}<p class="ltsDepthNote">${esc(fmtDate(m.bounds.start))}–${esc(fmtDate(m.bounds.end))} · ${m.asOf?'corte da leitura selecionada.':'Período próprio, independente da Visão geral.'}</p></div>`;
+  const windowControl=`${m.asOf?`<p class="ltsDepthNote" data-lab-asof>Consulta até ${esc(fmtDate(m.asOf))}, data da leitura selecionada. <button type="button" data-lab-clear-asof>Ver histórico sem este corte</button></p>`:''}<div class="ltsLabsWindow">${periodControl('productLabPeriod',m.period)}<p class="ltsDepthNote">${esc(fmtDate(m.bounds.start))}–${esc(fmtDate(m.bounds.end))} · ${m.asOf?'corte da leitura selecionada':'Exames'}</p></div>`;
   if(!m.groups.length)return `<section class="ltsLabsV2">${header()}${windowControl}${emptyCard('Nenhum resultado laboratorial nesta janela. Selecione Histórico para consultar coletas anteriores.')}</section>`;
   const selected=m.item?.group.key;
   const shortcuts=(state.ui.productLabQuery?m.matches:m.ranked).filter(g=>g.key!==selected).slice(0,8);
   const all=m.period==='all'&&!m.asOf;
   return `<section class="ltsLabsV2">
-    ${header()}
+    ${header()}${windowControl}
     ${renderCollectionSummary(labCollectionSummary(m.groups))}
-    <nav class="ltsLabsJump" aria-label="Navegar pelos exames"><button type="button" data-ux-scroll="productLabsMarkers">Buscar marcador</button>${selected?'<button type="button" data-ux-scroll="productLabsTrend">Gráfico e evolução</button><button type="button" data-ux-scroll="productLabsHistory">Histórico do marcador</button>':''}<button type="button" data-ux-scroll="productLabsCollection">Coletas completas</button></nav>${windowControl}
+    <nav class="ltsLabsJump" aria-label="Navegar pelos exames"><button type="button" data-ux-scroll="productLabsMarkers">Buscar marcador</button>${selected?'<button type="button" data-ux-scroll="productLabsTrend">Gráfico e evolução</button><button type="button" data-ux-scroll="productLabsHistory">Histórico do marcador</button>':''}<button type="button" data-ux-scroll="productLabsCollection">Coletas completas</button></nav>
     ${selected?renderSelectedMarker(m):''}
     <section class="ltsSection ltsLabsMarkers" id="productLabsMarkers" data-lab-catalogue data-marker-count="${m.groups.length}" data-result-count="${m.rows.length}"><div class="ltsSectionHead"><div><h2>Todos os marcadores</h2></div></div>
       <p class="ltsLabCatalogueScope">${all?'Histórico completo':'Período selecionado'} · ${countLabel(m.groups.length,'marcador único','marcadores únicos')} · ${countLabel(m.rows.length,'resultado','resultados')}</p>

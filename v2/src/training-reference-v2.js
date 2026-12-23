@@ -57,7 +57,7 @@ function sessionHero(workout,latest,model,textualSets,rows){
     <div class="ltsRefOverviewGrid">
       <div><span>${exercises===1?'Exercício':'Exercícios'}</span><b>${exercises??'—'}</b></div>
       <div><span>${textualSets?'Em texto':primary===1?'Série':'Séries'}</span><b>${primary==null||textualSets?'—':primary}</b></div>
-      <div><span>Duração</span><b>${duration==null?'—':(workout.telemetry_duration_is_approximate?'≈ ':'')+fmtNum(duration,0)}</b>${duration==null?'':'<span>min</span>'}</div>
+      ${duration==null?'':`<div><span>Duração</span><b>${workout.telemetry_duration_is_approximate?'≈ ':''}${fmtNum(duration,0)}</b><span>min</span></div>`}
     </div>
     ${model.partial?'<p class="v2Partial">Dados parciais · só registros disponíveis</p>':''}
     ${trainingVerdict(rows,workout.workout_date,true)}
@@ -123,10 +123,10 @@ function compactExercise({ex,result},acceptedSets,setsAvailable){
   const name=exerciseLabel(ex.exercise)||'Exercício';
   return `<article class="ltsExerciseCard ltsRefExercisePreview">
     <div><details data-disclosure="v2-lift-${esc(ex.source_record_id)}"><summary>
-      <span>${esc(name)}${change?'':'<small class="v2NoComparison">Sem comparação</small>'}</span><strong>${esc(value)}${change?` <i data-lift-direction="${change.direction}" aria-label="${change.verb}">${direction}</i>`:''}</strong>
+      <span>${esc(name)}</span><strong>${esc(value)}${change?` <i data-lift-direction="${change.direction}" aria-label="${change.verb}">${direction}</i>`:''}</strong>
     </summary>
     <p>${esc([name!==ex.exercise?ex.exercise:null,ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>
-    ${workSetComparison(result)}
+    ${workSetComparison(result,{compact:true})}
     </details></div>
     <button type="button" data-depth-exercise="${esc(ex.source_record_id)}" aria-label="Histórico de ${esc(name)}">${arrow}</button>
   </article>`;
@@ -170,7 +170,7 @@ function summaryView(workout,latest){
     <details class="v2TrainingMore" data-disclosure="v2-workout-${esc(workout.source_record_id)}">
     <summary>Detalhes do treino</summary>
     <section class="ltsRefTrainMetrics">
-      ${metric(num(workout.duration_minutes)!=null?fmtNum(workout.duration_minutes,0):'—','min',workout.telemetry_duration_is_approximate?'Duração aproximada':'Duração')}
+      ${num(workout.duration_minutes)==null?'':metric(fmtNum(workout.duration_minutes,0),'min',workout.telemetry_duration_is_approximate?'Duração aproximada':'Duração')}
       ${metric(num(workout.calories_kcal)!=null?fmtNum(workout.calories_kcal,0):'—','kcal',workout.telemetry_energy_is_estimated?'Energia estimada':'Energia')}
       ${metric(num(workout.heart_rate_avg)!=null?fmtNum(workout.heart_rate_avg,0):'—','bpm',workout.telemetry_heart_rate_is_partial?'FC média · trecho':'FC média')}
       ${metric(!setCount||textualSets?'—':' '+setCount,'',textualSets?'Séries em texto':'Séries')}
@@ -196,7 +196,7 @@ function exerciseCards(workout){
     const groupHeading=index===0||group!==previous?`<h3 class="ltsTrainingExerciseGroup">${esc(group)}</h3>`:'';
     return `${groupHeading}<article class="ltsExerciseCard ltsRefExerciseCard">
       <header><div class="ltsRefExerciseNumber">${String(index+1).padStart(2,'0')}</div><div><b>${esc(exercise.exercise||'Exercício')}</b><small>${esc([exercise.machine,exercise.muscle_group].filter(Boolean).join(' · ')||'')}</small><small class="ltsTrainingExerciseCount">${failed(state,'sets')?'—':!sets.length&&String(exercise.source_text||'').trim()?'Séries em texto':`${counts.primary} ${counts.primary===1?'série':'séries'}${counts.extensions?` + ${counts.extensions} prolong.`:''}`}</small></div><button type="button" class="ltsRefExerciseHistory" data-depth-exercise="${esc(exercise.source_record_id)}" aria-label="Histórico deste exercício">↗</button></header>
-      ${workSetComparison(compare(exercise))}
+      ${workSetComparison(compare(exercise),{compact:true})}
       <div class="ltsTrainingSetColumns" aria-hidden="true"><span>Série</span><span>Carga</span><span>Repetições</span></div><div class="ltsRefSetTable">${sets.length?sets.map((set,setIndex)=>{const t=setText(set);return `<div><span>${esc(setStepLabel(sets,setIndex))}</span><b>${t.missing?'Dados não informados':esc(t.load)}</b><i>${t.missing?'':`${esc(t.reps)}`}${t.flags.length?`<em>${esc(t.flags.join(' · '))}</em>`:''}</i></div>`;}).join(''):`<div class="ltsRefSetEmpty">${failed(state,'sets')?'As séries não carregaram agora.':esc(exercise.source_text||'Ainda não há séries detalhadas.')}</div>`}</div>
       ${exerciseNotes(exercise,sets)}
     </article>`;

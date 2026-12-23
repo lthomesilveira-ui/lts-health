@@ -16,20 +16,28 @@ export function renderEvolutionOverview(){
  const today=localHealthDay();
  const weights=bodyFailed?[]:descriptiveBodyPoints(body,'weight_kg',today).filter(p=>p.value>0);
  const last=weights.at(-1),age=weightAge(last?.date,today);
- const verdict=last?age.label+' · '+(weights.at(-2)?.date===last.date?'mais de um registro':fmtNum(last.value,1,2)+' kg')+' em '+fmtDate(last.date)+'.'
+ const verdict=last?age.label+' · '+fmtDate(last.date)+(weights.at(-2)?.date===last.date?' · mais de um registro':'')
    :bodyFailed?'Peso indisponível nesta leitura.':'Ainda não há peso registrado.';
  const week=trainingWeekText(state.data,state.domainStatus,today);
  const chart=evolutionBodyModel(body,metric,{period:state.ui.evolutionOverviewPeriod,selected:state.ui.evolutionOverviewPoint});
- return `<section class="ltsEvolutionOverview ltsCompositionV2"><header class="ltsPageHeader"><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button><div><h1 tabindex="-1">Evolução</h1><p data-weight-verdict>${esc(verdict)}</p>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso ›</button>':''}</div></header>
- <section class="ltsSection ltsEvolutionBody"><div class="ltsEvolutionChartHeading"><h2>Composição corporal</h2><div class="ltsEvolutionPeriods" aria-label="Janela das medições">${[['6m','6 meses'],['12m','1 ano'],['all','Tudo']].map(([key,name])=>`<button id="evolution-period-${key}" data-evolution-period="${key}" aria-pressed="${chart.period===key}">${name}</button>`).join('')}</div></div><div class="ltsCompositionTabs">${Object.entries(metrics).map(([key,[name]])=>`<button id="evolution-metric-${key}" data-evolution-overview-metric="${key}" aria-pressed="${key===metric}" class="${key===metric?'active':''}">${esc(name)}</button>`).join('')}</div>${bodyFailed?errorCard(state.domainStatus.body==='error'?'Medições indisponíveis. Tente atualizar.':'Carregando medições…'):renderEvolutionBodyChart(chart,{label,unit})}</section>
+ const short={weight_kg:'Peso',body_fat_pct:'Gordura %',skeletal_muscle_mass_kg:'Músculo',fat_mass_kg:'Gordura kg'};
+ return `<section class="ltsEvolutionOverview ltsCompositionV2 bodyVisual">
+ <header class="ltsPageHeader"><h1 tabindex="-1">Evolução</h1>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso</button>':''}<p data-weight-verdict>${esc(verdict)}</p></header>
+ <section class="ltsSection ltsEvolutionBody">
+   <div class="ltsCompositionTabs" role="group" aria-label="Métrica de composição">${Object.entries(metrics).map(([key,[name,u]])=>`<button id="evolution-metric-${key}" data-evolution-overview-metric="${key}" aria-label="${esc(name)} · ${esc(u)}" aria-pressed="${key===metric}" class="${key===metric?'active':''}">${short[key]}</button>`).join('')}</div>
+   <div class="bodySurface">
+     ${bodyFailed?errorCard(state.domainStatus.body==='error'?'Medições indisponíveis. Tente atualizar.':'Carregando medições…'):renderEvolutionBodyChart(chart,{label,unit})}
+     <div class="ltsEvolutionPeriods" role="group" aria-label="Janela das medições">${[['6m','6 meses'],['12m','1 ano'],['all','Tudo']].map(([key,name])=>`<button id="evolution-period-${key}" data-evolution-period="${key}" aria-pressed="${chart.period===key}">${name}</button>`).join('')}</div>
+   </div>
+ </section>
  <div class="ltsEvolutionAccess">
    <button data-route="bio"><b>Composição corporal</b><span>${bodyFailed?'Medições indisponíveis':body.length===1?'1 medição preservada':body.length?body.length+' medições preservadas':'Sem medições'}</span></button>
    <button data-route="saude"><b>Exames</b><span>${labFailed?(state.domainStatus.labs==='error'?'Leitura indisponível':'Carregando exames…'):labs.length===1?'1 resultado no histórico':labs.length?labs.length+' resultados no histórico':'Sem exames'}</span></button>
-   <button data-route="analise"><b>Relatórios</b><span>Comparar semanas e meses ›</span></button>
+   <button data-route="analise"><b>Relatórios</b><span>Comparar semanas e meses</span></button>
  </div>
  <section class="ltsSection ltsExerciseAccess"><h2>Treinos</h2>
  ${week?`<p data-evolution-week>${esc(week)}</p>`:''}
  ${trainingFailed?errorCard('As sessões ou séries não carregaram por completo.'):''}
  <button class="ltsDepthLink" data-evolution-training>Ver todos os registros ›</button>
- </section></section>`;
+ </section><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹ Voltar</button></section>`;
 }

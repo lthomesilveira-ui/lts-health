@@ -3,7 +3,6 @@ import {validDay} from './history-tools.js';
 import {state,esc,fmtDate,norm,countLabel,num} from './core.js';
 import {directMyFitnessPal,authenticatedAutoExport,sourceStatusFor,sourceCoverageFor,sourceTransportCoverageFor,uploadBucket} from './source-status.js';
 import {historicalMyFitnessPalWaterStatus} from './hydration.js';
-import {screenTitle as title} from './product-shell.js';
 import {renderConnections} from './polar-connection.js';
 import {renderGoogleHealthConnection} from './google-health-connection.js';
 import {renderFleuryPreview,fleuryPreviewModel,isConfirmedFleuryUpload} from './fleury-preview.js';
@@ -37,7 +36,31 @@ function statusCard(source){
   }else if(source.status==='ready'&&source.confirmedDate)coverage.push(`Registros disponíveis até: ${fmtDate(source.confirmedDate)}`);
   if((source.status==='ready'||source.status==='candidate')&&source.preservedDate&&(!source.confirmedDate||source.preservedDate>source.confirmedDate))coverage.push(`${source.confirmedDate?'Registros adicionais guardados até':'Registros guardados até'}: ${fmtDate(source.preservedDate)}`);
   const freshness=coverage.length?`<small class="sourceFreshness">${coverage.map(esc).join('<br>')}</small>`:'';
-  return `<article class="sourceStatus ${source.status==='ready'?'ready':''}"><div class="sourceStatusTop"><b>${esc(source.name)}</b>${pill(labels[source.status]||'não verificado',kind)}</div><p>${esc(detail)}</p>${freshness}<button type="button" data-source-upload="${esc(source.key)}">${esc(source.action)}</button><details class="sourceMore"><summary>O que entra dessa fonte</summary><small class="sourceScope">${esc(source.scope)}</small></details></article>`;
+  const date=source.status==='ready'&&source.confirmedDate?source.confirmedDate:null;
+  const label=labels[source.status]||'não verificado';
+  return `<details class="sourceStatus dsOrigin ${source.status==='ready'?'ready':''}" data-disclosure="origin-${esc(source.key)}">
+    <summary><b>${esc(source.name)}</b><span>${date?`<time datetime="${esc(date)}">${fmtDate(date)}</time>`:esc(label)}</span></summary>
+    <div class="dsDetail">
+      ${date?pill(label,kind):''}<p>${esc(detail)}</p>${freshness}
+      <button type="button" data-source-upload="${esc(source.key)}">${esc(source.action)}</button>
+      <details class="sourceMore"><summary>O que entra dessa fonte</summary><small class="sourceScope">${esc(source.scope)}</small></details>
+    </div>
+  </details>`;
+}
+
+// Historical coverage uses the same source states as the drill-down. An upload
+// alone is not a confirmed record, and a measurement date is not a sync time.
+function sourceSummary(){
+  const sources=sourceState(),ready=sources.filter(s=>s.status==='ready').length;
+  const unknown=sources.filter(s=>s.status==='unknown').length;
+  return `<section class="dsCoverage" aria-labelledby="dsTitle">
+    <h2 id="dsTitle">Fontes com dados confirmados</h2>
+    <div class="dsCount"><strong>${unknown===sources.length?'—':ready}</strong> de ${sources.length}</div>
+    ${unknown?`<small>${unknown===1?'Uma fonte não verificada':unknown+' fontes não verificadas'}</small>`:''}
+    <div class="dsMeter" aria-hidden="true">${sources.map((_,i)=>`<i class="${i<ready?'filled':''}"></i>`).join('')}</div>
+    <div class="dsLegend"><span>Origem</span><span>Último registro</span></div>
+    ${sources.map(statusCard).join('')}
+  </section>`;
 }
 
 const areaDefs=[
@@ -253,22 +276,38 @@ function latestMetricDates(rows){
     }
   }
   if(!dates.size)return '';
-  return `<section class="card sectionGap" data-metric-dates><h2>Último registro por indicador</h2><p>Data da medição ou do diário em cada origem.</p>${[...dates].map(([source,metrics])=>`<h3>${esc(source)}</h3><dl class="sourceMetricDates">${[...metrics].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([label,{date,additional}])=>`<div><dt>${esc(label)}${additional?'<small>Registro adicional</small>':''}</dt><dd><time datetime="${esc(date)}">${fmtDate(date)}</time></dd></div>`).join('')}</dl>`).join('')}</section>`;
+  return `<details class="card sectionGap dsMetrics" data-metric-dates data-disclosure="indicator-dates"><summary>Último registro por indicador</summary><p>Data da medição ou do diário em cada origem.</p>${[...dates].map(([source,metrics])=>`<h3>${esc(source)}</h3><dl class="sourceMetricDates">${[...metrics].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([label,{date,additional}])=>`<div><dt>${esc(label)}${additional?'<small>Registro adicional</small>':''}</dt><dd><time datetime="${esc(date)}">${fmtDate(date)}</time></dd></div>`).join('')}</dl>`).join('')}</details>`;
 }
 export function renderDataHub(){
   const build=typeof document!=='undefined'&&document.querySelector?.('meta[name="lts-build"]')?.content;
   const version=build&&/^health-integrated-\d{8}(\.\d+)$/.exec(build)?.[1];
   const feedback=state.ui.uploadFeedback,busy=feedback?.busy===true,disabled=busy?' disabled':'';
   const uploads=failed('uploads')?[]:[...(state.data.uploads||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))),previews=failed('previews')?[]:(state.data.previews||[]),issues=failed('quality')?[]:(state.data.quality||[]),sourceMetrics=state.data.sourceMetrics||[],workoutEvidence=state.data.workoutEvidence||[],filtered=filteredUploads(uploads);
-  return `${title('Dados & fontes','Conecte seus aplicativos, envie arquivos e acompanhe as atualizações do seu histórico.','Seu histórico')}
-    ${version?`<p class="appRelease" data-app-version>LTS Health · versão ${esc(version)}</p>`:''}
-    <button type="button" class="allHistoryAction" data-route="timeline" data-all-records aria-label="Ver todos os registros na Timeline">
-      <span><b>Ver todos os registros</b><small>Timeline por dia</small></span><span aria-hidden="true">›</span>
-    </button>
+  return `<header class="dsHeading"><h1>Dados &amp; fontes</h1>
+    ${version?`<span data-app-version>Versão ${esc(version)}</span>`:''}
+  </header>
+  <div class="dsOverview">
+    ${sourceSummary()}
+    <div class="dsTasks">
+      <div class="dsShortcuts">
+        <button type="button" class="allHistoryAction" data-route="timeline" data-all-records aria-label="Ver todos os registros na Timeline">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v5h5M4 8a9 9 0 1 1-.6 7M12 7v5l3 2"/></svg>Ver todos os registros
+        </button>
+        <button type="button" data-report-section="dsAccounts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .6l3.6-3.7a5 5 0 0 0-7-7L11 5.5M14 11a5 5 0 0 0-7-.6l-3.6 3.7a5 5 0 0 0 7 7l2.6-2.6"/></svg>Gerenciar conexões
+        </button>
+        <button type="button" data-report-section="uploadForm">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>Adicionar arquivo
+        </button>
+      </div>
+      ${reviewInbox(uploads,previews,issues,sourceMetrics)}
+    </div>
+  </div>
+  <div id="dsAccounts">
     ${renderConnections()}
     ${renderGoogleHealthConnection()}
+  </div>
     ${latestMetricDates(sourceMetrics)}
-    ${reviewInbox(uploads,previews,issues,sourceMetrics)}
 
     ${waterSourceBridge()}
 
@@ -277,9 +316,7 @@ export function renderDataHub(){
       <div class="card"><div class="cardHead"><div><b>Backup dos dados</b><small>Baixe uma cópia dos registros disponíveis na sua conta. O backup não inclui os arquivos originais nem as informações de acesso.</small></div></div><button type="button" id="backupExportBtn">Criar backup</button><p id="backupExportMsg" class="footerNote" aria-live="polite"></p><p class="footerNote">Se alguma área não carregar, o backup não será criado.</p></div>
     </section>
 
-    <section class="card sectionGap" id="dataHistoryInventory"><div class="cardHead"><div><b>O que já está no seu histórico</b><small>Veja quantos registros estão disponíveis em cada área.</small></div></div><div class="sourceGrid">${areaDefs.map(([label,key])=>areaCard(label,key)).join('')}</div></section>
-
-    <section class="sectionGap"><div class="sectionHeading"><div><h2>Fontes</h2><p>Veja quais aplicativos e laboratórios já têm registros e como adicionar novas informações.</p></div></div><div class="sourceStatusGrid">${sourceState().map(statusCard).join('')}</div></section>
+    <details class="card sectionGap dsMetrics" id="dataHistoryInventory" data-disclosure="inventory"><summary>Registros por área</summary><div class="sourceGrid">${areaDefs.map(([label,key])=>areaCard(label,key)).join('')}</div></details>
 
     <details class="card sectionGap reviewDetails provenancePanel"><summary><span><b>Detalhes por origem</b><small>Abra se quiser entender de qual dispositivo ou aplicativo vieram os registros.</small></span><span>Ver detalhes</span></summary><div class="reviewDetailsBody">${provenanceOverview(sourceMetrics,workoutEvidence)}</div></details>
 

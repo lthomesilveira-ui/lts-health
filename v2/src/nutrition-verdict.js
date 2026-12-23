@@ -60,30 +60,35 @@ const glyphs={
 function verdictRow(row,compared){
   const {key,label,value,unit,count,target,delta}=row;
   const coverage=count+'/7 dias'+(row.partial?' · parcial':'');
-  const balance=delta==null?'':delta===0?'Na referência':amount(Math.abs(delta),unit,1)+(delta<0?' abaixo':' acima');
-  const result=value==null?'<strong class="nvMissing">'+esc(row.message)+'</strong>':
-    '<strong class="nvValue">'+(Number.isInteger(value)?'':'<i>≈</i> ')+fmtNum(value,0,0)+' <span>'+unit+'</span></strong>';
-  const goal=target!=null?(row.varied?'Referência média ':'Referência ')+amount(target,unit,1):(compared&&row.reason||'');
-  // A missing or partial observation must never produce an empty progress bar.
-  const proportion=delta!=null&&target>0&&value!=null?Math.min(100,Math.max(0,value/target*100)):null;
+  // Only a fully read and empty diary has zero recorded. It still has no
+  // average or comparison. Pending, conflicting and partial totals stay distinct.
+  const empty=count===0&&value==null&&row.message==='Sem registro';
+  const gap=delta==null||delta===0?'':(Math.abs(delta)<.5?'&lt;1 '+unit:amount(Math.abs(delta),unit));
+  const balance=empty?'Sem registro':delta==null?'':delta===0?'Na referência':gap+(delta<0?' abaixo':' acima');
+  const result=value==null&&!empty?'<strong class="nvMissing">'+esc(row.message)+'</strong>':
+    '<strong class="nvValue">'+(empty?'0':fmtNum(value,0,0))+' <span>'+unit+'</span></strong>';
+  const goal=target!=null?(row.varied?'Referência média ':'Referência ')+amount(target,unit):(compared&&row.reason||'');
+  const proportion=empty?0:delta!=null&&target>0&&value!=null?Math.min(100,Math.max(0,value/target*100)):null;
   return `<li data-week-intake="${key}"><div class="nvLabel"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[key]}</svg>${label}</span><small>${coverage}</small></div>
-    <div class="nvReading">${result}<div class="nvBalance">${balance}${goal?`<small>${esc(goal)}</small>`:''}</div></div>
+    <div class="nvReading">${result}<div class="nvBalance"${empty?' data-nv-empty':''}>${balance}${goal?`<small>${esc(goal)}</small>`:''}</div></div>
     ${proportion==null?'':`<div class="nvTrack" aria-hidden="true"><span style="width:${proportion.toFixed(2)}%"></span></div>`}</li>`;
 }
 
 export function renderNutritionVerdict(week,goals,status,plan){
   const {rows,verdict,preview,compared,current}=nutritionVerdict(week,goals,status,plan);
   const source=!compared?'':preview?`Prévia do plano de ${fmtDate(plan.referenceDate)}`:'Referências pessoais';
+  const exact=rows.filter(r=>r.delta!=null&&[r.value,r.target,r.delta].some(v=>!Number.isInteger(v)))
+    .map(r=>`<p>${r.label} · média ${amount(r.value,r.unit,1)} · referência ${amount(r.target,r.unit,1)}${r.delta?' · '+amount(Math.abs(r.delta),r.unit,1)+(r.delta<0?' abaixo':' acima'):''}</p>`).join('');
   const dates=fmtDate(week.bounds.start)+' a '+fmtDate(week.bounds.end);
   const currentNote=!compared&&current?fields.filter(([,,field])=>num(current[field])>0)
-    .map(([key,,field,unit])=>amount(current[field],unit,1)+(key==='protein'?' de proteína':key==='water'?' de água':'')).join(' · '):'';
+    .map(([key,,field,unit])=>amount(current[field],unit)+(key==='protein'?' de proteína':key==='water'?' de água':'')).join(' · '):'';
   // Keep today's native diary separate from the closed-day averages.
   const water=week.metrics.water,point=water.today;
   const todayWater=point.ambiguous?'A conferir':point.value!=null?amount(point.value,'mL')+(water.incomplete?' · parcial':''):'';
   return `<section class="nutritionIntake nutritionVerdict" aria-label="Médias de consumo" data-nutrition-week>
     <p class="nvDates"><span>7 dias encerrados</span><span>${dates}</span></p>
     <h2 data-nutrition-verdict>${esc(verdict)}</h2>
-    ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${source?`<details data-disclosure="nutrition-week-context"><summary>${preview?'Prévia do plano':'Referências'}</summary><p>${source}. Médias por dia com registro.</p></details>`:''}</div>`:''}
+    ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${source?`<details data-disclosure="nutrition-week-context"><summary>${preview?'Prévia do plano':'Referências'}</summary><p>${source}. Médias por dia com registro.</p>${exact}</details>`:''}</div>`:''}
     ${rows.length?`<ul>${rows.map(row=>verdictRow(row,compared)).join('')}</ul></div>`:''}
     ${currentNote?`<p data-intake-targets>Referências desde ${fmtDate(current.effective_from)} · ${currentNote}</p>`:''}
     ${todayWater?`<dl><dt>Água hoje · ${fmtDate(week.today)}</dt><dd>${todayWater}</dd></dl>`:''}

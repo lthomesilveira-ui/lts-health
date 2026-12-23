@@ -1,0 +1,214 @@
+/* Report UI only. Both paper formats keep their independent print stylesheet. */
+#screenHost .ltsReportsExperience{
+ position:relative;min-width:0;--report-ink:var(--hs-ink);--report-muted:var(--hs-muted);
+ color:var(--hs-ink)
+}
+#screenHost .ltsReportsExperience>.screenTitle{
+ display:flex!important;align-items:center;margin:0 0 15px;padding:0 88px 0 0;min-height:44px;
+ border:0;background:none;box-shadow:none
+}
+#screenHost .ltsReportsExperience>.screenTitle :is(.screenEyebrow,p){display:none}
+#screenHost .ltsReportsExperience>.screenTitle h1{
+ display:flex;align-items:center;min-height:44px;margin:0;padding:0;color:var(--hs-ink);
+ font:720 32px/1.15 var(--hs-font);letter-spacing:-.045em
+}
+#screenHost #calendarReport{
+ --calendar-ink:var(--hs-ink);--calendar-muted:var(--hs-muted);--report-orange:var(--hs-accent);--report-green:var(--hs-accent);
+ margin:0;background:none;position:static;padding:0;border:0
+}
+#screenHost #calendarReport .ltsReportHeading{display:block;position:static}
+#calendarReport #calendar-summary-export{
+ position:absolute;right:0;top:0;display:flex;align-items:center;justify-content:center;gap:6px;
+ background:var(--hs-soft);color:var(--hs-accent);height:44px;min-width:76px;border-radius:30px;
+ border:0;font:650 14px/1 var(--hs-font);padding:0 14px;margin:0;box-shadow:none
+}
+#calendarReport #calendar-summary-export svg{stroke:currentColor;fill:none;width:17px;height:17px;stroke-width:1.8}
+#calendarReport .ltsCalendarControls{display:block;margin:0 0 14px}
+#calendarReport .ltsCalendarModes,#calendarReport .ltsReportChartTabs{
+ display:flex;align-items:stretch;gap:2px;width:100%;border-radius:14px;margin:0;background:#e4ebec;padding:3px
+}
+#calendarReport .ltsCalendarModes button,#calendarReport .ltsReportChartTabs button{
+ flex:1;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;
+ font:550 14px/1.2 var(--hs-font);color:var(--hs-muted);padding:0;border:0;
+ border-radius:11px;background:transparent;box-shadow:none
+}
+#calendarReport :is(.ltsCalendarModes,.ltsReportChartTabs) button[aria-pressed=true]{
+ background:var(--hs-paper);color:var(--hs-accent);font-weight:680;box-shadow:0 1px 4px #102d2c12
+}
+#calendarReport .ltsCalendarArrows{
+ display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;margin:13px 0 0
+}
+#calendarReport .ltsCalendarArrows button{
+ border:none;box-shadow:none;padding:0;border-radius:50%;height:44px;color:var(--hs-accent);
+ font:450 28px/1 var(--hs-font);background:none
+}
+#calendarReport .ltsCalendarArrows button:disabled{color:var(--hs-muted);opacity:.45}
+#calendarReport .ltsReportWindow{position:relative;text-align:center;min-height:44px;display:grid;align-content:center;gap:3px}
+#calendarReport .ltsReportWindow h2{
+ max-width:none;margin:0;font:670 18px/1.22 var(--hs-font);letter-spacing:-.025em;color:var(--hs-ink)
+}
+#calendarReport .ltsReportPeriodState{font:500 13px/1.3 var(--hs-font);color:var(--hs-muted);margin:0}
+#calendarReport .ltsReportPeriodState:after{
+ content:"";display:inline-block;border:solid var(--hs-muted);border-width:0 1.5px 1.5px 0;
+ width:6px;height:6px;transform:rotate(45deg);margin:0 0 3px 9px
+}
+#calendarReport #calendar-selection{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;font-size:16px}
+#calendarReport .ltsReportWindow:focus-within{outline:2px solid var(--hs-accent);border-radius:10px}
+#calendarReport .ltsCalendarControls label:has(input){display:block;margin:12px auto;color:var(--hs-muted);font-size:13px}
+#calendarReport .ltsCalendarControls input{width:100%;font-size:16px}
+#calendarReport .ltsReportOverview{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#calendarReport :is(.ltsReportFocus,.ltsReportSignals,.ltsReportExtra,.ltsCalendarFullDetails){
+ margin:0;min-width:0;border:0;box-shadow:var(--hs-shadow);border-radius:var(--hs-round);background:var(--hs-paper)
+}
+#calendarReport .ltsReportFocus{padding:20px 18px 0}
+#calendarReport .ltsReportKpis{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(25%,1fr));margin:0;gap:0;
+ background:none;border:0;border-radius:0;overflow:visible;padding:0 0 17px
+}
+#calendarReport .ltsReportKpi{padding:0;display:flex;flex-direction:column;align-items:center;background:none}
+#calendarReport .ltsReportKpi+.ltsReportKpi{border-left:1px solid var(--hs-line)}
+#calendarReport .ltsReportKpi>span{font:600 13px/1.2 var(--hs-font);color:var(--hs-ink)}
+#calendarReport .ltsReportKpi p{margin:7px 0 2px;display:grid;gap:4px;text-align:center}
+#calendarReport .ltsReportKpi p b{font:710 clamp(25px,8vw,36px)/1.04 var(--hs-font);letter-spacing:-.05em;color:var(--hs-ink)}
+#calendarReport .ltsReportKpi small{font:450 12px/1.32 var(--hs-font);text-align:center;color:var(--hs-muted);margin:0}
+#calendarReport .ltsReportPanel{padding:0;border:0;box-shadow:none;background:none}
+#calendarReport .ltsReportChartTabs{background:#eef3f3;flex-wrap:nowrap}
+#calendarReport .ltsReportChartTabs button{font-size:clamp(11px,3.16vw,14px);min-width:44px;letter-spacing:-.015em}
+#calendarReport .ltsReportChartTabs button:first-child{flex:1.25}
+#calendarReport .ltsReportReading{margin:16px 0 0;font:620 15px/1.3 var(--hs-font);letter-spacing:-.021em}
+#calendarReport .ltsReportPlot{margin:0 auto 14px;max-width:560px}
+#calendarReport .ltsReportPlot svg{display:block;width:100%;height:auto}
+#calendarReport .ltsReportPlot text{font:500 12px var(--hs-font);fill:var(--hs-muted)}
+#calendarReport .ltsReportGrid{stroke:var(--hs-line)}
+#calendarReport .ltsReportMean{stroke:var(--hs-muted);stroke-width:1.25}
+#calendarReport .ltsReportPlot figcaption{margin:6px 0 0;font-size:12px;color:var(--hs-muted)}
+#calendarReport .ltsReportPlot i.mean{border-color:var(--hs-muted)}
+#calendarReport :is(.ltsReportNutrientDetail,.ltsReportExtra,.ltsCalendarFullDetails)>summary{
+ display:flex;align-items:center;min-height:50px;gap:10px;cursor:pointer;list-style:none;border:0;
+ padding:0;color:var(--hs-ink);font:600 14px/1.35 var(--hs-font)
+}
+#calendarReport summary::-webkit-details-marker{display:none}
+#calendarReport :is(.ltsReportNutrientDetail,.ltsReportExtra,.ltsCalendarFullDetails)>summary:after{
+ content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+ margin-left:auto;transform:rotate(45deg);color:var(--hs-muted);flex-shrink:0
+}
+#calendarReport :is(.ltsReportNutrientDetail,.ltsReportExtra,.ltsCalendarFullDetails)[open]>summary:after{transform:rotate(225deg)}
+#calendarReport .ltsReportNutrientDetail{border-top:1px solid var(--hs-line)}
+#calendarReport .ltsReportNutrientDetail>summary{font-size:13px;gap:7px}
+#calendarReport .ltsReportNutrientDetail>summary span{color:var(--hs-muted);font-size:12px;font-weight:450;margin-left:auto;text-align:right}
+#calendarReport .ltsReportNutrientDetail[open]{padding-bottom:16px}
+#calendarReport .ltsReportNutrients{grid-template-columns:1fr 1fr}
+#calendarReport .ltsReportSignals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:18px 20px}
+#calendarReport .ltsReportSignals>div{display:grid;gap:3px;align-content:start;min-width:0}
+#calendarReport .ltsReportSignals b{font:690 23px/1.3 var(--hs-font);letter-spacing:-.03em;color:var(--hs-ink)}
+#calendarReport .ltsReportSignals :is(span,small),#calendarReport .ltsReportNutrientDetail :is(small,p,span){
+ font:480 13px/1.4 var(--hs-font);color:var(--hs-muted);margin:0;letter-spacing:0
+}
+#calendarReport .ltsReportSignals b small{display:inline}
+#calendarReport .ltsReportExtra{padding:0 20px}
+#calendarReport .ltsReportExtra>summary,#calendarReport .ltsCalendarFullDetails>summary{min-height:60px;font-size:15px}
+#calendarReport .ltsCalendarFullDetails{margin-top:14px}
+#calendarReport .ltsCalendarFullDetails>summary{padding:14px 20px}
+#calendarReport .ltsCalendarFullDetails>summary small{display:block;margin-top:2px;font:450 13px/1.4 var(--hs-font);color:var(--hs-muted)}
+#calendarReport .ltsCalendarFullDetails>summary [aria-hidden=true]{display:none}
+#calendarReport .ltsReportDomainIcon{background:var(--hs-soft);color:var(--hs-accent)}
+#calendarReport .ltsReportAreaLink{color:var(--hs-accent);font-size:13px}
+#calendarReport .ltsReportExtra[open]{padding-bottom:20px}
+#calendarReport .ltsReportExtra .ltsReportInsights{margin-bottom:0}
+@media(max-width:360px){
+ #calendarReport .ltsReportFocus{padding:16px 12px 0}
+ #calendarReport .ltsReportKpi>span,#calendarReport .ltsReportPeriodState{font-size:12px}
+ #calendarReport .ltsReportChartTabs{gap:1px}
+}
+@media(max-height:690px) and (max-width:600px){
+ #screenHost .ltsReportsExperience>.screenTitle{margin-bottom:7px}
+ #calendarReport .ltsCalendarArrows{margin-top:5px}
+ #calendarReport .ltsCalendarControls{margin-bottom:6px}
+ #calendarReport .ltsReportFocus{padding-top:14px}
+ #calendarReport .ltsReportKpis{padding-bottom:10px}
+ #calendarReport .ltsReportReading{margin-top:9px}
+ #calendarReport .ltsReportPlot svg{max-height:145px}
+}
+@media(min-width:760px){
+ #calendarReport .ltsCalendarControls{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}
+ #calendarReport .ltsCalendarArrows{grid-area:1/2;margin:0}
+ #calendarReport .ltsCalendarControls label:has(input){grid-column:1/-1;margin:0}
+ #calendarReport .ltsReportOverview{grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);align-items:start}
+ #calendarReport .ltsReportFocus{grid-row:span 3}
+ #calendarReport .ltsReportSignals{grid-template-columns:minmax(0,1fr)}
+}
+
+/* The selected daily maximum is highlighted only when its source passed
+   the calendar highlights checks. A missing day has no plotted bar. */
+#calendarReport .ltsReportPlot:has([data-peak]) [data-report-plot-date]:not([data-peak]) rect{
+ fill:color-mix(in srgb,var(--hs-accent) 74%,white)
+}
+#calendarReport .ltsReportPlot [data-peak] rect{fill:var(--hs-accent)}
+#calendarReport .ltsReportExtra :is(.ltsReportFootnote,.ltsReportGroupChart span,.ltsReportTrainingStats span,
+ .ltsReportInsight p,.ltsReportInsight small,.ltsReportPanelHeading p,.ltsReportInsightIndex){
+ color:var(--hs-muted);font-size:12.5px
+}
+#calendarReport .ltsReportGroupTrack{fill:var(--hs-soft)}
+#calendarReport .ltsReportGroupChart>div{grid-template-columns:minmax(0,104px) minmax(40px,1fr) 24px}
+#calendarReport .ltsReportExtra :is(.ltsReportTrainingStats,.ltsReportInsight){border-color:var(--hs-line)}
+#calendarReport .ltsReportNutrientDetail :is(.ltsReportFootnote,.ltsReportNutrients){margin-top:13px}
+#calendarReport .ltsReportPlotEmpty :is(span,p,small){color:var(--hs-muted)}
+#calendarReport .ltsReportSourceRecovery{background:var(--hs-soft);border:0;color:var(--hs-ink);border-radius:12px}
+#calendarReport .ltsReportSourceRecovery button,#calendarReport #calendar-export{
+ background:var(--hs-soft);border:none;border-radius:16px;color:var(--hs-accent);box-shadow:none;font-weight:620
+}
+#calendarReport .ltsCalendarDetailBody{padding:0 18px 18px}
+#calendarReport .ltsCalendarDetailBody :is(.ltsCalendarSummary,.ltsCalendarMetric,.ltsCalendarHighlights){
+ background:none;border:0;border-radius:0;padding:15px 0 0;border-top:1px solid var(--hs-line)
+}
+#calendarReport .ltsCalendarDetailBody :is(select,input,button),#reportHistory :is(select,input,button){
+ color:var(--hs-ink);border-color:var(--hs-line);box-shadow:none
+}
+#calendarReport .ltsCalendarDetailBody :is(h2,h3,h4,b),
+#reportHistory :is(h2,h3,h4,b,dd,strong,.ltsReportValue){color:var(--hs-ink)}
+#calendarReport .ltsCalendarDetailBody :is(summary,button,a),
+#reportHistory :is(summary,a,button[data-report-section],button[data-route]){color:var(--hs-accent)}
+#calendarReport .ltsCalendarDetailBody :is(.ltsCalendarNote,.ltsCalendarCoverage,small){color:var(--hs-muted)}
+#calendarReport .ltsCalendarDetailBody :is(.ltsCalendarHighlight,.ltsCalendarHighlightRange){border-color:var(--hs-accent)}
+#calendarReport .ltsCalendarDetailBody :is(.ltsCalendarGroupBar,.ltsCalendarChart rect,.ltsCalendarChart circle){fill:var(--hs-accent)}
+#calendarReport .ltsCalendarDetailBody .ltsCalendarGroupTrack{fill:var(--hs-soft)}
+#calendarReport .ltsCalendarDetailBody :is(.ltsCalendarCoincidence,.ltsCalendarComparison,.ltsCalendarChart){background:var(--hs-canvas);color:var(--hs-ink)}
+#calendarReport .ltsCalendarDetailBody .ltsCalendarChartBaseline{stroke:var(--hs-muted)}
+
+/* Independent historical windows retain their own selectors, routes and dates. */
+#screenHost #reportHistory{color:var(--hs-ink);border-color:var(--hs-line)}
+#reportHistory :is(.ltsReportHistoryIntro>span,.ltsReportLibrary>header>span,
+ .ltsReportHistoryIntro>p,.ltsIntegratedReview>header>p,.ltsReportLibrary>header>p){display:none}
+#reportHistory :is(.ltsReportHeader,.ltsReviewReading,.ltsReportWorkspace,.ltsReportSection){
+ border:0;background:var(--hs-paper);border-radius:var(--hs-round);box-shadow:var(--hs-shadow)
+}
+#reportHistory .ltsReportHeader{padding:16px}
+#reportHistory :is(.ltsField,small,dt,dd>span,.ltsReportHeader p,.ltsReadingContext,.ltsReadingOrigin,
+ .ltsReadingPair span,.ltsReadingLabValues span,.ltsReviewNote,.ltsReportNote,.ltsReadingEvidence p){
+ color:var(--hs-muted);font-size:13px
+}
+#reportHistory .ltsReviewTabs{border:0;background:#e4ebec;border-radius:14px}
+#reportHistory .ltsReviewTabs button{color:var(--hs-muted);font-size:13px;font-weight:550}
+#reportHistory .ltsReviewTabs button.active{
+ background:var(--hs-paper);color:var(--hs-accent);font-weight:680;box-shadow:0 1px 4px #102d2c12
+}
+#reportHistory .ltsReviewReading{--reading-color:var(--hs-accent);--reading-wash:var(--hs-soft)}
+#reportHistory .ltsReviewReading>header{font-size:13px}
+#reportHistory .ltsReportJump a{border:none;color:var(--hs-accent);background:var(--hs-soft);border-radius:14px}
+#reportHistory .ltsReportWorkspace .ltsReportSection{box-shadow:none;border-radius:0;padding-inline:0}
+#screenHost .ltsReportsExperience>.ltsReportNote{background:none;color:var(--hs-muted);font-size:13px}
+#screenHost .ltsRecoveryV2:has(#calendarReport)>details{background:var(--hs-paper);border-radius:var(--hs-round);border:0;box-shadow:var(--hs-shadow)}
+#screenHost .ltsRecoveryV2:has(#calendarReport)>details>summary :is(b,small,i){color:var(--hs-ink)}
+#screenHost .ltsReportsExperience .domainHomeAction{
+ background:none;border:none;color:var(--hs-accent);box-shadow:none
+}
+@media(min-width:1100px){
+ #calendarReport .ltsReportPlot text{font-size:10px}
+}
+#reportHistory .ltsReportSection.ltsIntegratedReview{background:none;box-shadow:none;border-radius:0}
+#reportHistory .ltsIntegratedReview>header h2{margin-bottom:12px}
+#calendarReport .ltsReportNutrientDetail>summary:after{margin-left:0}
+#calendarReport .ltsReportSignals b:not(:has(small)){font-size:15px;letter-spacing:0;color:var(--hs-muted)}
+#calendarReport .ltsReportKpi p:not(:has(small)) b{color:var(--hs-muted);font-weight:450}
+#calendarReport .ltsReportPlotEmpty{min-height:0;margin:10px 0 0;padding:13px 0;background:none;border:none}
+#calendarReport .ltsReportPlotEmpty p{margin:0;font-size:14px;color:var(--hs-ink);font-weight:550}

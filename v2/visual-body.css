@@ -1,0 +1,208 @@
+/* Body measurements share a reading, a chart and controls. Never join sources. */
+#app #screenHost .bodyVisual{
+ width:100%!important;max-width:820px!important;margin:0 auto!important;padding:0!important;
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;
+ font:15px/1.4 var(--hs-font);font-variant-numeric:tabular-nums;letter-spacing:-.012em;
+ color:var(--hs-ink)!important;background:transparent!important;box-shadow:none!important;border:none!important;
+}
+#app #screenHost .bodyVisual :is(section,header,div,details,label,button,select){min-width:0}
+#app #screenHost .bodyVisual :is(.ltsPageHeader,.ltsSection,.ltsBack,.ltsDepthLink,.ltsCompositionChart,.ltsEvolutionChart,.ltsHistoryContext,.ltsCompositionTrust){
+ margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important
+}
+#app #screenHost .bodyVisual :is(p,small,label,summary,span,time,.ltsHistoryContext,.ltsDepthAxis,.ltsDepthScale){
+ color:var(--hs-muted)!important;line-height:1.4;opacity:1!important;overflow-wrap:anywhere
+}
+#app #screenHost .bodyVisual :is(b,strong,h2,h3,td,th){color:var(--hs-ink)!important}
+#app #screenHost .bodyVisual h2{font:670 19px/1.25 var(--hs-font)!important;letter-spacing:-.035em!important;margin:0!important}
+#app #screenHost .bodyVisual button{
+ -webkit-appearance:none;appearance:none;color:var(--hs-accent)!important;background:none!important;
+ min-height:44px!important;border:0!important;margin:0!important;box-shadow:none!important;cursor:pointer;white-space:normal!important
+}
+#app #screenHost .bodyVisual .ltsPageHeader{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important;
+ align-items:center!important;min-height:0!important;text-align:left!important
+}
+#app #screenHost .bodyVisual .ltsPageHeader h1{
+ font:720 32px/1.15 var(--hs-font)!important;letter-spacing:-.045em!important;min-height:44px!important;
+ display:flex!important;align-items:center!important;color:var(--hs-ink)!important;white-space:normal!important;
+ margin:0!important;padding:0!important;overflow:visible!important;max-width:none!important
+}
+#app #screenHost .bodyVisual .ltsPageHeader p{
+ grid-column:1/-1;font:500 13px/1.45 var(--hs-font)!important;margin:0!important;white-space:normal!important;
+ display:block!important;max-width:none!important;overflow:visible!important
+}
+#app #screenHost .bodyVisual .ltsPageHeader :is(.weightEntry,.ltsRoundAction){
+ grid-column:2;grid-row:1;border-radius:24px!important;padding:0 15px!important;width:auto!important;
+ background:var(--hs-accent)!important;color:white!important;font:650 13px/1.2 var(--hs-font)!important
+}
+#app #screenHost .bodyVisual .ltsPageHeader .ltsRoundAction{
+ display:grid!important;place-items:center!important;padding:0!important;height:44px!important;width:44px!important;font:400 24px/1 var(--hs-font)!important
+}
+#app #screenHost .bodyVisual :is(.ltsBack,.ltsDepthLink){width:auto!important;height:auto!important;font:600 14px/1.3 var(--hs-font)!important}
+#app #screenHost .bodyVisual :is(.ltsEvolutionBody,.ltsCompositionTrend){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+#app #screenHost .bodyVisual :is(.bodySurface,.ltsEvolutionAccess,.ltsExerciseAccess,.ltsCompositionHero,.ltsRecordDetails,.ltsCompositionHistory,.ltsCompositionChange){
+ background:var(--hs-paper)!important;border:0!important;border-radius:var(--hs-round)!important;
+ padding:18px!important;box-shadow:var(--hs-shadow)!important;color:var(--hs-ink)!important;margin:0!important
+}
+#app #screenHost .bodyVisual .bodySurface{
+ display:flex;flex-direction:column;gap:14px;align-items:stretch
+}
+#app #screenHost .bodyVisual :is(.ltsCompositionTabs,.ltsEvolutionPeriods,.ltsPeriodControl){
+ display:grid!important;grid-template-columns:.85fr 1.05fr 1fr 1.1fr!important;gap:1px!important;
+ border-radius:16px!important;padding:4px!important;border:0!important;background:#e4ebeb!important;margin:0!important;
+ overflow:visible!important;box-shadow:none!important
+}
+#app #screenHost .bodyVisual :is(.ltsEvolutionPeriods,.ltsPeriodControl){
+ order:2;background:var(--hs-canvas)!important;grid-template-columns:repeat(4,minmax(0,1fr))!important
+}
+#app #screenHost .bodyVisual .ltsEvolutionPeriods{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#app #screenHost .bodyVisual :is(.ltsCompositionTabs,.ltsEvolutionPeriods,.ltsPeriodControl) button{
+ display:grid!important;place-items:center;padding:0 1px!important;border-radius:12px!important;min-width:0!important;width:auto!important;
+ font:560 clamp(11.5px,3.15vw,14px)/1.15 var(--hs-font)!important;letter-spacing:-.025em!important;color:var(--hs-muted)!important
+}
+#app #screenHost .bodyVisual :is(.ltsCompositionTabs,.ltsEvolutionPeriods,.ltsPeriodControl) button[aria-pressed=true]{
+ background:var(--hs-paper)!important;color:var(--hs-accent)!important;font-weight:700!important
+}
+#app #screenHost .bodyVisual .ltsCompositionTabs button::after{content:none!important}
+#app #screenHost .bodyVisual .ltsEvolutionReading{
+ display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:10px;margin:0!important;
+ border:0!important;background:none!important;padding:0!important;text-align:left
+}
+#app #screenHost .bodyVisual .ltsEvolutionReading>div:last-child{text-align:right;align-self:center;max-width:none!important}
+#app #screenHost .bodyVisual .ltsEvolutionReading :is(span,b){
+ display:block!important;font:500 12px/1.35 var(--hs-font)!important;letter-spacing:-.01em;white-space:normal;margin:0!important
+}
+#app #screenHost .bodyVisual .ltsEvolutionReading strong{
+ display:block;font:700 clamp(38px,11.8vw,52px)/1.06 var(--hs-font)!important;letter-spacing:-.055em!important;margin:4px 0 0!important
+}
+#app #screenHost .bodyVisual .ltsEvolutionReading small{font:500 17px/1.2 var(--hs-font)!important;letter-spacing:-.025em}
+#app #screenHost .bodyVisual .ltsEvolutionChart svg{
+ width:100%!important;height:auto!important;min-height:0!important;max-height:315px;display:block!important;overflow:visible!important
+}
+#app #screenHost .bodyVisual .ltsEvolutionChart text{font:500 22px var(--hs-font)!important;fill:var(--hs-muted)!important}
+#app #screenHost .bodyVisual .ltsEvolutionGrid{stroke:var(--hs-line)!important;stroke-width:1.8px!important;stroke-dasharray:0!important}
+#app #screenHost .bodyVisual .ltsEvolutionMark{stroke:none!important;opacity:.86}
+#app #screenHost .bodyVisual .ltsEvolutionMark.selected{opacity:1;stroke:white!important;stroke-width:3px!important;paint-order:stroke fill}
+#app #screenHost .bodyVisual .ltsEvolutionLegend[hidden]{display:none!important}
+#app #screenHost .bodyVisual .ltsEvolutionChartNote{order:3;font-size:12px!important;margin:0!important}
+#app #screenHost .bodyVisual .ltsEvolutionPointControl{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;gap:10px!important;margin:0!important;order:4
+}
+#app #screenHost .bodyVisual .ltsEvolutionPointControl button{padding:0!important;font-size:13px!important;font-weight:620!important}
+#app #screenHost .bodyVisual select{
+ min-height:44px!important;max-width:100%!important;width:100%;border-radius:12px!important;
+ font:500 14px/1.25 var(--hs-font)!important;padding:4px 6px!important;
+ border:1px solid var(--hs-line)!important;color:var(--hs-ink)!important;background:var(--hs-paper)!important
+}
+#app #screenHost .bodyVisual :is(.bodyHelp,.ltsEvolutionLimits,.ltsCompareDisclosure,.ltsCompositionTrust){
+ order:5;margin:0!important;border:0!important;background:none!important;padding:0!important
+}
+#app #screenHost .bodyVisual details>summary{
+ display:flex;align-items:center;min-height:44px;gap:10px;list-style:none;cursor:pointer;color:var(--hs-ink)!important;
+ font:570 14px/1.35 var(--hs-font)!important;justify-content:space-between
+}
+#app #screenHost .bodyVisual summary::-webkit-details-marker{display:none}
+#app #screenHost .bodyVisual summary::after{
+ content:'';width:6px;height:6px;border:solid var(--hs-accent);border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);margin:0 5px;flex:none
+}
+#app #screenHost .bodyVisual details[open]>summary::after{transform:rotate(-135deg)}
+#app #screenHost .bodyVisual .ltsEvolutionAccess{display:grid!important;grid-template-columns:minmax(0,1fr)!important;padding:0 18px!important;gap:0!important}
+#app #screenHost .bodyVisual .ltsEvolutionAccess button{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:3px;padding:14px 0!important;border-radius:0!important;text-align:left!important
+}
+#app #screenHost .bodyVisual .ltsEvolutionAccess button+button{border-top:1px solid var(--hs-line)!important}
+#app #screenHost .bodyVisual .ltsEvolutionAccess button b{font-size:15px!important;font-weight:600!important}
+#app #screenHost .bodyVisual .ltsEvolutionAccess button span{grid-column:1;text-align:left!important;font-size:12px!important;font-weight:450!important}
+#app #screenHost .bodyVisual .ltsEvolutionAccess button::after{content:'›';grid-area:1/2/3/3;align-self:center;font-size:22px;color:var(--hs-accent)}
+#app #screenHost .bodyVisual .ltsExerciseAccess p{font-size:13px!important;margin:8px 0 0!important}
+
+/* Composition snapshot and the independent measurement window. */
+#app #screenHost .bodyVisual .ltsCompositionHero{display:grid!important;gap:14px!important}
+#app #screenHost .bodyVisual .ltsCompositionHero::before,#app #screenHost .bodyVisual .ltsCompositionHero::after{display:none!important}
+#app #screenHost .bodyVisual .ltsCompositionHeroTop>div{
+ display:flex!important;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%
+}
+#app #screenHost .bodyVisual .ltsCompositionHeroTop :is(span,small){
+ margin:0!important;font:500 12px/1.35 var(--hs-font)!important;letter-spacing:-.01em;text-transform:none
+}
+#app #screenHost .bodyVisual .ltsCompositionMetrics{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important;margin:0!important
+}
+#app #screenHost .bodyVisual .ltsCompositionMetric{
+ display:grid!important;align-content:start;gap:4px;background:none!important;border-radius:0!important;border:0!important;
+ margin:0!important;padding:0!important;min-height:0!important;text-align:left!important;box-shadow:none!important
+}
+#app #screenHost .bodyVisual .ltsCompositionMetric+.ltsCompositionMetric{border-left:1px solid var(--hs-line)!important;padding-left:12px!important}
+#app #screenHost .bodyVisual .ltsCompositionMetric :is(span,small){
+ font:500 12px/1.2 var(--hs-font)!important;letter-spacing:-.01em!important;margin:0!important
+}
+#app #screenHost .bodyVisual .ltsCompositionMetric b{
+ font:680 clamp(22px,7.3vw,33px)/1.1 var(--hs-font)!important;letter-spacing:-.05em!important;margin:0!important;white-space:nowrap!important
+}
+#app #screenHost .bodyVisual :is(.compositionBaseline,.bodyConditions,.nextMeasurement){
+ margin:0!important;padding:0!important;font:450 12px/1.45 var(--hs-font)!important;background:none!important;border:0!important
+}
+#app #screenHost .bodyVisual .bodyConditions{padding:0 3px!important}
+#app #screenHost .bodyVisual .nextMeasurement{padding:14px 16px!important;background:var(--hs-soft)!important;border-radius:16px!important}
+#app #screenHost .bodyVisual .nextMeasurement b{display:block;font:620 14px/1.4 var(--hs-font)!important}
+#app #screenHost .bodyVisual .nextMeasurement time{color:var(--hs-accent)!important}
+#app #screenHost .bodyVisual .ltsCompositionTrend h2 small{font-size:15px!important}
+#app #screenHost .bodyVisual .ltsDepthChart{margin:0!important;padding:0!important;border:0!important;background:none!important}
+#app #screenHost .bodyVisual .ltsDepthPlot{height:132px!important;min-height:0!important;grid-template-columns:42px minmax(0,1fr)!important}
+#app #screenHost .bodyVisual .ltsDepthPlot svg{height:100%!important;overflow:visible}
+#app #screenHost .bodyVisual .ltsDepthGrid{stroke:var(--hs-line)!important;stroke-width:1!important}
+#app #screenHost .bodyVisual .ltsDepthPlot circle{fill:var(--hs-accent)!important;stroke:none!important;r:6.5px;opacity:.84;transform-box:fill-box;transform-origin:center;transform:scaleY(.6)}
+#app #screenHost .bodyVisual .ltsDepthPlot circle.selected{r:12px;opacity:1}
+#app #screenHost .bodyVisual .ltsDepthAxis{margin-left:46px!important;display:flex!important;justify-content:space-between}
+#app #screenHost .bodyVisual .ltsDepthAxis b{display:none}
+@media(min-width:500px){
+ #app #screenHost .bodyVisual .ltsDepthPlot circle{transform:scaleY(.92);r:5.5px}
+ #app #screenHost .bodyVisual .ltsDepthPlot circle.selected{r:10px}
+}
+@media(min-width:768px){
+ #app #screenHost .bodyVisual .ltsDepthPlot{height:210px!important}
+ #app #screenHost .bodyVisual .ltsDepthPlot circle{transform:none;r:4px}
+ #app #screenHost .bodyVisual .ltsDepthPlot circle.selected{r:7px}
+}
+#app #screenHost .bodyVisual .ltsDepthLine{stroke:var(--hs-accent)!important}
+#app #screenHost .bodyVisual :is(.ltsDepthScale,.ltsDepthAxis) :is(span,b){font-size:11px!important}
+#app #screenHost .bodyVisual .ltsPointReadout{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:end;gap:8px!important;
+ border-top:1px solid var(--hs-line)!important;background:transparent!important;padding:10px 0 0!important;margin:12px 0 0!important
+}
+#app #screenHost .bodyVisual .ltsPointReadout p{text-align:right!important;padding:0!important;margin:0!important;background:none!important}
+#app #screenHost .bodyVisual .ltsPointReadout b{font-size:18px!important}
+#app #screenHost .bodyVisual .ltsPointReadout span{display:block;font-size:12px!important}
+#app #screenHost .bodyVisual :is(.ltsCompositionTrust>span,.ltsSectionHead>div>span){display:none!important}
+#app #screenHost .bodyVisual .ltsCompositionTrust{display:block!important}
+#app #screenHost .bodyVisual .ltsCompositionHistoryList{gap:0!important}
+#app #screenHost .bodyVisual button.ltsCompositionHistoryRow{
+ border:0!important;border-top:1px solid var(--hs-line)!important;padding:14px 0!important;border-radius:0!important;gap:6px!important
+}
+#app #screenHost .bodyVisual .ltsCompositionHistoryRow :is(span,small,time){font-size:12px!important}
+#app #screenHost .bodyVisual :is(.ltsDetailGrid>div,.ltsCompositionChangeCard,.ltsEmptyCard,.ltsSegmentTable th){
+ background:var(--hs-canvas)!important;border:0!important;color:var(--hs-ink)!important
+}
+@media(max-width:365px){
+ #app #screenHost .bodyVisual :is(.bodySurface,.ltsCompositionHero,.ltsCompositionHistory){padding:14px!important}
+ #app #screenHost .bodyVisual .ltsCompositionMetric+.ltsCompositionMetric{padding-left:7px!important}
+ #app #screenHost .bodyVisual .ltsEvolutionPointControl{grid-template-columns:minmax(0,1fr)!important}
+ #app #screenHost .bodyVisual .ltsEvolutionReading{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #app #screenHost .bodyVisual .ltsCompositionMetric b{font-size:21px!important}
+ #app #screenHost .bodyVisual .ltsEvolutionChart text{font-size:24px!important}
+}
+
+#app #screenHost .bodyVisual .ltsPageHeader h1 span{color:inherit!important;line-height:inherit;white-space:pre}
+@media(max-width:415px){
+ #app #screenHost .bodyVisual .ltsPageHeader h1 .bodyLongTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+}
+
+#app #screenHost .ltsCompositionV2.bodyVisual:not([data-composition-view=detail]) .ltsPageHeader{
+ grid-template-columns:minmax(0,1fr) 44px 44px!important;column-gap:1px!important
+}
+#app #screenHost .ltsCompositionV2.bodyVisual .ltsPageHeader .ltsBack[data-route-back]{
+ grid-area:1/2;display:grid!important;place-items:center;width:44px!important;
+ color:var(--hs-muted)!important;font:500 26px/1 var(--hs-font)!important
+}
+#app #screenHost .ltsCompositionV2.bodyVisual:not([data-composition-view=detail]) .ltsPageHeader .ltsRoundAction{grid-column:3}
+@media(max-width:355px){#app #screenHost .ltsCompositionV2.bodyVisual .ltsPageHeader h1{font-size:27px!important}}

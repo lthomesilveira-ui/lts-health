@@ -1,9 +1,9 @@
 /* Nutrition shares the shell, type and tint with Visão. */
 #screenHost .ltsNutritionProduct {
-  --nv-ink: #14272c;
-  --nv-sub: #586a71;
-  --nv-accent: #00796b;
-  --nv-line: #e6ecec;
+  --nv-ink: var(--hs-ink);
+  --nv-sub: var(--hs-muted);
+  --nv-accent: var(--hs-accent);
+  --nv-line: var(--hs-line);
   display:block; min-width:0; color:var(--nv-ink); margin:0 auto; padding:0;
   max-width:830px; border:0; background:transparent; box-shadow:none; font-variant-numeric:tabular-nums;
 }
@@ -19,7 +19,7 @@
   color:var(--nv-sub); font-size:clamp(11.5px,3.2vw,14px)!important; background:none; border:0; box-shadow:none; border-radius:11px;
 }
 #screenHost .ltsNutritionProduct .ltsHomePeriod button[aria-pressed=true] {
-  background:white; color:var(--nv-accent); font-weight:700; box-shadow:0 1px 3px #14272c0c;
+  background:white!important; color:var(--nv-accent)!important; font-weight:700; box-shadow:0 1px 3px #14272c0c;
 }
 #screenHost .ltsNutritionProduct .nutritionVerdict {margin:0; padding:0; border:0; background:transparent; border-radius:0; color:inherit}
 #screenHost .ltsNutritionProduct .nvDates {
@@ -31,7 +31,7 @@
   font-size:clamp(19px,5vw,23px)!important; margin:0 0 17px; line-height:1.25; letter-spacing:-.024em; font-weight:630; color:inherit; text-wrap:balance;
 }
 #screenHost .ltsNutritionProduct .nvSurface, #screenHost .ltsNutritionProduct .nvDetails {
-  margin:0; padding:0 clamp(15px,4.9vw,24px); border-radius:22px; background:#fff;
+  margin:0; padding:0 clamp(15px,4.9vw,24px); border-radius:var(--hs-round); background:var(--hs-paper); box-shadow:var(--hs-shadow);
 }
 #screenHost .ltsNutritionProduct .nvHead {
   display:flex; align-items:center; justify-content:space-between; min-height:46px; padding:10px 0 2px; flex-wrap:wrap; gap:6px;
@@ -42,7 +42,7 @@
 #screenHost .ltsNutritionProduct .nvHead details[open] p {padding:2px 0; font-size:13px; color:var(--nv-sub)}
 #screenHost .ltsNutritionProduct .nvHead summary {
   display:inline-flex; align-items:center; gap:5px; padding:0 9px; border-radius:18px; min-height:28px; font-size:12px; font-weight:580;
-  color:var(--nv-accent); background:#e9f5f2; list-style:none; cursor:pointer;
+  color:var(--nv-accent); background:var(--hs-soft); list-style:none; cursor:pointer;
 }
 #screenHost .ltsNutritionProduct .nvHead summary::after, #screenHost .ltsNutritionProduct .nvDetails>details>summary::after {
   content:'';width:5px;height:5px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:rotate(45deg);margin:-2px 1px 0 2px; flex-shrink:0;
@@ -69,22 +69,24 @@
   letter-spacing:-.046em; text-align:left; margin:0; white-space:nowrap;
 }
 #screenHost .ltsNutritionProduct .nvMissing {font-size:18px!important; letter-spacing:-.02em; white-space:normal}
-#screenHost .ltsNutritionProduct .nvValue span, #screenHost .ltsNutritionProduct .nvValue i {
+#screenHost .ltsNutritionProduct .nvValue span {
   color:var(--nv-sub); font-size:15px!important; letter-spacing:-.01em; font-weight:500; font-style:normal;
 }
-#screenHost .ltsNutritionProduct .nvValue i {vertical-align:middle}
 #screenHost .ltsNutritionProduct .nvBalance {
   text-align:right; margin-left:auto; font-size:13px; font-weight:600; line-height:1.45; color:var(--nv-accent);
 }
-#screenHost .ltsNutritionProduct .nvTrack {height:7px; background:#e3efec; border-radius:10px; overflow:hidden}
+#screenHost .ltsNutritionProduct .nvBalance[data-nv-empty] {align-self:center; color:var(--nv-sub);font-weight:500}
+#screenHost .ltsNutritionProduct .nvTrack {height:7px; background:var(--hs-soft); border-radius:10px; overflow:hidden}
 #screenHost .ltsNutritionProduct .nvTrack span {height:100%; display:block; background:var(--nv-accent); border-radius:10px}
 #screenHost .ltsNutritionProduct .nutritionVerdict dl {margin:14px 2px 0; padding:0; border:0;color:var(--nv-sub); font-size:14px}
 #screenHost .ltsNutritionProduct [data-meal-diary] {
   background:transparent; color:var(--nv-ink); border:none; box-shadow:none; border-radius:0; padding:0 1px; margin:18px 0;
 }
+#screenHost .ltsNutritionProduct [data-meal-diary]:has(+.nvNoMeals) {margin-bottom:0}
+#screenHost .ltsNutritionProduct .nvNoMeals {font:500 13px/1.35 var(--hs-font);padding:0 1px;margin:-2px 0 18px;color:var(--nv-sub)}
 #screenHost .ltsNutritionProduct .mealTop b {font-size:17px; font-weight:650; letter-spacing:-.03em; color:var(--nv-ink)}
 #screenHost .ltsNutritionProduct button[data-meal-open] {
-  padding:0 15px; min-height:44px; font-size:14px; border-radius:30px; color:white; background:var(--nv-accent); border:0; width:auto; font-weight:650;
+  padding:0 15px; min-height:44px; font-size:14px; border-radius:30px; color:white!important; background:var(--nv-accent)!important; border:0!important; -webkit-appearance:none; appearance:none; width:auto; font-weight:650;
 }
 #screenHost .ltsNutritionProduct .nvDetails>details {
   box-shadow:none; background:none; margin:0; padding:0; border:none; color:inherit; border-radius:0;
@@ -105,13 +107,15 @@
 #screenHost .ltsNutritionProduct .nvDetails :is(.ltsNutritionDiaryMetrics article,.ltsNutritionMeals article,.nutritionPlanMetric) {
   background:transparent; border:0; border-radius:0; padding:10px 0; border-bottom:1px solid var(--nv-line); box-shadow:none;
 }
-#screenHost .ltsNutritionProduct .nutritionIntake:not(.nutritionVerdict) dl {display:grid;grid-template-columns:1fr;gap:0;background:white; border-radius:22px; padding:4px 18px}
+#screenHost .ltsNutritionProduct .nutritionIntake:not(.nutritionVerdict) dl {display:grid;grid-template-columns:1fr;gap:0;background:var(--hs-paper); border-radius:var(--hs-round); box-shadow:var(--hs-shadow); padding:4px 18px}
 #screenHost .ltsNutritionProduct .nutritionIntake:not(.nutritionVerdict) dl>div {display:flex; align-items:baseline; gap:8px; justify-content:space-between; border:0; border-radius:0; padding:14px 0}
 #screenHost .ltsNutritionProduct .nutritionIntake:not(.nutritionVerdict) dl>div+div {border-top:1px solid var(--nv-line)}
 #screenHost .ltsNutritionProduct .nutritionIntake:not(.nutritionVerdict) dd {margin:0; font-size:24px; color:var(--nv-ink); text-align:right; font-weight:670}
 #screenHost .ltsNutritionProduct .nutritionIntake:not(.nutritionVerdict) dd small {font-size:13px; font-weight:450; color:var(--nv-sub)}
 @media(min-width:760px) {
   #screenHost .ltsNutritionProduct .nutritionVerdict ul {display:grid; grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+  #screenHost .ltsNutritionProduct .nutritionVerdict li {display:flex; flex-direction:column; align-items:stretch; gap:0; padding-bottom:23px}
+  #screenHost .ltsNutritionProduct .nvTrack {margin-top:auto}
   #screenHost .ltsNutritionProduct .nvReading {display:grid; grid-template-rows:auto auto; gap:10px}
   #screenHost .ltsNutritionProduct .nvBalance {text-align:left; margin:0}
 }
@@ -122,7 +126,7 @@
   background-color:#f4f6f7; color:var(--nv-ink); border:1px solid var(--nv-line); border-radius:12px; font-size:14px; min-height:44px;
 }
 #screenHost .ltsNutritionProduct .nvDetails :is(button,a,details details summary) {
-  border-color:transparent; color:var(--nv-accent); background:transparent;
+  border-color:transparent; color:var(--nv-accent)!important; background:transparent!important;
 }
 #screenHost .ltsNutritionProduct .nvDetails .ltsNutritionArchiveActions {
   display:flex; flex-wrap:wrap; gap:2px 10px; margin-block:8px;
@@ -131,7 +135,7 @@
   width:auto; font-size:13px; min-height:44px; padding:2px 0; text-align:left;
 }
 #screenHost .ltsNutritionProduct .nvDetails .ltsNutritionArchiveActions [data-report-section] {
-  flex-basis:100%; text-align:center; border-radius:14px; background:#e9f5f2;
+  flex-basis:100%; text-align:center; border-radius:14px; background:var(--hs-soft);
 }
 #screenHost .ltsNutritionProduct .nvDetails :is(.ltsCockpitGrid.nutrition,.ltsCockpitFacts) {
   display:grid; grid-template-columns:1fr; gap:12px; padding:0;

@@ -89,6 +89,7 @@ export async function checkVerdicts(page,build){
     return !!overview.querySelector('time')&&!marker&&document.querySelector('#productLabMarkerSelect')?.value===''&&!!document.querySelector('[data-lab-catalogue]')&&count>0&&count<=3;
   }))throw Error('Latest collection and comparable changes did not precede the marker.');
   await ready('tratamentos','[data-protocol-verdict]');
+  await page.locator('[data-disclosure="protocol-applications"] > summary').click();
   if(!await page.evaluate(()=>{
     const cards=[...document.querySelectorAll('.protocolSummaryCard')];
     const timing=[...document.querySelectorAll('[data-latest-applications] [data-protocol-dates]')];

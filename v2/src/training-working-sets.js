@@ -329,7 +329,7 @@ export function trainingVerdict(rows,date,compact=false){
       :reasons.has('sem série de trabalho identificada')?'Marque as séries de trabalho na próxima ficha.':'';
     if(compact)return `<details class="v2Progress" data-training-verdict data-training-incomplete>
       <summary>Sem comparação segura</summary>
-      <small>0 de ${total} com comparação segura</small>${details}${tip?`<small>${tip}</small>`:''}</details>`;
+      ${details}${tip?`<small>${tip}</small>`:''}</details>`;
     return `<section class="trainingVerdict" data-training-verdict data-training-incomplete>
       <b>${prefix}Sem veredito de progressão</b>
       <small>0 de ${total} com comparação segura</small>
@@ -353,13 +353,13 @@ export function featuredWorkSet(rows){
   return rows.find(row=>row.result.kind==='matched')||rows.find(row=>row.result.previous)||rows[0];
 }
 
-export function workSetComparison(result){
+export function workSetComparison(result,{compact=false}={}){
   const {current,previous,kind,reason}=result;
   const change=changeInSet(result);
   const item=(point,which)=>`<div data-work-set-${which}><time datetime="${point.date}">${fmtDate(point.date)}</time><strong>${point.approximate?'≈ ':''}${fmtNum(point.weight,0,20)} ${units[point.unit]} × ${esc(Number.isFinite(number(point.reps))?fmtNum(number(point.reps),0,10):formatReps(point.reps))}</strong></div>`;
   const skipped=current?.skipped||previous?.skipped;
   return `<div data-work-set-comparison="${kind}">
-    ${change?`<span data-work-set-change="${change.direction}">vs. anterior: ${esc(change.label)} · ${change.verb}${change.direction==='same'?' · mesma carga e repetições':''}</span>`:previous?'<span data-work-set-unmatched>Só referência · sem comparação segura</span>':'<span data-work-set-unmatched>Sem comparação segura</span>'}
+    ${change?`<span data-work-set-change="${change.direction}">vs. anterior: ${esc(change.label)} · ${change.verb}${change.direction==='same'?' · mesma carga e repetições':''}</span>`:previous?'<span data-work-set-unmatched>Só referência · sem comparação segura</span>':compact?'':'<span data-work-set-unmatched>Sem comparação segura</span>'}
     ${current?'<span>'+(skipped?'Última série de trabalho completa':'Última série de trabalho')+'</span>'+item(current,'current'):result.sessionDate?`<span>Última série de trabalho</span><div data-work-set-current><time datetime="${result.sessionDate}">${fmtDate(result.sessionDate)}</time><strong>Indisponível</strong></div>`:''}
     ${previous?item(previous,'previous'):''}
     ${skipped?'<span data-work-set-note>Repetições parciais fora da comparação.</span>':''}

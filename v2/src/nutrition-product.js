@@ -120,6 +120,9 @@ export function renderProductNutrition(){
   const nutritionPlan=plan.plan?`<label class="nutritionPlanSource">Janela do comparativo<select id="nutritionPlanPeriodProduct" data-nutrition-plan-period>${[['7','Últimos 7 dias encerrados'],['30','30 dias'],['60','60 dias'],['90','90 dias'],['6m','6 meses'],['1y','1 ano']].map(([value,label])=>`<option value="${value}" ${value===comparisonPeriod?'selected':''}>${label}</option>`).join('')}</select></label>`+renderNutritionPlanComparison(plan,{expanded:true}):'';
   const archive=nutritionArchiveModel(state.data,state.domainStatus,state.ui,week.today);
   const diary=renderArchiveDiary(archive,goals);
+  // Imported daily totals can coexist with an empty native meal diary.
+  const noMeals=state.domainStatus.mealEntries==='ready'&&
+    !(state.data.mealEntries||[]).some(row=>row.entry_date===week.today&&row.kind==='meal');
   // Enter through Timeline or the source links with the selected diary open.
   // Subsequent updates retain the disclosure state through the shared shell.
   const openDiary=Boolean(state.ui.nutritionDate&&!globalThis.document?.querySelector?.('.ltsNutritionProduct'));
@@ -128,6 +131,7 @@ export function renderProductNutrition(){
     ?{intake:renderNutritionVerdict(week,goals,state.domainStatus,plan.plan)}
     :historicalIntake(period,week);
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct"><header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div></header><div class="ltsCockpitWindow"><div class="ltsHomePeriod" role="group" aria-label="Janela de análise">${[['7','7 dias'],['30','30 dias'],['90','90 dias'],['365','1 ano'],['all','Histórico']].map(([key,label])=>`<button type="button" data-nutrition-window data-period="${key}" aria-pressed="${period===key}">${label}</button>`).join('')}</div></div>${intake}${mealJournal({data:state.data,status:state.domainStatus})}
+  ${noMeals?'<p class="nvNoMeals">Nenhuma registrada no Health.</p>':''}
   <div class="nvDetails">
     ${panels}
     ${consult('archive','Histórico alimentar',history,openDiary)}

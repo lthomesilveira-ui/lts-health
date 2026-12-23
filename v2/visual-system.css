@@ -1,7 +1,8 @@
 /* Shared mobile chrome. The bar measures its own safe area. */
 :root{
- --hs-canvas:#f4f6f7;--hs-paper:#fff;--hs-ink:#14272c;--hs-muted:#586a71;--hs-line:#e6ecec;
- --hs-accent:#00796b;--hs-soft:#e3efec;--hs-round:22px;
+ --hs-canvas:#eff3f4;--hs-paper:#fff;--hs-ink:#14272c;--hs-muted:#475c64;--hs-line:#dee7e8;
+ --hs-accent:#00796b;--hs-soft:#e2f1ed;--hs-round:22px;
+ --hs-shadow:0 1px 2px rgba(21,46,50,.055),0 5px 15px rgba(21,46,50,.052);
  --hs-font:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif
 }
 html,html body,html[data-health-display="standalone"]::before,
@@ -50,7 +51,7 @@ html body[data-product-route] #app.app > header.topbar{
   width:100%!important;max-width:none!important;grid-column:1!important;grid-row:2!important;
   border:none!important;box-shadow:none!important;margin:0!important;box-sizing:border-box;min-height:0!important;overflow-y:auto!important
  }
- html body:is([data-product-route="hoje"],[data-product-route="treinos"],[data-product-route="nutricao"]) #app.app #screenHost.screenHost{
+ html body[data-product-route] #app.app #screenHost.screenHost{
   padding:8px 18px 28px!important
  }
  html[data-health-display="standalone"] body[data-product-route="hoje"] #app.app #screenHost.screenHost{padding-top:6px!important}
@@ -63,7 +64,7 @@ html body[data-product-route] #app.app > header.topbar{
  html body[data-product-route] #app.app #mobileNav.mobileNav button[data-route]{
   display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px!important;
   font:550 clamp(10.5px,2.9vw,12px)/1.14 var(--hs-font)!important;background:transparent!important;box-shadow:none!important;
-  border:0!important;color:#65747a!important;letter-spacing:-.015em
+  border:0!important;color:var(--hs-muted)!important;letter-spacing:-.015em
  }
  html body[data-product-route] #app.app #mobileNav.mobileNav button.active[data-route]{
   color:var(--hs-accent)!important;font-weight:720!important
@@ -96,3 +97,59 @@ html body[data-product-route] #app.app > header.topbar{
  html body #app #primaryNav.primaryNav button:before,html body #app #primaryNav.primaryNav button:after{display:none!important}
  html body #app #primaryNav.primaryNav .brandMark svg{display:block;width:100%;height:100%}
 }
+
+/* Safari can otherwise paint native action text with the platform tint. */
+html body[data-product-route] #app :is(button,summary,[role="button"]){
+ -webkit-appearance:none;appearance:none;-webkit-text-fill-color:currentColor;accent-color:var(--hs-accent)
+}
+html body[data-product-route] #screenHost.screenHost{
+ --p-accent:var(--hs-accent);--accent2:var(--hs-accent);--blue:var(--hs-accent);
+ --link:var(--hs-accent);--p-muted:var(--hs-muted);--mut:var(--hs-muted);
+ --lts-muted:var(--hs-muted);--muted:var(--hs-muted)
+}
+#app #screenHost :is(.dayHeading,.ltsNutritionProduct .ltsCockpitHeading,.ltsRefTrainHeader[data-root-training]) h1{
+ font:720 32px/1.15 var(--hs-font)!important;letter-spacing:-.045em!important;margin:0!important;padding:0!important;color:var(--hs-ink)!important
+}
+#app #screenHost .dayHeading h1,#app #screenHost .ltsNutritionProduct .ltsCockpitHeading h1{min-height:44px;display:flex;align-items:center}
+#app #screenHost :is(.dayIntake,.dayActivity,.dayWeek>details,.dayActivity+.nativeDiary,.nvSurface,.v2Session,.v2ExerciseList){
+ box-shadow:var(--hs-shadow)!important
+}
+#app #screenHost :is(.wkHome button[data-meal-open],.wkReferences button,.wkWaterEdit button[data-water-action=custom],.ltsNutritionProduct button[data-meal-open],.ltsRefTrainHeader button[data-entry=workout]){
+ background:var(--hs-accent)!important;color:white!important;border:0!important;box-shadow:none!important
+}
+#app #screenHost :is(.wkWaterActions button,.dayRegister,.dayIntake .wkWater>details>summary,.dayIntro .wkReferences:not([open])>summary){
+ color:var(--hs-accent)!important;background:var(--hs-soft)!important;border-color:transparent!important;box-shadow:none!important
+}
+#app #screenHost :is(.wkUpdateWeight,.wkHome [data-home-refresh],.wkHome .wkUndo,.dayWeek>[data-week-pane=legacy]){
+ color:var(--hs-accent)!important;background:none!important
+}
+
+/* The same action colors carry over to the diary and recording sheets. */
+html body #app header.topbar .topActions #refreshBtn,
+#app #screenHost :is(.wkPreview,.ltsReportWorkspace summary i,.ltsHomeExplore summary i){color:var(--hs-accent)!important}
+#app #screenHost :is(.bodyConditions,.ltsField){color:var(--hs-muted)!important}
+#app #screenHost [data-meal-row]>summary{color:var(--hs-ink)!important}
+#app #screenHost :is(.mealChoices,.wkWaterEdit,.wkDrink) button,
+#entryModal .entryPanel button,body dialog.ltsMealPilot :is(button,.meal-file),
+#app #screenHost .wkHome [data-water-action=retry],#login .healthInstallOpen{
+ -webkit-appearance:none;appearance:none;-webkit-text-fill-color:currentColor;
+ color:var(--hs-accent)!important;background:var(--hs-soft)!important;border-color:transparent!important;box-shadow:none!important
+}
+body #app #screenHost .mealChoices [aria-pressed=true],body #entryModal .entryPanel :is(.primary,[aria-pressed=true]),
+body dialog.ltsMealPilot button[type=submit],body #login #loginBtn,#login .brandMark,#appStartup #appStartupRetry{
+ color:white!important;background:var(--hs-accent)!important;border-color:var(--hs-accent)!important;box-shadow:none!important
+}
+body #entryModal .entryPanel,body dialog.ltsMealPilot,body #login .loginCard{
+ color:var(--hs-ink)!important;background:var(--hs-paper)!important;border-color:var(--hs-line)!important;font-family:var(--hs-font)
+}
+body #entryModal .entryPanel :is(input,textarea,select,.exerciseEntry,.workoutComposerModes),body dialog.ltsMealPilot :is(input,select){
+ color:var(--hs-ink)!important;border-color:var(--hs-line)!important;background-color:var(--hs-canvas)!important;accent-color:var(--hs-accent)
+}
+body dialog.ltsMealPilot :is(p,details),#entryModal .entryPanel :is(label,small),#login .loginCard :is(p,label){color:var(--hs-muted)!important}
+body dialog.ltsMealPilot [data-totals],#entryModal .entryPanel b,#login .loginCard h2{color:var(--hs-ink)!important}
+body dialog.ltsMealPilot :is([data-close],[data-delete]),#entryModal .entryPanel #closeEntry,#moreSheet #closeMore{
+ background:transparent!important;color:var(--hs-accent)!important;border:none!important;box-shadow:none!important
+}
+body :is(#moreSheet,#entryModal,dialog.ltsMealPilot,#login) :focus-visible{outline:2px solid var(--hs-accent)!important;outline-offset:2px}
+body :is(#moreSheet,#entryModal,dialog.ltsMealPilot,#login) button:disabled{opacity:.58}
+#login .loginEyebrow{color:var(--hs-accent)!important}

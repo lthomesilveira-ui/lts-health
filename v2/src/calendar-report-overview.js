@@ -22,29 +22,47 @@ function kpi(metric){
   const ok=usable(metric),value=ok?number(metric.value):metric?.readPending?'…':'—';
   return `<div class="ltsReportKpi" data-report-kpi="${esc(metric?.key||'missing')}"><span>${esc(names[metric?.key]||metric?.label||'Indicador')}</span><p><b>${value}</b>${ok?`<small>${esc(metric.unit)}/dia</small>`:''}</p><small>${ok?coverage(metric)+(metric.sourceSelectionMode==='explicit'?' · origem escolhida':''):metric?.coverageUnavailable?'Carregando':metric?.ambiguousDays||metric?.knownPartial?'Sem média':'Sem registro'}</small></div>`;
 }
-function graph(metric,c,{print=false}={}){
+function graph(metric,c,{print=false,peak}={}){
   const observed=points(metric,c),days=c.bounds.closedDays;
-  if(!observed.length||!days)return `<div class="ltsReportPlotEmpty"><span>—</span><p>${metric?.coverageUnavailable?'Não foi possível carregar esta série.':'Sem dias encerrados utilizáveis nesta origem.'}</p><small>Lacunas não são zero.</small></div>`;
+  if(!observed.length||!days){
+    const reason=metric?.coverageUnavailable?'Não foi possível carregar esta série.':!days?'O período ainda não tem dias encerrados.':'Sem dias completos para exibir nesta origem.';
+    return `<div class="ltsReportPlotEmpty"><p>${reason}</p>${print?'<small>Lacunas não são zero.</small>':''}</div>`;
+  }
   const maximum=Math.max(1,...observed.map(p=>p.value)),ceiling=Math.ceil(maximum/(maximum>1000?1000:maximum>100?100:maximum>10?10:1))*(maximum>1000?1000:maximum>100?100:maximum>10?10:1);
   const canvas=print?620:340,plotWidth=canvas-52;
   const x=day=>36+((Date.parse(day+'T12:00:00Z')-Date.parse(c.bounds.start+'T12:00:00Z'))/86400000+.5)*plotWidth/days;
   const y=value=>148-value/ceiling*112,width=Math.min(print?30:23,plotWidth/days*.62),mean=usable(metric)?metric.value:null;
   const tickGap=Math.ceil(days*42/plotWidth);
   const labels=Array.from({length:days},(_,i)=>new Date(Date.parse(c.bounds.start+'T12:00:00Z')+i*86400000).toISOString().slice(0,10)).filter((day,i)=>days<=7||i===0||i===days-1||i%7===0&&days-1-i>=tickGap);
-  return `<figure class="ltsReportPlot"><svg viewBox="0 0 ${canvas} 180" role="img" aria-label="${esc(names[metric.key])} em ${esc(metric.unit)}, por dia. Escala de zero a ${number(ceiling)}. Média ${number(mean,1)}. Lacunas não são zero; datas e valores completos em Dados e origens.">${[0,.5,1].map(r=>`<g><path class="ltsReportGrid" d="M36 ${y(ceiling*r)}H${canvas-14}"/><text x="29" y="${y(ceiling*r)+4}" text-anchor="end">${number(ceiling*r)}</text></g>`).join('')}${finite(mean)?`<path class="ltsReportMean" d="M36 ${y(mean)}H${canvas-14}"/>`:''}${observed.map(p=>`<g data-report-plot-date="${esc(p.date)}"><title>${date(p.date)}: ${number(p.value,5)} ${esc(metric.unit)}</title>${p.value===0?`<circle cx="${x(p.date)}" cy="148" r="2.5"/>`:`<rect x="${x(p.date)-width/2}" y="${y(p.value)}" width="${width}" height="${148-y(p.value)}" rx="3"/>`}</g>`).join('')}${labels.map(day=>`<text class="ltsReportDateTick" x="${x(day)}" y="169" text-anchor="middle">${short(day)}</text>`).join('')}</svg><figcaption><span><i></i>Valor diário · ${esc(metric.unit)}</span>${finite(mean)?`<span><i class="mean"></i>Média ${number(mean,1)}</span>`:''}</figcaption></figure>`;
+  return `<figure class="ltsReportPlot"><svg viewBox="0 0 ${canvas} 180" role="img" aria-label="${esc(names[metric.key])} em ${esc(metric.unit)}, por dia. Escala de zero a ${number(ceiling)}. Média ${number(mean,1)}. Lacunas não são zero; datas e valores completos em Dados e origens.">${[0,.5,1].map(r=>`<g><path class="ltsReportGrid" d="M36 ${y(ceiling*r)}H${canvas-14}"/><text x="29" y="${y(ceiling*r)+4}" text-anchor="end">${number(ceiling*r)}</text></g>`).join('')}${finite(mean)?`<path class="ltsReportMean" d="M36 ${y(mean)}H${canvas-14}"/>`:''}${observed.map(p=>`<g data-report-plot-date="${esc(p.date)}"${peak===p.date?' data-peak':''}><title>${date(p.date)}: ${number(p.value,5)} ${esc(metric.unit)}</title>${p.value===0?`<circle cx="${x(p.date)}" cy="148" r="2.5"/>`:`<rect x="${x(p.date)-width/2}" y="${y(p.value)}" width="${width}" height="${148-y(p.value)}" rx="3"/>`}</g>`).join('')}${labels.map(day=>`<text class="ltsReportDateTick" x="${x(day)}" y="169" text-anchor="middle">${short(day)}</text>`).join('')}</svg><figcaption><span><i></i>Valor diário · ${esc(metric.unit)}</span>${finite(mean)?`<span><i class="mean"></i>Média ${number(mean,print||metric.key==='fiber'?1:0)}</span>`:''}</figcaption></figure>`;
 }
 function nutrition(model,{print=false,selected='energy'}={}){
   const metrics=['energy','protein','carbs','fat','fiber'].map(key=>model.metricsByKey[key]).filter(visibleMetric),metric=metrics.find(m=>m.key===selected)||metrics[0];
   if(!metric)return '';
   const recovery=!print&&!usable(metric)&&!metric.coverageUnavailable&&metric.otherSourcesWithData>0?`<p class="ltsReportSourceRecovery">Há registros em outra origem neste período. <button type="button" data-calendar-source-jump="${esc(metric.key)}">Escolher diário para este relatório</button></p>`:'';
-  return `<section class="ltsReportNutrition ltsReportPanel" data-report-chart="${esc(metric.key)}"><header class="ltsReportPanelHeading"><div class="ltsReportDomainIcon">${icon('food')}</div><div><h3>Alimentação</h3><p>O registro de cada dia</p></div><span class="ltsReportCoverage">${coverage(metric)}</span></header>${print?'':`<div class="ltsReportChartTabs" role="group" aria-label="Indicador do gráfico de alimentação">${metrics.map(m=>`<button type="button" data-calendar-chart="${m.key}" aria-pressed="${m.key===metric.key}" aria-label="${names[m.key]}">${({energy:'Energia',protein:'Prot.',carbs:'Carbo.',fat:'Gord.',fiber:'Fibras'})[m.key]}</button>`).join('')}</div>`}<div class="ltsReportChartReading"><span>${esc(names[metric.key])} · média por dia com valor</span><p><b>${usable(metric)?number(metric.value,metric.key==='fiber'?1:0):'—'}</b><small>${esc(metric.unit)}</small></p></div>${graph(metric,model.calendar,{print})}${recovery}<p class="ltsReportChartSource">${esc(source(metric))}${!metric.readComplete?' · dados parciais':''}${metric.source?.status==='candidate'?' · origem adicional':metric.source?.status==='held'?' · origem com limitações':''}</p><div class="ltsReportNutrients">${metrics.filter(m=>m.key!=='energy').map(m=>`<div><span>${names[m.key]}</span><b>${usable(m)?number(m.value,1)+' <small>'+esc(m.unit)+'</small>':'—'}</b><small>${coverage(m)}</small></div>`).join('')}</div><p class="ltsReportFootnote">Médias dos dias encerrados com valor. Não comprovam todas as refeições.</p></section>`;
+  const header=print?`<header class="ltsReportPanelHeading"><div class="ltsReportDomainIcon">${icon('food')}</div><div><h3>Alimentação</h3><p>O registro de cada dia</p></div><span class="ltsReportCoverage">${coverage(metric)}</span></header><div class="ltsReportChartReading"><span>${esc(names[metric.key])} · média por dia com valor</span><p><b>${usable(metric)?number(metric.value,metric.key==='fiber'?1:0):'—'}</b><small>${esc(metric.unit)}</small></p></div>`:`<div class="ltsReportChartTabs" role="group" aria-label="Indicador do gráfico de alimentação">${metrics.map(m=>`<button type="button" data-calendar-chart="${m.key}" aria-pressed="${m.key===metric.key}" aria-label="${names[m.key]}">${({energy:'Energia',protein:'Prot.',carbs:'Carbo.',fat:'Gord.',fiber:'Fibras'})[m.key]}</button>`).join('')}</div>`;
+  const caveat=metric.source?.status==='candidate'?' · origem adicional':metric.source?.status==='held'?' · origem com limitações':'';
+  const context=`<p class="ltsReportChartSource">${esc(source(metric))}${!metric.readComplete?' · dados parciais':''}${caveat}</p><div class="ltsReportNutrients">${metrics.filter(m=>m.key!=='energy').map(m=>`<div><span>${names[m.key]}</span><b>${usable(m)?number(m.value,1)+' <small>'+esc(m.unit)+'</small>':'—'}</b><small>${coverage(m)}</small></div>`).join('')}</div><p class="ltsReportFootnote">Médias dos dias encerrados com valor. Não comprovam todas as refeições.</p>`;
+  const range=list(model.highlights?.ranges).find(item=>item.key===metric.key);
+  const unit=esc(metric.unit),digits=metric.key==='fiber'?1:0;
+  const reading=!usable(metric)?'':range?.maximum.dates.length===1
+    ?`Maior registro em ${short(range.maximum.dates[0])} · ${number(range.maximum.value,digits)} ${unit}`
+    :range&&range.maximum.value===range.minimum.value
+      ?`${number(metric.value,digits)} ${unit} em todos os dias registrados`
+      :`Média de ${number(metric.value,digits)} ${unit} por dia registrado`;
+  return `<section class="ltsReportNutrition ltsReportPanel" data-report-chart="${esc(metric.key)}" aria-label="Alimentação">
+    ${header}
+    ${!print&&reading?`<p class="ltsReportReading" aria-live="polite">${reading}</p>`:''}
+    ${graph(metric,model.calendar,{print,peak:!print&&range?.maximum.dates.length===1?range.maximum.dates[0]:null})}${recovery}
+    ${print?context:`<details class="ltsReportNutrientDetail" data-disclosure="calendar-nutrients"><summary>Origem e nutrientes <span>${coverage(metric)}${caveat}</span></summary>${context}</details>`}
+  </section>`;
 }
 function insights(model){
   const ranges=list(model.highlights?.ranges),energy=ranges.find(r=>r.key==='energy'),fiber=ranges.find(r=>r.key==='fiber'),coincidence=model.highlights?.coincidence,water=model.metricsByKey.water;
   const items=[];
   if(energy&&energy.minimum.value!==energy.maximum.value)items.push({title:'A média esconde a variação',text:`Energia entre ${number(energy.minimum.value)} e ${number(energy.maximum.value)} kcal nos ${energy.count} dias com valor.`,detail:`Menor em ${energy.minimum.dates.map(short).join(', ')}; maior em ${energy.maximum.dates.map(short).join(', ')}.`});
   if(coincidence)items.push({title:'Dois extremos no mesmo dia',text:`Em ${short(coincidence.date)}, o maior registro de energia coincidiu com o menor de fibras: ${number(coincidence.fiber,1)} g.`,detail:'Mesma origem e mesmos dias comparados. Coincidência não estabelece causa.'});
-  else if(fiber)items.push({title:'Fibras ao longo do período',text:`De ${number(fiber.minimum.value,1)} a ${number(fiber.maximum.value,1)} g nos ${fiber.count} dias com valor.`,detail:'Valores registrados; não indicam adequação alimentar.'});
+  else if(fiber)items.push({title:'Fibras ao longo do período',text:fiber.minimum.value===fiber.maximum.value?`${number(fiber.minimum.value,1)} g nos ${fiber.count} dias com valor.`:`De ${number(fiber.minimum.value,1)} a ${number(fiber.maximum.value,1)} g nos ${fiber.count} dias com valor.`,detail:'Valores registrados; não indicam adequação alimentar.'});
   if(!usable(water)&&!water?.coverageUnavailable&&water?.lastReceivedDate)items.push({title:'Água sem média disponível',text:'Faltam dias encerrados com valores utilizáveis para esta leitura.',detail:water?.lastReceivedDate?`Último registro desta origem: ${date(water.lastReceivedDate)}. Ausência não é zero.`:'Ausência não é zero.'});
   if(!items.length)return '';
   return `<section class="ltsReportInsights"><h3>Vale observar</h3><div>${items.slice(0,3).map((item,i)=>`<article class="ltsReportInsight"><span class="ltsReportInsightIndex">0${i+1}</span><div><h4>${esc(item.title)}</h4><p>${esc(item.text)}</p><small>${esc(item.detail)}</small></div></article>`).join('')}</div></section>`;
@@ -61,9 +79,16 @@ function signals(model){
 }
 export function renderCalendarOverview(model,{print=false,selected='energy'}={}){
   const t=model.training,showTraining=t?.status!=='error';
-  const trainingKpi=showTraining?`<div class="ltsReportKpi" data-report-kpi="training"><span>Treinos</span><p><b>${t?.available&&t.sessions?number(t.sessions):'—'}</b><small>${t?.sessions===1?'sessão':'sessões'}</small></p><small>${t?.partial?'Detalhes parciais':t?.available?t.sessions?'No período':'Sem registro':'Carregando'}</small></div>`:'';
+  const trainingKpi=showTraining?`<div class="ltsReportKpi" data-report-kpi="training"><span>Treinos</span><p><b>${t?.available&&t.sessions?number(t.sessions):'—'}</b>${t?.available&&t.sessions?`<small>${t.sessions===1?'sessão':'sessões'}</small>`:''}</p><small>${t?.partial?'Detalhes parciais':t?.available?t.sessions?'No período':'Sem registro':'Carregando'}</small></div>`:'';
   const kpis=kpi(model.metricsByKey.energy)+kpi(model.metricsByKey.protein)+trainingKpi;
-  return `<div class="ltsReportOverview">${kpis?`<div class="ltsReportKpis">${kpis}</div>`:''}<div class="ltsReportOverviewGrid">${nutrition(model,{print,selected})}<div class="ltsReportTrainingColumn">${showTraining?training(model):''}${insights(model)}</div></div>${signals(model)}</div>`;
+  const overview=kpis?`<div class="ltsReportKpis">${kpis}</div>`:'';
+  const chart=nutrition(model,{print,selected}),more=(showTraining?training(model):'')+insights(model);
+  if(print)return `<div class="ltsReportOverview">${overview}<div class="ltsReportOverviewGrid">${chart}<div class="ltsReportTrainingColumn">${more}</div></div>${signals(model)}</div>`;
+  return `<div class="ltsReportOverview">
+    ${overview||chart?`<div class="ltsReportFocus">${overview}${chart}</div>`:''}
+    ${signals(model)}
+    ${more?`<details class="ltsReportExtra" data-disclosure="calendar-balance"><summary>${showTraining?'Treinos e destaques':'Destaques do período'}</summary>${more}</details>`:''}
+  </div>`;
 }
 export function renderCalendarSummaryPrint(model){
   const c=model.calendar,range=`${date(c.bounds.start)} a ${date(c.bounds.end)}`;

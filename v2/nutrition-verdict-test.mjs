@@ -25,7 +25,9 @@ test('Nutrition opens on the same seven completed days as Hoje, retaining the cu
   assert.match(html,/data-period="7" aria-pressed="true"/);
   assert.ok(panel.includes(fmt(date(-7))+' a '+fmt(date(-1))));
   assert.match(panel,/data-nutrition-verdict>Energia abaixo, proteína acima e água na referência/);
-  assert.match(row(panel,'protein'),/2\/7 dias[\s\S]*120 g[\s\S]*7,5 g acima[\s\S]*112,5 g/);
+  assert.match(row(panel,'protein'),/2\/7 dias[\s\S]*120 g[\s\S]*8 g acima[\s\S]*113 g/);
+  assert.match(panel,/média 120 g · referência 112,5 g · 7,5 g acima/);
+  assert.doesNotMatch(panel,/≈/);
   assert.match(row(panel,'water'),/1\/7 dias[\s\S]*1\.500 mL[\s\S]*Na referência/);
   assert.match(row(panel,'energy'),/1\.800 kcal[\s\S]*100 kcal abaixo/);
   assert.match(panel,/Água hoje[\s\S]*<dd>500 mL<\/dd>/);
@@ -68,12 +70,33 @@ test('Empty, failed and partially read inputs never generate an adherence verdic
   state.domainStatus.sourceMetrics='error';
   const partial=top(renderProductNutrition());
   assert.match(partial,/Leitura parcial/);
-  assert.doesNotMatch(partial,/acima|abaixo|Na referência/);
+  assert.doesNotMatch(partial,/acima|abaixo|Na referência|data-nv-empty/);
   state.domainStatus.sourceMetrics='ready';
   state.data.nutrition=[];state.data.waterEntries=[];
   const empty=top(renderProductNutrition());
   assert.match(empty,/Sem totais confirmados/);
-  assert.doesNotMatch(empty,/acima|abaixo|>0 kcal|>0 mL|nvTrack/);
+  assert.doesNotMatch(empty,/acima|abaixo|Na referência/);
+  assert.equal((empty.match(/width:0\.00%/g)||[]).length,3);
+  assert.match(row(empty,'water'),/0\/7 dias[\s\S]*0 mL[\s\S]*Sem registro/);
+});
+
+test('An empty water diary has an unfilled track without adding water to the verdict',()=>{
+  setup(); state.data.waterEntries=[];
+  const original=structuredClone(state.data),html=renderProductNutrition(),panel=top(html);
+  assert.match(panel,/data-nutrition-verdict>Energia abaixo, proteína acima da referência\./);
+  assert.match(row(panel,'water'),/0\/7 dias[\s\S]*0 mL[\s\S]*Sem registro/);
+  assert.equal((panel.match(/width:0\.00%/g)||[]).length,1);
+  assert.deepEqual(state.data,original);
+  assert.match(html,/class="nvNoMeals"/);
+  state.domainStatus.mealEntries='error';
+  assert.doesNotMatch(renderProductNutrition(),/nvNoMeals/);
+});
+
+test('Partial food records retain their message without an empty value',()=>{
+  setup(); state.data.nutrition=state.data.nutrition.filter(r=>r.known_partial);
+  const protein=row(top(renderProductNutrition()),'protein');
+  assert.match(protein,/Só registros parciais/);
+  assert.doesNotMatch(protein,/0 g|Sem registro/);
 });
 
 test('Explicit longer periods remain available with the original water panel and full archive',()=>{

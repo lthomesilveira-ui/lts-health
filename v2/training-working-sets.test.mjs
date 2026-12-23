@@ -186,6 +186,22 @@ assert.match(renderProductTraining(),/data-work-set-comparison="matched"/);
 assert.match(renderProductTraining(),/data-training-verdict[\s\S]+1 misto/);
 assert.match(renderProductTraining(),/class="v2Session"[\s\S]*data-training-verdict[\s\S]*class="v2ExerciseList"/);
 assert.match(renderProductTraining(),/data-lift-direction="mixed"/);
+// A session with no comparable exercises has one overview notice, with reasons on demand.
+state.data={
+  workouts:[workout('now','2026-05-21')],
+  exercises:Array.from({length:9},(_,i)=>({...exercise('now'),order_index:i+1,source_record_id:'no-pair-'+i,exercise:'Exercício '+(i+1)})),
+  sets:[]
+};
+const unpaired=renderProductTraining();
+assert.equal((unpaired.match(/Sem comparação segura/g)||[]).length,1);
+assert.equal((unpaired.match(/class="ltsExerciseCard ltsRefExercisePreview"/g)||[]).length,9);
+assert.match(unpaired,/data-training-reasons>9 sem série de trabalho identificada/);
+assert.equal((unpaired.match(/comparação segura/gi)||[]).length,1);
+assert.equal((unpaired.match(/data-work-set-reason/g)||[]).length,9);
+assert.doesNotMatch(unpaired,/data-lift-direction=|>Duração<|v2NoComparison/);
+state.data.workouts[0].duration_minutes=47;
+assert.match(renderProductTraining(),/>Duração<\/span><b>47<\/b>/);
+state.data=data;
 assert.deepEqual(data,original);
 const {renderExerciseHistory}=await import('./src/training-history.js');
 state.ui.productExerciseId='ex-now';

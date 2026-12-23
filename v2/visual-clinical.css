@@ -1,0 +1,146 @@
+/* Shared reading surfaces for lab results and protocol history. */
+#screenHost :is(.clProtocols,.ltsLabsV2) {
+  display:block; width:100%; max-width:830px; margin:auto; padding:0; min-width:0;
+  background:none; color:var(--hs-ink); font:500 14px/1.4 var(--hs-font); font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+#screenHost :is(.clProtocols,.ltsLabsV2) :is(.ltsPageHeader,.domainHeader) {
+  display:flex!important; align-items:center; gap:0!important; min-height:44px!important; background:none; padding:0; margin:0 0 16px!important; border:0; box-shadow:none;
+}
+#screenHost :is(.clProtocols,.ltsLabsV2) h1 {
+  font:720 32px/1.15 var(--hs-font)!important; letter-spacing:-.045em; color:var(--hs-ink)!important; margin:0!important; display:flex; align-items:center; min-height:44px; text-align:left; overflow:visible!important;
+}
+#screenHost .clProtocols .screenEyebrow {display:none}
+#screenHost :is(.clProtocols,.ltsLabsV2) :is(.domainHomeAction,.ltsBack,.ltsRoundAction) {
+  order:2; margin:0; background:none!important; color:var(--hs-muted)!important; border:0!important; box-shadow:none!important;
+  height:44px!important; width:44px!important; display:grid; place-items:center;
+}
+#screenHost :is(.clProtocols,.ltsLabsV2) :is(.domainHomeAction,.ltsBack) {margin-left:auto}
+#screenHost .clProtocols .domainHomeAction {font-size:0!important}
+#screenHost .clProtocols .domainHomeAction::before {color:var(--hs-muted)!important}
+#screenHost :is(.clProtocols,.ltsLabsV2) :is(h2,h3) {margin:0; font:660 18px/1.3 var(--hs-font); letter-spacing:-.025em; color:var(--hs-ink)}
+#screenHost :is(.clProtocols,.ltsLabsV2) :is(p,small,em,.ltsField,.ltsDepthNote) {
+  color:var(--hs-muted); font-size:13px; line-height:1.45;
+}
+#screenHost :is(.clProtocols,.ltsLabsV2) :is(input,select) {
+  width:100%; min-height:44px; background-color:var(--hs-canvas); color:var(--hs-ink);
+  border:0; border-radius:12px; font-size:16px!important; padding-inline:12px;
+}
+#screenHost :is(.clProtocols,.ltsLabsV2) input::placeholder {color:var(--hs-muted)}
+#screenHost :is(.clNext,.clList,.clHistory,.clProtocols .planReview,.ltsLabVerdict,.ltsLabsHero,.ltsLabsV2 .ltsSection,.ltsLabsV2 .ltsLabCollection) {
+  background:var(--hs-paper)!important; color:var(--hs-ink)!important; box-shadow:var(--hs-shadow)!important;
+  border:0!important; border-radius:var(--hs-round); margin:0 0 16px; padding:18px clamp(15px,4.9vw,24px);
+}
+#screenHost :is(.clProtocols,.ltsLabsV2) summary {cursor:pointer; list-style:none; color:var(--hs-accent)}
+#screenHost :is(.clProtocols,.ltsLabsV2) summary::-webkit-details-marker {display:none}
+#screenHost :is(.clHistory,.protocolSummaryCard,.ltsLabVerdict)>details>summary {
+  position:relative; display:block; margin:0; padding:14px 15px 14px 0; line-height:1.35; font-size:14px; font-weight:600; min-height:48px;
+}
+#screenHost :is(.clHistory,.protocolSummaryCard,.ltsLabVerdict)>details>summary:after {
+  content:''; position:absolute; right:3px; top:50%; margin-top:-4px; width:7px; height:7px;
+  border:solid var(--hs-muted); border-width:1.5px 1.5px 0 0; transform:rotate(45deg);
+}
+#screenHost :is(.clHistory,.protocolSummaryCard,.ltsLabVerdict)>details[open]>summary:after {transform:rotate(135deg)}
+#screenHost :is(.clNext>div,.ltsLabVerdictDate) {
+  display:flex; align-items:center; justify-content:space-between; font-size:14px; font-weight:600;
+  color:var(--hs-muted); letter-spacing:0; gap:6px;
+}
+#screenHost :is(.clNext>time,.clReading h2 strong) {
+  display:block; font:690 clamp(35px,10vw,46px)/1.08 var(--hs-font)!important;
+  letter-spacing:-.048em; color:var(--hs-ink);
+}
+/* Latest collection, followed by the optional marker drill-down. */
+#screenHost .ltsLabsV2 .ltsLabsWindow {display:block; margin:0 0 14px; padding:0; border:0; background:none}
+#screenHost .ltsLabsV2 .ltsLabsWindow p {margin:6px 2px 0; font-size:12px!important; color:var(--hs-muted)!important}
+#screenHost .ltsLabsV2 .ltsPeriodControl {
+  display:grid; grid-template-columns:1fr 1fr .84fr 1.68fr; border:0; padding:3px; gap:0; background:#e8eeef; border-radius:14px; margin:0;
+}
+#screenHost .ltsLabsV2 .ltsPeriodControl button {
+  min-width:0; padding:0 1px; height:38px; min-height:38px; font:550 clamp(11.5px,3.2vw,14px)/1.15 var(--hs-font)!important;
+  color:var(--hs-muted)!important; background:none!important; border:0!important; box-shadow:none; border-radius:11px;
+}
+#screenHost .ltsLabsV2 .ltsPeriodControl button.active {
+  color:var(--hs-accent)!important; background:white!important; font-weight:700!important; box-shadow:0 1px 3px #14272c0c;
+}
+#screenHost .ltsLabsV2 .ltsLabVerdict {padding-bottom:4px; margin-bottom:10px}
+#screenHost .clReading {display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0}
+#screenHost .clReading h2 {font:600 16px/1.3 var(--hs-font)!important; letter-spacing:-.02em}
+#screenHost .clReading h2 strong {font-size:48px!important; margin-bottom:3px}
+#screenHost .clReading h2 strong span {font-size:24px; font-weight:550; letter-spacing:-.025em; color:var(--hs-muted)}
+#screenHost .clRing {color:var(--hs-accent); width:76px; height:76px; flex:none}
+#screenHost .ltsLabVerdictCompare {margin:14px 0 18px; padding:12px 0; border-block:1px solid var(--hs-line)}
+#screenHost .ltsLabVerdictCompare>div {display:flex; flex-wrap:nowrap; gap:16px; margin-top:9px}
+#screenHost .ltsLabVerdictCompare span {flex:1; display:flex; align-items:center; gap:8px; font:500 13px/1.2 var(--hs-font); color:var(--hs-muted)}
+#screenHost .ltsLabVerdictCompare strong {font-size:25px; font-weight:650; color:var(--hs-ink)}
+#screenHost .ltsLabVerdict h3 {font-size:16px; margin-bottom:4px}
+#screenHost .ltsLabVerdictChanges {display:block}
+#screenHost .ltsLabVerdict button {
+  width:100%; grid-template-columns:minmax(0,1fr) auto; gap:2px 6px; align-items:center;
+  border:0!important; border-bottom:1px solid var(--hs-line)!important; border-radius:0; color:var(--hs-ink)!important;
+  background:none!important; box-shadow:none!important; padding:10px 0; font-size:15px!important; font-weight:580;
+}
+#screenHost .ltsLabVerdict button b {color:var(--hs-accent); font-weight:620}
+#screenHost .ltsLabVerdict button small {font-size:12px; color:var(--hs-muted)}
+#screenHost .ltsLabsV2 .ltsLabsJump {gap:8px; margin:0 0 18px}
+#screenHost .ltsLabsV2 .ltsLabsJump button,#screenHost .ltsLabsV2 .ltsLabOriginal a {
+  background:var(--hs-soft)!important; color:var(--hs-accent)!important; border:0!important; font-size:14px!important; font-weight:600;
+}
+#screenHost .ltsLabsV2 .ltsLabsJump button:first-child {background:var(--hs-accent)!important; color:white!important}
+#screenHost .ltsLabsV2 :is(.ltsDepthNote,.ltsLabCatalogueScope,.ltsLabsHero small,.ltsLabsHeroContext span,.ltsSectionHead span,time,.ltsLabScaleNote,.ltsDepthScale,.ltsDepthAxis,.ltsLabReferenceLegend small,.ltsPointReadout span) {color:var(--hs-muted)!important}
+#screenHost .ltsLabsV2 :is(.ltsLabsHeroTop span,.ltsLabsHeroTop strong,.ltsLabsHeroContext b,.ltsLabsHistoryRow b,.ltsLabSeriesContext b,.ltsLabEndpoints b,.ltsLabDelta b,.ltsLabValueCard strong) {color:var(--hs-ink)!important}
+#screenHost .ltsLabsV2 :is(.ltsLabsHeroContext,.ltsLabsHeroTop,.ltsLabValueCard,.ltsLabsMarkerRail button,.ltsLabClose,.ltsLabsHistoryRow,.ltsLabSeriesContext,.ltsLabEndpoints>div,.ltsLabDelta,.ltsLabReferenceLegend,.ltsPointReadout,.ltsLabsTrust) {
+  background:none!important; color:var(--hs-ink)!important; box-shadow:none!important; border-color:var(--hs-line)!important;
+}
+#screenHost .ltsLabsV2 :is(.ltsLabValueCard em,.ltsLabReferencePosition,.ltsLabsMarkerRail b,.ltsLabClose,.ltsLabsTrust>span,.ltsLabSeriesDetails summary) {color:var(--hs-accent)!important}
+#screenHost .ltsLabsV2 .ltsLabsTrust>span {background:var(--hs-soft)!important}
+#screenHost .ltsLabsV2 .ltsLabTrendPlot .ltsDepthLine {stroke:var(--hs-accent)}
+#screenHost .ltsLabsV2 .ltsLabTrendPlot circle {fill:var(--hs-accent)}
+#screenHost .ltsLabsV2 .ltsLabTrendPlot circle.selected {fill:white; stroke:var(--hs-accent)}
+#screenHost .ltsLabsV2 .ltsLabReferenceBand {fill:var(--hs-soft)}
+#screenHost .ltsLabsV2 .ltsLabReferenceBounds {stroke:var(--hs-muted)}
+/* Protocols. Predicted and scheduled dates remain separate from the event log. */
+#screenHost .clNext>div span {background:var(--hs-soft); color:var(--hs-accent); padding:5px 10px; border-radius:20px; font-size:12px}
+#screenHost .clNext>time {margin:14px 0; white-space:nowrap}
+#screenHost .clNext h2 {font-size:17px; margin-top:12px}
+#screenHost .clProtocols :is(.clNext,.clList) p {margin:3px 0 0}
+#screenHost .clProtocols .clList {padding-bottom:4px}
+#screenHost .clList input {margin:14px 0 4px}
+#screenHost .clList .protocolSummaryGrid {display:block; margin:0}
+#screenHost .clList .protocolSummaryCard {
+  display:block; margin:0; padding:0; border:0; border-radius:0; box-shadow:none;
+  background:var(--hs-paper); color:var(--hs-ink);
+}
+#screenHost .clList .protocolSummaryCard+.protocolSummaryCard,#screenHost .clHistory>details+details {border-top:1px solid var(--hs-line)}
+#screenHost .clProtocols details {margin:0; border:0; background:none; padding:0; box-shadow:none}
+#screenHost .clList .protocolSummaryCard h3 {font-size:16px; font-weight:610; margin:0 0 5px}
+#screenHost .clProtocols .protocolDates {font:500 13px/1.5 var(--hs-font); color:var(--hs-muted); margin:0; padding:0}
+#screenHost .clProtocols .protocolDates b {font:650 13px/1.5 var(--hs-font); color:var(--hs-ink)}
+#screenHost .clProtocols .protocolDates small {display:block; margin-top:4px}
+#screenHost .clList .protocolSummaryCard details[open] {padding-bottom:14px}
+#screenHost .clProtocols .clHistory {padding-block:0}
+#screenHost .clHistory>details>summary {font-size:15px; font-weight:580; color:var(--hs-ink); padding-block:17px}
+#screenHost .clProtocols :is(.card,.timelineDay,.planReviewFacts article,.careBaseline,.carePanels section,.careWindows) {
+  background:none; border:0; color:var(--hs-ink); border-radius:0; box-shadow:none; padding:8px 0; margin:0;
+}
+#screenHost .clProtocols :is(.cardHead,.timelineItem,.planReviewFacts,.careHeader,.careStatus,.careNotes) {background:none; color:var(--hs-muted); border-color:var(--hs-line)}
+#screenHost .clProtocols :is(.cardHead,.timelineItem,.planReviewFacts,.careHeader,.careStatus,.careNotes,.planReview) :is(b,strong,span,time) {color:var(--hs-ink)}
+#screenHost .clProtocols .footerNote {font-size:12px; padding:0 6px; color:var(--hs-muted)}
+/* Detail screens use the same legible labels as the summary. */
+#screenHost .ltsLabsV2 :is(.ltsField,.ltsPager span,.ltsLabsHeroTop small,.ltsLabsHeroContext span,.ltsSectionHead span,.ltsLabEndpoints span,.ltsLabEndpoints time,.ltsLabsMarkerRail small,.ltsLabValueCard>span) {
+  color:var(--hs-muted)!important; font-size:13px!important; text-transform:none!important; letter-spacing:0!important;
+}
+#screenHost .ltsLabsV2 :is(.ltsField input,.ltsField select) {background-color:var(--hs-canvas)!important; color:var(--hs-ink)!important}
+#screenHost .ltsLabsV2 :is(.ltsLabReferenceLegend b,.ltsDepthAxis b,.ltsSectionHead h2,.ltsLabEndpoints b,.ltsLabsHeroContext b,.ltsLabsMarkerRail b,.ltsLabsHistoryRow time,.ltsLabsHistoryRow b,.ltsRecordFlag,.ltsLabSeriesContext dd,.ltsPager button) {color:var(--hs-ink)!important}
+#screenHost .ltsLabsV2 :is(.ltsLabsHeroTop span,.ltsLabsHeroContext b,.ltsLabsMarkerRail b) {font-size:14px!important}
+#screenHost .ltsLabsV2 .ltsLabReferenceLegend>span {background:var(--hs-soft); border-color:var(--hs-accent)}
+#screenHost .ltsLabsV2 :is(.ltsLabsChart,.ltsLabReferenceLegend,.ltsLabsHeroContext>div) {border:0!important; box-shadow:none!important; padding:8px 0!important}
+#screenHost .ltsLabsV2 .ltsLabCollection h3 {margin:22px 0 8px}
+#screenHost .ltsLabsV2 .ltsLabValueGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:0 22px}
+#screenHost .ltsLabsV2 .ltsLabValueCard {padding:14px 0; border:0; border-radius:0; border-bottom:1px solid var(--hs-line)}
+#screenHost .ltsLabsV2 .ltsLabValueCard strong {margin:4px 0; font-size:20px}
+#screenHost .ltsLabsV2 .ltsLabValueCard em {margin-top:4px}
+#screenHost .clProtocols .timelineDate span {color:var(--hs-muted)!important; font-size:13px!important}
+@media(max-width:360px) {
+  #screenHost .clProtocols .protocolDates {font-size:12px; text-wrap:balance}
+  #screenHost .ltsLabsV2 .ltsLabsJump button {font-size:12.5px!important}
+}

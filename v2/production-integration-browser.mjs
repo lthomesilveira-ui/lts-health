@@ -280,6 +280,7 @@ for(const width of [320,393,1440]){
  assert.ok((await googleConnect.boundingBox()).height>=44,'Google connect button has a mobile touch target');
  assert.equal(await googleCard.getByRole('button',{name:'Conferir água dos últimos 30 dias'}).count(),0,'a disconnected account cannot read water');
  const mfpCard=page.locator('.sourceStatus.ready').filter({hasText:'Totais identificados como MyFitnessPal'});
+ await mfpCard.locator(':scope > summary').click();
  const mfpText=await mfpCard.innerText();
  assert.ok(mfpText.includes('Histórico por arquivo até: 01/03/2001'));
  assert.ok(mfpText.includes('pelo Saúde do iPhone até: 01/04/2001'));
@@ -338,6 +339,7 @@ for(const width of [320,393,1440]){
  if(width===393)await page.setViewportSize({width,height:900});
  await page.evaluate(()=>{location.hash='tratamentos'});
  await page.getByRole('heading',{name:'Protocolos',exact:true}).waitFor();
+ await page.locator('[data-disclosure="protocol-events"] > summary').click();
  const legacy=await page.locator('.timelineItem.rich').filter({hasText:'Registro histórico de exemplo'}).innerText();
  assert.ok(legacy.includes('07:45 · glúteo esquerdo'),'bounded saved historical context survives the actual loader and renderer');
  await page.screenshot({path:`artifacts/production-integration/legacy-context-${width}.png`,fullPage:true});

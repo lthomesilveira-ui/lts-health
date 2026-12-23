@@ -125,10 +125,23 @@ function controls(calendar){
   const limit=month?calendar.today.slice(0,7):calendar.rolling?shift(calendar.today,-1):calendar.today;
   const prev=month?'Mês anterior':calendar.rolling?'7 dias anteriores':'Semana de calendário anterior';
   const next=month?'Próximo mês':calendar.rolling?'7 dias seguintes':'Próxima semana de calendário';
-  return `<div class="ltsCalendarControls"><div class="ltsCalendarModes" role="group" aria-label="Tipo de relatório"><button type="button" id="calendar-mode-week" data-calendar-mode="week" aria-pressed="${!month}">Semana</button><button type="button" id="calendar-mode-month" data-calendar-mode="month" aria-pressed="${month}">Mês</button></div>
-    <label for="calendar-selection">Período<select id="calendar-selection" data-calendar-control="selection">${options.map(([key,label])=>`<option value="${key}" ${calendar.selection===key?'selected':''}>${label}</option>`).join('')}</select></label>
+  const period=month?(calendar.partial?'Mês parcial · hoje fora das médias':'Mês encerrado'):calendar.name+(calendar.partial?' · parcial':'');
+  return `<div class="ltsCalendarControls">
+    <div class="ltsCalendarModes" role="group" aria-label="Tipo de relatório">
+      <button type="button" id="calendar-mode-week" data-calendar-mode="week" aria-pressed="${!month}">Semana</button>
+      <button type="button" id="calendar-mode-month" data-calendar-mode="month" aria-pressed="${month}">Mês</button>
+    </div>
+    <div class="ltsCalendarArrows">
+      <button type="button" id="calendar-prev" data-calendar-step="-1" aria-label="${prev}">‹</button>
+      <div class="ltsReportWindow">
+        <h2 aria-label="${range(calendar.bounds)}">${compactRange(calendar)}</h2>
+        <p class="ltsReportPeriodState">${esc(period)}</p>
+        <select id="calendar-selection" aria-label="Período · ${esc(period)}" data-calendar-control="selection">${options.map(([key,label])=>`<option value="${key}" ${calendar.selection===key?'selected':''}>${label}</option>`).join('')}</select>
+      </div>
+      <button type="button" id="calendar-next" data-calendar-step="1" aria-label="${next}" ${calendar.nominalBounds.start>=current.nominalBounds.start?'disabled':''}>›</button>
+    </div>
     ${historic?`<label for="calendar-date">${month?'Mês do relatório':calendar.rolling?'Último dia do período':'Uma data da semana de calendário'}<input id="calendar-date" data-calendar-control="date" type="${month?'month':'date'}" max="${limit}" value="${month?calendar.date.slice(0,7):calendar.date}"></label>`:''}
-    <div class="ltsCalendarArrows"><button type="button" id="calendar-prev" data-calendar-step="-1" aria-label="${prev}">‹</button><button type="button" id="calendar-next" data-calendar-step="1" aria-label="${next}" ${calendar.nominalBounds.start>=current.nominalBounds.start?'disabled':''}>›</button></div></div>`;
+  </div>`;
 }
 function highlightsPanel(model){
   const ranges=list(model.highlights?.ranges);
@@ -144,8 +157,8 @@ function reportContent(model,{print=false,detailOnly=false}={}){
 
 export function renderCalendarReport(data=state.data,status=state.domainStatus,ui=state.ui,today){
   const model=calendarReport(data,status,ui,today),c=model.calendar;
-  const heading=`<header class="ltsCalendarHeading ltsReportHeading"><div><p class="ltsCalendarEyebrow">RELATÓRIO ${c.mode==='month'?'MENSAL':'SEMANAL'}</p><h2 role="heading" aria-level="1" aria-label="${range(c.bounds)}">${compactRange(c)}</h2><p class="ltsReportPeriodState">${c.mode==='week'?c.name+(c.partial?' · parcial':''):c.partial?'Em andamento · hoje fora das médias':'Período encerrado'}</p></div><button type="button" id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir / salvar PDF do resumo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>PDF</button></header>`;
-  return `<section class="ltsCalendarReport ltsCalendarCompact" id="calendarReport" aria-label="Relatório semanal e mensal">${heading}${controls(c)}${c.selectionNotice?note(c.selectionNotice):''}${renderCalendarOverview(model,{selected:ui.calendarReportChart})}<details class="ltsCalendarFullDetails" data-disclosure="calendar-full"><summary><span>Dados e origens<small>Dias, comparações, exames e contexto</small></span><span aria-hidden="true">＋</span></summary><div class="ltsCalendarDetailBody">${reportContent(model,{detailOnly:true})}</div></details><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p></section>`;
+  const heading=`<header class="ltsCalendarHeading ltsReportHeading">${controls(c)}<button type="button" id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir / salvar PDF do resumo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>PDF</button></header>`;
+  return `<section class="ltsCalendarReport ltsCalendarCompact" id="calendarReport" aria-label="Relatório semanal e mensal">${heading}${c.selectionNotice?note(c.selectionNotice):''}${renderCalendarOverview(model,{selected:ui.calendarReportChart})}<details class="ltsCalendarFullDetails" data-disclosure="calendar-full"><summary><span>Dados e origens<small>Dias, comparações, exames e contexto</small></span><span aria-hidden="true">＋</span></summary><div class="ltsCalendarDetailBody">${reportContent(model,{detailOnly:true})}</div></details><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p></section>`;
 }
 export function renderCalendarReportPrint(model){
   return `<article class="ltsCalendarReport ltsCalendarPrintDocument" aria-label="Relatório para impressão">${reportContent(model,{print:true})}</article>`;
