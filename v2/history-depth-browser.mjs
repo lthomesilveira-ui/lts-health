@@ -119,7 +119,9 @@ try{
   await page.locator('[data-depth-clear="training"]').click();await page.locator('#productTrainingYear').selectOption('2025');assert.equal(await page.locator('[data-training-total]').getAttribute('data-training-total'),'18');
   await overflow(page);if(label!=='small')await page.screenshot({path:`${dir}/synthetic-${label}-training-history.png`});
 
-  await goto(page,'saude','.ltsLabsV2');assert.equal(await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').getAttribute('aria-pressed'),'true','Exames opens its own full-history default');await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();await page.waitForSelector('.ltsLabsHero');
+  await goto(page,'saude','.ltsLabsV2');assert.equal(await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').getAttribute('aria-pressed'),'true','Exames opens its own full-history default');await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();await page.waitForSelector('[data-lab-catalogue]');
+  assert.equal(await page.locator('#productLabMarkerSelect').inputValue(),'','no test result is selected on entry');
+  assert.equal(await page.locator('.ltsLabsHero').count(),0,'the individual result requires a choice');
   assert.equal(await page.locator('#productLabMarkerSelect option').count(),24,'all 23 markers plus placeholder');
   await page.locator('#productLabMarkerSelect').selectOption('marcador textual unico');
   assert.ok((await page.locator('.ltsLabsHero').innerText()).includes('Resultado textual sintético'));assert.equal(await page.locator('.ltsDepthLine').count(),0);
