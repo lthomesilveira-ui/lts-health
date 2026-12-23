@@ -12,7 +12,7 @@
  margin:0;color:var(--hs-ink);text-wrap:pretty
 }
 #app #screenHost .pgNextLine{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:5px 0}
-#app #screenHost :is(.pgDaily,.pgSummary,.pgMeasurements,.pgBack) button{
+#app #screenHost :is(.pgDaily,.pgSummary,.pgMeasurements) button{
  display:block;background:none;box-shadow:none;min-width:0;width:auto;height:auto;word-break:normal;
  border:0;margin:0;padding:2px 0;letter-spacing:-.016em;min-height:40px;
  color:var(--hs-accent);font:640 13px/1.3 var(--hs-font);white-space:normal;text-align:left
@@ -50,7 +50,7 @@
 #app #screenHost .pgObjective{border-top:1px solid var(--hs-line);padding-top:10px}
 #app #screenHost .pgObjective>small{display:block;margin:0 0 6px}
 #app #screenHost .pgObjective .pgPhase button{border-top:none}
-#app #screenHost :is(.pgMeasurements,.pgBack){display:flex;align-items:center;gap:10px;justify-content:space-between;padding:0 5px}
+#app #screenHost .pgMeasurements{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:0 5px}
 #app #screenHost .pgMeasurements p{margin:0}
 #app #screenHost .pgMeasurements button{flex:none}
 #app #screenHost .pgChartKey{color:var(--hs-accent);font-weight:600}

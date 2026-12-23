@@ -14,6 +14,7 @@ const measure=link('Registrar medição','data-entry="body"');
 const training=link('Abrir treino','data-open-training-plan');
 const logWorkout=link('Registrar treino','data-entry="workout"');
 const good=m=>m&&m.count>=5&&!m.partial&&m.value!=null&&m.target>0&&m.delta!=null;
+const lastTime=days=>days===0?'hoje':days===1?'ontem':'há '+days+' dias';
 const dates=(a,b)=>short(a)+' a '+short(b);
 function answer(id,title,line,context,notes,cta){
   return `<details class="pgAnswer" data-answer="${id}" data-disclosure="answer-${id}">
@@ -57,7 +58,7 @@ function groupInfo(coach){
     focus?focus.name+' com '+focus.displaySets+(focus.displaySets===1?' série':' séries')+(focus.light==='high'?', acima do plano.':', abaixo do esperado.'):
     groups.length?'Os grupos registrados ficaram dentro do esperado.':'Registre as séries para ver o equilíbrio.';
   const notes=focus?[
-    focus.name+' · último registro há '+focus.days+' dias. A faixa de partida é de '+focus.min+' a '+focus.max+' séries por semana.',
+    focus.name+' · último registro '+lastTime(focus.days)+'. A faixa de partida é de '+focus.min+' a '+focus.max+' séries por semana.',
     comparison?comparison.name+' · '+(comparison.direction==='same'?'resultado mantido':comparison.label)+' nas últimas quatro semanas.':
       'Ainda não dá para concluir se o desempenho desse grupo mudou.',
     'A medição do corpo inteiro não mostra qual exercício fez diferença. Uma semana sem séries anotadas não prova que você deixou de treinar.'
@@ -103,7 +104,7 @@ export function progressSummary(today){
     water.count===0&&!water.partial?'Sem volumes de água anotados nos sete dias.':'',
     observe+'Uma mudança na alimentação não permite prever quantos quilos de músculo ou gordura vão mudar.'];
   const choice=next?.rows[0],reason=next?.focus;
-  const reasonText=reason?reason.name+' · último registro há '+reason.days+' dias.':'';
+  const reasonText=reason?reason.name+' · último registro '+lastTime(reason.days)+'.':'';
   const nextLine=choice?next.title+' com '+choice.name.toLocaleLowerCase('pt-BR')+' a '+choice.target+'.':
     ok?'Registre as cargas para montar a próxima sessão.':'Atualize as fichas para montar a próxima sessão.';
   const caution=v?.alert?'Mantenha as cargas registradas enquanto o sono estiver caindo.':

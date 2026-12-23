@@ -29,7 +29,7 @@ try{
   const nav=width<900?'#mobileNav':'#sideNav';
   // The labelled Evolução destination must open evolution, never Recovery.
   const evolution=page.locator('[data-route="evolucao"]:visible').first();await evolution.click();await page.waitForSelector('.ltsEvolutionOverview');
-  assert.equal(new URL(page.url()).hash,'#evolucao');assert.equal(await page.locator((width<900?'#mobileNav':'#primaryNav')+' [data-route].active').count(),1,'only the actual Evolution destination is active');assert.match(await page.locator('.ltsEvolutionOverview').innerText(),/41 medições preservadas/);
+  assert.equal(new URL(page.url()).hash,'#evolucao');assert.equal(await page.locator((width<900?'#mobileNav':'#primaryNav')+' [data-route].active').count(),1,'only the actual Evolution destination is active');assert.match(await page.locator('.ltsEvolutionChartNote').innerText(),/40 de 41 medições/);
   assert.equal(await page.locator('.ltsEvolutionOverview .ltsContextLine').count(),0);assert.equal(await page.locator('.ltsEvolutionOverview .ltsEvolutionMark').count(),40);
   assert.equal(await page.locator('[data-evolution-period="12m"]').getAttribute('aria-pressed'),'true');
   const board=page.locator('[data-progress-summary]');

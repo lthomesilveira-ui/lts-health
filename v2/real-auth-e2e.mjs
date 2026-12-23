@@ -346,17 +346,31 @@ try{
         return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
       },{route,selector});
       if(!valid)throw new Error('Mobile layout validation failed in '+route);
-      await mobilePage.screenshot({path:evidenceDir+'/fase1-390-'+slug+'.png'});
+      await mobilePage.screenshot({path:evidenceDir+'/fase1-390-'+slug+'.png',scale:'css'});
       if(route==='hoje'){
         await mobilePage.locator('#quickWater [data-quick-open]').tap();
         await mobilePage.locator('#quickWaterPanel[open]').waitFor();
         if(await mobilePage.locator('#quickWaterPanel [data-quick-day]').count()!==7)throw Error('Water history length');
-        await mobilePage.screenshot({path:evidenceDir+'/fase1-390-agua.png'});
+        await mobilePage.screenshot({path:evidenceDir+'/fase1-390-agua.png',scale:'css'});
         await mobilePage.locator('[data-quick-close]').tap();
       }
     }
     console.log('Phase 1 authenticated WebKit 390: Hoje, water panel, Nutrition, Training and five Progress answers before the chart. Private captures ready for sealing.');
   }finally{await mobileBrowser.close();}
+
+  verificationStage='review-390';
+  const review=await context.newPage();
+  try{
+    await review.goto(appUrl+'revisao.html',{waitUntil:'domcontentloaded',timeout:45000});
+    const frame=review.frameLocator('#preview iframe');
+    await frame.locator('[data-progress-summary]').waitFor({timeout:45000});
+    const valid=await frame.locator('[data-progress-summary]').evaluate(el=>
+      innerWidth===390&&innerHeight===844&&el.querySelectorAll('[data-answer]>summary').length===5);
+    if(!valid)throw new Error('The review frame must render the five answers at phone size');
+    await review.locator('nav a[href="./#hoje"]').click();
+    await frame.locator('[data-today-verdict]').waitFor({timeout:30000});
+    console.log('Signed-in desktop review: 390 x 844 frame, five answers and navigation back to Today passed.');
+  }finally{await review.close();}
 
   const integrity=await readIntegritySnapshot();
   if(integrity.error)throw new Error(`real-data integrity snapshot failed: ${integrity.error}`);
@@ -425,7 +439,7 @@ try{
     chart:Boolean(document.querySelector('.ltsCompositionChart')),
     trust:Boolean(document.querySelector('.ltsCompositionTrust'))
   }));
-  if(compositionState.title!=='Composição corporal'||compositionState.metrics!==3||compositionState.tabs<3||!compositionState.chart||!compositionState.trust)throw new Error(`structural Composition missing: ${JSON.stringify(compositionState)}`);
+  if(compositionState.title!=='Medições'||compositionState.metrics!==3||compositionState.tabs<3||!compositionState.chart||!compositionState.trust)throw new Error(`structural Composition missing: ${JSON.stringify(compositionState)}`);
   await page.locator('[data-composition-metric="weight_kg"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-composition-metric="weight_kg"]')?.classList.contains('active'));
   await assertNoHorizontalOverflow();

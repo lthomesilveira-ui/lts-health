@@ -63,9 +63,12 @@ export function bodyReadout(rows,today,goal){
     else if(goal.phase==='maintain')out.headline=match.length?
       (match.every(x=>x.result==='na meta')?'As medidas avaliadas estão nas suas metas.':'Há medidas fora das suas metas.'):
       'Defina os limites que quer manter.';
-    else out.headline=c.result?first+' '+c.result+'.':
-      (key==='body_fat_pct'?c.delta<0:c.delta>0)?first+' mudou na direção desejada.':
-      c.delta?first+' foi na direção oposta ao objetivo.':first+' se manteve.';
+    else{
+      const suffix=unit==='%'?'%':' kg';
+      const toward=key==='body_fat_pct'?c.delta<0:c.delta>0;
+      const result=c.result||(toward?'na direção desejada':c.delta?'na direção oposta ao objetivo':'sem mudança');
+      out.headline=first+' de '+one(before[key])+suffix+' para '+one(c.actual)+suffix+', '+result+'.';
+    }
     if(trend)out.forecast='Ritmo nas últimas três medições de '+(trend.speed>0?'+':'')+one(trend.speed)+(unit==='%'?' ponto percentual':' kg')+' a cada quatro semanas. Se continuar, '+name+' perto de '+one(trend.future)+(unit==='%'?'%':' kg')+' em '+date(out.next)+'.';
   }
   return out;
