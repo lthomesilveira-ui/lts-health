@@ -35,14 +35,21 @@ function sample(scenario){
     }
   }
   if(scenario==='full')for(let d=1;d<=29;d+=2)db.health_workout_plans.push({plan_date:day(d),status:'planned',source_record_id:'p'+d,title:'Ficha '+d});
+  if(scenario==='refs'){
+    for(const ex of db.health_workout_exercises)if(ex.exercise==='Puxada alta')ex.muscle_group=null;
+    for(const row of db.health_workout_sets){
+      if(row.set_index===1)row.phase=null;
+      row.load_convention='user_reported_kg_no_total_inference';
+    }
+  }
   return db;
 }
 
 const browser=await chromium.launch({executablePath:process.env.LTS_BROWSER_PATH||undefined,args:['--disable-gpu']});
-const dir=process.env.EVIDENCE||'qa184';
+const dir=process.env.EVIDENCE||'coach-visual';
 mkdirSync(dir,{recursive:true});
 try{
- for(const [scenario,width] of [['full',390],['refs',390],['full',320],['full',1440],['empty',390]]){
+ for(const [scenario,width] of [['full',390],['refs',390],['refs',320],['full',320],['full',1440],['empty',390]]){
   const mobile=width<600,height=mobile?844:900,errors=[],db=sample(scenario);
   const context=await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile,locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block',deviceScaleFactor:Number(process.env.SCALE||2)});
   const page=await context.newPage();
@@ -88,6 +95,12 @@ try{
       assert.doesNotMatch(overview+summary,/Subiram|Caíram|Meta|Sugestão|Subir carga/);
       assert.match(summary,/Referência/);
       assert.equal(await page.locator('.tcAlert').count(),0);
+      assert.equal(await page.locator('.tcPair').count(),2);
+      assert.equal(await page.locator('.tcGroup .tcTrack em').count(),3);
+      assert.match(await page.locator('[data-coach-groups]>summary').innerText(),/Grupo estimado/);
+      assert.match(await page.locator('.tcVolume>summary').innerText(),/só referência/);
+      await reveal('.tcVolume');
+      await capture('09-Volume-parcial');
     }
     assert.equal(await page.locator('[data-coach-latest]').getAttribute('open'),null);
     if(scenario==='full'){

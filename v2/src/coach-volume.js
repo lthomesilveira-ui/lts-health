@@ -8,12 +8,17 @@ const number=value=>/^\d+(?:[.,]\d+)?$/.test(String(value??'').trim())&&['number
 
 // Descriptive external load only. No inferred multipliers, plate conversions,
 // estimates of body weight, assistance, partial repetitions or machine ratios.
+const reported='user_reported_kg_no_total_inference';
+const totals=new Set(['total','total_load','total_reps']);
 function recordedKg(row,exercise){
   if(!exercise||clean(row.weight_unit)!=='kg'||isApproximateTrainingLoad(row))return null;
   const context=clean([exercise.exercise,exercise.machine,exercise.variant,exercise.variation,exercise.notes,row.technique,row.notes].join(' '));
   if(/gravit(?:r)?on|assist|contra[ _-]?peso|counter[ _-]?weight|auxilio|descarga|elastico|parcia|partial|por lado|por perna|per side/.test(context))return null;
-  if([row.load_convention,row.reps_convention].some(k=>k&&!['total','total_load','total_reps'].includes(clean(k))))return null;
-  if(/unilateral/.test(context)&&!['left','right'].includes(row.side)&&clean(row.reps_convention)!=='total')return null;
+  const load=clean(row.load_convention),repsMode=clean(row.reps_convention);
+  if((load&&load!==reported&&!totals.has(load))||(repsMode&&!totals.has(repsMode)))return null;
+  const unilateral=/unilateral/.test(context);
+  if(unilateral&&!['left','right'].includes(row.side)&&repsMode!=='total')return null;
+  if(load===reported&&(unilateral||row.both_sides===true||['left','right','both'].includes(row.side)))return null;
   const kg=number(row.weight),reps=number(row.reps_numeric??row.reps_raw);
   if(!(kg>0&&Number.isSafeInteger(reps)&&reps>0&&Number.isFinite(kg*reps)))return null;
   if(clean(row.reps_raw)&&number(row.reps_raw)!==reps)return null;
@@ -21,14 +26,30 @@ function recordedKg(row,exercise){
 }
 
 function addSession(week,summary){
-  if(!summary?.setsAvailable){week.partial=true;return;}
+  // Missing links leave an unknown denominator. A high apparent coverage
+  // among the remaining rows cannot restore that session's comparability.
+  if(!summary?.setsAvailable||summary.partial||summary.coverage?.exercisesWithoutSets||!summary.acceptedSets.length){
+    week.partial=week.recordedPartial=week.lowCoverage=true;
+  }
+  if(!summary?.setsAvailable)return;
   const exercises=new Map(summary.acceptedExercises.map(ex=>[ex.source_record_id,ex]));
-  if(summary.partial||summary.coverage?.exercisesWithoutSets||!summary.acceptedSets.length)week.partial=true;
   for(const row of summary.acceptedSets){
-    if(isSetExtension(row)||['warmup','other'].includes(row.phase))continue;
-    if(/aquec|warm[ _-]?up|ajuste|rest[ _-]?pause|drop/.test(clean(row.technique)))continue;
-    const kg=row.phase==='working'?recordedKg(row,exercises.get(row.exercise_source_record_id)):null;
-    if(kg==null){week.excluded++;week.partial=true;continue;}
+    if(isSetExtension(row)||/aquec|warm[ _-]?up|ajuste|rest[ _-]?pause|drop/.test(clean([row.phase,row.technique].join(' '))))continue;
+    if(/^(?:aquecimento|warm[ _-]?up|ajuste)\b/.test(clean(row.notes)))continue;
+    const kg=recordedKg(row,exercises.get(row.exercise_source_record_id));
+    // All primary observations are kept in one parallel series, even when
+    // their phase is unknown. The bar is a literal weight × rep count.
+    week.primary++;
+    if(kg!=null){
+      week.recordedSets++;
+      week.recordedKg=(week.recordedKg??0)+kg;
+    }else week.recordedPartial=true;
+    // Neither an unspecified phase nor a no-total-inference load can enter
+    // the working series or drive the recovery signal.
+    if(row.phase==='other')continue;
+    if(row.phase!=='working'||kg==null||clean(row.load_convention)===reported){
+      week.excluded++;week.partial=true;continue;
+    }
     week.sets++;
     week.kg=(week.kg??0)+kg;
   }
@@ -67,6 +88,7 @@ function sleepComparison(data,status,today,weeks,span){
 export function coachVolume({sessions=[],data={},status={},today,start,end}){
   const weeks=Array.from({length:4},(_,i)=>({
     start:shift(start,7*i),end:shift(start,7*i+6),kg:null,sets:0,excluded:0,partial:false,
+    recordedKg:null,recordedSets:0,primary:0,recordedPartial:false,lowCoverage:false,
     sleep:null,nights:0,source:null
   }));
   const ready=['workouts','exercises','sets'].every(key=>status[key]==='ready');
@@ -82,20 +104,33 @@ export function coachVolume({sessions=[],data={},status={},today,start,end}){
   }
   // Prefer two adjacent fortnights. Never silently bridge a gap or label
   // a two-week change as a four-week trend.
-  const complete=week=>week.kg>0&&!week.partial;
-  const span=weeks.every(complete)?4:weeks.slice(-2).every(complete)?2:null;
+  const scope=ok=>weeks.every(ok)?4:weeks.slice(-2).every(ok)?2:null;
+  const span=scope(w=>w.kg>0&&!w.partial);
+  const reference=!span&&weeks.some(w=>w.recordedKg>0);
+  for(const w of weeks)if(w.primary&&w.recordedSets*10<w.primary*7)w.lowCoverage=true;
+  const referenceSpan=reference?scope(w=>w.recordedKg>0&&!w.lowCoverage):null;
+  const window=span||referenceSpan;
   const result={
-    weeks,span,comparison:span===4?'Últimas 2 semanas × 2 anteriores':span===2?'Última semana × anterior':null,
+    weeks,span,reference,referenceSpan,referenceTrend:null,referencePercent:null,
+    comparison:window===4?'Últimas 2 semanas × 2 anteriores':window===2?'Última semana × anterior':null,
     trend:null,percent:null,sleepMinutes:null,sleepTrend:null,alert:null,
-    reason:span?null:!ready?'Histórico de séries indisponível.':weeks.slice(-2).some(w=>w.partial)
-      ?'Volume parcial. Faltam séries com carga e repetições confirmadas.':'Faltam duas semanas seguidas com volume registrado.',
-    sleepReason:sleepComparison(data,status,today,weeks,span)
+    reason:span?null:!ready?'Histórico de séries indisponível.':
+      referenceSpan?'Referência com as cargas registradas. Nem todas as séries permitem comparar o trabalho.':
+      weeks.slice(-2).some(w=>w.lowCoverage)?'Cobertura insuficiente para comparar o volume.':
+      reference?'Faltam duas semanas seguidas com volume registrado.':'Sem séries com carga em kg e repetições completas.',
+    sleepReason:sleepComparison(data,status,today,weeks,window)
   };
-  if(!span)return result;
-  const sample=weeks.slice(-span);
-  const volume=change(sample.map(w=>w.kg));
-  result.percent=Math.round(1000*volume.delta/volume.before)/10;
-  result.trend=direction(result.percent,5);
+  if(!window)return result;
+  const sample=weeks.slice(-window);
+  const volume=change(sample.map(w=>reference?w.recordedKg:w.kg));
+  const percent=Math.round(1000*volume.delta/volume.before)/10;
+  if(reference){
+    result.referencePercent=percent;
+    result.referenceTrend=direction(percent,5);
+  }else{
+    result.percent=percent;
+    result.trend=direction(percent,5);
+  }
   if(!result.sleepReason){
     const sleep=change(sample.map(w=>w.sleep));
     result.sleepMinutes=Math.round(sleep.delta*60);

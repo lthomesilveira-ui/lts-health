@@ -1,5 +1,5 @@
 // Read only the caller's canonical, validated session summaries. The bands
-// describe working sets assigned to one recorded group, not secondary load.
+// describe working sets assigned to a single group, not secondary load.
 import {planDay,selectPlanRecord,documentedTrainingPlan} from './documented-training-plan.js';
 import {shift} from './week-model.js';
 import {isSetExtension} from './training-session.js';
@@ -31,6 +31,31 @@ export function groupFor(ex){
   }
   return null;
 }
+// A display hint only. Match the named movement, never the equipment,
+// comments, aliases used for progression or the secondary muscle list.
+const movementGroups=[
+  ['Abdômen',/^abdominal (?:sentado|(?:na )?maquina|(?:na )?bola|oblique crunch)\b/],
+  ['Bíceps',/^(?:biceps (?:rosca )?scott|rosca (?:scott|direta|biceps|martelo)|flexao (?:de |do )?biceps|biceps (?:na )?polia)\b/],
+  ['Tríceps',/^(?:(?:extensao|flexao) (?:de |do )?triceps|triceps (?:(?:na )?polia|(?:com )?(?:corda|barra)|push ?down|frances|testa))\b/],
+  ['Ombros',/^(?:deltoide (?:maquina )?voador ao contrario|deltoide posterior|voador (?:inverso|ao contrario)|crucifixo invertido|shoulder press|elevacao lateral|desenvolvimento (?:de )?ombros?)\b/],
+  ['Costas',/^(?:(?:lat )?pulldown (?:(?:na )?polia )?(?:com )?(?:corda|barra reta)|puxada alta|remada (?:baixa|unilateral|(?:na )?maquina)|low row|lat pulldown)\b/],
+  ['Peito',/^(?:supino (?:inclinado|reto|declinado|sentado|(?:na )?maquina)|voador (?:de )?peito(?:ral)?|chest (?:incline|press)|peitoral fly)\b/],
+  ['Quadríceps',/^(?:cadeira extensora|leg extension)\b/],
+  ['Posteriores da coxa',/^(?:cadeira|mesa) flexora\b/],
+  ['Panturrilhas',/^panturrilhas? (?:sentad[oa]|em pe|(?:no )?leg press|(?:na )?maquina)\b/],
+  ['Pernas',/^(?:leg press|agachamento (?:no )?smith)\b/],
+  ['Glúteos',/^(?:elevacao pelvica|gluteo unilateral|hip thrust)\b/],
+  ['Adutores',/^cadeira adutora\b/],
+  ['Abdutores',/^cadeira abdutora\b/]
+];
+export function getDisplayGroup(ex){
+  const recorded=groupFor(ex);
+  if(recorded||typeof ex?.exercise!=='string')return recorded;
+  const movement=key(ex.exercise);
+  if(/[+&/;]|\b(?:e|ou|alternado com|bi[- ]?set|super[- ]?set)\b/.test(movement))return null;
+  if(/^leg press.*panturrilha|^supino.*(?:fechad|triceps)|^(?:puxada|pulldown).*triceps/.test(movement))return null;
+  return movementGroups.find(([,pattern])=>pattern.test(movement))?.[0]||null;
+}
 const elapsed=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000;
 function monthPlan(rows,status,first,last){
   if(status!=='ready')return {planState:status==='error'?'error':'loading',monthlyPlan:null};
@@ -57,11 +82,11 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
   const weeklyPlan=plan&&plan.received_on<=weekStart&&plan.documented_on<=weekStart?plan.sessions_per_week:null;
   const result={weekStart,end,weekSessions:null,monthStart,monthEnd,monthSessions:null,weeklyPlan,
     ...monthPlan(data.workoutPlans,status.workoutPlans,monthStart,monthEnd),
-    streak:null,streakStart:null,groups:[],preferredGroup:null,partial:false,unknownSets:null,unassignedSets:null};
+    streak:null,streakStart:null,groups:[],preferredGroup:null,partial:false,unknownSets:null,unassignedSets:null,inferredSets:null};
   if(status.workouts!=='ready')return {...result,partial:true};
 
   const seen=new Set(),weeks=new Set(),buckets=new Map();
-  let month=0,week=0,unknown=0,unassigned=0,missingLinks=false;
+  let month=0,week=0,unknown=0,unassigned=0,inferred=0,missingLinks=false;
   const hasGroups=status.exercises==='ready',hasSets=hasGroups&&status.sets==='ready';
   for(const {w,summary:s} of sessions){
     const day=planDay(s?.date||w?.workout_date),id=w?.source_record_id;
@@ -83,26 +108,34 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
       byExercise.get(eid).push(set);
     }
     for(const ex of s.acceptedExercises){
-      const name=groupFor(ex),rows=byExercise.get(ex.source_record_id)||[];
+      const recorded=groupFor(ex),name=recorded||getDisplayGroup(ex),rows=byExercise.get(ex.source_record_id)||[];
       let working=0,unclassified=0;
       for(const row of rows){
-        if(row.phase==='working'&&!/(?:aquec|warm[ _-]?up|ajuste|rest[ _-]?pause|drop)/.test(key(String(row.technique||''))))working++;
+        if(/(?:aquec|warm[ _-]?up|ajuste|rest[ _-]?pause|drop)/.test(key([row.phase,row.technique].join(' '))))continue;
+        if(/^(?:aquecimento|warm[ _-]?up|ajuste)\b/.test(key(String(row.notes||''))))continue;
+        if(row.phase==='working')working++;
         else if(!['warmup','other'].includes(row.phase))unclassified++;
       }
+      const fromName=name&&!recorded?working+unclassified:0;
       if(inWeek){
         unknown+=unclassified;
-        if(!name)unassigned+=working;
-        if(!rows.length||unclassified||!name&&working)result.partial=true;
+        inferred+=fromName;
+        if(!name)unassigned+=working+unclassified;
+        if(!rows.length)missingLinks=true;
+        if(!rows.length||unclassified||!recorded&&working)result.partial=true;
       }
       if(!name)continue;
       const k=key(name);
-      if(!buckets.has(k))buckets.set(k,{name,last:day,sets:null,partial:false,hasWork:false});
+      if(!buckets.has(k))buckets.set(k,{name,last:day,lastInferred:!recorded,sets:null,possible:0,inferred:0,partial:false,recent:new Set()});
       const group=buckets.get(k);
-      if(day>group.last)group.last=day;
-      if(working&&day>=start)group.hasWork=true;
+      if(day>group.last){group.last=day;group.lastInferred=!recorded;}
+      else if(day===group.last&&recorded)group.lastInferred=false;
+      if((working||unclassified)&&day>=start&&day<=end)group.recent.add(day);
       if(!inWeek)continue;
       if(working)group.sets=(group.sets||0)+working;
-      if(unclassified||!rows.length)group.partial=true;
+      group.possible+=unclassified;
+      group.inferred+=fromName;
+      if(unclassified||fromName||!rows.length)group.partial=true;
     }
   }
   result.monthSessions=month||null;
@@ -111,20 +144,22 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
   let streak=0;
   while(weeks.has(streak))streak++;
   if(streak){result.streak=streak;result.streakStart=shift(end,1-7*streak);}
-  result.partial=result.partial||!hasSets||missingLinks;
-  if(hasSets&&week){result.unknownSets=unknown;result.unassignedSets=unassigned;}
+  result.incomplete=!hasSets||missingLinks;
+  result.partial=result.partial||result.incomplete;
+  if(hasSets&&week){result.unknownSets=unknown;result.unassignedSets=unassigned;result.inferredSets=inferred;}
   const candidates=[];
   for(const g of buckets.values()){
-    const {name,last,sets}=g,days=elapsed(last,today);
+    const {name,last,sets,possible,inferred,lastInferred}=g,days=elapsed(last,today);
     const [min,max]=Object.hasOwn(bands,name)?bands[name]:[null,null];
     const partial=g.partial||!hasSets||missingLinks;
-    const zone=sets===null?'missing':!min?'unrated':partial?'partial':sets<min?'below':sets>max?'above':'within';
-    const row={name,last,days,sets,min,max,partial,zone};
+    const zone=sets===null&&!possible?'missing':!min?'unrated':partial?'partial':sets<min?'below':sets>max?'above':'within';
+    const row={name,last,days,sets,possible,inferred,lastInferred,min,max,partial,zone,recentDays:g.recent.size};
     result.groups.push(row);
-    if(g.hasWork&&min&&days>0&&zone!=='above')candidates.push(row);
+    if(row.recentDays&&min&&days>0&&!(sets>max))candidates.push(row);
   }
   result.groups.sort((a,b)=>Number(b.sets!==null)-Number(a.sets!==null)||b.days-a.days||a.name.localeCompare(b.name,'pt-BR'));
-  candidates.sort((a,b)=>b.days-a.days||(a.sets||0)/a.min-(b.sets||0)/b.min||a.name.localeCompare(b.name,'pt-BR'));
+  candidates.sort((a,b)=>Number(b.recentDays>=2)-Number(a.recentDays>=2)||
+    b.days-a.days||(a.sets||0)/a.min-(b.sets||0)/b.min||a.name.localeCompare(b.name,'pt-BR'));
   result.preferredGroup=candidates[0]?.name||null;
   return result;
 }

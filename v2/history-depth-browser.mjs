@@ -95,7 +95,11 @@ try{
   await page.locator('.studyCard.body details>summary').click();
   assert.ok(await page.locator('.studyCard.body [data-route="bio"]').isVisible(),'original assessments remain reachable from the body summary');
   await overflow(page);if(label!=='small')await page.screenshot({path:`${dir}/synthetic-${label}-home.png`});
-  await goto(page,'treinos','.ltsTrainingV2 .ltsExerciseCard');
+  await goto(page,'treinos','.ltsTrainingV2 [data-coach-verdict]');
+  const lastWorkout=page.locator('[data-coach-latest]');
+  assert.equal(await lastWorkout.evaluate(el=>el.open),false,'last exercise list starts collapsed');
+  await lastWorkout.locator(':scope > summary').click();
+  await page.locator('.ltsTrainingV2 .ltsExerciseCard').first().waitFor();
   await page.locator('[data-depth-training-view="history"]').first().click();
   const seen=[];
   for(let i=0;i<3;i++){

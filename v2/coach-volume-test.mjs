@@ -115,3 +115,57 @@ test('Thresholds, failed training reads and body-weight assistance are conservat
   assert.equal(result.trend,null);
   assert.equal(result.alert,null);
 });
+
+test('Unclassified and no-total-inference rows contribute only to descriptive totals, never a recovery verdict',()=>{
+  const input=fixture();
+  input.data.sets.forEach((row,i)=>{
+    row.phase=i===0?'working':null;
+    row.load_convention='user_reported_kg_no_total_inference';
+  });
+  const base=input.data.sets.at(-1);
+  for(const phase of ['warmup','rest_pause','drop','ajuste'])input.data.sets.push({...base,source_record_id:phase,phase});
+  input.data.sets.push({...base,source_record_id:'warm',notes:'Aquecimento'});
+  const result=calculate(input);
+  assert.equal(result.reference,true);
+  assert.deepEqual(result.weeks.map(w=>w.kg),[null,null,null,null]);
+  assert.deepEqual(result.weeks.map(w=>w.recordedKg),[400,400,450,550]);
+  assert.deepEqual(result.weeks.map(w=>[w.recordedSets,w.primary]),[[1,1],[1,1],[1,1],[1,1]]);
+  assert.deepEqual([result.referenceSpan,result.referencePercent,result.referenceTrend],[4,25,'up']);
+  assert.deepEqual([result.trend,result.percent,result.sleepMinutes,result.alert],[null,null,-30,null]);
+});
+
+test('Reference uses a consistent definition across weeks, requires 70% set coverage, and never invents a total from sides',()=>{
+  const input=fixture(),base=input.data.sets.at(-1);
+  base.phase=null;
+  for(let n=0;n<6;n++)input.data.sets.push({...base,source_record_id:'extra'+n});
+  const reported='user_reported_kg_no_total_inference';
+  input.data.sets.push({...base,source_record_id:'side',load_convention:reported,both_sides:true});
+  input.data.sets.push({...base,source_record_id:'reps',reps_convention:'per_leg'});
+  input.data.sets.push({...base,source_record_id:'estimated',weight_is_approximate:true});
+  let result=calculate(input),week=result.weeks.at(-1);
+  assert.deepEqual([week.recordedSets,week.primary,week.recordedKg,week.recordedPartial,week.lowCoverage],[7,10,3850,true,false]);
+  assert.equal(result.referenceSpan,4);
+  assert.equal(result.alert,null);
+  input.data.sets.push({...base,source_record_id:'missing',weight:null});
+  result=calculate(input);week=result.weeks.at(-1);
+  assert.deepEqual([week.recordedSets,week.primary,week.recordedKg,week.lowCoverage],[7,11,3850,true]);
+  assert.equal(result.reference,true);
+  assert.equal(result.referenceTrend,null);
+  assert.equal(result.referencePercent,null);
+  assert.ok(result.reason);
+  assert.equal(result.alert,null);
+});
+
+test('Unknown session coverage prevents a descriptive percent even if all remaining sets are readable',()=>{
+  const input=fixture();
+  input.data.exercises.push({...input.data.exercises.at(-1),source_record_id:'unlinked'});
+  let result=calculate(input);
+  assert.equal(result.weeks.at(-1).lowCoverage,true);
+  assert.equal(result.referencePercent,null);
+  assert.equal(result.weeks.at(-1).recordedKg,550);
+  assert.equal(result.alert,null);
+  input.status.exercises='error';
+  result=calculate(input);
+  assert.equal(result.reference,false);
+  assert.equal(result.weeks.at(-1).recordedKg,null);
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coachBalance,groupFor} from './src/coach-balance.js';
+import {coachBalance,groupFor,getDisplayGroup} from './src/coach-balance.js';
 import {trainingSessionSummary} from './src/training-session-summary.js';
 import {syntheticTrainingPlan} from '../preview/compact-evidence/tests/training-plan-fixture.mjs';
 
@@ -89,4 +89,60 @@ test('Leap month includes the final date and a later weekly plan is not retroact
   const r=read(f,{today:'2024-02-29',start:'2024-02-01',end:'2024-02-28'});
   assert.equal(r.monthEnd,'2024-02-29');assert.equal(r.monthSessions,1);assert.equal(r.weekSessions,null);
   assert.equal(r.monthlyPlan,1);assert.equal(r.weeklyPlan,null);assert.equal(r.streak,null);
+});
+test('Display mapping uses clear prefixes only, never replacing a stored label or consulting secondary fields',()=>{
+  for(const [exercise,expected] of [
+    ['Abdominal sentado máquina Life Fitness','Abdômen'],['Bíceps Scott bilateral','Bíceps'],
+    ['Deltoide voador ao contrário máquina Boost','Ombros'],['Extensão de tríceps','Tríceps'],
+    ['Pulldown corda na polia','Costas'],['Puxada alta pegada neutra','Costas'],
+    ['SHOULDER PRESS','Ombros'],['  supino  inclinado máquina Boost','Peito'],
+    ['Cadeira extensora','Quadríceps'],['Mesa flexora','Posteriores da coxa']
+  ]){
+    assert.equal(getDisplayGroup({exercise}),expected);
+    assert.equal(getDisplayGroup({exercise,primary_group:'Outro'}),'Outro');
+    assert.equal(groupFor({exercise}),null);
+  }
+  for(const exercise of [null,'Voador','Rosca','Remada alta','Puxada','Tríceps','Supino inclinado + rosca',
+    'Leg press panturrilha','Supino reto pegada fechada','Outro · shoulder press','Puxada alta ou supino']){
+    assert.equal(getDisplayGroup({exercise,secondary_groups:['Ombros'],machine:'Shoulder press'}),null);
+  }
+});
+test('Weekly projection separates possible phases from working sets and counts inferred assignments once',()=>{
+  const f=fixture([
+    ['2026-03-03','Peito',['working']],
+    ['2026-03-03',null,[null,'unknown','warmup','drop','rest_pause','other'],{exercise:'Supino inclinado'}],
+    ['2026-03-02',null,['working'],{exercise:'Shoulder press'}],
+    ['2026-03-01','Bíceps',[null,null],{exercise:'Bíceps Scott'}],
+    ['2026-03-01',null,['working'],{exercise:'Rosca'}],
+    ['2026-02-23',null,['working'],{exercise:'Abdominal sentado'}]
+  ]);
+  f.data.sets.push({...f.data.sets[1]});
+  const before=structuredClone(f);
+  const r=read(f),g=Object.fromEntries(r.groups.map(row=>[row.name,row]));
+  assert.deepEqual(f,before);
+  assert.equal(g.Peito.sets,1);assert.equal(g.Peito.possible,2);assert.equal(g.Peito.inferred,2);
+  assert.equal(g.Peito.zone,'partial');assert.equal(g.Peito.lastInferred,false);
+  assert.equal(g.Ombros.sets,1);assert.equal(g.Ombros.possible,0);assert.equal(g.Ombros.inferred,1);
+  assert.equal(g.Ombros.zone,'partial');assert.equal(g.Ombros.lastInferred,true);
+  assert.equal(g.Bíceps.sets,null);assert.equal(g.Bíceps.possible,2);assert.equal(g.Bíceps.zone,'partial');
+  assert.equal(g.Abdômen.sets,null);assert.equal(g.Abdômen.possible,0);assert.equal(g.Abdômen.lastInferred,true);
+  assert.equal(r.inferredSets,3);assert.equal(r.unknownSets,4);assert.equal(r.unassignedSets,1);assert.equal(r.partial,true);
+});
+test('Recent regular groups outrank older one-offs, counting days not sessions, unknown phases eligible as references',()=>{
+  const f=fixture([
+    ['2026-02-03','Pernas',work(3)],
+    ['2026-02-05','Peito',work(2)],
+    ['2026-02-05','Peito',work(4)],
+    ['2026-02-21','Bíceps',['warmup','drop','other']],
+    ['2026-02-04',null,[null],{exercise:'Puxada alta'}],
+    ['2026-02-26',null,['unknown'],{exercise:'Puxada alta'}],
+    ['2026-02-20','Ombros',work(1)],
+    ['2026-03-02','Ombros',work(1)]
+  ]);
+  const r=read(f),g=Object.fromEntries(r.groups.map(row=>[row.name,row]));
+  assert.equal(g.Peito.recentDays,1);assert.equal(g.Pernas.recentDays,0);assert.equal(g.Bíceps.recentDays,0);
+  assert.equal(g.Costas.recentDays,2);assert.equal(g.Costas.sets,null);assert.equal(g.Costas.possible,1);
+  assert.equal(g.Ombros.recentDays,2);assert.equal(r.preferredGroup,'Costas');
+  const one=read(fixture([['2026-02-05','Peito',[null]],['2026-03-03','Ombros',work(3)]]));
+  assert.equal(one.preferredGroup,'Peito');
 });
