@@ -16,8 +16,8 @@ for(const [canonical,variants] of [
   ['Peito',['peitoral','peitorais','chest']],['Costas',['dorsais','dorso','back']],
   ['Pernas',['perna','membros inferiores','legs']],['Quadríceps',['quadriceps femoral','quads']],
   ['Posteriores da coxa',['posterior de coxa','posterior da coxa','posteriores de coxa','isquiotibiais','hamstrings']],
-  ['Glúteos',['gluteo','glutes']],['Ombros',['ombro','deltoides','deltoide','shoulders']],
-  ['Panturrilhas',['panturrilha','calves']],['Abdômen',['abdome','abdominais','abdominal','abs']],
+  ['Glúteos',['gluteo','glutes','gluteo maximo','gluteo medio']],['Ombros',['ombro','deltoides','deltoide','shoulders']],
+  ['Panturrilhas',['panturrilha','calves','gemeos']],['Abdômen',['abdome','abdominais','abdominal','abs']],
   ['Antebraços',['antebraco']],['Adutores',['adutor']],['Abdutores',['abdutor']]
 ])for(const alias of variants)names.set(alias,canonical);
 const missing=/^(?:-|—|n\/?a|unknown|desconhecid[oa]|sem grupo|nao (?:informad|especificad|identificad)[oa]|grupo nao informado|null)$/;
@@ -44,17 +44,34 @@ const movementGroups=[
   ['Posteriores da coxa',/^(?:cadeira|mesa) flexora\b/],
   ['Panturrilhas',/^panturrilhas? (?:sentad[oa]|em pe|(?:no )?leg press|(?:na )?maquina)\b/],
   ['Pernas',/^(?:leg press|agachamento (?:no )?smith)\b/],
-  ['Glúteos',/^(?:elevacao pelvica|gluteo unilateral|hip thrust)\b/],
-  ['Adutores',/^cadeira adutora\b/],
-  ['Abdutores',/^cadeira abdutora\b/]
+  ['Glúteos',/^(?:elevacao pelvica|gluteos? (?:(?:na )?maquina )?unilateral|hip thrust)\b/],
+  ['Adutores',/^(?:cadeira )?adutora\b/],
+  ['Abdutores',/^(?:cadeira )?abdutora\b/]
 ];
-export function getDisplayGroup(ex){
-  const recorded=groupFor(ex);
-  if(recorded||typeof ex?.exercise!=='string')return recorded;
+function movementGroup(ex){
+  if(typeof ex?.exercise!=='string')return null;
   const movement=key(ex.exercise);
   if(/[+&/;]|\b(?:e|ou|alternado com|bi[- ]?set|super[- ]?set)\b/.test(movement))return null;
   if(/^leg press.*panturrilha|^supino.*(?:fechad|triceps)|^(?:puxada|pulldown).*triceps/.test(movement))return null;
   return movementGroups.find(([,pattern])=>pattern.test(movement))?.[0]||null;
+}
+// One mutually exclusive taxonomy for this dashboard only. Keep the source
+// labels intact in the session and do not turn a mixed label into two groups.
+const legs=new Set(['Quadríceps','Posteriores da coxa','Adutores','Abdutores']);
+function standardGroup(label){
+  if(legs.has(label))return 'Pernas';
+  return Object.hasOwn(initialBands,label)?label:null;
+}
+function storedGroup(ex){
+  return standardGroup(groupFor(ex))||standardGroup(groupFor({muscle_group:ex?.muscle_group}));
+}
+export function getDisplayGroup(ex){
+  const stored=storedGroup(ex);
+  if(stored&&stored!=='Pernas')return stored;
+  const movement=standardGroup(movementGroup(ex));
+  // The broad lower-body tag also appears on specific glute and calf work.
+  if(stored==='Pernas'&&movement!=='Glúteos'&&movement!=='Panturrilhas')return stored;
+  return movement;
 }
 const elapsed=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000;
 function monthPlan(rows,status,first,last){
@@ -79,8 +96,11 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
   const weekStart=shift(end,-6),monthStart=today.slice(0,7)+'-01';
   const monthEnd=shift(shift(monthStart,31).slice(0,7)+'-01',-1);
   const {value:plan}=selectPlanRecord(data.trainingPlans,status.trainingPlans,today,'training_plan',documentedTrainingPlan);
-  const weeklyPlan=plan&&plan.received_on<=weekStart&&plan.documented_on<=weekStart?plan.sessions_per_week:null;
-  const result={weekStart,end,weekSessions:null,monthStart,monthEnd,monthSessions:null,weeklyPlan,
+  // Reference at today's documented frequency, not a claim about when the
+  // plan started. Prorate through today, never count future days or entries.
+  const weeklyPlan=plan?.sessions_per_week??null;
+  const monthExpected=weeklyPlan==null?null:Math.round(weeklyPlan*(elapsed(monthStart,today)+1)/7);
+  const result={weekStart,end,weekSessions:null,monthStart,monthEnd,monthSessions:null,weeklyPlan,monthExpected,weeklyGap:null,
     ...monthPlan(data.workoutPlans,status.workoutPlans,monthStart,monthEnd),
     streak:null,streakStart:null,groups:[],preferredGroup:null,partial:false,unknownSets:null,unassignedSets:null,inferredSets:null};
   if(status.workouts!=='ready')return {...result,partial:true};
@@ -99,7 +119,7 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
       week++;
       if(s.partial||!s.acceptedExercises.length)missingLinks=true;
     }
-    if(!hasGroups||!s.exercisesAvailable)continue;
+    if(day<start||!hasGroups||!s.exercisesAvailable)continue;
     const byExercise=new Map();
     if(hasSets&&s.setsAvailable)for(const set of s.acceptedSets){
       if(isSetExtension(set))continue;
@@ -108,7 +128,7 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
       byExercise.get(eid).push(set);
     }
     for(const ex of s.acceptedExercises){
-      const recorded=groupFor(ex),name=recorded||getDisplayGroup(ex),rows=byExercise.get(ex.source_record_id)||[];
+      const name=getDisplayGroup(ex),recorded=name&&name===storedGroup(ex),rows=byExercise.get(ex.source_record_id)||[];
       let working=0,unclassified=0;
       for(const row of rows){
         if(/(?:aquec|warm[ _-]?up|ajuste|rest[ _-]?pause|drop)/.test(key([row.phase,row.technique].join(' '))))continue;
@@ -126,12 +146,17 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
       }
       if(!name)continue;
       const k=key(name);
-      if(!buckets.has(k))buckets.set(k,{name,last:day,lastInferred:!recorded,sets:null,possible:0,inferred:0,partial:false,recent:new Set()});
+      if(!buckets.has(k))buckets.set(k,{name,last:day,lastInferred:!recorded,sets:null,possible:0,inferred:0,
+        partial:false,weekRecorded:false,inWindow:false,recent:new Set()});
       const group=buckets.get(k);
       if(day>group.last){group.last=day;group.lastInferred=!recorded;}
       else if(day===group.last&&recorded)group.lastInferred=false;
-      if((working||unclassified)&&day>=start&&day<=end)group.recent.add(day);
+      if(day<=end){
+        group.inWindow=true;
+        if(working||unclassified)group.recent.add(day);
+      }
       if(!inWeek)continue;
+      group.weekRecorded=true;
       if(working)group.sets=(group.sets||0)+working;
       group.possible+=unclassified;
       group.inferred+=fromName;
@@ -140,6 +165,7 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
   }
   result.monthSessions=month||null;
   result.weekSessions=week||null;
+  if(weeklyPlan&&week)result.weeklyGap=Math.max(0,weeklyPlan-week);
   // Count uninterrupted blocks of 7 closed days, anchored at yesterday.
   let streak=0;
   while(weeks.has(streak))streak++;
@@ -149,11 +175,14 @@ export function coachBalance({sessions=[],data={},status={},today,start,end,band
   if(hasSets&&week){result.unknownSets=unknown;result.unassignedSets=unassigned;result.inferredSets=inferred;}
   const candidates=[];
   for(const g of buckets.values()){
-    const {name,last,sets,possible,inferred,lastInferred}=g,days=elapsed(last,today);
+    const {name,last,possible,inferred,lastInferred,weekRecorded,inWindow}=g,days=elapsed(last,today);
     const [min,max]=Object.hasOwn(bands,name)?bands[name]:[null,null];
     const partial=g.partial||!hasSets||missingLinks;
+    // Only a fully typed week of explicitly non-working sets can establish
+    // zero identified working sets. No recorded exercise remains null.
+    const sets=g.sets??(weekRecorded&&!possible&&!partial?0:null);
     const zone=sets===null&&!possible?'missing':!min?'unrated':partial?'partial':sets<min?'below':sets>max?'above':'within';
-    const row={name,last,days,sets,possible,inferred,lastInferred,min,max,partial,zone,recentDays:g.recent.size};
+    const row={name,last,days,sets,possible,inferred,lastInferred,min,max,partial,zone,weekRecorded,inWindow,recentDays:g.recent.size};
     result.groups.push(row);
     if(row.recentDays&&min&&days>0&&!(sets>max))candidates.push(row);
   }

@@ -169,3 +169,54 @@ test('Unknown session coverage prevents a descriptive percent even if all remain
   assert.equal(result.reference,false);
   assert.equal(result.weeks.at(-1).recordedKg,null);
 });
+
+test('Normalize pooled reference kg by eligible sets, not reported rows or an unweighted weekly mean',()=>{
+  const input=fixture();
+  const eligible=[53,83,55,42],primary=[60,95,60,46];
+  input.data.sets=input.data.sets.flatMap((row,i)=>Array.from({length:primary[i]},(_,j)=>({
+    ...row,source_record_id:'entry-'+i+'-'+j,phase:null,weight:[35,45,50,55][i],
+    load_convention:'user_reported_kg_no_total_inference',reps_numeric:j<eligible[i]?10:null
+  })));
+  input.data.sourceMetrics.forEach(m=>m.value=8);
+  const result=calculate(input);
+  const {before,after,trend,percent}=result.normalized;
+  assert.equal(result.referenceSpan,4);
+  assert.equal(result.referenceTrend,'down');
+  assert.equal(result.trend,null);
+  assert.deepEqual(before,{sets:136,sessions:2,kg:55900,perSet:55900/136});
+  assert.deepEqual(after,{sets:97,sessions:2,kg:50600,perSet:50600/97});
+  assert.equal(trend,'up');
+  assert.equal(percent,26.9);
+  assert.match(result.interpretation,/sono estável e menos séries \(136 → 97\).*volume registrado caiu, mas a média por série subiu/);
+  assert.equal(result.alert,null);
+});
+
+test('Only sessions contributing eligible sets are counted across the chosen pair of weeks',()=>{
+  const input=fixture(),{data}=input;
+  data.workouts.shift();
+  data.sets.push({...data.sets[2],source_record_id:'two-sets-in-one'});
+  const extra={...data.workouts.at(-1),source_record_id:'split'};
+  data.workouts.push(extra);
+  const ex={...data.exercises.at(-1),workout_source_record_id:'split',source_record_id:'split-ex'};
+  data.exercises.push(ex);
+  data.sets.push({...data.sets[3],workout_source_record_id:'split',exercise_source_record_id:'split-ex',source_record_id:'split-set'});
+  let result=calculate(input);
+  assert.equal(result.span,2);
+  assert.deepEqual(result.normalized.before,{sets:2,sessions:1,kg:900,perSet:450});
+  assert.deepEqual(result.normalized.after,{sets:2,sessions:2,kg:1100,perSet:550});
+  assert.match(result.interpretation,/mais sessões \(1 → 2\)/);
+  data.sets.at(-1).weight_unit='lb';
+  result=calculate(input);
+  assert.equal(result.weeks.at(-1).recordedSessions,1);
+  assert.equal(result.normalized,null);
+  assert.equal(result.interpretation,null);
+});
+
+test('A failed sleep comparison neither discards normalization nor adds a sleep claim',()=>{
+  const input=fixture();
+  input.status.sourceMetrics='error';
+  const result=calculate(input);
+  assert.equal(result.normalized.percent,25);
+  assert.equal(result.alert,null);
+  assert.doesNotMatch(result.interpretation,/sono|fadiga/i);
+});

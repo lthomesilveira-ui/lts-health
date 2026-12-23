@@ -3,6 +3,7 @@ import {shift} from './week-model.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {coachBalance,getDisplayGroup} from './coach-balance.js';
 import {coachProgress} from './coach-progression.js';
+import {nextWorkout} from './coach-next.js';
 import {coachVolume} from './coach-volume.js';
 
 const date=d=>fmtDate(d).slice(0,5);
@@ -71,41 +72,42 @@ function movement(row){
 }
 function progressCard(p,start,end,available){
   const rows=p.total?p.rows:p.fallback;
-  const verdict=p.up>p.down&&p.up>p.same?'Mais avanços':p.down>p.up&&p.down>p.same?'Mais quedas':p.same>p.up&&p.same>p.down?'Estabilidade':'Progressão';
-  const title=p.compared?(p.compared===1||p.mixed>=Math.max(p.up,p.down,p.same)?'Progressão':verdict):p.total||p.fallback.length?'Referências':'Progressão';
-  // A missing safe pair does not erase the two observed values. Prioritize
-  // recent references with the same equipment. Never show a directional delta.
-  const quality=r=>!r.previous||!r.current?0:1+Number(r.previous.date>=start)+
-    Number(!!r.current.machine&&r.current.machine===r.previous.machine)+
-    Number(!!r.current.location&&r.current.location===r.previous.location);
-  const sample=p.top.length?p.top:rows.filter(r=>r.direction==='reference'&&(r.current||r.previous))
-    .sort((a,b)=>quality(b)-quality(a)||b.date.localeCompare(a.date)).slice(0,p.compared?1:2);
-  const numbers=p.compared?`<span class="tcNumbers">${[['up','Subiu','Subiram','↗'],['same','Manteve','Mantiveram','→'],['down','Caiu','Caíram','↘']].map(([k,one,many,icon])=>
+  const title=p.compared>1&&p.up>Math.max(p.same,p.down,p.mixed)?'Mais avanços':
+    p.compared>1&&p.down>Math.max(p.same,p.up,p.mixed)?'Mais quedas':'Progressão';
+  const score=p.compared?`<span class="tcNumbers">${[['up','Subiu','Subiram','↗'],['same','Manteve','Mantiveram','→'],['down','Caiu','Caíram','↘']].map(([k,one,many,icon])=>
     `<span><b>${p[k]}<i aria-hidden="true">${icon}</i></b><small>${p[k]===1?one:many}</small></span>`).join('')}</span>`:'';
-  const pairs=rows.filter(r=>r.current&&r.previous).length;
-  const caption=!available?'A ficha não carregou por completo.':p.total?`${p.compared} de ${p.total} ${p.total===1?'comparável':'comparáveis'}${p.mixed?' · '+countLabel(p.mixed,'misto'):''}${p.references&&p.compared?' · '+countLabel(p.references,'referência'):!p.compared?(pairs?' · '+pairs+' com histórico':' · sem veredito'):''}`:'Sem exercícios registrados nestas 4 semanas';
-  const highlights=sample.map(r=>{
+  const history=`${p.withHistory} com histórico · ${p.withoutHistory} sem histórico`;
+  const fallback=rows.filter(r=>r.direction==='reference'&&(r.current||r.previous))
+    .sort((a,b)=>Number(!!b.previous)-Number(!!a.previous)||b.date.localeCompare(a.date)).slice(0,2);
+  const signals=p.signals.map(({name,current:c,previous:o})=>
+    `<span class="tcSignal"><b>${esc(name)}</b><span>${fmt(c.weight)} kg · <strong>${fmt(o.reps)} → ${fmt(c.reps)}</strong></span><small>${date(o.date)} → ${date(c.date)}</small></span>`).join('');
+  const readings=signals||fallback.map(r=>{
     const ref=r.current||r.previous;
-    if(!p.top.length&&r.previous&&r.current){
-      const item=p=>`<span><small>${p.date.slice(0,4)===end.slice(0,4)?date(p.date):fmtDate(p.date)}</small>${esc(p.text)}</span>`;
-      return `<span class="tcPair"><b>${esc(r.name)}</b>${item(r.previous)}${item(r.current)}</span>`;
-    }
-    return `<span class="tcHighlight"><span>${esc(r.name)}${p.top.length?'':'<small>'+date(ref.date)+'</small>'}</span><strong>${p.top.length?esc(r.label):esc(ref.text)}</strong></span>`;
+    return `<span class="tcHighlight"><span>${esc(r.name)} <small>${fmtDate(ref.date)}</small></span><strong>${esc(ref.text)}</strong></span>`;
   }).join('');
-  const fallback=!available||!p.total||sample.length?'':!p.compared?'Identifique a máquina e a série de trabalho para comparar.':
-    p.down>p.same?'Houve mais quedas do que manutenções.':p.same===p.compared?'Todas as comparações ficaram estáveis.':'Sem avanço confirmado no período.';
+  const highlights=p.top.length?p.top.map(r=>`<span class="tcHighlight"><span>${esc(r.name)}</span><strong>${esc(r.label)}</strong></span>`).join(''):readings;
+  const priority=new Set([...p.signals,...p.top].map(r=>r.name));
+  const named=[...priority];
+  const ordered=rows.slice().sort((a,b)=>Number(priority.has(b.name))-Number(priority.has(a.name))||
+    named.indexOf(a.name)-named.indexOf(b.name)||
+    Number(!!b.previous)-Number(!!a.previous));
+  const total=`${p.compared} de ${p.total} ${p.total===1?'comparável':'comparáveis'}`;
   return `<details class="tcCard tcProgress" data-disclosure="coach-progress">
     <summary data-coach-verdict>
       ${heading(title,'4 semanas · '+dates(start,end))}
-      ${numbers}
-      ${highlights?`<span class="tcHighlights${p.top.length?'':' tcRefs'}" aria-label="${p.top.length?'Maiores avanços':'Referências'}">${p.compared&&!p.top.length?'<small>Só referência</small>':''}${highlights}</span>`:
-        fallback?`<span class="tcNotice">${fallback}</span>`:''}
-      <span class="tcCaption">${caption}</span>
+      ${!available?'<span class="tcNotice">A ficha não carregou por completo.</span>':!p.total?'<span class="tcNotice">Sem exercícios nas quatro semanas encerradas.</span>':score||
+        `<span class="tcNoBase"><b aria-label="${total}">0<span>/${p.total}</span><small>comparáveis</small></b>
+          <span>Sem base para concluir<small>${history}</small></span></span>`}
+      ${highlights?`<span class="tcHighlights${p.top.length?'':' tcRefs'}">${!p.top.length?'<small>Somente referência'+(signals?' · reps na mesma carga':'')+'</small>':''}${signals&&!p.top.length?`<span class="tcSignalGrid">${highlights}</span>`:highlights}</span>`:''}
+      ${p.total&&available?(p.compared?`<span class="tcCaption">${total}${p.mixed?' · '+countLabel(p.mixed,'misto'):''}${p.references?' · '+countLabel(p.references,'referência'):''}</span>`:
+         '<span class="tcCaption">Complete as fichas com ordem, máquina e amplitude.</span>'):''}
     </summary>
-    <div class="tcMore"><p>${fmtDate(start)} a ${fmtDate(end)} · última série de trabalho completa contra a primeira comparável. Avanços em ordem percentual de carga ou, com carga igual, de repetições.</p>
+    <div class="tcMore">
+      <p>${fmtDate(start)} a ${fmtDate(end)} · ${p.total&&available?total+' · '+history:'Sem veredito'}.</p>
+      ${p.compared?'<p>Última série de trabalho completa contra a primeira comparável. Avanços ordenados pela variação percentual de carga ou, com carga igual, de repetições.</p>':''}
       ${p.mixed?'<p>Misto indica que a carga e as repetições mudaram em sentidos opostos.</p>':''}
-      ${p.references||p.fallback.length?'<p>As referências mostram registros disponíveis e ficam fora do veredito.</p>':''}
-      ${rows.map(movement).join('')}
+      ${p.references||p.fallback.length?'<p>O histórico inclui datas anteriores à janela. Os sinais pontuais mostram registros e ficam fora do veredito.</p>':''}
+      ${ordered.map(movement).join('')}
     </div>
   </details>`;
 }
@@ -113,10 +115,10 @@ const zoneText={below:'Abaixo',above:'Acima',within:'Na faixa',partial:'Parcial'
 // Within an incomplete week a shaded extension shows the upper bound if
 // every untyped primary set were a working set. Never supply a zero for a gap.
 const ceiling=g=>(g.sets||0)+(g.possible||0);
-const setText=g=>g.possible?(g.sets?g.sets+'–':'até ')+ceiling(g):String(g.sets);
+const setText=g=>g.zone==='missing'?(g.weekRecorded||g.partial?'—':'0 reg.'):g.possible?(g.sets?g.sets+'–':'até ')+ceiling(g):String(g.sets);
 function band(g){
   const {sets,min,max,zone}=g;
-  if(!ceiling(g))return '';
+
   const cap=Math.max(ceiling(g),(max||ceiling(g))*1.2,1);
   const pct=v=>(100*v/cap).toFixed(2)+'%';
   const zoneBand=min==null?'':`<i style="left:${pct(min)};width:${pct(max-min)}"></i>`;
@@ -129,83 +131,95 @@ function band(g){
   </span>`;
 }
 function balanceCard(b,weekText,today){
-  const counted=b.groups.filter(g=>ceiling(g)>0).map(g=>{
+  const counted=b.groups.filter(g=>g.inWindow!==false).map(g=>{
     if(g.zone!=='partial'||!g.min||b.unassignedSets||b.incomplete)return g;
-    // Only flag deviations that hold across the entire interval.
     const zone=ceiling(g)<g.min?'below':g.sets>g.max?'above':g.sets>=g.min&&ceiling(g)<=g.max?'within':'partial';
     return {...g,zone};
   });
-  const order=g=>g.min==null?0:g.zone==='partial'?1:g.zone==='within'?2:3+Math.abs(g.zone==='above'?g.sets-g.max:ceiling(g)-g.min)/g.max;
-  const ranked=counted.slice().sort((a,b)=>order(b)-order(a));
+  const rank=g=>g.zone==='missing'?10:g.lastInferred&&g.sets==null&&g.possible?4.5:
+    g.zone==='partial'?1:g.zone==='within'?2:3+Math.abs(g.zone==='above'?g.sets-g.max:ceiling(g)-g.min)/g.max;
+  const ranked=counted.slice().sort((a,b)=>rank(b)-rank(a)||b.recentDays-a.recentDays||b.days-a.days);
   const total=k=>counted.filter(g=>g.zone===k).length;
-  const counts=[['below','abaixo'],['above','acima'],['within','na faixa']].filter(([k])=>total(k)).map(([k,label])=>total(k)+' '+label).join(' · ');
-  const state=counts||(!counted.length?'':'Sem faixa aplicável');
-  const missing=b.groups.filter(g=>g.days<29&&g.days>=7&&!ceiling(g)&&g.min!=null).length;
-  const reference=b.partial?(counts?counts+' · parcial':'Parcial'):state;
+  const counts=[['missing','sem registro'],['below','abaixo'],['above','acima'],['within','na faixa']]
+    .filter(([k])=>total(k)).map(([k,label])=>total(k)+' '+label);
+  const overview=counts.slice(0,2).join(' · ')||(!counted.length?'Sem séries na semana':'Leitura parcial');
   const plan=b.monthlyPlan,month=new Date(today+'T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',timeZone:'UTC'});
-  const monthText=plan?'de '+plan+' planejadas':b.planState==='error'||b.planState==='invalid'?'plano indisponível':b.planState==='loading'?'verificando plano':'sem plano mensal';
+  const expected=b.monthExpected;
+  const pace=expected!=null&&b.monthSessions!=null?(b.monthSessions>=expected?'Na meta':'Abaixo do ritmo'):'';
+  const weekPlan=b.weeklyPlan;
+  const weekly=!b.weekSessions?'Sem registro':!weekPlan?countLabel(b.weekSessions,'sessão','sessões'):
+    b.weeklyGap?'Abaixo':'Meta atingida';
+  const streak=b.streak?countLabel(b.streak,'semana','semanas')+' com ≥1 treino por semana':'Sem sequência confirmada';
+  const coverage=[b.inferredSets?'* Grupo estimado':'',b.unknownSets?'Listras incluem séries sem tipo':''].filter(Boolean).join(' · ');
   return `<section class="tcCard tcBalance">
     <details data-coach-groups data-disclosure="coach-groups">
       <summary>${heading('Séries por grupo',dates(b.weekStart,b.end))}
-        <span class="tcCaption">${reference||'Sem séries de trabalho registradas'}${counted.length?' · Referência inicial':''}</span>
+        <span class="tcCaption">${overview}${counted.length?' · faixa inicial':''}</span>
         <span class="tcBars">${ranked.slice(0,3).map(band).join('')}</span>
-        ${b.inferredSets||b.unknownSets?`<small>${[b.inferredSets?'* Grupo estimado':'',b.unknownSets?countLabel(b.unknownSets,'série sem tipo','séries sem tipo'):''].filter(Boolean).join(' · ')}</small>`:''}
       </summary>
       <div class="tcMore">
-        <p data-coach-week>${esc(weekText)}</p>
         ${ranked.length>3?`<div class="tcBars">${ranked.slice(3).map(band).join('')}</div>`:''}
-        <p>Faixa sombreada · referência inicial de séries de trabalho por semana. Cada série entra em um só grupo. Aquecimentos e prolongamentos ficam de fora.</p>
-        ${b.unknownSets?'<p>O intervalo vai das séries de trabalho confirmadas ao máximo possível com as séries sem tipo. A seta só aparece se o intervalo inteiro ficar fora da faixa.</p>':''}
+        ${coverage?`<p>${coverage}.</p>`:''}
+        <p data-coach-week>${esc(weekText)}</p>
+        ${counts.length>2?`<p>${counts.join(' · ')}.</p>`:''}
+        <p>A faixa sombreada é a referência semanal inicial. Cada série entra em um grupo. Aquecimentos e prolongamentos ficam de fora.</p>
+        ${total('missing')?'<p>0 reg. indica que não há séries registradas no grupo. O treino pode ter ocorrido sem registro.</p>':''}
+        ${b.unknownSets?'<p>O trecho listrado inclui as séries sem tipo. A seta só aparece se todo o intervalo ficar fora da faixa.</p>':''}
         ${b.partial?`<p>Parcial · ${[b.inferredSets?countLabel(b.inferredSets,'série com grupo estimado pelo nome','séries com grupo estimado pelo nome'):'',b.unknownSets?countLabel(b.unknownSets,'série sem tipo','séries sem tipo'):'',b.unassignedSets?countLabel(b.unassignedSets,'série sem grupo','séries sem grupo'):''].filter(Boolean).join(' · ')||'Há fichas incompletas'}.</p>`:''}
-        ${b.groups.length?'<h3>Último treino por grupo</h3>':''}
-        ${missing?`<p>${countLabel(missing,'grupo recente sem registro','grupos recentes sem registro')} nos últimos 7 dias.</p>`:''}
-        ${b.groups.map(g=>`<div class="tcLast"><span>${esc(g.name)}${g.lastInferred?'*':''}<small>${!ceiling(g)?'Sem séries na semana':(g.possible?setText(g)+' séries':countLabel(g.sets,'série'))+' · '+zoneText[g.zone]}</small></span><b>${age(g.days)}<small>${fmtDate(g.last)}</small></b></div>`).join('')}
+        ${b.groups.length?'<h3>Último treino por grupo · 4 semanas</h3>':''}
+        ${b.groups.slice().sort((a,b)=>b.days-a.days).map(g=>`<div class="tcLast"><span>${esc(g.name)}${g.lastInferred?'*':''}<small>${g.sets==null&&!g.possible?'Sem séries na semana':(g.possible?setText(g)+' séries':countLabel(g.sets,'série'))+' · '+zoneText[g.zone]}</small></span><b>${age(g.days)}<small>${fmtDate(g.last)}</small></b></div>`).join('')}
       </div>
     </details>
     <details class="tcConsistency" data-disclosure="coach-consistency">
-      <summary><span><small>Sessões em ${month}</small><b>${b.monthSessions??'—'}</b>${plan?`<strong> / ${plan}</strong>`:''}<small>${plan?'planejadas no mês':monthText}</small></span>
-        <span><small>Sequência</small><b>${b.streak??'—'}</b> <strong>${b.streak===1?'semana':b.streak?'semanas':''}</strong><small>${b.weekSessions?countLabel(b.weekSessions,'sessão','sessões')+' em 7 dias':'Sem treino em 7 dias'}</small></span>${arrow}
+      <summary><span><small>Sessões em ${month}</small><b>${b.monthSessions??'—'}</b>${expected!=null?`<strong> / ~${expected}</strong>`:plan?`<strong> / ${plan}</strong>`:''}
+        <small class="tcPace">${pace||(!b.monthSessions?'Sem registro':plan?'planejadas':'sem meta')}</small></span>
+        <span><small>7 dias encerrados</small><b>${b.weekSessions??'—'}</b>${weekPlan?`<strong> / ${weekPlan}</strong>`:''}<small class="tcPace">${weekly}</small></span>${arrow}
+        <small class="tcStreak">${streak}</small>
       </summary>
       <div class="tcMore">
-        <p>${dates(b.monthStart,today)} · ${b.monthSessions?countLabel(b.monthSessions,'sessão registrada','sessões registradas'):'Sem sessão registrada'}. ${plan?countLabel(plan,'ficha planejada','fichas planejadas')+' até '+fmtDate(b.monthEnd)+'. Contagem de fichas, sem confirmar adesão.':b.weeklyPlan?'Plano recebido · '+countLabel(b.weeklyPlan,'sessão','sessões')+' por semana.':'Sem meta mensal confirmada.'}</p>
-        <p>${b.streak?dates(b.streakStart,b.end)+' · blocos consecutivos de 7 dias encerrados com pelo menos um treino.':'Sem sequência confirmada nos 7 dias encerrados.'}</p>
+        ${b.weeklyGap?`<p>${dates(b.weekStart,b.end)} · ${countLabel(b.weeklyGap,'sessão abaixo','sessões abaixo')} do plano.</p>`:''}
+        <p>${dates(b.monthStart,today)} · ${b.monthSessions?countLabel(b.monthSessions,'sessão registrada','sessões registradas'):'Sem sessão registrada'}. ${weekPlan?countLabel(weekPlan,'sessão','sessões')+' por semana no plano. Ritmo proporcional aos dias do mês até hoje, arredondado.':plan?countLabel(plan,'ficha planejada','fichas planejadas')+' até '+fmtDate(b.monthEnd)+'.':'Sem meta confirmada.'}</p>
+        <p>${b.streak?fmtDate(b.streakStart)+' a '+fmtDate(b.end)+' · a sequência conta blocos de sete dias encerrados com pelo menos um treino, mesmo nas semanas abaixo da meta.':'Sem sequência nos sete dias encerrados.'}</p>
       </div>
     </details>
   </section>`;
 }
 function nextCard(next,b,alert){
-  if(!next?.rows?.length)return '<section class="tcCard tcNotice">Próximo treino · registre grupo, carga e repetições para ter uma referência.</section>';
-  const g=b.groups.find(g=>g.name===next.group);
-  const ordered=[...next.rows].sort((a,b)=>['increase','maintain','reference'].indexOf(a.action)-['increase','maintain','reference'].indexOf(b.action));
-  const first=ordered.find(item=>item.target||item.current)||ordered[0],hasTargets=!!first.target;
-  const reminder=!hasTargets&&g&&b.preferredGroup===g.name&&first.current?.date===g.last;
-  const group=esc(next.group);
-  const badge=hasTargets?'Sugestão':'Referência';
+  if(!next)return '<section class="tcCard tcNotice">Próximo treino · sem série recente com carga e repetições válidas para sugerir metas.</section>';
+  const {focus:g,title,rows}=next;
+  const recorded=g.zone==='missing'?'sem séries registradas':g.possible?setText(g)+' séries':countLabel(g.sets,'série');
+  const gap=g.zone==='missing'?'sem registro':g.possible?setText(g)+' séries':countLabel(g.sets,'série');
+  const justification=esc(g.name)+(g.days===1?' · ontem':' há '+g.days+' dias')+' · '+(g.zone==='missing'?'sem registro':gap)+' · faixa '+g.min+'–'+g.max;
+  const allRepeat=rows.every(r=>!r.increase&&!r.limit);
+  const allUnknown=rows.every(r=>!r.typed);
   return `<details class="tcCard tcNext" data-coach-next data-disclosure="coach-next">
-    <summary>${heading('Próximo · '+group,badge)}
-      <span class="tcHighlight"><span>${esc(first.name)}</span><strong>${esc(first.target||first.current?.text||'Sem carga')}</strong></span>
-      <span class="tcCaption">${first.action==='increase'?(alert?'Se recuperado':'Subir carga'):first.action==='maintain'?'Manter carga':reminder?'Valide a carga e registre as reps':first.current?fmtDate(first.current.date):'Sem série confirmada'}${first.target&&first.current?' · última '+esc(first.current.text):''}${g&&(!first.current||first.current.date===g.last)?' · '+age(g.days):''}</span>
+    <summary>${heading('Próximo · '+esc(title),'Sugestão')}
+      <small>${justification}</small>
+      <span class="tcTargets">${rows.map(r=>`<span class="tcHighlight"><span>${esc(r.name)}</span><strong>${esc(r.target)}</strong></span>`).join('')}</span>
     </summary>
     <div class="tcMore">
-      <p>${g&&b.preferredGroup===g.name?'Prioridade a grupos recorrentes há mais tempo sem treino.':'Grupo do histórico, sem confirmar a ordem do plano.'}${hasTargets?' Sugestões para o mesmo equipamento.':reminder?' Sugestão para criar uma base comparável. Repita a variação e anote máquina, técnica e esforço na série de trabalho.':''}${g?.lastInferred?' Grupo estimado pelo nome do exercício.':''}</p>
+      <p>${esc(g.name)} · último registro em ${fmtDate(g.last)}. Na semana, ${recorded} para uma faixa inicial de ${g.min}–${g.max}.${title!==g.name?' O treino inclui grupos relacionados abaixo da faixa.':''}</p>
+      <p>${allRepeat?'Repita a carga e as repetições da série registrada no mesmo equipamento.':'Metas para uma série no mesmo equipamento. Aumento só com base comparável.'}${allUnknown?' As séries de referência não têm tipo informado.':''}${rows.length<3?' Só há base para estes movimentos no grupo.':''}</p>
       ${alert?`<p>${esc(alert)}</p>`:''}
-      ${ordered.map(r=>`<div class="tcDetail">
-        <b>${esc(r.name)}</b><strong${r.target?'':' class="tcNeutral"'}>${r.target?(r.target==='Menor incremento'?'Subir · menor passo':'Meta '+esc(r.target)):'Referência'}</strong>
-        ${observation(r.current)}${r.current?.machine?`<small>${esc([r.current.machine,r.current.location].filter(Boolean).join(' · '))}</small>`:''}
-        ${r.range?`<small>${esc(r.range)}</small>`:''}<span>${esc(r.reason)}</span>
+      ${rows.map(r=>`<div class="tcDetail">
+        <b>${esc(r.name)}</b><strong>Meta ${esc(r.target)}</strong>
+        <span>${fmtDate(r.date)} · ${esc(r.current)}${r.typed||allUnknown?'':' · tipo não informado'}</span>
+        <small>${esc([r.machine,r.location].filter(Boolean).join(' · ')||'Equipamento não identificado')}</small>${allRepeat?'':'<span>'+esc(r.reason)+'</span>'}
       </div>`).join('')}
     </div>
   </details>`;
 }
+
 function volumeCard(v,start,end){
   const weeks=v.weeks.map(w=>v.reference?{...w,kg:w.recordedKg,sets:w.recordedSets,partial:w.recordedPartial}:w);
   const peak=Math.max(...weeks.map(w=>w.kg||0));
-  const state={up:'Subindo',down:'Caindo',flat:'Estável'};
-  const sub=v.trend?state[v.trend]+' · '+signed(v.percent)+'%':v.referenceTrend?state[v.referenceTrend]+' · '+signed(v.referencePercent)+'%':'Sem tendência';
+  const n=v.normalized;
+  const sub=n?'Por série '+signed(n.percent)+'%':'Sem tendência';
   return `<details class="tcCard tcVolume" data-disclosure="coach-volume">
     <summary>${heading('Volume e sono',dates(start,end))}
       ${v.reference?'<small>Volume registrado · só referência</small>':''}
       <span class="tcTrend"><b>${sub}</b><span>${v.sleepTrend?'Sono '+signed(v.sleepMinutes)+' min/noite':''}</span></span>
+      ${v.interpretation?`<span class="tcReading">${esc(v.interpretation)}</span>`:''}
       ${peak?`<span class="tcChart">${weeks.map(w=>`<span><b>${w.kg==null?'Sem dado':(w.kg<100?fmt(w.kg)+' kg':fmt(w.kg/1000)+' t')+(w.partial?'*':'')}</b>
         <i>${w.kg==null?'':`<i style="height:${100*w.kg/peak}%"></i>`}</i>
         <small>${date(w.end)}</small></span>`).join('')}</span>`:''}
@@ -213,7 +227,9 @@ function volumeCard(v,start,end){
       ${weeks.some(w=>w.partial&&w.kg)?'<small>* Volume parcial</small>':''}
       ${v.alert?`<span class="tcAlert">${esc(v.alert)}</span>`:v.sleepReason?`<small>${esc(v.sleepReason)}</small>`:''}
     </summary>
-    <div class="tcMore">${weeks.map(w=>`<div class="tcLast"><span>${dates(w.start,w.end)}<small>${w.kg!=null?(v.reference?w.sets+' de '+countLabel(w.primary,'série'):countLabel(w.sets,'série'))+(w.partial?' · parcial':''):'Sem volume válido'}</small></span>
+    <div class="tcMore">
+      ${n?`<p>Por série · ${fmt(n.before.perSet)} → ${fmt(n.after.perSet)} kg. Volume total ${signed(v.percent??v.referencePercent)}% · sessões de ${n.before.sessions} para ${n.after.sessions}. A soma varia com o número de séries e exercícios.</p>`:''}
+      ${weeks.map(w=>`<div class="tcLast"><span>${dates(w.start,w.end)}<small>${w.kg!=null?(v.reference?w.sets+' de '+countLabel(w.primary,'série'):countLabel(w.sets,'série'))+(w.partial?' · parcial':''):'Sem volume válido'}</small></span>
         <b>${w.kg!=null?fmt(w.kg)+' kg':'—'}<small>${w.sleep==null?'Sem sono registrado':fmt(w.sleep)+' h · '+w.nights+'/7 noites'}</small></b></div>`).join('')}
       <p>Carga em kg × repetições completas. ${v.reference?'Inclui séries sem tipo e cargas anotadas sem estimar o total dos dois lados. Compara o volume anotado quando a cobertura chega a 70% em cada semana. Sem alerta de recuperação.':'Somente séries de trabalho com carga identificada.'} Exercícios diferentes podem alterar o total.</p>
       <p>Variações abaixo de 5% no volume ou de 15 min no sono aparecem como estáveis. O sono exige pelo menos 5 noites por semana, nos mesmos dias e da mesma fonte. Este cruzamento não mede fadiga.</p>
@@ -235,7 +251,7 @@ export function renderCoach(rows,data,status,today,weekText,sessionHTML){
   return `<div class="tcBoard">
     ${progressCard(p,start,end,available)}
     ${balanceCard(b,weekText,today)}
-    ${nextCard(p.next,b,v.alert)}
+    ${nextCard(nextWorkout(input,b,p.next,v.alert),b,v.alert)}
     ${volumeCard(v,start,end)}
   </div>${last}`;
 }

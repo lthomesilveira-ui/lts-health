@@ -120,3 +120,74 @@ test('first compatible pair survives an earlier incompatible visit; repeated sam
   reverse.sets.forEach(s=>s.load_convention='inverse');
   assert.equal(run(reverse).compared,0);
 });
+
+test('history counts include prior records outside the window, without promoting those to comparisons',()=>{
+  const data=sample([[2,25,7,'A'],[10,25,8,'A'],[15,40,8,'B'],[17,30,8,'C'],[21,30,9,'C']]);
+  const out=run(data);
+  assert.deepEqual([out.total,out.compared,out.withHistory,out.withoutHistory],[3,1,2,1]);
+  assert.equal(out.signals.length,0);
+  assert.match(out.rows.find(r=>r.name==='A').reason,/02\/01\/2026, anterior às 4 semanas/);
+  assert.match(out.rows.find(r=>r.name==='B').reason,/Único registro da variação em 15\/01/);
+});
+
+test('distinguish a missing earlier set, a first observation followed by today and a failed read',()=>{
+  const d=sample([[6,25,8],[12,30,8]]);
+  d.sets[0].phase='warmup';
+  const p=run(d);
+  assert.equal(p.withoutHistory,1);
+  assert.match(p.rows[0].reason,/Sem série anterior legível em 06\/01\/2026/);
+  assert.match(run(sample([[8,25,7],[33,25,8]])).rows[0].reason,/Primeiro registro em 08\/01/);
+  assert.match(run(d,{status:{sets:'error'}}).rows[0].reason,/indisponíveis/);
+});
+
+test('two opposite changes at the same recorded kg are observations only, with exercise-specific caveats',()=>{
+  const data=sample([[6,'47.5',6,'A'],[12,35,11,'B'],[16,22,10,'C'],[23,47.5,9,'A'],[24,35,10,'B'],[28,22,12,'C']]);
+  data.exercises.forEach(e=>e.machine='Máquina');
+  data.sets[0].phase=null;
+  data.sets[4].phase=null;
+  data.sets[0].set_index=2;
+  data.sets.push({...data.sets[0],set_index:1,weight:20,source_record_id:'first'});
+  const out=run(data);
+  assert.deepEqual([out.compared,out.withHistory,out.withoutHistory],[0,3,0]);
+  assert.deepEqual(out.signals.map(s=>[s.name,s.previous.reps,s.current.reps,s.current.weight]),[['A',6,9,47.5],['B',11,10,35]]);
+  assert.equal(out.signals[0].previous.date,'2026-01-06');
+  assert.equal(out.signals[0].current.date,'2026-01-23');
+  assert.ok(out.signals.every(s=>!('direction' in s)&&!('target' in s)));
+  assert.match(out.rows.find(r=>r.name==='A').reason,/06\/01/);
+  assert.match(out.rows.find(r=>r.name==='B').reason,/24\/01/);
+  assert.match(out.rows.find(r=>r.name==='C').reason,/Modelo/);
+  // A named machine breaks a tie, without displacing a larger change.
+  data.exercises.filter(e=>e.exercise==='C').forEach(e=>e.machine='Estação 2');
+  data.sets[5].phase=null;
+  assert.deepEqual(run(data).signals.map(s=>s.name),['A','B']);
+  data.sets[5].reps_numeric=13;
+  assert.deepEqual(run(data).signals.map(s=>s.name),['C','B']);
+});
+
+test('signals reject ambiguous, estimated or assisted loads, partial reps and incompatible observations',()=>{
+  for(const alter of [
+    d=>d.exercises[1].machine='Outra',d=>d.workouts[1].location='Outra',
+    d=>d.exercises[0].variant='Alternativa',d=>d.sets[1].weight=30,d=>d.sets[1].reps_numeric=8,
+    d=>d.sets[1].weight_is_approximate=true,d=>d.sets[1].weight_unit='lb',
+    d=>d.sets[1].reps_numeric=9.5,d=>d.sets[1].reps_raw='9 + 1 parcial',
+    d=>d.sets[1].reps_numeric=null,d=>d.sets[1].weight=null,d=>d.exercises.forEach(e=>e.variant='parcial'),
+    d=>d.exercises.forEach(e=>e.machine='Gravitron'),d=>d.sets[1].side='right',
+    d=>d.sets.push({...d.sets[1],source_record_id:'duplicate-position'})
+  ]){
+    const data=sample([[6,25,8],[22,25,9]]);
+    data.sets[1].phase=null;
+    alter(data);
+    assert.deepEqual(run(data).signals,[],String(alter));
+  }
+});
+
+test('a missing or ambiguous final observation cannot manufacture a descriptive signal',()=>{
+  for(const index of [1,2,null,'']){
+    const d=sample([[6,25,8],[22,25,9]]);
+    d.exercises.forEach(e=>e.machine='Máquina');
+    d.sets.push({...d.sets[1],source_record_id:'unfinished',set_index:index,phase:null,reps_numeric:null});
+    const out=run(d);
+    assert.equal(out.compared,0);
+    assert.deepEqual(out.signals,[]);
+  }
+});

@@ -50,11 +50,11 @@ test('7 closed days, primary work only, band endpoints, no new assignments or du
   assert.equal(r.monthSessions,5);
   assert.equal(r.monthlyPlan,null);
   assert.equal(r.weeklyPlan,3);
-  assert.equal(r.partial,false);
+  assert.equal(r.partial,true);assert.equal(r.unassignedSets,3);
   assert.equal(g.Peito.sets,10);assert.equal(g.Peito.zone,'within');
   assert.equal(g.Costas.zone,'above');assert.equal(g.Tríceps.zone,'below');assert.equal(g.Tríceps.sets,5);
   assert.equal(g.Bíceps.zone,'within');
-  assert.equal(g['Grupo composto'].zone,'unrated');
+  assert.ok(!g['Grupo composto']);
   assert.equal(g.Pernas.sets,null);assert.equal(g.Pernas.days,0);
   assert.equal(r.preferredGroup,'Peito');
   assert.ok(!g.Futuro);
@@ -90,16 +90,17 @@ test('Leap month includes the final date and a later weekly plan is not retroact
   assert.equal(r.monthEnd,'2024-02-29');assert.equal(r.monthSessions,1);assert.equal(r.weekSessions,null);
   assert.equal(r.monthlyPlan,1);assert.equal(r.weeklyPlan,null);assert.equal(r.streak,null);
 });
-test('Display mapping uses clear prefixes only, never replacing a stored label or consulting secondary fields',()=>{
+test('Display mapping uses clear prefixes only, keeps valid specific labels and ignores secondary fields',()=>{
   for(const [exercise,expected] of [
     ['Abdominal sentado máquina Life Fitness','Abdômen'],['Bíceps Scott bilateral','Bíceps'],
     ['Deltoide voador ao contrário máquina Boost','Ombros'],['Extensão de tríceps','Tríceps'],
     ['Pulldown corda na polia','Costas'],['Puxada alta pegada neutra','Costas'],
     ['SHOULDER PRESS','Ombros'],['  supino  inclinado máquina Boost','Peito'],
-    ['Cadeira extensora','Quadríceps'],['Mesa flexora','Posteriores da coxa']
+    ['Cadeira extensora','Pernas'],['Mesa flexora','Pernas']
   ]){
     assert.equal(getDisplayGroup({exercise}),expected);
-    assert.equal(getDisplayGroup({exercise,primary_group:'Outro'}),'Outro');
+    assert.equal(getDisplayGroup({exercise,primary_group:'Outro'}),expected);
+    assert.equal(getDisplayGroup({exercise,primary_group:'Tríceps'}),'Tríceps');
     assert.equal(groupFor({exercise}),null);
   }
   for(const exercise of [null,'Voador','Rosca','Remada alta','Puxada','Tríceps','Supino inclinado + rosca',
@@ -140,9 +141,64 @@ test('Recent regular groups outrank older one-offs, counting days not sessions, 
     ['2026-03-02','Ombros',work(1)]
   ]);
   const r=read(f),g=Object.fromEntries(r.groups.map(row=>[row.name,row]));
-  assert.equal(g.Peito.recentDays,1);assert.equal(g.Pernas.recentDays,0);assert.equal(g.Bíceps.recentDays,0);
+  assert.equal(g.Peito.recentDays,1);assert.ok(!g.Pernas);assert.equal(g.Bíceps.recentDays,0);
   assert.equal(g.Costas.recentDays,2);assert.equal(g.Costas.sets,null);assert.equal(g.Costas.possible,1);
   assert.equal(g.Ombros.recentDays,2);assert.equal(r.preferredGroup,'Costas');
   const one=read(fixture([['2026-02-05','Peito',[null]],['2026-03-03','Ombros',work(3)]]));
   assert.equal(one.preferredGroup,'Peito');
+});
+
+const december={today:'2026-12-23',start:'2026-11-25',end:'2026-12-22'};
+test('Current groups collapse old labels and separate specific glute and calf work from legs once',()=>{
+  const f=fixture([
+    ['2026-12-09','Gluteo',work(2)],
+    ['2026-12-16','Pernas',work(2),{exercise:'Elevação pélvica na máquina'}],
+    ['2026-12-16','Perna',work(2),{exercise:'Glúteo unilateral'}],
+    ['2026-12-16','Pernas',work(2),{exercise:'Adutora'}],
+    ['2026-12-16','Pernas',work(2),{exercise:'Abdutora'}],
+    ['2026-12-21','Pernas',work(2),{exercise:'Leg press horizontal'}],
+    ['2026-12-21','Quadríceps',work(2),{exercise:'Cadeira extensora'}],
+    ['2026-12-21','Posterior de coxa',work(2),{exercise:'Mesa flexora'}],
+    ['2026-12-10','Pernas',work(2),{exercise:'Panturrilha máquina'}],
+    ['2026-12-13','Pernas',work(2),{exercise:'Panturrilha na máquina'}],
+    ['2026-12-01','Costas e Bíceps',work(2)],['2026-12-15','Mobilidade',work(2)],
+    ['2026-11-20','Superior',work(2)],['2026-11-24','Glúteo',work(1)],
+    ['2026-11-23','Bíceps',work(1)],['2026-11-25','Peito',work(2)]
+  ]);
+  const before=structuredClone(f);
+  const r=read(f,december),g=Object.fromEntries(r.groups.map(row=>[row.name,row]));
+  assert.deepEqual(f,before);
+  assert.deepEqual(Object.keys(g).sort(),['Glúteos','Panturrilhas','Peito','Pernas']);
+  assert.equal(g.Glúteos.days,7);assert.equal(g.Glúteos.sets,4);assert.equal(g.Glúteos.inferred,4);
+  assert.equal(g.Pernas.days,2);assert.equal(g.Pernas.sets,10);assert.equal(g.Pernas.inferred,0);
+  assert.equal(g.Panturrilhas.days,10);assert.equal(g.Panturrilhas.sets,null);assert.equal(g.Panturrilhas.weekRecorded,false);
+  assert.equal(g.Peito.days,28);assert.equal(g.Peito.inWindow,true);
+  assert.equal(r.groups.reduce((s,g)=>s+(g.sets??0),0),14);
+  assert.equal(r.inferredSets,4);
+});
+test('Distinguish a missing group from zero identified working sets, uncertain phases and today',()=>{
+  const f=fixture([
+    ['2026-12-03','Ombros',work(3)],['2026-12-15','Peito',work(2)],
+    ['2026-12-17','Peito',['warmup','other']],['2026-12-18','Glúteo',[null]],
+    ['2026-12-23','Bíceps',work(3)],['2026-12-23','Ombros',work(4)]
+  ]);
+  const g=Object.fromEntries(read(f,december).groups.map(row=>[row.name,row]));
+  assert.equal(g.Ombros.days,0);assert.equal(g.Ombros.sets,null);assert.equal(g.Ombros.zone,'missing');
+  assert.equal(g.Peito.sets,0);assert.equal(g.Peito.weekRecorded,true);
+  assert.equal(g.Glúteos.sets,null);assert.equal(g.Glúteos.possible,1);
+  assert.equal(g.Bíceps.days,0);assert.equal(g.Bíceps.inWindow,false);assert.equal(g.Bíceps.sets,null);
+});
+test('Current weekly frequency gives a prorated month-to-date reference, not a dated plan or adherence',()=>{
+  const f=fixture([1,3,5,6,8,9,11,12,15,16,21].map(d=>['2026-12-'+String(d).padStart(2,'0'),'Peito',work(1)]));
+  const p=f.data.trainingPlans[0];
+  p.document_date=p.training_plan.documented_on=p.training_plan.received_on=december.today;
+  const b=read(f,december);
+  assert.equal(b.monthSessions,11);assert.equal(b.monthExpected,10);assert.equal(b.monthlyPlan,null);
+  assert.equal(b.weeklyPlan,3);assert.equal(b.weekSessions,2);assert.equal(b.weeklyGap,1);
+  assert.equal(b.streak,4);
+  f.status.trainingPlans='error';
+  const unavailable=read(f,december);
+  assert.equal(unavailable.monthExpected,null);assert.equal(unavailable.weeklyGap,null);
+  assert.equal(unavailable.streak,4);
+  assert.equal(read(fixture([]),december).weeklyGap,null);
 });

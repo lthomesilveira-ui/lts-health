@@ -33,6 +33,7 @@ function addSession(week,summary){
   }
   if(!summary?.setsAvailable)return;
   const exercises=new Map(summary.acceptedExercises.map(ex=>[ex.source_record_id,ex]));
+  const {sets,recordedSets}=week;
   for(const row of summary.acceptedSets){
     if(isSetExtension(row)||/aquec|warm[ _-]?up|ajuste|rest[ _-]?pause|drop/.test(clean([row.phase,row.technique].join(' '))))continue;
     if(/^(?:aquecimento|warm[ _-]?up|ajuste)\b/.test(clean(row.notes)))continue;
@@ -53,6 +54,9 @@ function addSession(week,summary){
     week.sets++;
     week.kg=(week.kg??0)+kg;
   }
+  // Count each session once, and only if it contributed to the numerator.
+  if(week.sets>sets)week.sessions++;
+  if(week.recordedSets>recordedSets)week.recordedSessions++;
 }
 
 const direction=(delta,threshold)=>delta>=threshold?'up':delta<=-threshold?'down':'flat';
@@ -61,6 +65,36 @@ function change(values){
   const mean=rows=>rows.reduce((sum,v)=>sum+v,0)/rows.length;
   const before=mean(values.slice(0,half)),after=mean(values.slice(half));
   return {before,delta:after-before};
+}
+
+// Pool each half-window before dividing. A week with fewer eligible sets
+// should not receive the same weight as a week with many more observations.
+function perSetComparison(sample,reference){
+  const block=weeks=>{
+    const sum=key=>weeks.reduce((total,w)=>total+w[key],0);
+    const kg=sum(reference?'recordedKg':'kg'),sets=sum(reference?'recordedSets':'sets');
+    const sessions=sum(reference?'recordedSessions':'sessions');
+    return {kg,sets,sessions,perSet:kg/sets};
+  };
+  const half=sample.length/2;
+  const before=block(sample.slice(0,half)),after=block(sample.slice(half));
+  const percent=Math.round(1000*(after.perSet-before.perSet)/before.perSet)/10;
+  return {before,after,percent,trend:direction(percent,5)};
+}
+
+function interpret({trend,reference,referenceTrend,normalized,sleepTrend}){
+  const {before,after}=normalized;
+  const key=before.sets===after.sets&&before.sessions!==after.sessions?'sessions':'sets';
+  const unit=key==='sets'?'séries':'sessões';
+  const count=before[key]===after[key]?'o mesmo número de séries':
+    (after[key]>before[key]?'mais ':'menos ')+unit+' ('+before[key]+' → '+after[key]+')';
+  const verb={up:'subiu',down:'caiu',flat:'ficou estável'};
+  const rest={flat:'sono estável',down:'menos sono',up:'mais sono'};
+  const total=trend||referenceTrend;
+  const context='Com '+(sleepTrend?rest[sleepTrend]+' e ':'')+count;
+  const reading=context+', o volume '+(reference?'registrado ':'')+verb[total];
+  return total===normalized.trend?reading+' no total e por série.':
+    reading+', mas a média por série '+verb[normalized.trend]+'.';
 }
 
 // Use the same daily resolution, coverage and relative positions as Hoje.
@@ -87,8 +121,8 @@ function sleepComparison(data,status,today,weeks,span){
 
 export function coachVolume({sessions=[],data={},status={},today,start,end}){
   const weeks=Array.from({length:4},(_,i)=>({
-    start:shift(start,7*i),end:shift(start,7*i+6),kg:null,sets:0,excluded:0,partial:false,
-    recordedKg:null,recordedSets:0,primary:0,recordedPartial:false,lowCoverage:false,
+    start:shift(start,7*i),end:shift(start,7*i+6),kg:null,sets:0,sessions:0,excluded:0,partial:false,
+    recordedKg:null,recordedSets:0,recordedSessions:0,primary:0,recordedPartial:false,lowCoverage:false,
     sleep:null,nights:0,source:null
   }));
   const ready=['workouts','exercises','sets'].every(key=>status[key]==='ready');
@@ -113,7 +147,7 @@ export function coachVolume({sessions=[],data={},status={},today,start,end}){
   const result={
     weeks,span,reference,referenceSpan,referenceTrend:null,referencePercent:null,
     comparison:window===4?'Últimas 2 semanas × 2 anteriores':window===2?'Última semana × anterior':null,
-    trend:null,percent:null,sleepMinutes:null,sleepTrend:null,alert:null,
+    trend:null,percent:null,normalized:null,interpretation:null,sleepMinutes:null,sleepTrend:null,alert:null,
     reason:span?null:!ready?'Histórico de séries indisponível.':
       referenceSpan?'Referência com as cargas registradas. Nem todas as séries permitem comparar o trabalho.':
       weeks.slice(-2).some(w=>w.lowCoverage)?'Cobertura insuficiente para comparar o volume.':
@@ -122,8 +156,9 @@ export function coachVolume({sessions=[],data={},status={},today,start,end}){
   };
   if(!window)return result;
   const sample=weeks.slice(-window);
-  const volume=change(sample.map(w=>reference?w.recordedKg:w.kg));
-  const percent=Math.round(1000*volume.delta/volume.before)/10;
+  result.normalized=perSetComparison(sample,reference);
+  const {before,after}=result.normalized;
+  const percent=Math.round(1000*(after.kg-before.kg)/before.kg)/10;
   if(reference){
     result.referencePercent=percent;
     result.referenceTrend=direction(percent,5);
@@ -139,5 +174,6 @@ export function coachVolume({sessions=[],data={},status={},today,start,end}){
       result.alert='Mais volume e menos sono. Confira a recuperação antes de progredir.';
     }
   }
+  result.interpretation=interpret(result);
   return result;
 }

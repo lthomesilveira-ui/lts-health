@@ -316,12 +316,41 @@
  position:absolute;left:0;top:0;height:6px;border-radius:5px;
  background:repeating-linear-gradient(120deg,#70b7af 0 2px,transparent 2px 4px)
 }
-#app #screenHost .tcPair{
- display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,auto);
- align-items:center;gap:9px;color:var(--ink);font-size:13px
-}
-#app #screenHost .tcPair>b{font-weight:550;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#app #screenHost .tcPair>span{text-align:right;font-weight:650;min-width:5.8em}
-#app #screenHost .tcPair small{display:block;font-size:12px}
-#app #screenHost .tcPair+.tcPair{margin-top:4px}
 #app #screenHost .tcBoard .tcGroup>small{white-space:nowrap}
+
+/* Coach: distinguish unpaired observations, documented frequency and proposals. */
+#app #screenHost .tcNoBase{display:flex;align-items:center;gap:12px}
+#app #screenHost .tcNoBase>b{text-align:center;flex:none;line-height:1.1;font-size:34px;letter-spacing:-.05em}
+#app #screenHost .tcNoBase>b>span{font-size:21px;font-weight:600;color:var(--muted)}
+#app #screenHost .tcNoBase>span{font-size:15px;font-weight:630}
+#app #screenHost .tcNoBase>b small{letter-spacing:normal}
+#app #screenHost .tcSignalGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#app #screenHost .tcSignal{display:grid;align-content:start;gap:1px}
+#app #screenHost .tcSignal+.tcSignal{border-left:1px solid var(--rule);padding-left:12px}
+#app #screenHost .tcSignal strong{font-size:15px;white-space:nowrap;font-weight:650}
+#app #screenHost .tcSignal>b{font-weight:610}
+#app #screenHost .tcSignal>small{display:block;margin:0}
+#app #screenHost .tcConsistency .tcPace{display:inline-block;margin-left:6px;font-weight:580;color:var(--ink)}
+#app #screenHost .tcBoard .tcRefs{padding-top:6px}
+#app #screenHost .tcBoard .tcRefs>small{margin:0}
+#app #screenHost .tcBoard .tcConsistency>summary{gap:4px 8px}
+#app #screenHost .tcStreak{grid-column:1/-1}
+#app #screenHost .tcBoard .tcGroup{grid-template-columns:minmax(0,1fr) minmax(35px,max-content) minmax(0,.94fr) 4.3em;gap:6px}
+#app #screenHost .tcBoard .tcGroup[data-zone=missing] b{font-size:13px;white-space:nowrap;color:var(--muted)}
+#app #screenHost .tcTargets{display:grid;gap:3px}
+#app #screenHost .tcReading{line-height:1.45}
+#app #screenHost .tcBoard .tcGroup[data-zone=missing]>small{padding-right:15px}
+#app #screenHost .tcNext .tcTargets strong{font-size:15px}
+#app #screenHost .tcNext .tcTargets .tcHighlight{font-size:14px}
+@media(max-width:480px){
+ #app #screenHost .tcBoard summary{padding:10px 16px;gap:4px}
+ #app #screenHost .tcBoard .tcBars{gap:6px}
+ #app #screenHost .tcBoard .tcConsistency>summary{padding:8px 0 10px;margin:0 16px}
+ #app #screenHost .tcBoard{gap:10px}
+ #app #screenHost .tcBoard .tcGroup>small{gap:2px}
+}
+@media(max-width:360px){
+ #app #screenHost .tcBoard summary{padding-inline:12px}
+ #app #screenHost .tcBoard .tcGroup{grid-template-columns:minmax(0,1fr) minmax(30px,max-content) minmax(0,.62fr) 4.2em;gap:4px}
+ #app #screenHost .tcNoBase{gap:8px}
+}

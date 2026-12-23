@@ -14,7 +14,7 @@ function sample(scenario){
   if(scenario==='empty')return db;
   for(let i=0;i<4;i++){
     for(const [last,muscle_group,list] of [
-      [16,'Costas',[['Remada baixa',34,36,7,8,4],['Puxada alta',55,55,8,10,4]]],
+      [16,'Costas',[['Remada baixa',34,36,7,8,4],['Puxada alta',55,55,8,10,3],['Pulldown',20,20,8,8,2]]],
       [18,'Peito',[['Supino inclinado',50,55,8,8,4],['Voador',40,40,9,9,4],['Supino reto',65,65,7,7,4]]],
       [21,'Pernas',[['Leg press',170,180,9,9,5],['Mesa flexora',45,45,8,7,4],['Agachamento',80,80,7,7,4],['Cadeira extensora',50,50,8,8,4]]]
     ]){
@@ -39,6 +39,8 @@ function sample(scenario){
     for(const ex of db.health_workout_exercises)if(ex.exercise==='Puxada alta')ex.muscle_group=null;
     for(const row of db.health_workout_sets){
       if(row.set_index===1)row.phase=null;
+      if(row.workout_date===day(14)&&row.weight===45)row.reps_numeric=9;
+      if(row.workout_date===day(9)&&row.weight===55)row.reps_numeric=8;
       row.load_convention='user_reported_kg_no_total_inference';
     }
   }
@@ -89,24 +91,29 @@ try{
     const overview=await page.locator('[data-coach-verdict]').innerText();
     const summary=await page.locator('[data-coach-next]>summary').innerText();
     assert(await page.locator('.tcGroup>b').evaluateAll(items=>items.every(el=>el.getClientRects().length&&el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.25)));
+    assert.equal(await page.locator('.tcTargets strong').count(),3);
     if(width===390)assert(await page.evaluate(()=>document.querySelector('[data-coach-next]').getBoundingClientRect().bottom<=document.querySelector('#mobileNav').getBoundingClientRect().top));
     if(scenario==='refs'){
-      assert.match(overview,/0 de 9 comparáveis/);
-      assert.doesNotMatch(overview+summary,/Subiram|Caíram|Meta|Sugestão|Subir carga/);
-      assert.match(summary,/Referência/);
+      assert.match(overview,/0\s*\/10/);
+      assert.match(overview,/10 com histórico/);
+      assert.match(overview,/Sem base para concluir/);
+      assert.doesNotMatch(overview,/Subiram|Caíram|Subir carga/);
+      assert.match(summary,/Sugestão/);
+      assert.match(summary,/36 kg × 8/);
+      assert.doesNotMatch(summary,/38 kg × 8/);
       assert.equal(await page.locator('.tcAlert').count(),0);
-      assert.equal(await page.locator('.tcPair').count(),2);
+      assert.equal(await page.locator('.tcSignal').count(),2);
       assert.equal(await page.locator('.tcGroup .tcTrack em').count(),3);
-      assert.match(await page.locator('[data-coach-groups]>summary').innerText(),/Grupo estimado/);
+      assert.match(await page.locator('[data-coach-groups]>summary').innerText(),/Costas\*/);
       assert.match(await page.locator('.tcVolume>summary').innerText(),/só referência/);
       await reveal('.tcVolume');
       await capture('09-Volume-parcial');
     }
     assert.equal(await page.locator('[data-coach-latest]').getAttribute('open'),null);
     if(scenario==='full'){
-      assert.match(overview,/8 de 9 comparáveis/);
+      assert.match(overview,/9 de 10 comparáveis/);
       assert.deepEqual(await page.locator('.tcHighlights strong').allInnerTexts(),['+2 reps','+5 kg','+10 kg']);
-      assert.match(summary,/38 kg × 8/);
+      assert.match(summary,/36 kg × 8/,'recovery alert holds the recorded load');
       assert.match(await page.locator('.tcAlert').innerText(),/Mais volume e menos sono/);
       assert.deepEqual(await page.locator('.tcGroup').evaluateAll(list=>list.map(row=>row.dataset.zone)),['below','above','within']);
       await reveal('.tcProgress');
