@@ -32,7 +32,10 @@ function syncNotice(store){
 }
 function dailyValue(m,refs,point=m.today){
   const unit=metrics[m.key][2],target=refs.targets?.[metrics[m.key][3]||'water_ml'];
-  const v=point.value,missing=v==null;
+  // Use the same precision in the headline and the balance. Imported
+  // measurements can contain several insignificant decimal places.
+  const scale=m.key==='protein'||target!=null&&!Number.isInteger(Number(target))?10:1;
+  const missing=point.value==null,v=missing?null:Math.round(Number(point.value)*scale)/scale;
   if(point.ambiguous)return '<strong>'+(point.needsReview?'Conciliar':'Sem total confirmado')+'</strong>';
   if(m.incomplete||point.mealPending){
     if(missing)return m.status==='loading'?'<strong>Buscando registro…</strong>':'';

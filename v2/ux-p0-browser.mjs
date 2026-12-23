@@ -16,7 +16,7 @@ const plan=syntheticNutritionPlanRow();
 plan.nutrition_plan.daily_targets.protein_g.value=130.5;
 const db={
   health_documents:[plan],
-  health_daily_nutrition:[['14',500,50],['15',1800,120],['16',1500,100,true],['21',2200,140],['22',1100,85]]
+  health_daily_nutrition:[['14',500,50],['15',1800,120],['16',1500,100,true],['21',2200,140],['22',1100.32,85.0456]]
     .map(([d,calories_kcal,protein_g,known_partial])=>({nutrition_date:'2026-12-'+d,source_record_id:'daily-'+d,source:'Synthetic',calories_kcal,protein_g,known_partial})),
   health_water_diary:[{entry_id:'test-water',entry_date:'2026-12-15',kind:'drink',volume_ml:1400,scope:'live',user_id:'synthetic-review-user'}],
   health_personal_goals:[{effective_from:'2024-03-01',notes:JSON.stringify({type:'historical_protocol',current_validity:'unconfirmed',documented_on:'2024-03-01'}),calories_kcal:1000,protein_g:70,water_ml:1100}]
@@ -76,7 +76,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await snapshot('confirmed');
     assert.equal(await page.locator('.wkReferences').count(),0);
     assert.match(await energy.textContent(),/Meta atingida/);
-    assert.match(await protein.textContent(),/85 de 78,5 g.*acima da referência/);
+    assert.match(await protein.textContent(),/85 de 78,5 g.*\+6,5 g acima da referência/);
     assert.match(await page.locator('.wkWaterHead').textContent(),/Faltam 2.600 mL/);
     assert.match(await home.innerText(),/Últimos 7 dias encerrados/);
     const week=Object.fromEntries(await Promise.all(['energy','protein','water'].map(async k=>[k,await page.locator('.wkClosed [data-week-id='+k+'] strong').textContent()])));
