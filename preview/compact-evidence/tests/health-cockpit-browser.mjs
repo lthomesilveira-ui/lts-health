@@ -81,7 +81,7 @@ try{
   }
   if(!sparse){
    const areas=[
-    ['nutricao','.nutritionIntake','.nutritionIntake','.nutritionPlanSource'],
+    ['nutricao','.nutritionIntake','.nutritionIntake','.ltsNutritionArchive'],
     ['timeline','#timelineDomain','.timelineGroups','.timelineAreaTotals'],
     ['tratamentos','[data-latest-applications]','[data-latest-applications]','.protocolSummaryGrid'],
     ['analise','#calendarReport','.ltsCalendarHeading','.ltsReportHistory'],
@@ -98,6 +98,9 @@ try{
     assert.ok(layout.first<layout.second,route+' presents results before detail');
     assert.ok(layout.fits,route+' fits viewport width '+width);
     if(route==='nutricao'){
+     // No plan in this fixture. Keep the intake and archive, hide the
+     // comparison controls. The documented-plan suite covers the other case.
+     if(origin.pathname==='/v2/')assert.equal(await page.locator('.nutritionPlanSource').count(),0);
      assert.deepEqual(await page.locator('.nutritionIntake dt').allTextContents(),['Água','Proteína','Energia']);
      await page.locator('[data-period="30"]').click();
      await page.waitForFunction(()=>document.querySelector('.ltsNutritionProduct [data-period="30"]')?.getAttribute('aria-pressed')==='true');
