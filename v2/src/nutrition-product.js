@@ -1,3 +1,4 @@
+import {renderNutritionVerdict} from './nutrition-verdict.js';
 import {diaryReadings} from './week-model.js';
 import {mealJournal} from './native-meal.js';
 import {diaryHydration} from './diary-hydration.js';
@@ -82,16 +83,8 @@ function personalReferences(goal){
   return values.length?`<p data-intake-targets><b>Referências diárias desde ${fmtDate(goal.effective_from)}</b> · ${values.join(' · ')}</p>`:'';
 }
 
-export function renderProductNutrition(){
-  const period=state.ui.nutritionPeriod||state.ui.analysisPeriod||'90';
-  const c=homeCockpitModel(state.data,state.domainStatus,period,state.ui),n=c.r.nutrition;
-  const week=diaryReadings(state.data,state.domainStatus,'7',c.m.today);
-  const comparisonPeriod=state.ui.nutritionPlanPeriod||'7';
-  const planUi={...state.ui,dashboardCalendar:undefined,dashboardMode:'period',dashboardPeriod:comparisonPeriod};
-  const plan=nutritionPlanComparison(state.data,state.domainStatus,planUi,c.m.today,week.metrics);
-  const nutritionPlan=plan.plan?`<label class="nutritionPlanSource">Janela do comparativo<select id="nutritionPlanPeriodProduct" data-nutrition-plan-period>${[['7','Últimos 7 dias encerrados'],['30','30 dias'],['60','60 dias'],['90','90 dias'],['6m','6 meses'],['1y','1 ano']].map(([value,label])=>`<option value="${value}" ${value===comparisonPeriod?'selected':''}>${label}</option>`).join('')}</select></label>`+renderNutritionPlanComparison(plan,{expanded:true}):'';
-  const archive=nutritionArchiveModel(state.data,state.domainStatus,state.ui,c.m.today);
-  const diary=renderArchiveDiary(archive,c.goals);
+function historicalIntake(period,week){
+  const c=homeCockpitModel(state.data,state.domainStatus,period,state.ui,week.today),n=c.r.nutrition;
   const comparisons=c.evo.insights.nutrition.rows.filter(r=>r.comparable);
   const contrast=comparisons.length?`<section class="ltsCockpitPanel"><header><h2>Alimentação e dias de treino</h2></header><div class="ltsNutritionDiaryMetrics">${comparisons.map(r=>`<article><span>${esc(r.label)}</span><b>${v(r.withMean,r.unit)}</b><small>Nos dias com treino registrado</small><b>${v(r.withoutMean,r.unit)}</b><small>Nos dias sem treino registrado</small></article>`).join('')}</div><p>Mesma origem alimentar; ${esc(sourceDisplayLabel(n.source,n.sources))}. Comparações de dias encerrados, com ao menos 5 valores por grupo. Descrevem o registro; não provam efeito do treino nem adequação do plano.</p></section>`:'';
   const latestWater=c.evo.latestWater,w=c.r.water;
@@ -109,5 +102,23 @@ export function renderProductNutrition(){
     :'<button type="button" data-home-refresh aria-label="Atualizar Água consumida">Tentar carregar a água</button>';
   const visibleIntake=[...(w.available?[water]:[]),...(n.available?nutrients:[])];
   const intake=`<section class="nutritionIntake" aria-label="Consumo no período">${visibleIntake.length?`<p>${fmtDate(c.m.current.start)} a ${fmtDate(c.m.current.end)}</p><dl>${visibleIntake.map(item=>`<div><dt>${esc(item.label)}</dt><dd>${num(item.amount)==null?'—':v(item.amount,item.unit)}<small>${esc(item.caption)}</small></dd></div>`).join('')}</dl>`:''}${closedWeekSummary(week)}${personalReferences(c.evo.currentGoal)}</section>`;
-  return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct"><header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div></header><div class="ltsCockpitWindow"><span>Período do consumo</span><div class="ltsHomePeriod" role="group" aria-label="Janela de análise">${[['30','30 dias'],['90','90 dias'],['365','1 ano'],['all','Histórico']].map(([key,label])=>`<button data-period="${key}" aria-pressed="${period===key}">${label}</button>`).join('')}</div></div>${intake}${mealJournal({data:state.data,status:state.domainStatus})}<div class="ltsCockpitGrid nutrition">${nutrition}${hydration}</div>${waterHistoryBySource(state.data,state.domainStatus)}${renderArchiveControls(archive)}<section id="nutritionArchiveDiary" class="ltsCockpitPanel ltsNutritionDiary"><header><h2>Diário alimentar selecionado</h2></header>${diary}</section>${nutritionPlan}${contrast}${renderGoals()}<details class="ltsEvolutionDiagnostics"><summary>Sobre estes dados</summary><p>Diário usado nas médias: ${esc(sourceDisplayLabel(n.source,n.sources))}. Último diário: ${n.rows.length?fmtDate(n.rows.at(-1).date):'nenhum'}. Dias ausentes não representam consumo zero. Dias com totais repetidos ou conflitantes ficam fora das comparações.</p><p>A água mostra o consumo registrado em cada data. Uma atualização não confirma que a sincronização continuará automaticamente.</p><button data-route="dados">Conferir integrações ↗</button></details></section>`;
+  const panels=`<div class="ltsCockpitGrid nutrition">${nutrition}${hydration}</div>`;
+  const diagnostics=`<details class="ltsEvolutionDiagnostics"><summary>Sobre estes dados</summary><p>Diário usado nas médias: ${esc(sourceDisplayLabel(n.source,n.sources))}. Último diário: ${n.rows.length?fmtDate(n.rows.at(-1).date):'nenhum'}. Dias ausentes não representam consumo zero. Dias com totais repetidos ou conflitantes ficam fora das comparações.</p><p>A água mostra o consumo registrado em cada data. Uma atualização não confirma que a sincronização continuará automaticamente.</p><button data-route="dados">Conferir integrações ↗</button></details>`;
+  return {intake,panels,contrast,diagnostics};
+}
+
+export function renderProductNutrition(){
+  const period=state.ui.nutritionPeriod||'7';
+  const week=diaryReadings(state.data,state.domainStatus);
+  const goals=state.domainStatus.goals==='ready'?state.data.goals||[]:[];
+  const comparisonPeriod=state.ui.nutritionPlanPeriod||'7';
+  const planUi={...state.ui,dashboardCalendar:undefined,dashboardMode:'period',dashboardPeriod:comparisonPeriod};
+  const plan=nutritionPlanComparison(state.data,state.domainStatus,planUi,week.today,week.metrics);
+  const nutritionPlan=plan.plan?`<label class="nutritionPlanSource">Janela do comparativo<select id="nutritionPlanPeriodProduct" data-nutrition-plan-period>${[['7','Últimos 7 dias encerrados'],['30','30 dias'],['60','60 dias'],['90','90 dias'],['6m','6 meses'],['1y','1 ano']].map(([value,label])=>`<option value="${value}" ${value===comparisonPeriod?'selected':''}>${label}</option>`).join('')}</select></label>`+renderNutritionPlanComparison(plan,{expanded:true}):'';
+  const archive=nutritionArchiveModel(state.data,state.domainStatus,state.ui,week.today);
+  const diary=renderArchiveDiary(archive,goals);
+  const {intake,panels='',contrast='',diagnostics=''}=period==='7'
+    ?{intake:renderNutritionVerdict(week,goals,state.domainStatus,plan.plan)}
+    :historicalIntake(period,week);
+  return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct"><header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div></header><div class="ltsCockpitWindow"><span>Período do consumo</span><div class="ltsHomePeriod" role="group" aria-label="Janela de análise">${[['7','7 dias'],['30','30 dias'],['90','90 dias'],['365','1 ano'],['all','Histórico']].map(([key,label])=>`<button type="button" data-nutrition-window data-period="${key}" aria-pressed="${period===key}">${label}</button>`).join('')}</div></div>${intake}${mealJournal({data:state.data,status:state.domainStatus})}${panels}${waterHistoryBySource(state.data,state.domainStatus)}${renderArchiveControls(archive)}<section id="nutritionArchiveDiary" class="ltsCockpitPanel ltsNutritionDiary"><header><h2>Diário alimentar selecionado</h2></header>${diary}</section>${nutritionPlan}${contrast}${renderGoals()}${diagnostics}</section>`;
 }

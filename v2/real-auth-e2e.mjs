@@ -1,4 +1,4 @@
-import {checkWeeklyAgreement} from './weekly-surface-check.mjs';
+import {checkWeeklyAgreement,checkVerdicts} from './weekly-surface-check.mjs';
 import {protectHealthRecords,verifyNativeDiaryMobile,checkTodayFrame,checkWorkComparisons} from './native-diary-auth.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { chromium, webkit, devices } from 'playwright';
@@ -301,6 +301,8 @@ try{
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
     verificationStage='weekly-agreement';
     await checkWeeklyAgreement(mobilePage);
+    verificationStage='mobile-verdicts';
+    await checkVerdicts(mobilePage,expectedBuild);
   }finally{await mobileBrowser.close();}
 
   const integrity=await readIntegritySnapshot();

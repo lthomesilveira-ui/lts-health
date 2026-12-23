@@ -16,6 +16,12 @@ const plan=syntheticNutritionPlanRow();
 plan.nutrition_plan.daily_targets.protein_g.value=130.5;
 const db={
   health_documents:[plan],
+  health_body_composition:['2026-11-10','2026-12-13'].map((measured_at,i)=>({
+    source_record_id:'synthetic-body-'+i,source:'Lab A',device_name:'Device A',measured_at,
+    weight_kg:79+i,body_fat_pct:21-i,skeletal_muscle_mass_kg:34+i
+  })),
+  health_medication_regimens:[{source_record_id:'demo-regimen',medication:'Teste A',frequency_raw:'semanal'},{source_record_id:'demo-no-interval',medication:'Teste B'}],
+  health_medication_events:[{medication:'Teste A',event_type:'application',event_date:'2026-12-20',source_record_id:'demo-event'}],
   health_daily_nutrition:[['14',500,50],['15',1800,120],['16',1500,100,true],['21',2200,140],['22',1100.32,85.0456]]
     .map(([d,calories_kcal,protein_g,known_partial])=>({nutrition_date:'2026-12-'+d,source_record_id:'daily-'+d,source:'Synthetic',calories_kcal,protein_g,known_partial})),
   health_water_diary:[{entry_id:'test-water',entry_date:'2026-12-15',kind:'drink',volume_ml:1400,scope:'live',user_id:'synthetic-review-user'}],
@@ -53,6 +59,37 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('.wkReferences').waitFor();
     await checkTodayFrame(page,build);
     await snapshot('preview');
+    assert.equal(await page.locator('.wkPreview').count(),3);
+    assert.equal(await page.locator('[data-training-dates]').innerText(),'15/12 a 21/12/2026');
+    assert.match(await page.locator('[data-current-weight]').innerText(),/Último peso há 9 dias/i);
+    await page.locator('[data-current-weight]').click();
+    await page.locator('#bodyEntryForm [name=weight_kg]').waitFor();
+    await page.locator('#closeEntry').click();
+    await page.goto(base+'#evolucao');
+    await page.locator('[data-weight-verdict]').waitFor();
+    assert.match(await page.locator('[data-weight-verdict]').innerText(),/Último peso há 9 dias/);
+    await snapshot('weight');
+    await page.locator('.weightEntry').click();
+    await page.locator('#bodyEntryForm').waitFor();
+    await page.locator('#closeEntry').click();
+    await page.goto(base+'#bio');
+    await page.locator('[data-bio-conditions]').first().waitFor();
+    assert.equal(await page.locator('.compositionMetricDelta').count(),3);
+    assert.ok(await page.locator('.ltsCompositionV2 .ltsPageHeader p').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.clientHeight>0));
+    assert.match(await page.locator('[data-next-measurement]').innerText(),/10\/01\/2027/);
+    assert.doesNotMatch(await page.locator('#screenHost').innerText(),/necessárias duas medições|Sem par comparável/);
+    await snapshot('composition');
+    await page.goto(base+'#tratamentos');
+    await page.locator('[data-protocol-verdict]').waitFor();
+    assert.match(await page.locator('[data-latest-applications] [data-protocol-dates]').innerText(),/27\/12\/2026.*20\/12\/2026/);
+    assert.equal(await page.locator('.protocolSummaryCard [data-protocol-dates]').count(),2);
+    await snapshot('protocols');
+    await page.goto(base+'#dados');
+    await page.locator('[data-app-version]').waitFor();
+    assert.ok((await page.locator('[data-app-version]').innerText()).endsWith(build.slice(build.lastIndexOf('.'))));
+    await snapshot('data-version');
+    await page.goto(base+'#hoje');
+    await page.locator('.wkReferences').waitFor();
     await checkNoFraction();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     assert.match(await energy.textContent(),/1.100 de 2.000 kcal.*Faltam 900 kcal/);
@@ -74,6 +111,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.reload();
     await page.locator('.wkGap').first().waitFor();
     await snapshot('confirmed');
+    assert.equal(await page.locator('.wkPreview').count(),0);
     assert.equal(await page.locator('.wkReferences').count(),0);
     assert.match(await energy.textContent(),/Meta atingida/);
     assert.match(await protein.textContent(),/85 de 78,5 g.*\+6,5 g acima da referência/);
@@ -87,6 +125,8 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.doesNotMatch(await page.locator('#screenHost').textContent(),/vigência (atual )?não (foi )?confirmada|sem meta neste dia/i);
     for(const [k,v] of Object.entries(week))assert.ok((await page.locator('[data-week-intake='+k+']').innerText()).includes(v));
     await snapshot('nutrition');
+    await page.locator('[data-nutrition-window][data-period="30"]').click();
+    await page.locator('[data-nutrition-window][data-period="30"][aria-pressed="true"]').waitFor();
     await page.goto(base+'#analise');
     await page.locator('[data-report-kpi=protein]').first().waitFor();
     await snapshot('report');

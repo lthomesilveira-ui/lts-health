@@ -1,3 +1,4 @@
+import {bioNote} from './body-guidance.js';
 // Isolated read-only study. All data and authorization come from the existing preview.
 import {state,esc,fmtNum,fmtDate,norm} from './core.js';
 import {homePeriodModel} from './home-period-model.js';
@@ -42,7 +43,7 @@ export function bodyCard(b){
  if(!b.latest)return card('body','Corpo','',empty(b.text)+button('bio','Ver avaliações originais'));
  if(!b.pair)return card('body','Corpo',date(b.latest.date),rows.map(r=>`<div class="studySingle"><b>${esc(r.label)}</b><strong>${value(r.latest,'kg')}</strong></div>`).join('')+`<p class="studyMeta">${esc(b.periodLabel||'Uma avaliação nesta janela.')}</p>`+detail('Avaliação original',`<p>${esc(b.context)}</p>${button('bio','Abrir avaliação')}`,'body'));
  return card('body','Corpo','Antes → depois',
- `<div class="studyPairDates"><span></span><span>${date(b.first.date).slice(0,5)}</span><span>${date(b.latest.date).slice(0,5)}</span><span>Diferença</span></div>${rows.map(r=>`<div class="studyPair ${r.key}"><b>${esc(r.label)}</b><span>${value(r.first,'kg')}</span><strong>${value(r.latest,'kg')}</strong><em>${signed(r.delta)}</em></div>`).join('')}`+detail('Avaliações e contexto',`<p>${esc(b.context)}</p>${button('bio','Abrir avaliações originais')}`,'body'));
+ `<div class="studyPairDates"><span></span><span>${date(b.first.date).slice(0,5)}</span><span>${date(b.latest.date).slice(0,5)}</span><span>Diferença</span></div>${rows.map(r=>`<div class="studyPair ${r.key}"><b>${esc(r.label)}</b><span>${value(r.first,'kg')}</span><strong>${value(r.latest,'kg')}</strong><em>${signed(r.delta)}</em></div>`).join('')}`+bioNote+detail('Avaliações e contexto',`<p>${esc(b.context)}</p>${button('bio','Abrir avaliações originais')}`,'body'));
 }
 function trainingCard(m){
  const t=m.useful.training,c=t.selected;

@@ -1,3 +1,4 @@
+import {intervalRecord} from './protocol-dates.js';
 import {sb,state,fixtureMode,fixtureError,fixtureData} from './core.js';
 import {stableAppleMetricTypes,isAppleSource,isAppleActivitySummarySource,isMyFitnessPalViaApple} from './source-status.js';
 import {visibleWorkoutEvidence,decorateWorkoutProvenance} from './workout-evidence.js';
@@ -12,7 +13,7 @@ const routeDomains={
   treinos:['trainingPlans','workoutPlans','polarSessions'],
   evolucao:['labs'],
   analise:['nutrition','metrics','sourceMetrics','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans'],
-  tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses'],
+  tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses','protocolIntervals'],
   hoje:['nutrition','meals','metrics','sourceMetrics','labs','docs','uploads','treatments','regimens','goals','waterReferences','nutritionPlans','polarSessions'],
   timeline:['nutrition','activity','metrics','sourceMetrics','labs','docs','treatments'],
   saude:['labs','docs'],
@@ -52,6 +53,8 @@ export async function fetchLaboratoryRows(client=sb){
 const loaders={
   trainingPlans:()=>fetchAll('health_documents',trainingPlanProjection,'document_date',false,'source_record_id',sb,{document_type:'training_plan'}),
   workoutPlans:()=>fetchAll('health_workout_plans','source_record_id,plan_date,title,location,planned_content,source,status,notes','plan_date',true),
+  // Only Protocolos loads the interval. Reduce before entering application state.
+  protocolIntervals:async()=>(await fetchAll('health_medication_regimens','source_record_id,frequency_raw,reported_through:source_payload->>reported_through','source_record_id',true)).map(intervalRecord),
   treatmentStatuses:()=>fetchAll('health_documents',treatmentStatusProjection,'document_date',false,'source_record_id',sb,{document_type:'patient_status'}),
   nutritionPlans:()=>fetchNutritionPlans(),
   waterReferences:()=>fetchAll('health_documents','source_record_id,document_date,document_type,source_file,source,checksum,extraction_status,confidence,water_reference:source_payload->water_reference_ui,clinical_baseline:source_payload->clinical_baseline','document_date',false),
@@ -61,8 +64,8 @@ const loaders={
   segmental:()=>fetchAll('health_segmental_composition','source_record_id,measured_at,lean_right_arm_kg,lean_left_arm_kg,lean_trunk_kg,lean_right_leg_kg,lean_left_leg_kg,fat_right_arm_kg,fat_left_arm_kg,fat_trunk_kg,fat_right_leg_kg,fat_left_leg_kg,source,source_file,confidence,notes,body_source_record_id:source_payload->>body_source_record_id','measured_at',true),
   workouts:()=>fetchAll('health_workouts','source_record_id,workout_date,workout_type,location,duration_minutes,calories_kcal,heart_rate_avg,heart_rate_min,heart_rate_max,muscle_groups,sets_by_group,raw_exercises,source,source_file,confidence,notes,record_status,is_canonical,session_comment:source_payload->>user_reported_completion_note,reported_start_clock:source_payload->>reported_start_clock,measurement_issue_reported:source_payload->measurement_issue_reported,polar_measurement_issue_reported:source_payload->polar->measurement_issue_reported,polar_reliability:source_payload->>polar_reliability,documented_energy_kind:source_payload->>energy_kind,documented_duration_kind:source_payload->>duration_kind','workout_date',false),
   workoutEvidence:()=>fetchAll('health_workout_source_evidence','source_record_id,workout_source_record_id,workout_date,source_family,source_name,evidence_kind,evidence_status,field_names,confidence,source_file,notes','workout_date',false),
-  exercises:()=>fetchAll('health_workout_exercises','source_record_id,workout_source_record_id,workout_date,order_index,exercise,machine,muscle_group,sets,reps,weight_kg,source_text,source,confidence,notes','workout_date',false),
-  sets:()=>fetchAll('health_workout_sets','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,exercise_name,exercise_order,set_index,phase,weight,weight_unit,reps_numeric,reps_raw,failure,near_failure,technique,source,confidence,notes,weight_is_approximate:source_payload->weight_approximate','workout_date',false),
+  exercises:()=>fetchAll('health_workout_exercises','source_record_id,workout_source_record_id,workout_date,order_index,exercise,machine,muscle_group,sets,reps,weight_kg,source_text,source,confidence,notes,primary_group:source_payload->>primary_muscle_group,secondary_groups:source_payload->secondary_muscle_groups,variation:source_payload->>variation,variant:source_payload->>variant','workout_date',false),
+  sets:()=>fetchAll('health_workout_sets','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,exercise_name,exercise_order,set_index,phase,weight,weight_unit,reps_numeric,reps_raw,failure,near_failure,technique,source,confidence,notes,weight_is_approximate:source_payload->weight_approximate,side:source_payload->>side,both_sides:source_payload->both_sides,reps_convention:source_payload->>reps_convention,load_convention:source_payload->>load_convention,rir:source_payload->rir,rir_min:source_payload->rir_min,rir_max:source_payload->rir_max,rest_seconds:source_payload->rest_seconds,rest_pause_seconds:source_payload->rest_pause_seconds','workout_date',false),
   labs:()=>fetchLaboratoryRows(),
   bodyOriginals:()=>fetchAll('health_documents',bodyOriginalDocumentColumns,'document_date',false,'source_record_id',sb,{document_type:'body_composition_report',extraction_status:'validated'}),
   docs:()=>fetchAll('health_documents','source_record_id,document_date,title,document_type,source_file,source,extraction_status,confidence,notes,care_context:source_payload->care_ui','document_date',false),
@@ -78,7 +81,7 @@ const loaders={
   sourceMetrics:()=>fetchAll('health_source_daily_metrics','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,canonical_status,confidence,source_file,updated_at,nutrition_review:source_payload->nutrition_review,known_partial:source_payload->partial_day','metric_date',false)
 };
 
-const {bodyOriginals:_bodyOriginals,...backupLoaders}=loaders;
+const {bodyOriginals:_bodyOriginals,protocolIntervals:_protocolIntervals,...backupLoaders}=loaders;
 const wait=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
 
 async function loadRows(key){

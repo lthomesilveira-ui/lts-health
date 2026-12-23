@@ -12,7 +12,8 @@ export function laboratoryHistorySourcesAgree(visibleRows,expectedRows){
 export async function verifyLaboratoryOriginalFlow(page,navigate){
  await navigate('saude');await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();await page.waitForSelector('#productLabMarkerSelect');
  const choice=await page.evaluate(async()=>{
-  const {sb,norm}=await import('./src/core.js'),{fetchAll}=await import('./src/data-layer.js');
+  const {sb}=await import('./src/core.js'),{fetchAll}=await import('./src/data-layer.js');
+  const {markerKey}=await import('./src/labs-layout-v2.js');
   const {labOriginalColumns,labOriginalDocumentColumns,attachLabOriginals,labOriginalUrl}=await import('./src/lab-original-link.js');
   const [rows,documents]=await Promise.all([
    fetchAll('health_lab_results','source_record_id,collection_date,report_date,laboratory,biomarker,source,source_file,confidence,'+labOriginalColumns,'collection_date',false,'source_record_id',sb),
@@ -24,7 +25,7 @@ export async function verifyLaboratoryOriginalFlow(page,navigate){
   const dated=reviewedEinstein.find(row=>row.original_date_kind==='legacy_collection_date');
   if(!dated)throw Error('The preserved legacy/source release-date distinction was not available');
   const original=attachLabOriginals([dated],documents)[0];
-  return selected?{marker:norm(selected.biomarker),url:labOriginalUrl(selected),history:decorated.filter(row=>norm(row.biomarker)===norm(selected.biomarker)).map(row=>({date:row.collection_date.split('-').reverse().join('/'),laboratory:row.laboratory,url:labOriginalUrl(row)})),einstein:{marker:norm(dated.biomarker),url:labOriginalUrl(original),releaseLabel:dated.original_release_date.split('-').reverse().join('/')}}:null;
+  return selected?{marker:markerKey(selected.biomarker),url:labOriginalUrl(selected),history:decorated.filter(row=>markerKey(row.biomarker)===markerKey(selected.biomarker)).map(row=>({date:row.collection_date.split('-').reverse().join('/'),laboratory:row.laboratory,url:labOriginalUrl(row)})),einstein:{marker:markerKey(dated.biomarker),url:labOriginalUrl(original),releaseLabel:dated.original_release_date.split('-').reverse().join('/')}}:null;
  });
  if(!choice)throw Error('No independently source-validated laboratory original is available');
  console.log('Laboratory original owner-scoped metadata verified.');

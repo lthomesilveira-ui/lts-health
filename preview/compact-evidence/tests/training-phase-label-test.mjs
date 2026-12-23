@@ -8,7 +8,19 @@ const sets=['warmup','other','working',null,'drop','rest_pause'].map((phase,i)=>
 const data={workouts:[workout],exercises:[exercise],sets},snapshot=JSON.stringify(data);
 state.data=data;state.domainStatus={workouts:'ready',exercises:'ready',sets:'ready'};state.ui={openWorkout:workout.source_record_id,productTrainingView:'exercises'};
 const html=renderProductTraining();
-assert.match(html,/<em>aquec\.<\/em>/);assert.match(html,/<em>outra fase informada<\/em>/);assert.match(html,/<em>série de trabalho<\/em>/);assert.match(html,/Tipo de série não informado em 1 série/);assert.doesNotMatch(html,/<em>fase desconhecida<\/em>/,'missing phase is explained once, never silently classified or repeated in every row');
+// The frozen preview has its own copy. The production integration workflow
+// mirrors this test beside v2/src. Check each phase on the actual set row.
+const preview=new URL('../src/',import.meta.url).pathname.includes('/preview/compact-evidence/');
+const rows=[...html.matchAll(/<div><span>(S\d+|Drop|Rest-pause)<\/span><b>[^<]*<\/b><i>8(?:<em>([^<]*)<\/em>)?<\/i><\/div>/g)].map(([,step,phase])=>[step,phase??'']);
+assert.deepEqual(rows,preview?[
+  ['S1','aquec.'],['S2','outra fase informada'],['S3','série de trabalho'],
+  ['S4',''],['Drop','drop'],['Rest-pause','']
+]:[
+  ['S1','Aquecimento'],['S2','Outra fase'],['S3','Trabalho'],
+  ['S4','Fase não registrada'],['Drop',''],['Rest-pause','']
+],'correct phase, unknown left unclassified, extensions have no primary number');
+assert.equal((html.match(/Tipo de série não informado em 1 série/g)||[]).length,1);
+assert.doesNotMatch(html,/<em>fase desconhecida<\/em>/i);
 assert.match(html,/Série de ajuste, conforme relato\. &lt;original&gt;/);assert.match(html,/<summary>Observações registradas<\/summary>/);assert.match(html,/>Drop<\/span>/);assert.match(html,/>Rest-pause<\/span>/);
 assert.doesNotMatch(html,/<em>ajuste<\/em>/,'other does not imply adjustment');
 assert.equal(JSON.stringify(data),snapshot);

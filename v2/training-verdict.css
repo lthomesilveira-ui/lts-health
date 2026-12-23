@@ -1,0 +1,30 @@
+.trainingVerdict {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: #e9f4ef;
+  border-radius: 12px;
+  color: #173f36;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.trainingVerdict b { font-size: 16px; line-height: 1.35; }
+.trainingVerdict small { color: #435d5c; font-size: 12px; line-height: 1.35; }
+.wkHome .trainingVerdict { margin: 8px 0; }
+.ltsTrainingReference[data-training-view="summary"] .ltsRefTrainHeader p {
+  white-space: normal; overflow: visible; overflow-wrap: anywhere;
+  font-size: 12px !important; line-height: 1.45; color: #475d72;
+}
+[data-work-set-comparison] [data-work-set-change] {
+  font-size: 15px;
+  font-weight: 750;
+  color: #123e34;
+}
+[data-work-set-comparison] [data-work-set-change="mixed"] { color: #554927; }
+[data-work-set-comparison] [data-work-set-change="down"] { color: #3d4b61; }
+.ltsTrainingReference[data-training-design="visual-session"] .ltsRefSetTable i > em {
+  font-size: 11px !important;
+  color: #3c5365 !important;
+  background: #f2f6f8;
+}

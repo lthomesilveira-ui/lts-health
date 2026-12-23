@@ -256,9 +256,12 @@ function latestMetricDates(rows){
   return `<section class="card sectionGap" data-metric-dates><h2>Último registro por indicador</h2><p>Data da medição ou do diário em cada origem.</p>${[...dates].map(([source,metrics])=>`<h3>${esc(source)}</h3><dl class="sourceMetricDates">${[...metrics].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([label,{date,additional}])=>`<div><dt>${esc(label)}${additional?'<small>Registro adicional</small>':''}</dt><dd><time datetime="${esc(date)}">${fmtDate(date)}</time></dd></div>`).join('')}</dl>`).join('')}</section>`;
 }
 export function renderDataHub(){
+  const build=typeof document!=='undefined'&&document.querySelector?.('meta[name="lts-build"]')?.content;
+  const version=build&&/^health-integrated-\d{8}(\.\d+)$/.exec(build)?.[1];
   const feedback=state.ui.uploadFeedback,busy=feedback?.busy===true,disabled=busy?' disabled':'';
   const uploads=failed('uploads')?[]:[...(state.data.uploads||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))),previews=failed('previews')?[]:(state.data.previews||[]),issues=failed('quality')?[]:(state.data.quality||[]),sourceMetrics=state.data.sourceMetrics||[],workoutEvidence=state.data.workoutEvidence||[],filtered=filteredUploads(uploads);
   return `${title('Dados & fontes','Conecte seus aplicativos, envie arquivos e acompanhe as atualizações do seu histórico.','Seu histórico')}
+    ${version?`<p class="appRelease" data-app-version>LTS Health · versão ${esc(version)}</p>`:''}
     ${renderConnections()}
     ${renderGoogleHealthConnection()}
     ${latestMetricDates(sourceMetrics)}

@@ -1,3 +1,4 @@
+import {bioNote} from './body-guidance.js';
 import {sourceDisplayLabel,sourceDisplayNote} from './source-display.js';
 import {esc,fmtDate,fmtNum,num} from './core.js';
 import {bodyIntervalModel} from './body-interval-model.js';
@@ -54,7 +55,7 @@ function intervalInterpretation(m){
  const food=[cov('calories_kcal','Energia','kcal/dia'),cov('protein_g','Proteína','g/dia')].filter(Boolean).join(' · ');
  // The detailed routine section remains the authority for all sources.
  return section('Relatório da bioimpedância','O que os dados indicam','Resultados, desempenho e próximos passos',
-  `<p><b>Composição.</b> ${esc(body||'Sem medidas suficientes para comparar.')} ${esc(reading)}</p>
+  `<p><b>Composição.</b> ${esc(body||'Sem medidas suficientes para comparar.')} ${esc(reading)}</p>${bioNote}
   <p><b>O treino teve efeito?</b> ${esc(evidence)} ${esc(tracked)}${p.rising.length?' Houve avanço de carga registrada nos exemplos abaixo. Sem controle do esforço e das condições, isso não prova ganho de força nem que o treino causou a mudança no exame.':' Os registros não permitem atribuir ao treino a mudança no exame.'}</p>
   ${p.rising.length||p.falling.length?`<ul>${[...p.rising,...p.falling].map(pair=>`<li>${esc(example(pair))}</li>`).join('')}</ul>`:''}
   <p>${esc(food?`Alimentação (${sourceDisplayLabel(source,m.nutrition.sources)}): ${food}. A média vale para os dias com registro.`:'Não há cobertura alimentar suficiente para contextualizar esta leitura.')} Consulte as origens de água e sono mais abaixo; dias sem registro não contam como zero.</p>
@@ -66,14 +67,14 @@ function comparison(m){
  const measures=m.body.measurements||[];
  return section('Observado no corpo','Duas avaliações, lado a lado',`${fmtDate(m.selection.start)} → ${fmtDate(m.selection.end)} · diferenças entre valores registrados`,
  `<div class="ltsIntervalMetrics">${measures.map(r=>`<article class="ltsIntervalMetric"><span>${esc(r.label)}</span><strong>${delta(r.delta,r.unit==='%'?'p.p.':r.unit)}</strong><small>${val(r.previous,r.unit)} → ${val(r.current,r.unit)}</small></article>`).join('')}</div>
- <p class="ltsIntervalFootnote">${m.body.comparability?.sameModel?'Mesmo modelo documentado; aparelho físico e condições de medição ainda importam.':'Aparelho ou origem sem comparação confirmada.'} Diferenças não confirmam ganho ou perda de tecido.</p>
+ <p class="ltsIntervalFootnote">${m.body.comparability?.sameModel?'Mesmo modelo documentado; aparelho físico e condições de medição ainda importam.':'Aparelho ou origem sem comparação confirmada.'} Diferenças não confirmam ganho ou perda de tecido.</p>${bioNote}
  <details data-disclosure="interval-body-source"><summary>Sobre estes dados</summary><p>${esc(m.body.comparability?.previousLabel||'Origem anterior não informada')} → ${esc(m.body.comparability?.currentLabel||'Origem atual não informada')}.</p><p>Bioimpedância estima tecidos e água. Não atribuímos a mudança ao treino ou à alimentação e não corrigimos os valores pela água corporal.</p>${route('bio','Consultar medições')}</details>`);
 }
 function regional(m){
  const s=m.segmental;
  const content=!s?.available?missing('Medições regionais não carregaram nesta atualização.'):s.reason!=='linked_pair'?missing(s.reason==='ambiguous'?'Há mais de um vínculo possível para uma medição regional; nenhuma origem foi escolhida.':'Uma das avaliações não tem vínculo comprovado com a medição regional.') : '';
  return section('Medidas regionais','Massa magra por região','Direita e esquerda preservadas · evidência independente do treino',
- `${content}${s?.parts?.length?`<details data-disclosure="interval-segmental"><summary>Ver as cinco regiões nas duas avaliações</summary><div class="ltsIntervalTable"><table><thead><tr><th>Região</th><th>${fmtDate(m.selection.start)}</th><th>${fmtDate(m.selection.end)}</th><th>Diferença</th></tr></thead><tbody>${s.parts.map(p=>`<tr><th scope="row">${esc(p.label)}</th><td>${val(p.previous,'kg',2)}</td><td>${val(p.current,'kg',2)}</td><td>${delta(p.delta,'kg',2)}</td></tr>`).join('')}</tbody></table></div><p>${esc(s.comparability?.previousLabel||'Origem anterior não informada')} → ${esc(s.comparability?.currentLabel||'Origem atual não informada')}.</p><p>Vínculo por identificação do registro ou arquivo e data, nunca apenas pela coincidência da data. Condições de medição não confirmadas.</p></details>`:''}<p class="ltsIntervalFootnote">Massa magra inclui água e outros tecidos; não equivale a músculo isolado. Um grupo principal de exercício não representa todo o estímulo de uma região, e as diferenças não são atribuídas às séries registradas.</p>`);
+ `${content}${s?.parts?.length?`<details data-disclosure="interval-segmental"><summary>Ver as cinco regiões nas duas avaliações</summary><div class="ltsIntervalTable"><table><thead><tr><th>Região</th><th>${fmtDate(m.selection.start)}</th><th>${fmtDate(m.selection.end)}</th><th>Diferença</th></tr></thead><tbody>${s.parts.map(p=>`<tr><th scope="row">${esc(p.label)}</th><td>${val(p.previous,'kg',2)}</td><td>${val(p.current,'kg',2)}</td><td>${delta(p.delta,'kg',2)}</td></tr>`).join('')}</tbody></table></div><p>${esc(s.comparability?.previousLabel||'Origem anterior não informada')} → ${esc(s.comparability?.currentLabel||'Origem atual não informada')}.</p><p>Vínculo por identificação do registro ou arquivo e data, nunca apenas pela coincidência da data. Condições de medição não confirmadas.</p>${bioNote}</details>`:''}<p class="ltsIntervalFootnote">Massa magra inclui água e outros tecidos; não equivale a músculo isolado. Um grupo principal de exercício não representa todo o estímulo de uma região, e as diferenças não são atribuídas às séries registradas.</p>`);
 }
 function training(m){
  const t=m.training;if(!t?.available)return section('Treinos registrados','O que foi registrado','Mesma janela das avaliações',missing('Treinos não carregaram nesta atualização.'));

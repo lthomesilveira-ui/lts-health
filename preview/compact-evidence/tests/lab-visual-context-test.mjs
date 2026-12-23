@@ -17,13 +17,24 @@ const lineCount=html=>(html.match(/class="ltsDepthLine"/g)||[]).length;
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 let count=0;const test=(name,run)=>{run();count++;console.log(`ok ${count} - ${name}`);};
 
-test('production and preview use byte-identical scoped lab sources and styles',()=>{
+test('production and preview use byte-identical lab readings, cohorts, chart logic and base styles',()=>{
   // The production workflow copies this suite into v2/.integration-tests.*.
   // Resolve both peers from the repository, never relative to a test depth.
   const runtimeRoot=new URL('../',import.meta.url);
   assert.ok(runtimeRoot.pathname.endsWith('/v2/')||runtimeRoot.pathname.endsWith('/preview/compact-evidence/'));
   const repositoryRoot=new URL(runtimeRoot.pathname.endsWith('/v2/')?'../':'../../',runtimeRoot);
-  for(const path of ['src/labs-layout-v2.js','labs-model-v2.css'])assert.equal(readFileSync(new URL(`preview/compact-evidence/${path}`,repositoryRoot),'utf8'),readFileSync(new URL(`v2/${path}`,repositoryRoot),'utf8'));
+  const read=(app,path)=>readFileSync(new URL(`${app}/${path}`,repositoryRoot),'utf8');
+  for(const path of ['src/health-dashboard-labs.js','labs-model-v2.css'])assert.equal(read('preview/compact-evidence',path),read('v2',path));
+  // Production adds a collection summary and groups typographic aliases.
+  // Keep the original result reader and all chart code identical.
+  const shared=app=>{
+    const source=read(app,'src/labs-layout-v2.js');
+    const reader=source.split(/\/\/ Catalogue aliases only|export function labGroups/)[0];
+    const chart=source.slice(source.indexOf('export function labCohorts('),source.indexOf('export function labsModel('));
+    assert.ok(reader.includes('export function labReferenceStatus(')&&chart.includes('export function labPointChart('));
+    return reader+chart;
+  };
+  assert.equal(shared('preview/compact-evidence'),shared('v2'));
 });
 test('complete eligible cohorts include the finite reference interval, not an exaggerated observed-only scale',()=>{
   const c=cohort(pair()),m=labChartModel(c);

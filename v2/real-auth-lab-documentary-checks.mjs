@@ -8,7 +8,7 @@ const fail=(stage)=>{const error=new Error('Reviewed laboratory presentation or 
 
 async function snapshot(page){
   return page.evaluate(async({auditId,projection})=>{
-    const {sb,state,norm}=await import('./src/core.js');
+    const {sb,state}=await import('./src/core.js');
     const {reviewedDocumentaryNumericReading}=await import('./src/health-lab-documentary-numeric.js');
     const {labResultReading}=await import('./src/health-dashboard-labs.js');
     const {labGroups,labCohorts,labChartModel}=await import('./src/labs-layout-v2.js');
@@ -28,10 +28,10 @@ async function snapshot(page){
     });
     const targets=rows.map(row=>{
       const proof=reviewedDocumentaryNumericReading(row),reading=labResultReading(row);
-      const group=labGroups(state.data.labs).find(item=>item.key===norm(row.biomarker));
+      const group=labGroups(state.data.labs).find(item=>item.rows.some(result=>result.id===row.id));
       const cohort=labCohorts(group).find(item=>item.all.some(item=>item.id===row.id));
       const point=cohort&&labChartModel(cohort).points.find(item=>item.row.id===row.id);
-      return{id:row.id,marker:norm(row.biomarker),date:row.collection_date,raw:row.result_raw,
+      return{id:row.id,marker:group?.key,date:row.collection_date,raw:row.result_raw,
         value:row.result_numeric,unit:row.unit,reference:row.reference_range,cohort:cohort?.key,
         accepted:Boolean(proof&&proof.value===row.result_numeric&&reading.exactValue===row.result_numeric&&
           reading.rawValue===row.result_raw&&point?.value===row.result_numeric)};

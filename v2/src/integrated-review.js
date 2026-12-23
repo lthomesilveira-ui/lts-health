@@ -1,3 +1,4 @@
+import {conditionsText} from './body-guidance.js';
 import {sourceDisplayLabel} from './source-display.js';
 import {day,num,norm,fmtDate,fmtNum} from './core.js';
 import {nutritionPeriodModel} from './home-period-model.js';
@@ -101,6 +102,7 @@ export function consultationLines(review,reports,evolution=null){
   const body=reports.body.latest;
   lines.push('', 'COMPOSIÇÃO E EXAMES',body?`Última medição na janela: ${fmtDate(body.measured_at)} · ${bodySourceLabel(body)} · peso ${v(body.weight_kg,'kg')} · gordura ${v(body.body_fat_pct,'%')}.`:reports.body.reason==='unavailable'?'Composição: leitura indisponível.':'Composição: sem medição sem conflito disponível nesta janela.');
   if(body)lines.push(`Músculo esquelético: ${v(body.skeletal_muscle_mass_kg,'kg')} · massa de gordura ${v(body.fat_mass_kg,'kg')}.`,reports.body.available?`Mudanças entre medições compatíveis: peso ${v(reports.body.changes.weight_kg,'kg')}; gordura ${v(reports.body.changes.fat_mass_kg,'kg')}; músculo ${v(reports.body.changes.skeletal_muscle_mass_kg,'kg')}; anterior ${fmtDate(reports.body.previous?.measured_at)}.`:'Diferença corporal automática indisponível: confira origem, aparelho e datas nos detalhes.');
+  if(reports.body.available||reports.segmental?.available)lines.push(conditionsText);
   const comparisons=reports.labs.comparisons||[];
   lines.push(reports.labs.available?`${comparisons.length} marcadores presentes na janela; ${comparisons.filter(r=>r.comparable).length} com anterior comparável por laboratório, unidade, método e referência registrados.`:'Exames: leitura indisponível.');
   const seg=reports.segmental;

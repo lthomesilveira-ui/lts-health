@@ -1,0 +1,31 @@
+.wkHome .wkPreview {
+  display:inline-block; margin-inline-start:5px; border:1px solid #9ac9ce;
+  padding:1px 5px; border-radius:6px; background:#ecf8fa; color:#165761;
+  font:600 11px/1.25 system-ui,sans-serif; text-transform:none; letter-spacing:normal;
+  vertical-align:1px;
+}
+.wkHome .wkUpdateWeight,.wkHome [data-training-dates] {
+  font:600 12px/1.35 system-ui,sans-serif; color:#176563; letter-spacing:normal;
+}
+.wkHome [data-training-dates] {display:inline-block; margin-left:.4em; white-space:nowrap}
+#screenHost [data-app-version],#screenHost .bodyConditions,#screenHost .nextMeasurement,
+#screenHost .protocolDates,#screenHost .protocolLead {
+  line-height:1.5; font-size:14px; color:#395369; white-space:normal; overflow-wrap:anywhere;
+}
+#screenHost .bodyConditions { margin:10px 0 6px; font-size:13px; }
+#screenHost .appRelease { margin:0 0 12px; color:#205867; font-weight:650 }
+#screenHost .nextMeasurement,#screenHost .protocolLead {
+  margin:8px 0 14px; padding:10px 14px; background:#edf8f7; border-radius:12px; color:#135750;
+}
+#screenHost .ltsCompositionV2 header.ltsPageHeader p {
+  display:block !important; max-width:100%; margin:6px 0 0;
+  font-size:14px !important; line-height:1.4 !important; color:#345167 !important;
+  white-space:normal !important; overflow:visible !important; text-overflow:clip !important;
+}
+#screenHost button.weightEntry {
+  display:inline-block; min-height:40px; border:0; margin-top:6px; border-radius:12px;
+  padding:8px 12px; color:#145e61; background:#e6f6f6; font-weight:650;
+}
+#screenHost .protocolDates {margin:5px 0 10px}
+#screenHost .protocolDates b {color:#126057}
+#screenHost .protocolDates small {display:block; font-size:13px; line-height:1.4}

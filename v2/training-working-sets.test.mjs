@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 globalThis.location={search:'?fixture=1'};
 const {state}=await import('./src/core.js');
-const {workingSetReader,workSetComparison}=await import('./src/training-working-sets.js');
+const {workingSetReader,workSetComparison,trainingVerdict,recordedWeight,setFlags}=await import('./src/training-working-sets.js');
 const {renderWeek}=await import('./src/week-view.js');
 const {renderProductTraining}=await import('./src/training-reference-v2.js');
 
 const status={workouts:'ready',exercises:'ready',sets:'ready'};
 const workout=(id,date)=>({source_record_id:id,workout_date:date,location:'Academia A',is_canonical:true});
 const exercise=id=>({source_record_id:'ex-'+id,workout_source_record_id:id,exercise:'Remada aberta',machine:'Remada série A',order_index:1});
-const set=(id,n,weight,reps,phase='working')=>({source_record_id:id+'-'+n,workout_source_record_id:id,exercise_source_record_id:'ex-'+id,set_index:n,phase,weight,weight_unit:'kg',reps_numeric:reps});
+const set=(id,n,weight,reps,phase='working')=>({source_record_id:id+'-'+n,workout_source_record_id:id,exercise_source_record_id:'ex-'+id,set_index:n,phase,weight,weight_unit:'kg',reps_numeric:reps,technique:'convencional',failure:false,near_failure:false});
 const data={
   workouts:[workout('now','2026-05-21'),workout('prev','2026-02-04')],
   exercises:[exercise('now'),exercise('prev')],
@@ -20,7 +20,7 @@ assert.equal(result.kind,'matched');
 assert.equal(result.current.weight,43.5);
 assert.equal(result.previous.weight,40);
 assert.equal(result.previous.reps,10);
-assert.match(workSetComparison(result),/\+3,5 kg · −1 repetição/);
+assert.match(workSetComparison(result),/vs. anterior: \+3,5 kg · −1 rep/);
 assert.match(workSetComparison(result),/04\/02\/2026/);
 assert.equal(model(data,{...status,sets:'error'}).kind,'unavailable');
 assert.equal(model(data,{...status,exercises:'loading'}).kind,'unavailable');
@@ -86,6 +86,76 @@ for(const change of [
   assert.match(workSetComparison(actual),/data-work-set-previous/);
   assert.doesNotMatch(workSetComparison(actual),/data-work-set-change/);
 }
+// Recorded effort and execution are required, never inferred from load.
+for(const edit of [
+  d=>delete d.sets[1].technique,
+  d=>delete d.sets[1].failure,
+  d=>d.sets[1].failure=true,
+  d=>d.sets[1].near_failure=true,
+  d=>d.sets[0].rir=2,
+  d=>d.sets.forEach(s=>{s.rir_min=1;s.rir_max=0;}),
+  d=>d.sets.forEach(s=>{s.failure=true;s.near_failure=true;}),
+  d=>d.sets[1].technique='Pausa no final',
+  d=>d.sets[1].load_convention='per_side'
+]){
+  const sample=structuredClone(data);edit(sample);
+  const result=model(sample);
+  assert.notEqual(result.kind,'matched');
+  assert.doesNotMatch(workSetComparison(result),/data-work-set-change/);
+  assert.doesNotMatch(trainingVerdict([{result}]),/subi|mantiv|caíram/);
+}
+for(const [edit,expected] of [
+  [s=>delete s.technique,'técnica'],
+  [s=>{delete s.failure;delete s.near_failure;},'esforço'],
+  [s=>{delete s.technique;delete s.failure;delete s.near_failure;},'técnica e esforço']
+]){
+  const sample=structuredClone(data);
+  sample.sets.forEach(edit);
+  const result=model(sample);
+  assert.equal(result.kind,'recorded');
+  assert.match(workSetComparison(result),/vs. anterior: \+3,5 kg · −1 rep/);
+  assert.ok(workSetComparison(result).includes(expected+' sem confirmação.'));
+  const card=trainingVerdict([{result}]);
+  assert.ok(card.includes('Registros · ')&&card.includes(expected+' sem confirmação.'));
+  sample.sets[1].side='right';
+  assert.equal(model(sample).kind,'unavailable','a numeric-only change still requires compatible side');
+}
+const noBase=trainingVerdict(['Sem anterior.','Sem equipamento.','Sem anterior.'].map(reason=>({result:{kind:'unavailable',reason}})));
+assert.match(noBase,/3 exercícios sem base para comparação/);
+assert.match(noBase,/Em 2 de 3 · Sem anterior/);
+assert.doesNotMatch(noBase,/subi|mantiv|caíram/);
+const exact=structuredClone(data);
+exact.sets.forEach(s=>{delete s.failure;delete s.near_failure;s.rir=1;});
+assert.equal(model(exact).kind,'matched');
+other(exact);
+exact.sets.at(-1).rir=2;
+assert.equal(model(exact).previous.date,'2026-02-04','skip a recent different effort, keep the latest comparable date');
+assert.equal(recordedWeight({weight:'12.5',weight_unit:'lb_per_side',weight_is_approximate:true}),'≈ 12,5 lb por lado');
+assert.deepEqual(setFlags({phase:'working',side:'left',technique:'straight_set',rir:2}),['Trabalho','Lado esquerdo','RIR 2','Série contínua']);
+assert.equal(recordedWeight({weight:null,weight_unit:'kg'}),'');
+const verdictRows=[];
+for(const [kg,reps,label,direction] of [
+  [42.5,10,'+2,5 kg','up'],[40,10,'=','same'],[40,9,'−1 rep','down'],[41,9,'+1 kg · −1 rep','mixed']
+]){
+  const sample=structuredClone(data);
+  Object.assign(sample.sets[0],{weight:kg,reps_numeric:reps});
+  const result=model(sample),html=workSetComparison(result);
+  assert.ok(html.includes('vs. anterior: '+label));
+  assert.ok(html.includes('data-work-set-change="'+direction+'"'));
+  verdictRows.push({result});
+}
+verdictRows.push({result:{kind:'unavailable'}});
+const verdict=trainingVerdict(verdictRows);
+assert.match(verdict,/1 subiu · 1 se manteve · 1 caiu · 1 misto/);
+assert.match(verdict,/4 de 5 exercícios com comparação/);
+assert.doesNotMatch(trainingVerdict([{result:{kind:'descriptive'}}]),/0 subiram/);
+const {trainingWeekText}=await import('./src/training-plan-view.js');
+const {syntheticPlanData,PLAN_TODAY}=await import('../preview/compact-evidence/tests/training-plan-fixture.mjs');
+const plan=syntheticPlanData();
+assert.match(trainingWeekText(plan.data,plan.status,PLAN_TODAY),/1 sessão em 1 dia · Plano recebido prevê 3 sessões por semana/);
+assert.doesNotMatch(trainingWeekText(plan.data,{...plan.status,trainingPlans:'error'},PLAN_TODAY),/Plano/);
+delete plan.data.trainingPlans[0].training_plan.sessions_per_week;
+assert.doesNotMatch(trainingWeekText(plan.data,plan.status,PLAN_TODAY),/Plano/);
 data.exercises.unshift({...exercise('now'),source_record_id:'first',order_index:0,exercise:'Elevação <teste>'});
 const original=structuredClone(data);
 state.session={user:{id:'synthetic'}};
@@ -110,6 +180,8 @@ assert.match(renderWeek(),/data-work-set-partial/);
 assert.doesNotMatch(renderWeek(),/data-work-set-change/);
 state.ui.productTrainingView='summary';
 assert.match(renderProductTraining(),/data-work-set-comparison="matched"/);
+assert.match(renderProductTraining(),/data-training-verdict[\s\S]+1 misto/);
+assert.ok(renderProductTraining().indexOf('data-training-verdict')<renderProductTraining().indexOf('class="ltsRefTrainHero"'));
 assert.deepEqual(data,original);
 const {renderExerciseHistory}=await import('./src/training-history.js');
 state.ui.productExerciseId='ex-now';

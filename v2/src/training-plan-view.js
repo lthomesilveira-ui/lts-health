@@ -1,6 +1,6 @@
 import {shift,localDay as localHealthDay} from './week-model.js';
 import {renderPlanOriginalLink} from './plan-original-link.js';
-import {trainingPeriod,trainingPlanComparison,selectPlanRecord,documentedTreatmentStatus} from './documented-training-plan.js';
+import {trainingPeriod,trainingPlanComparison,selectPlanRecord,documentedTreatmentStatus,documentedTrainingPlan} from './documented-training-plan.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate=value=>String(value||'').split('-').reverse().join('/');
 
@@ -10,7 +10,12 @@ const sessionCount=m=>m.weeklyCount?`${m.weeklyCount} ${m.weeklyCount===1?'sess�
 export function trainingWeekText(data,status,today=localHealthDay()){
   if(status.workouts!=='ready'||!Array.isArray(data.workouts))return '';
   const m=trainingPeriod(data,status,today);
-  return `${periodLabel(m)} · ${sessionCount(m)}`;
+  const {value:plan}=selectPlanRecord(data.trainingPlans,status.trainingPlans,today,'training_plan',documentedTrainingPlan);
+  // No inferred schedule from completed sessions or personal plans. Only use a
+  // document available throughout this interval and label it as a reference.
+  const reference=plan&&plan.received_on<=m.week&&plan.documented_on<=m.week
+    ?` · Plano recebido prevê ${plan.sessions_per_week} ${plan.sessions_per_week===1?'sessão':'sessões'} por semana`:'';
+  return `${periodLabel(m)} · ${sessionCount(m)}${reference}`;
 }
 const fmtNum=(value,digits)=>Number(value).toLocaleString('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits});
 const n=v=>v==null?'Não informado':fmtNum(v,Number.isInteger(v)?0:1);

@@ -40,10 +40,19 @@ export const labReferenceLabel=row=>{
   const reading=labReferenceStatus(row),label=({above:'Acima da faixa exibida no laudo',below:'Abaixo da faixa exibida no laudo',within:'Dentro da faixa exibida no laudo'})[reading.status];
   return label?`${label}${reading.scope?' · '+reading.scope:''}`:'';
 };
+// Catalogue aliases only. Source labels remain intact for the shared reader,
+// which still checks the original identity, laboratory, method, unit and range.
+export function markerKey(name){
+  return norm(name).replace(/\s+/g,' ').replace(/\s*[-‐‑–—]\s*/g,'-')
+    .replace(/^vitamina b[ -]?12$/,'vitamina b-12')
+    .replace(/^(hdl|ldl) colesterol$/,'$1-colesterol')
+    .replace(/^gama gt$/,'gama-gt')
+    .replace(/^relacao apo ?b ?\/ ?apo ?a1$/,'relacao apob/apoa1');
+}
 export function labGroups(rows,evidenceRows=rows){
   const map=new Map(),identityConflicts=labHistoryConflicts(evidenceRows);
   for(const [index,row] of rows.entries()){
-    const key=norm(row.biomarker)||`sem-marcador-${index}`;
+    const key=markerKey(row.biomarker)||`sem-marcador-${index}`;
     if(!map.has(key))map.set(key,{key,label:String(row.biomarker||'Marcador não informado').trim(),rows:[]});
     map.get(key).rows.push(row);
   }
@@ -182,7 +191,7 @@ export function labsModel(){
   const period=selected.period,bounds=asOf?{...selected.bounds,start:selected.bounds.start<asOf?selected.bounds.start:asOf,end:asOf}:selected.bounds;
   const rows=allRows.filter(r=>validDay(r.collection_date)>=bounds.start&&validDay(r.collection_date)<=bounds.end),groups=labGroups(rows,allRows.filter(row=>validDay(row.collection_date)&&validDay(row.collection_date)<=bounds.end));
   const ranked=groups.map(group=>({group,cohorts:labCohorts(group)})).sort((a,b)=>String(b.group.rows.at(-1)?.collection_date||'').localeCompare(String(a.group.rows.at(-1)?.collection_date||''))||a.group.label.localeCompare(b.group.label,'pt-BR'));
-  const item=ranked.find(i=>i.group.key===state.ui.productLabMarker)||ranked.find(i=>i.group.key===norm('Hemoglobina Glicada (A1C)')&&i.group.rows.at(-1)?.collection_date===ranked[0]?.group.rows.at(-1)?.collection_date)||ranked[0]||null;
+  const item=ranked.find(i=>i.group.key===markerKey(state.ui.productLabMarker))||ranked.find(i=>i.group.key===norm('Hemoglobina Glicada (A1C)')&&i.group.rows.at(-1)?.collection_date===ranked[0]?.group.rows.at(-1)?.collection_date)||ranked[0]||null;
   if(!item)return{allRows,rows,groups,ranked,item:null,period,bounds,asOf};
   const cohort=item.cohorts.find(c=>c.key===state.ui.productLabCohort)||item.cohorts[0];
   const lastDate=validDay(cohort?.all.at(-1)?.collection_date);
@@ -190,7 +199,7 @@ export function labsModel(){
   const latest=latestRows.length===1&&!cohort?.identityConflicts?.has(latestRows[0])&&!cohort?.ambiguousDates?.includes(lastDate)?latestRows[0]:null;
   const recent=cohort?.rows||[];
   const history=pageOf([...(labGroups(allRows).find(g=>g.key===item.group.key)?.rows||[])].reverse(),state.ui.productLabPage,10);
-  const query=norm(state.ui.productLabQuery),matches=groups.filter(g=>!query||norm(g.label).includes(query));
+  const query=norm(state.ui.productLabQuery),matches=groups.filter(g=>!query||g.key.includes(markerKey(query))||g.rows.some(r=>norm(r.biomarker).includes(query)));
   return{allRows,rows,bounds,groups,ranked,item,cohort,latestRows,latest,lastDate,period,recent,history,matches,asOf};
 }
 const header=()=>`<header class="ltsPageHeader"><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button><div><h1 tabindex="-1" id="productLabsTitle">Exames</h1><p>Seus resultados, referências e coletas anteriores.</p></div><button class="ltsRoundAction" data-route="dados" aria-label="Dados e fontes">i</button></header>`;
@@ -208,15 +217,96 @@ export function labSeriesChoice(cohort,index){
   return `${index+1}. ${cohort.origin||'Origem não informada'} · ${cohort.unit||'Sem unidade'} · ${cohort.method||'Método não informado'} · ${period} (${cohort.all.length})`;
 }
 
+// The previous collection is the preceding date in the selected window,
+// never an older, more convenient result for a particular marker.
+export function labCollectionSummary(groups){
+  const dates=new Set();
+  for(const group of groups)for(const row of group.rows){
+    const date=validDay(row.collection_date);
+    if(date)dates.add(date);
+  }
+  const [date,previousDate]=[...dates].sort().reverse();
+  const markers=[],changes=[];
+  for(const group of groups){
+    const onDay=day=>group.rows.filter(row=>validDay(row.collection_date)===day);
+    const latest=onDay(date);
+    if(!latest.length)continue;
+    const single=rows=>rows.length===1&&!group.identityConflicts.has(rows[0])&&!rows[0].ambiguous?rows[0]:null;
+    const current=single(latest),previous=previousDate?single(onDay(previousDate)):null;
+    const item={key:group.key,label:group.label,position:'unknown',movement:null};
+    markers.push(item);
+    if(!current)continue;
+    const reading=labResultReading(current);
+    if(!reading.markerKnown)continue;
+    item.label=reading.biomarker;
+    item.position=reading.referencePosition;
+    if(!previous)continue;
+    const pair=compareLabResults(current,previous);
+    if(!pair.rangeComparable)continue;
+    const before=labResultReading(previous);
+    const inside=item.position==='within',wasInside=before.referencePosition==='within';
+    item.movement=inside?(wasInside?'inside':'returned'):wasInside?'left':
+      item.position!==before.referencePosition?'crossed':
+      pair.label==='aproximou da referência'?'closer':pair.label==='afastou da referência'?'farther':'unchanged';
+    if(before.exactValue===0||pair.delta===0)continue;
+    const percent=100*(pair.delta/Math.abs(before.exactValue));
+    if(Number.isFinite(percent))changes.push({...item,percent,previous:before.exactValue,current:reading.exactValue,unit:reading.unit});
+  }
+  changes.sort((a,b)=>Math.abs(b.percent)-Math.abs(a.percent)||a.label.localeCompare(b.label,'pt-BR'));
+  return {date,previousDate,markers,total:markers.length,classified:markers.filter(m=>m.position!=='unknown').length,
+    outside:markers.filter(m=>m.position==='above'||m.position==='below'),
+    compared:markers.filter(m=>m.movement).length,
+    closer:markers.filter(m=>m.movement==='closer'||m.movement==='returned'),
+    farther:markers.filter(m=>m.movement==='farther'||m.movement==='left'),
+    largest:changes.slice(0,3)};
+}
+
+function renderCollectionSummary(summary){
+  const {date,previousDate,total,classified,outside,compared,closer,farther,largest,markers}=summary;
+  if(!date)return '';
+  const verdict=!classified?'Coleta sem classificação pela faixa do laudo.':
+    outside.length?`${outside.length} de ${classified} fora da faixa do laudo.`:
+    `${countLabel(classified,'marcador dentro','marcadores dentro')} da faixa do laudo.`;
+  const coverage=total>classified?`${countLabel(total,'marcador','marcadores')} · ${total-classified} sem classificação`:'';
+  const comparison=!previousDate?'Sem coleta anterior no período.':
+    !compared?`Sem pares comparáveis com a coleta de ${fmtDate(previousDate)}.`:
+    `Em relação a ${fmtDate(previousDate)} · ${compared} de ${total} ${compared===1?'comparável':'comparáveis'}`;
+  const movement={returned:'Voltou à faixa',left:'Saiu da faixa',closer:'Mais perto da faixa',farther:'Mais longe da faixa',inside:'Dentro da faixa nas duas coletas',crossed:'Mudou de lado da faixa',unchanged:'Mesma distância da faixa'};
+  const direction=m=>m.position==='above'?'Acima':m.position==='below'?'Abaixo':'';
+  const attention=markers.filter(m=>(direction(m)||m.movement==='returned')&&!largest.some(change=>change.key===m.key));
+  const otherOutside=attention.filter(direction).length;
+  const position=m=>[direction(m),movement[m.movement]].filter(Boolean).join(' · ');
+  const closerText=closer.length&&closer.every(m=>m.movement==='returned')?(closer.length===1?'voltou à faixa':'voltaram à faixa'):'mais perto ou de volta à faixa';
+  const fartherText=farther.length&&farther.every(m=>m.movement==='left')?(farther.length===1?'saiu da faixa':'saíram da faixa'):'mais longe da faixa';
+  const value=n=>n.toLocaleString('pt-BR',{maximumSignificantDigits:12});
+  const relative=n=>Math.abs(n)<.1?`${n>0?'↑':'↓'} &lt;0,1%`:`${n>0?'+':'−'}${fmtNum(Math.abs(n),0,1)}%`;
+  return `<section class="ltsLabVerdict" aria-labelledby="labVerdictTitle">
+    <div class="ltsLabVerdictDate">Última coleta · <time datetime="${date}">${fmtDate(date)}</time></div>
+    <h2 id="labVerdictTitle">${esc(verdict)}</h2>
+    ${coverage?`<p>${esc(coverage)}</p>`:''}
+    <div class="ltsLabVerdictCompare">
+      <p>${esc(comparison)}</p>
+      ${compared?`<div><span><strong>${closer.length}</strong> ${closerText}</span><span><strong>${farther.length}</strong> ${fartherText}</span></div>`:''}
+    </div>
+    ${largest.length?`<h3>${largest.length===1?'Maior mudança percentual':'Maiores mudanças percentuais'}</h3>
+    <div class="ltsLabVerdictChanges">${largest.map(m=>`<button type="button" data-lab-marker="${esc(m.key)}"><span>${esc(m.label)}</span><b>${relative(m.percent)}</b><small>${value(m.previous)} → ${value(m.current)} ${esc(m.unit)} · ${position(m)}</small></button>`).join('')}</div>`:''}
+    <details data-disclosure="lab-verdict"><summary>${otherOutside?`Ver ${largest.some(direction)?'mais ':''}${otherOutside} fora da faixa e critérios`:attention.length?'Ver retornos à faixa e critérios':'Como ler a coleta'}</summary>
+      ${attention.map(m=>`<button type="button" data-lab-summary-marker="${esc(m.key)}"><span>${esc(m.label)}</span><small>${position(m)}</small></button>`).join('')}
+      <p>A faixa é a do próprio laudo. Resultados ambíguos ou sem faixa aplicável ficam sem classificação. Só há comparação quando marcador, laboratório, método, unidade e faixa coincidem nas duas coletas. Variações dentro da faixa e mudanças de um extremo ao outro não entram na contagem de aproximações ou afastamentos.</p>
+      <p>Mostramos até três mudanças por ordem de variação percentual absoluta. Se o valor anterior era zero, não há cálculo percentual. A ordem não indica gravidade.</p>
+    </details>
+  </section>`;
+}
+
 function collectionOverview(rows,identityConflicts=new Set()){
   const dates=[...new Set(rows.map(r=>validDay(r.collection_date)).filter(Boolean))].sort().reverse();
   const date=dates.includes(state.ui.productLabCollection)?state.ui.productLabCollection:dates[0];
   const panels=[['Metabolismo e lipídios',['Hemoglobina Glicada (A1C)','Glicose','LDL-Colesterol','HDL-Colesterol','Triglicérides','Apolipoproteína B']],['Hemograma e reservas',['Hemoglobina','Hematócrito','Leucócitos','Ferritina','Vitamina B-12','25-OH Vitamina D Total']],['Hormônios e contexto',['Testosterona Total','Testosterona livre','Estradiol','SHBG','TSH','T4 Livre']]];
   const values=rows.filter(r=>validDay(r.collection_date)===date);
-  const listed=new Set(panels.flatMap(([,names])=>names.map(norm)));
-  const otherNames=[...new Map(values.map(row=>String(row.biomarker||'').trim()).filter(name=>norm(name)&&!listed.has(norm(name))).map(name=>[norm(name),name])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const listed=new Set(panels.flatMap(([,names])=>names.map(markerKey)));
+  const otherNames=[...new Map(values.map(row=>String(row.biomarker||'').trim()).filter(name=>norm(name)&&!listed.has(markerKey(name))).map(name=>[markerKey(name),name])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   if(otherNames.length)panels.push(['Outros resultados da coleta',otherNames]);
-  return `<section class="ltsLabCollection" id="productLabsCollection"><div class="ltsSectionHead"><div><span>RESULTADOS JUNTOS</span><h2 tabindex="-1">Coleta de ${esc(fmtDate(date))}</h2></div></div><label class="ltsField">Consultar coleta<select id="productLabCollection" data-depth-field="productLabCollection">${dates.map(d=>`<option value="${d}" ${d===date?'selected':''}>${fmtDate(d)}</option>`).join('')}</select></label>${panels.map(([title,names])=>{const cards=names.map(name=>{const matches=values.filter(r=>norm(r.biomarker)===norm(name));if(!matches.length)return '';return `<button type="button" class="ltsLabValueCard" data-lab-marker="${esc(norm(name))}"><span>${esc(name)}</span><strong>${esc(matches.length===1?labResultText(matches[0]):'Resultados distintos')}</strong>${matches.length===1&&!identityConflicts.has(matches[0])&&labReferenceLabel(matches[0])?`<small class="ltsLabReferencePosition">${esc(labReferenceLabel(matches[0]))} · ${esc(fmtDate(date))}</small>`:''}<small>${esc(matches.length===1?matches[0].reference_range?`Referência do laudo: ${matches[0].reference_range}`:'Sem referência registrada':'Consulte cada resultado no histórico.')}</small><em>Histórico e detalhes ›</em></button>`;}).join('');return cards?`<h3>${esc(title)}</h3><div class="ltsLabValueGrid">${cards}</div>`:'';}).join('')}<p class="ltsDepthNote">A posição na faixa usa somente um intervalo explícito do próprio laudo, na mesma unidade. Referências não são metas individuais; estar dentro da faixa não garante saúde, e estar fora não define diagnóstico. Faixas com múltiplas condições exigem leitura do laudo. Outros marcadores, métodos e resultados textuais continuam disponíveis na busca por marcador.</p></section>`;
+  return `<section class="ltsLabCollection" id="productLabsCollection"><div class="ltsSectionHead"><div><span>RESULTADOS JUNTOS</span><h2 tabindex="-1">Coleta de ${esc(fmtDate(date))}</h2></div></div><label class="ltsField">Consultar coleta<select id="productLabCollection" data-depth-field="productLabCollection">${dates.map(d=>`<option value="${d}" ${d===date?'selected':''}>${fmtDate(d)}</option>`).join('')}</select></label>${panels.map(([title,names])=>{const cards=names.map(name=>{const matches=values.filter(r=>markerKey(r.biomarker)===markerKey(name));if(!matches.length)return '';return `<button type="button" class="ltsLabValueCard" data-lab-marker="${esc(markerKey(name))}"><span>${esc(name)}</span><strong>${esc(matches.length===1?labResultText(matches[0]):'Resultados distintos')}</strong>${matches.length===1&&!identityConflicts.has(matches[0])&&labReferenceLabel(matches[0])?`<small class="ltsLabReferencePosition">${esc(labReferenceLabel(matches[0]))} · ${esc(fmtDate(date))}</small>`:''}<small>${esc(matches.length===1?matches[0].reference_range?`Referência do laudo: ${matches[0].reference_range}`:'Sem referência registrada':'Consulte cada resultado no histórico.')}</small><em>Histórico e detalhes ›</em></button>`;}).join('');return cards?`<h3>${esc(title)}</h3><div class="ltsLabValueGrid">${cards}</div>`:'';}).join('')}<p class="ltsDepthNote">A posição na faixa usa somente um intervalo explícito do próprio laudo, na mesma unidade. Referências não são metas individuais; estar dentro da faixa não garante saúde, e estar fora não define diagnóstico. Faixas com múltiplas condições exigem leitura do laudo. Outros marcadores, métodos e resultados textuais continuam disponíveis na busca por marcador.</p></section>`;
 }
 
 export function renderProductLabs(){
@@ -230,8 +320,9 @@ export function renderProductLabs(){
   const latestValue=m.latest?labResultText(m.latest):m.latestRows.length===1?'Resultado com registros divergentes':`${m.latestRows.length} resultados na mesma data`;
   return `<section class="ltsLabsV2">
     ${header()}
-    <section class="ltsLabsHero"><div class="ltsLabsHeroTop"><div><span>${esc(group.label)}</span><strong>${esc(latestValue)}</strong><small>${esc(m.lastDate?fmtDate(m.lastDate):'Data não informada')} · ${esc(c.origin||'Origem não informada')}</small></div><span class="ltsLabsGlyph" aria-hidden="true">✦</span></div><div class="ltsLabsHeroContext"><div><span>Último resultado desta origem</span><b>${m.latest?'Resultado como aparece no laudo.':'Nenhum resultado foi escolhido automaticamente.'}</b></div><div><span>Referência registrada</span><b>${esc(m.latest?.reference_range||'Consulte o contexto de cada resultado no histórico.')}</b></div></div></section>
+    ${renderCollectionSummary(labCollectionSummary(m.groups))}
     <nav class="ltsLabsJump" aria-label="Navegar pelos exames"><button type="button" data-ux-scroll="productLabsMarkers">Buscar marcador</button><button type="button" data-ux-scroll="productLabsTrend">Gráfico e evolução</button><button type="button" data-ux-scroll="productLabsHistory">Histórico do marcador</button><button type="button" data-ux-scroll="productLabsCollection">Coletas completas</button></nav>${windowControl}
+    <section class="ltsLabsHero"><div class="ltsLabsHeroTop" tabindex="-1"><div><span>${esc(group.label)}</span><strong>${esc(latestValue)}</strong><small>${esc(m.lastDate?fmtDate(m.lastDate):'Data não informada')} · ${esc(c.origin||'Origem não informada')}</small></div><span class="ltsLabsGlyph" aria-hidden="true">✦</span></div><div class="ltsLabsHeroContext"><div><span>Último resultado desta origem</span><b>${m.latest?'Resultado como aparece no laudo.':'Nenhum resultado foi escolhido automaticamente.'}</b></div><div><span>Referência registrada</span><b>${esc(m.latest?.reference_range||'Consulte o contexto de cada resultado no histórico.')}</b></div></div></section>
     <section class="ltsSection ltsLabsTrend" id="productLabsTrend"><div class="ltsSectionHead"><div><span>Evolução</span><h2 tabindex="-1">${esc(group.label)}</h2></div></div>
       <label class="ltsField ltsSourceSelect">Série · laboratório e unidade<select id="productLabCohort" data-depth-field="productLabCohort" aria-describedby="productLabSeriesContext">${m.item.cohorts.map((co,index)=>`<option value="${esc(co.key)}" ${co.key===c.key?'selected':''}>${esc(labSeriesChoice(co,index))}</option>`).join('')}</select></label>
 

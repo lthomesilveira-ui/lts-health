@@ -1,0 +1,68 @@
+/* The latest collection stays distinct from the marker selected below it. */
+.ltsLabVerdict {
+  margin: 0 0 16px;
+  padding: 22px 24px 8px;
+  border: 1px solid #e5d6e0;
+  border-radius: 22px;
+  background: #fffafd;
+  color: #352136;
+  overflow-wrap: anywhere;
+}
+.ltsLabVerdictDate,.ltsLabVerdict h3 {
+  color: #814264;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .025em;
+}
+.ltsLabVerdict h2 {
+  margin: 7px 0 4px;
+  font-size: clamp(21px,3.5vw,29px);
+  line-height: 1.13;
+  letter-spacing: -.035em;
+  color: #352136;
+}
+.ltsLabVerdict p,.ltsLabVerdict button small {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #69566a;
+}
+.ltsLabVerdictCompare {margin-top: 12px;border-top: 1px solid #e6dce5;padding-top: 10px}
+.ltsLabVerdictCompare>div {display: flex;flex-wrap: wrap;gap: 8px 26px;margin-top: 6px}
+.ltsLabVerdictCompare span {display: flex;gap: 7px;align-items: center;font-size: 13px;line-height: 1.3}
+.ltsLabVerdictCompare strong {font-size: 20px}
+.ltsLabVerdict h3 {margin: 14px 0 6px}
+.ltsLabVerdictChanges {display: grid;grid-template-columns: repeat(3,minmax(0,1fr));gap: 8px}
+.ltsLabVerdict button {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 3px 8px;
+  align-content: center;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid #e6dce5;
+  border-radius: 12px;
+  background: #fff;
+  color: #43273b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ltsLabVerdict button b {color: #813b65;font-variant-numeric: tabular-nums}
+.ltsLabVerdict button small {grid-column: 1/-1;font-weight: 450}
+.ltsLabVerdict summary {cursor: pointer;padding: 14px 0;font-size: 13px;font-weight: 650;color: #74385a}
+.ltsLabVerdict details button {width: 100%;margin-bottom: 5px}
+.ltsLabVerdict details p {margin: 10px 0}
+.ltsLabVerdict :focus-visible,.ltsLabsHeroTop:focus-visible {outline: 3px solid #b76794;outline-offset: 3px}
+.ltsLabsHero {scroll-margin-top: 10px;margin-bottom: 16px}
+@media(max-width:760px){
+  .ltsLabVerdict {padding: 16px 14px 3px;border-radius: 18px;margin-bottom: 10px}
+  .ltsLabVerdictCompare>div {display: grid;grid-template-columns: 1fr 1fr;gap: 10px}
+  .ltsLabVerdictCompare span {font-size: 12px}
+  .ltsLabVerdictChanges {grid-template-columns: minmax(0,1fr);gap: 4px}
+  .ltsLabVerdict button {padding: 7px 10px;gap: 2px 8px}
+  .ltsLabVerdict button small {font-size: 11px}
+}

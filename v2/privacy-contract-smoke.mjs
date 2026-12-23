@@ -61,7 +61,7 @@ const allowedPolarFields=['source_record_id','workout_date','recorded_start','se
 if(JSON.stringify(polarProjection.split(','))!==JSON.stringify(allowedPolarFields))throw new Error('Polar session projection exceeded its bounded device fields');
 if(/health_polar_(connections|oauth_states)/.test(dataLayer+core))throw new Error('service-only credentials entered client table access');
 if(!dataLayer.includes("hoje:['nutrition','meals','metrics','sourceMetrics','labs','docs','uploads','treatments','regimens','goals','waterReferences','nutritionPlans','polarSessions']"))throw new Error('Cockpit no longer loads protocol context on first open');
-if(!dataLayer.includes("tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses']"))throw new Error('Protocol route no longer loads events, source documents and the separate owner statement together');
+if(!dataLayer.includes("tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses','protocolIntervals']"))throw new Error('Protocol route no longer loads events, source documents and the separate owner statement together');
 if(!/treinos:\[[^\]]*'trainingPlans'/.test(dataLayer))throw new Error('Training route no longer waits for its private documentary reference');
 const planReferences=await readFile(new URL('./src/documented-training-plan.js',import.meta.url),'utf8');
 for(const [domain,projection,type,alias] of [['trainingPlans','trainingPlanProjection','training_plan','training_plan_ui'],['treatmentStatuses','treatmentStatusProjection','patient_status','treatment_status_ui']]){
@@ -94,3 +94,9 @@ if(/health_source_daily_metrics/.test(timeline))throw new Error('source-metric s
 for(const legacy of ['Em validação · Não consolidado','FC de repouso','MME'])if(timeline.includes(legacy))throw new Error(`technical Timeline copy re-entered presentation: ${legacy}`);
 
 console.log(`LTS Health cross-screen privacy contract passed (${presentationNames.length} presentation modules)`);
+
+// Protocolos may calculate a day, never render, back up or reuse the raw text.
+if(!dataLayer.includes("protocolIntervals:async()=>(await fetchAll('health_medication_regimens','source_record_id,frequency_raw,reported_through:source_payload->>reported_through','source_record_id',true)).map(intervalRecord)")||
+   !dataLayer.includes('protocolIntervals:_protocolIntervals,...backupLoaders')||
+   (dataLayer.match(/frequency_raw/g)||[]).length!==1||/frequency_raw/.test(treatment+timeline+dataScreen))
+  throw new Error('Protocol timing must stay separate from normal reads and backup');

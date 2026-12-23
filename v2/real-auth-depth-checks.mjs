@@ -1,4 +1,21 @@
 import {auditObservedNutritionContrast} from './real-auth-dashboard-checks.mjs';
+// Independent catalogue oracle. Keep the raw rows grouped by source name
+// until this point, then total the aliases without using application code.
+export function expectedLabCatalogue(rawCounts){
+  const groups=new Map();
+  for(const [name,count] of rawCounts){
+    const clean=name.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/[‐‑–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ');
+    if(!clean)continue;
+    const key=['vitamina b12','vitamina b 12'].includes(clean)?'vitamina b-12':
+      ['hdl colesterol','ldl colesterol','gama gt'].includes(clean)?clean.replace(' ','-'):
+      clean.startsWith('relacao ')&&clean.slice(8).replaceAll(' ','')==='apob/apoa1'?'relacao apob/apoa1':clean;
+    groups.set(key,(groups.get(key)||0)+count);
+  }
+  const ranked=[...groups].sort((a,b)=>b[1]-a[1]);
+  return {markerKeys:[...groups.keys()],markerCounts:groups,largestMarker:ranked[0]?.[0],
+    largestMarkerCount:ranked[0]?.[1]||0,singleMarker:ranked.find(([,count])=>count===1)?.[0]||null};
+}
 // Called inside the authorized real-auth session before signing out. Never print record identifiers or values.
 export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,evidenceDir,waitForRoute,assertStableMobileShell}){
   let depthCheck=0;
@@ -10,12 +27,12 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
       for(let from=0;;from+=1000){const {data,error}=await client.from(table).select(select).order('source_record_id',{ascending:true}).range(from,from+999);if(error)throw new Error('Independent read failed');rows.push(...data);if(data.length<1000)break;}
       return rows;
     }
-    const [workouts,labs,body]=await Promise.all([all('health_workouts','source_record_id,is_canonical,record_status'),all('health_lab_results','source_record_id,biomarker,result_numeric,result_raw'),all('health_body_composition','source_record_id')]);
-    const norm=x=>String(x||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-    const groups=new Map();labs.forEach(r=>{const k=norm(r.biomarker);if(!k)return;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
-    const ranked=[...groups].sort((a,b)=>b[1].length-a[1].length);
-    return{workoutIds:workouts.filter(r=>r.is_canonical===true&&r.record_status!=='quarantined').map(r=>r.source_record_id),bodyIds:body.map(r=>r.source_record_id),markerKeys:[...groups.keys()],largestMarker:ranked[0]?.[0],largestMarkerCount:ranked[0]?.[1].length||0,singleMarker:ranked.find(([,r])=>r.length===1)?.[0]||null};
+    const [workouts,labs,body]=await Promise.all([all('health_workouts','source_record_id,is_canonical,record_status'),all('health_lab_results','source_record_id,biomarker'),all('health_body_composition','source_record_id')]);
+    const counts=new Map();
+    for(const row of labs)if(row.biomarker)counts.set(row.biomarker,(counts.get(row.biomarker)||0)+1);
+    return{workoutIds:workouts.filter(r=>r.is_canonical===true&&r.record_status!=='quarantined').map(r=>r.source_record_id),bodyIds:body.map(r=>r.source_record_id),rawCounts:[...counts]};
   },{url:supabaseUrl,key:supabaseKey});
+  Object.assign(truth,expectedLabCatalogue(truth.rawCounts));
   const goto=async(route,selector)=>{await waitForRoute(route);await page.waitForSelector(selector,{timeout:30000});};
   const noOverflow=async()=>check(await page.evaluate(()=>{const h=document.querySelector('#screenHost');return document.documentElement.scrollWidth<=innerWidth+1&&h.scrollWidth<=h.clientWidth+1;}),'horizontal overflow');
   const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
@@ -58,8 +75,9 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
   // Full-history audit explicitly chooses the global history window first.
   await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();
   await page.waitForSelector('.ltsLabsHero');
-  const keys=await page.locator('#productLabMarkerSelect option').evaluateAll(es=>es.map(e=>e.value).filter(Boolean));
-  check(truth.markerKeys.every(k=>keys.includes(k)),'some lab markers are unreachable');
+  const catalogue=await page.locator('#productLabMarkerSelect option').evaluateAll(es=>es.filter(e=>e.value).map(e=>[e.value,Number(e.textContent.match(/\((\d+)\)$/)?.[1])]));
+  check(same(truth.markerKeys,catalogue.map(([key])=>key)),'some lab markers are duplicated or unreachable');
+  check(catalogue.every(([key,count])=>truth.markerCounts.get(key)===count),'lab marker coverage differs from the independent database read');
   if(truth.largestMarker){
     await page.locator('#productLabMarkerSelect').selectOption(truth.largestMarker);
     check(Number(await page.locator('[data-lab-history-total]').getAttribute('data-lab-history-total'))===truth.largestMarkerCount,'lab history total differs from database');

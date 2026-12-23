@@ -1,3 +1,4 @@
+import {bioNote} from './body-guidance.js';
 import {sourceDisplayLabel} from './source-display.js';
 import {state,esc,fmtDate,fmtNum,num} from './core.js';
 import {integratedReview,consultationLines} from './integrated-review.js';
@@ -36,7 +37,7 @@ function readingVisual(kind,e,m,r){
   }
   if(kind==='body'){
     const change=key=>e.bodyPairs&&num(e.bodyPairs.changes[key])!=null?`${e.bodyPairs.changes[key]>0?'+':''}${value(e.bodyPairs.changes[key],'kg')}`:'';
-    return readingFacts([['Peso',e.body?.weight_kg,'kg',1,change('weight_kg')],['Gordura estimada',e.body?.fat_mass_kg,'kg',1,change('fat_mass_kg')],['Músculo estimado',e.body?.skeletal_muscle_mass_kg,'kg',1,change('skeletal_muscle_mass_kg')]])+`<p class="ltsReadingContext">${e.bodyPairs?`${fmtDate(e.bodyPairs.start)} → ${fmtDate(e.bodyPairs.end)} · diferenças registradas`:`${fmtDate(e.body.measured_at)} · sem comparação confirmada`}</p>`;
+    return readingFacts([['Peso',e.body?.weight_kg,'kg',1,change('weight_kg')],['Gordura estimada',e.body?.fat_mass_kg,'kg',1,change('fat_mass_kg')],['Músculo estimado',e.body?.skeletal_muscle_mass_kg,'kg',1,change('skeletal_muscle_mass_kg')]])+`<p class="ltsReadingContext">${e.bodyPairs?`${fmtDate(e.bodyPairs.start)} → ${fmtDate(e.bodyPairs.end)} · diferenças registradas`:`${fmtDate(e.body.measured_at)} · sem comparação confirmada`}</p>${e.bodyPairs?bioNote:''}`;
   }
   if(kind==='training'){
     const s=e.latestSession,l=e.freshLoad;

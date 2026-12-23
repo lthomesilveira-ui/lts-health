@@ -1,0 +1,59 @@
+.ltsNutritionProduct .nutritionVerdict {
+  padding: 18px 20px;
+  border: 1px solid #d5e4e7;
+  border-radius: 16px;
+  background: #fff;
+  color: #142c4c;
+  font-variant-numeric: tabular-nums;
+}
+.ltsNutritionProduct .nutritionVerdict p {
+  color: #4c6177;
+  margin: 0;
+  line-height: 1.55;
+  font-size: .835rem;
+}
+.ltsNutritionProduct .nutritionVerdict h2 {
+  margin: .4rem 0;
+  font-size: clamp(1.12rem,2vw,1.5rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -.02em;
+}
+.nutritionVerdictDates { display: inline-block; }
+@media(min-width: 520px) {
+  .nutritionVerdictDates::before { content: "· "; }
+}
+.nutritionVerdict ul { margin: .65rem 0 0; padding: 0; list-style: none; }
+.nutritionVerdict li {
+  border-top: 1px solid #e5edf2;
+  padding: .75rem 0;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,.8fr) minmax(0,1fr) minmax(0,1.5fr);
+  font-size: .95rem;
+  font-weight: 650;
+  gap: .45rem;
+}
+.nutritionVerdict li strong { text-align: center; font-size: 1.125rem; }
+.nutritionVerdict li span:last-child { text-align: right; color: #075e58; }
+.nutritionVerdict small { display: block; color: #52677e; font-size: .8rem; font-weight: 450; margin-top: .125rem; }
+.nutritionIntake.nutritionVerdict dl {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: .6rem 0 0;
+  padding-top: .65rem;
+  border-top: 1px solid #d7e3e7;
+  font-size: .9rem;
+}
+.nutritionIntake.nutritionVerdict dd { margin: 0; font-size: inherit; }
+@media(max-width: 840px) {
+  .ltsNutritionProduct .ltsHomePeriod { display:grid; grid-template-columns:.95fr 1fr 1fr .9fr 1.25fr; gap: 1px; }
+  .ltsNutritionProduct .ltsHomePeriod button { padding: 6px 1px; font-size: clamp(.69rem,3.1vw,.86rem); min-width:0; }
+  .ltsNutritionProduct .nutritionVerdict { padding: 14px 12px; }
+  .nutritionVerdict li { font-size: .875rem; gap: .25rem; }
+  .nutritionVerdict li strong { font-size: 1rem; }
+  .nutritionVerdict small { font-size: .76rem; }
+}
