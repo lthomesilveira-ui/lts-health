@@ -63,7 +63,7 @@
   }
   #screenHost .ltsEvolutionBody .ltsCompositionTabs button { min-width:0; white-space:normal; }
   #screenHost .ltsEvolutionPointControl { display:grid; grid-template-columns:minmax(0,1fr); }
-  #screenHost .ltsEvolutionPointControl select { max-width:100%; }
+  #screenHost .ltsEvolutionPointControl select { max-width:100%; text-overflow:ellipsis; }
   #screenHost .ltsEvolutionChart svg { max-width:100%; }
   #screenHost .ltsEvolutionReading > div, #screenHost .ltsEvolutionAccess span {
     min-width:0; overflow-wrap:anywhere;

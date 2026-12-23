@@ -71,6 +71,9 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.goto(base+'#evolucao');
     await page.locator('[data-weight-verdict]').waitFor();
     assert.match(await page.locator('[data-weight-verdict]').innerText(),/Último peso há 9 dias/);
+    const option=page.locator('[data-evolution-point-select] option:checked');
+    assert.equal(await option.textContent(),'13/12/2026 · 80,0 kg');
+    assert.match(await option.getAttribute('aria-label'),/Device A/);
     await snapshot('weight');
     await page.locator('.weightEntry').click();
     await page.locator('#bodyEntryForm').waitFor();

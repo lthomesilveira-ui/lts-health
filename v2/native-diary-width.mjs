@@ -4,6 +4,8 @@ export function widthEvidence(){
   const root=document.documentElement,host=document.getElementById('screenHost');
   if(root.scrollWidth<=innerWidth+1&&host.scrollWidth<=host.clientWidth+1)return null;
   const limits=[innerWidth,root.scrollWidth,host.clientWidth,host.scrollWidth,getComputedStyle(host).paddingRight];
+  const picker=host.querySelector('[data-evolution-point-select]');
+  const pickerWidth=picker?[picker.offsetWidth,picker.parentElement.scrollWidth]:null;
   const trace=[];
   function walk(node,level){
     if(level>9)return;
@@ -19,5 +21,5 @@ export function widthEvidence(){
     }
   }
   walk(host,0);
-  return {limits,trace:trace.slice(0,30)};
+  return {limits,pickerWidth,trace:trace.slice(0,30)};
 }

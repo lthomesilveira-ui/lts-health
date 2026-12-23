@@ -22,6 +22,7 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
+ ['evolution-body-chart.js','63e2ed9374393f555ca9ba20422fe77ab784741ce70762faa31575ef0ce232e4'],
  ['mobile-study.js','d66ecf74eaee710bb50e6552f8c0dc23dce8106b6b476071962ced7dc300cc2a'],
  ['integrated-review-view.js','98f640f54b2ae1ce710eb8aa7916fb517b1735d3b35fd997641c0fa7a2ddd2d6'],
  ['health-dashboard.js','210a60b7dcb3404d04dd514c7a58f033c65e529a6834dcd3740b3d8f8c38be94'],
