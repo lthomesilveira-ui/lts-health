@@ -49,5 +49,5 @@
 .trainingRecords span { font-size:20px; line-height:1; }
 .trainingVerdict[data-training-incomplete] { background:#edf3f8; color:#193e59; }
 .trainingVerdict [data-training-reasons] { font-size:13px; color:#283f51; line-height:1.4; }
-[data-work-set-literal],[data-work-set-unmatched] { font-size:14px; font-weight:650; color:#28485e }
+[data-work-set-unmatched] { font-size:14px; font-weight:650; color:#28485e }
 [data-work-set-comparison="descriptive"] { background:#f2f6f8 }

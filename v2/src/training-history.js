@@ -1,7 +1,7 @@
 import {state,esc,fmtDate,fmtNum,num,norm,workoutRows,exercisesFor,setsFor} from './core.js';
 import {pageOf,pager,searchField,yearFilter,years,validDay,pointChart,emptyCard,errorCard,failed} from './history-tools.js';
-import {exerciseLabel,exerciseKey,workingSetReader,workSetComparison} from './training-working-sets.js';
-import {trainingSetCounts,setStepLabel} from './training-session.js';
+import {exerciseLabel,exerciseKey,comparisonExerciseKey,genericMachine,workingSetReader,workSetComparison} from './training-working-sets.js';
+import {trainingSetCounts,setStepLabel,formatReps} from './training-session.js';
 import {isApproximateTrainingLoad} from './training-load-qualifier.js';
 
 export function trainingHistoryModel(){
@@ -42,8 +42,8 @@ const knownMetadata=value=>{const v=norm(value);return Boolean(v&&!['n/a','na','
 const loadUnit=value=>String(value||'').trim();
 const unitLabel=value=>value==='plate_index'?'placa (sem conversão para kg)':value==='unitless'||!value?'unidade não informada':value;
 function equipmentKey(exercise,workout){
-  if(!knownMetadata(exercise?.machine)||!knownMetadata(workout?.location))return null;
-  return JSON.stringify([exerciseKey(exercise.exercise),norm(exercise.variation),norm(exercise.variant),norm(exercise.machine),norm(workout.location)]);
+  if(genericMachine(exercise?.machine)||!knownMetadata(exercise?.machine)||!knownMetadata(workout?.location))return null;
+  return JSON.stringify([comparisonExerciseKey(exercise.exercise),norm(exercise.variation),norm(exercise.variant),norm(exercise.machine),norm(workout.location)]);
 }
 const hasIdentity=value=>typeof value==='string'&&Boolean(value.trim());
 const recordedNumber=value=>(typeof value==='number'||typeof value==='string'&&value.trim())&&num(value)!=null?Number(value):null;
@@ -130,7 +130,7 @@ function renderSessionSeries(item){
     const approximate=group.points.some(point=>isApproximateTrainingLoad(point.set));
     return `<figure class="ltsExerciseRecordedPlot"><figcaption>Cargas desta sessão · ${esc(unitLabel(group.unit))}<span>Escala própria · pontos sem ligação${approximate?' · ≈ carga aproximada':''}</span></figcaption>${chunks.map(points=>`<svg viewBox="0 0 300 76" role="img" aria-label="${esc(`Cargas registradas nesta sessão em ${unitLabel(group.unit)}; pontos isolados, sem comparação entre sessões`)}">${points.map((point,index)=>{
       const x=points.length===1?150:26+index*248/(points.length-1),y=24+(high-point.value)/span*20,label=(isApproximateTrainingLoad(point.set)?'≈ ':'')+point.value.toLocaleString('pt-BR',{maximumFractionDigits:20}),step=point.step==='Rest-pause'?'RP':point.step;
-      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"><title>${esc(`${point.step}: ${loadText(point.set)} × ${point.set.reps_raw??point.set.reps_numeric??'repetições não informadas'}`)}</title></circle><text x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle">${label.length<=7?esc(label):''}</text><text class="ltsExercisePointStep" x="${x.toFixed(1)}" y="69" text-anchor="middle">${esc(step)}</text></g>`;
+      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"><title>${esc(`${point.step}: ${loadText(point.set)} × ${formatReps(point.set.reps_raw??point.set.reps_numeric)??'repetições não informadas'}`)}</title></circle><text x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle">${label.length<=7?esc(label):''}</text><text class="ltsExercisePointStep" x="${x.toFixed(1)}" y="69" text-anchor="middle">${esc(step)}</text></g>`;
     }).join('')}</svg>`).join('')}</figure>`;
   }).join('')}</div>`;
 }
@@ -148,7 +148,7 @@ function renderOriginalSources(sources){
   return `<p>Identificação original das origens:</p><ul>${sources.map(source=>`<li><b>${esc(exerciseSourceName(source,sources))}</b>: ${esc(source)}</li>`).join('')}</ul>`;
 }
 function renderRecordedSets(sets,allSets,sources){
-  return `<ol class="ltsExerciseRecordedSets">${sets.map(set=>`<li><span class="ltsExerciseSetStep">${esc(setStepLabel(allSets,allSets.indexOf(set)))}</span><div><b>${esc(loadText(set))}</b><span class="ltsExerciseSetReps"> × ${esc(set.reps_raw??set.reps_numeric??'Repetições não informadas')}</span><small>${esc(setFlags(set).join(' · '))}</small>${recordedText(set.source)&&sources.length>1?`<small>Origem: ${esc(exerciseSourceName(originalTrainingSource(set),sources))}</small>`:''}</div></li>`).join('')}</ol>`;
+  return `<ol class="ltsExerciseRecordedSets">${sets.map(set=>`<li><span class="ltsExerciseSetStep">${esc(setStepLabel(allSets,allSets.indexOf(set)))}</span><div><b>${esc(loadText(set))}</b><span class="ltsExerciseSetReps"> × ${esc(formatReps(set.reps_raw??set.reps_numeric)??'Repetições não informadas')}</span><small>${esc(setFlags(set).join(' · '))}</small>${recordedText(set.source)&&sources.length>1?`<small>Origem: ${esc(exerciseSourceName(originalTrainingSource(set),sources))}</small>`:''}</div></li>`).join('')}</ol>`;
 }
 function renderUnassignedSets(item,sources){
   if(!item.unassignedSets.length)return '';

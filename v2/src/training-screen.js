@@ -1,3 +1,4 @@
+import {formatReps} from './training-session.js';
 import {state,esc,day,num,fmtNum,fmtDate,unique,norm,workoutRows,exercisesFor,setsFor,countLabel,periodLabel} from './core.js';
 import {screenTitle} from './product-shell.js';
 import {periodBounds,referenceDayFor} from './integrated-analysis.js';
@@ -22,7 +23,7 @@ function setSummary(exercise){
       ? `<span class="set muted">Séries detalhadas não disponíveis.</span><span class="set"><b>Registro da fonte</b>${esc(preserved)}</span>`
       : '<span class="set muted">Séries detalhadas não disponíveis.</span>';
   }
-  return rows.map(s=>`<span class="set"><b>S${s.set_index??'—'}</b>${num(s.weight)!=null?`${fmtNum(s.weight,Number.isInteger(num(s.weight))?0:1)} ${esc(displayUnit(s.weight_unit))}`:'carga não informada'} · ${esc(s.reps_raw??s.reps_numeric??'—')} reps${s.phase==='warmup'?' · aquecimento':''}${s.phase==='drop'?' · sequência registrada':''}</span>`).join('');
+  return rows.map(s=>`<span class="set"><b>S${s.set_index??'—'}</b>${num(s.weight)!=null?`${fmtNum(s.weight,Number.isInteger(num(s.weight))?0:1)} ${esc(displayUnit(s.weight_unit))}`:'carga não informada'} · ${esc(formatReps(s.reps_raw??s.reps_numeric)??'—')} reps${s.phase==='warmup'?' · aquecimento':''}${s.phase==='drop'?' · sequência registrada':''}</span>`).join('');
 }
 
 function sessionTelemetry(workout){
@@ -198,7 +199,7 @@ function comparisonChange(previous,latest,unit,digits){
   if(loadDelta!==0)return `carga ${loadDelta>0?'+':''}${fmtNum(loadDelta,digits)} ${displayUnit(unit)}`;
   if(previous.reps!=null&&latest.reps!=null){
     const repsDelta=latest.reps-previous.reps;
-    if(repsDelta!==0)return `mesma carga · ${repsDelta>0?'+':''}${fmtNum(repsDelta,0)} reps`;
+    if(repsDelta!==0)return `mesma carga · ${repsDelta>0?'+':''}${fmtNum(repsDelta,0,6)} reps`;
     return'mesma carga e mesmas reps registradas';
   }
   return'mesma carga · reps sem comparação completa';
@@ -214,8 +215,8 @@ function sessionComparison(group){
   const units=unique([...latest.byUnit.keys(),...previous.byUnit.keys()]);
   const rows=units.map(unit=>{
     const a=previous.byUnit.get(unit),b=latest.byUnit.get(unit),digits=[a?.weight,b?.weight].some(v=>v!=null&&!Number.isInteger(v))?1:0;
-    const av=a?`${fmtNum(a.weight,digits)} ${displayUnit(unit)}${a.reps!=null?` · ${fmtNum(a.reps,0)} reps`:''}`:'—';
-    const bv=b?`${fmtNum(b.weight,digits)} ${displayUnit(unit)}${b.reps!=null?` · ${fmtNum(b.reps,0)} reps`:''}`:'—';
+    const av=a?`${fmtNum(a.weight,digits)} ${displayUnit(unit)}${a.reps!=null?` · ${fmtNum(a.reps,0,20)} reps`:''}`:'—';
+    const bv=b?`${fmtNum(b.weight,digits)} ${displayUnit(unit)}${b.reps!=null?` · ${fmtNum(b.reps,0,20)} reps`:''}`:'—';
     const change=comparisonChange(a,b,unit,digits);
     return `<div class="trainingComparisonRow"><b>${esc(displayUnit(unit))}</b><span>${esc(av)}</span><span>${esc(bv)}</span><small>${esc(change)}</small></div>`;
   }).join('');
@@ -236,7 +237,7 @@ function exerciseSessionTrend(group){
     const rows=snapshots.map(snapshot=>{
       const peak=snapshot.byUnit.get(unit);if(!peak)return'';
       const digits=Number.isInteger(peak.weight)?0:1;
-      const reps=peak.reps==null?'reps não informadas':`${fmtNum(peak.reps,0)} reps`;
+      const reps=peak.reps==null?'reps não informadas':`${fmtNum(peak.reps,0,20)} reps`;
       const unitSets=snapshot.sets.filter(s=>s.weight_unit===unit);
       return `<div class="trainingRecentRow"><time>${fmtDate(snapshot.date)}</time><b>${fmtNum(peak.weight,digits)} ${esc(displayUnit(unit))}</b><span>${esc(reps)}</span><small>${countLabel(unitSets.length,'série','séries')} nesta unidade</small></div>`;
     }).filter(Boolean).join('');
@@ -255,7 +256,7 @@ function exerciseHistory(group){
     const sets=session.rows.flatMap(setsFor),units=unique(sets.map(s=>s.weight_unit||'sem unidade'));
     const tops=units.map(unit=>{const values=sets.filter(s=>(s.weight_unit||'sem unidade')===unit).map(s=>num(s.weight)).filter(v=>v!=null);if(!values.length)return null;const top=Math.max(...values);return`${fmtNum(top,Number.isInteger(top)?0:1)} ${esc(displayUnit(unit))}`;}).filter(Boolean).join(' · ');
     const numericReps=sets.map(s=>num(s.reps_numeric)).filter(v=>v!=null);
-    const repSummary=numericReps.length===sets.length&&sets.length?`${Math.min(...numericReps)}–${Math.max(...numericReps)} reps`:`${numericReps.length}/${sets.length} séries com reps numéricas`;
+    const repSummary=numericReps.length===sets.length&&sets.length?`${fmtNum(Math.min(...numericReps),0,20)}–${fmtNum(Math.max(...numericReps),0,20)} reps`:`${numericReps.length}/${sets.length} séries com reps numéricas`;
     const sameDay=ambiguousDates.has(session.date)?' · sessão mantida separada':'';
     return `<div class="row"><time>${fmtDate(session.date)}</time><div><b>${tops||'carga não estruturada'}</b><small>${countLabel(sets.length,'série registrada','séries registradas')} · ${esc(repSummary)}${sameDay}</small></div></div>`;
   }).join('')||empty('Sem histórico estruturado.')}</div>`;

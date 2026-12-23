@@ -112,13 +112,16 @@ for(const [edit,expected] of [
   const sample=structuredClone(data);
   sample.sets.forEach(edit);
   const result=model(sample);
-  assert.equal(result.kind,'recorded');
-  assert.match(workSetComparison(result),/vs. anterior: \+3,5 kg · −1 rep/);
-  assert.ok(workSetComparison(result).includes(expected+' sem confirmação.'));
+  assert.equal(result.kind,'descriptive');
+  const reference=workSetComparison(result);
+  assert.match(reference,/Só referência · sem comparação segura/);
+  assert.match(reference,/data-work-set-previous/);
+  assert.doesNotMatch(reference,/vs\. anterior|subiu|caiu|manteve|misto|[+−]\d/);
+  assert.ok(reference.includes(expected+' sem confirmação.'));
   const card=trainingVerdict([{result}]);
-  assert.ok(card.includes('Registros · ')&&card.includes(expected+' sem confirmação.'));
+  assert.ok(card.includes('0 de 1 exercício com comparação segura')&&card.includes(expected+' sem confirmação.'));
   sample.sets[1].side='right';
-  assert.equal(model(sample).kind,'unavailable','a numeric-only change still requires compatible side');
+  assert.equal(model(sample).kind,'unavailable','a reference still requires compatible side');
 }
 const noBase=trainingVerdict(['Sem anterior.','Sem equipamento.','Sem anterior.'].map(reason=>({result:{kind:'unavailable',reason}})));
 assert.match(noBase,/0 de 3 exercícios com comparação segura/);
@@ -211,8 +214,8 @@ assert.deepEqual(pair,unchanged);
 const generic=structuredClone(pair);
 generic.exercises.forEach(e=>{e.machine='Máquina';});
 assert.equal(model(generic).kind,'descriptive');
-assert.match(workSetComparison(model(generic)),/data-work-set-literal="up">vs. anterior: \+1 rep · subiu no registro/);
-assert.doesNotMatch(workSetComparison(model(generic)),/data-work-set-change/);
+assert.match(workSetComparison(model(generic)),/Só referência · sem comparação segura/);
+assert.doesNotMatch(workSetComparison(model(generic)),/vs\. anterior|data-work-set-(?:literal|change)|subiu|manteve|caiu/);
 assert.match(trainingVerdict([{result:model(generic)}]),/0 de 1 exercício com comparação segura/);
 generic.sets[1].failure=true;
 assert.doesNotMatch(workSetComparison(model(generic)),/data-work-set-literal/);
@@ -246,3 +249,36 @@ state.data.exercises[1].variation='Pegada neutra';
 assert.equal(model(state.data).kind,'unavailable');
 assert.equal(exerciseHistoryModel('ex-a').same.length,1);
 console.log('Session reasons, complete-set fallback, numeric-only context, exercise aliases and singular counts passed.');
+
+// The directory may gather labels without licensing a new load comparison.
+const fly=structuredClone(pair);
+fly.exercises.forEach(x=>{x.exercise='Voador peito';x.machine='Máquina';});
+fly.sets=[set('a',1,45,6),set('b',1,45,8)];
+fly.sets.forEach(x=>{x.technique=null;});
+state.data=fly;state.ui={openWorkout:'a',productTrainingView:'exercises',weekPane:{kind:'session',id:'a'}};
+state.week={owner:'synthetic',data:fly,status};
+const beforeFly=structuredClone(fly);
+const ref=workSetComparison(model(fly));
+for(const markup of [ref,renderProductTraining(),renderWeek()]){
+  assert.match(markup,/45 kg × 6/);
+  assert.match(markup,/45 kg × 8/);
+  assert.match(markup,/Só referência · sem comparação segura/);
+  assert.doesNotMatch(markup,/vs\. anterior|−2 rep|data-work-set-(?:change|literal)|caiu|subiu|manteve/);
+}
+assert.equal(exerciseHistoryModel('ex-a').points.length,0,'unspecified machines do not form one comparison curve');
+assert.deepEqual(fly,beforeFly);
+const {exerciseKey,exerciseLabel}=await import('./src/training-working-sets.js');
+for(const name of ['Voador','Voador peito','Voador máquina','Voador de peito','Voador peito máquina','Pec fly na máquina']){
+  assert.equal(exerciseLabel(name),'Voador peitoral');
+}
+for(const other of ['Voador inverso','Crucifixo invertido','Voador inclinado'])assert.notEqual(exerciseKey(other),exerciseKey('Voador'));
+for(const [a,b] of [['Bíceps Scott unilateral','Bíceps Scott bilateral'],['Remada baixa','Remada alta sentada'],['Puxada alta pegada aberta','Puxada alta pegada neutra'],['Supino reto','Supino inclinado']])assert.notEqual(exerciseKey(a),exerciseKey(b));
+fly.exercises[0].exercise='Voador';fly.exercises[1].exercise='Voador máquina';
+fly.exercises.forEach(x=>{x.machine='Modelo B';});fly.sets.forEach(x=>{x.technique='contínua';});
+assert.equal(exerciseDirectoryModel().length,1);
+assert.equal(exerciseHistoryModel('ex-a').occurrences.length,2);
+assert.equal(exerciseHistoryModel('ex-a').points.length,1);
+assert.equal(model(fly).kind,'unavailable','a directory alias alone is not a comparable variation');
+fly.exercises[1].exercise='Voador';
+assert.match(workSetComparison(model(fly)),/vs\. anterior: −2 reps · caiu/);
+console.log('Reference-only work sets, equivalent directory names and strict comparison conditions passed.');

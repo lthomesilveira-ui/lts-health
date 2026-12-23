@@ -20,6 +20,32 @@ async function fit(page){
   assert.ok(await dialog.locator('button').evaluate(el=>{const b=el.getBoundingClientRect();return b.width>=44&&b.height>=44;}));
  }
 }
+// The browser and standalone layouts use different grid rows. Exercise both
+// browser heights with a real CSS env() override, including a collapsed toolbar.
+async function checkBrowserInset(page){
+ const session=await page.context().newCDPSession(page);
+ try{
+  try{await session.send('Emulation.setSafeAreaInsetsOverride',{insets:{bottom:34}});}
+  catch(error){
+   if(!/wasn't found|method not found/i.test(error.message))throw error;
+   console.log('Safe-area override unavailable in this Chromium build.');
+   return;
+  }
+  for(const [width,height] of [[390,844],[393,650]]){
+   await page.setViewportSize({width,height});
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('#mobileNav')).paddingBottom==='34px');
+   const frame=await page.evaluate(()=>{
+    const nav=document.querySelector('#mobileNav'),bar=nav.getBoundingClientRect();
+    const buttons=[...nav.querySelectorAll('button')].map(el=>el.getBoundingClientRect());
+    return {bottom:bar.bottom,hostBottom:document.querySelector('#screenHost').getBoundingClientRect().bottom,top:bar.top,
+     fits:buttons.length===5&&buttons.every(b=>b.bottom<=innerHeight-34+1&&b.width>=44&&b.height>=44&&b.left>=0&&b.right<=innerWidth+1)};
+   });
+   assert.ok(frame.bottom<=height+1&&frame.hostBottom<=frame.top+1&&frame.fits,
+     'browser navigation must fit above the home indicator at '+width+'x'+height+' '+JSON.stringify(frame));
+   results.push({engine:'chromium',width,height,browserInset:34,route:new URL(page.url()).hash});
+  }
+ }finally{await session.detach();}
+}
 for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
  const browser=await type.launch({headless:true});
  try{
@@ -42,7 +68,10 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    const f=makeDashboardFixture(),sdk=sourceWindowService(languageDatabase(f.data),{connectionStatusReads:true}),context=await browser.newContext({viewport:{width:393,height:650},serviceWorkers:'block'}),page=await context.newPage();
    if(installed)await context.addInitScript(()=>Object.defineProperty(navigator,'standalone',{get:()=>true}));
    await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();return route.abort();});
-   await page.clock.setFixedTime(new Date(f.today+'T15:00:00Z'));await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();
+   await page.clock.setFixedTime(new Date(f.today+'T15:00:00Z'));await page.goto(base+'#hoje');
+   await page.locator('[data-week-pane="legacy"]').waitFor();
+   if(engine==='chromium'&&!installed)await checkBrowserInset(page);
+   await page.locator('[data-week-pane="legacy"]').click();
    await page.evaluate(async()=>{const {state}=await import('./src/core.js'),{isRouteReady}=await import('./src/data-layer.js');window.__languageApp={state,isRouteReady};});
    await page.waitForFunction(consumerRouteSettled,{route:'hoje',selector:'[data-health-dashboard]'});
    assert.equal(await page.locator('[data-dashboard-card]').count(),7);
@@ -53,6 +82,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
     await page.locator('#moreSheet [data-route="dados"]').click();
     await page.locator('#screenHost [data-health-install]').click();
     await fit(page);await page.locator('[data-health-install-close]').click();
+    if(engine==='chromium')await checkBrowserInset(page);
    }
    else{
     assert.equal(await page.locator('#dataInstallHelp').isVisible(),false);

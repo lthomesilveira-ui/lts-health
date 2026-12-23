@@ -22,7 +22,8 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
- ['product-layout-v2.js','68e24c4ce013d0b5a8881e0cc763f12526c148416018610bd24a3e09be5ab276'],
+ ['training-session.js','6d79227f9f43520acf05be85517373c0dacd5124ec85c26133a1bd29f4bac062'],
+ ['product-layout-v2.js','12beedea21797e919e5dc9b3e8309bac355e957efab96074dde8574b4f738035'],
  ['home-reference-experience.js','491283fdbf7d64d88b885886fa564f273812b3ae18746cf8149f3e55ed07c675'],
  ['health-dashboard-context.js','585cc8f104f19aab62c48d3fa6ab7fa5dd20cd16d31ab1915823902d2111e8cb'],
  ['timeline-screen.js','87c08efa5e76dbc2aadac279cd4532b0b76a64ed2b2ddeea470fdd53df58a9f2'],
@@ -30,7 +31,7 @@ const reviewedProduction=new Map([
  ['evolution-body-chart.js','63e2ed9374393f555ca9ba20422fe77ab784741ce70762faa31575ef0ce232e4'],
  ['mobile-study.js','d66ecf74eaee710bb50e6552f8c0dc23dce8106b6b476071962ced7dc300cc2a'],
  ['integrated-review-view.js','98f640f54b2ae1ce710eb8aa7916fb517b1735d3b35fd997641c0fa7a2ddd2d6'],
- ['health-dashboard.js','d82a4399036400961e17b1a6b9511f2129d13a3fa136ce95ea71e85b47ab12c6'],
+ ['health-dashboard.js','36dcf65131b2dfc3c169edafb379c96230c14d858b48070181a493503e2e3fb4'],
  ['treatment-screen.js','127cff5607c7501c0a9f27cd4213fce37fe128388f32db32ba10af352af35997'],
  ['labs-layout-v2.js','eaf83f3b69aa35e9ef257cebeee2ea04c6474a2d87287e650950b6bf2b11d79d'],
  ['evolution-overview.js','91b5e0d54c592a39644f6f005988fc902f0b81a1d22edb93bace5bdc4a8dd7b1'],
@@ -45,7 +46,7 @@ const reviewedProduction=new Map([
  ['body-interval-model.js','4836eb5f334a55e775314930d9d7d8c40a687e313a9159ec6d6e0560684bb771'],
  ['body-interval-view.js','c01fd5bb24af0828cff5414b92f703dbee8ef677ad4e4b7716ee05c7e934aa67'],
  ['calendar-report-model.js','6107db4a24ac5988639057c2f630c467f258fd609b6001e20fd70e04b07ff35b'],
- ['calendar-report-view.js','7e2cd892824a12480673c6f9deee273be0188c7591379c1037fda164d2ce8ce1'],
+ ['calendar-report-view.js','0406e9e00f64085536cefe46acc66f9072bcb6b15adef32699ab9da5efa8e5f7'],
  ['composition-layout-v2.js','60a896f1c5957a43a4a827b9b92f7286d0396420586e71107100dd8b6b093aa5'],
  ['data-layer.js','479651357e014e817de6419b11f02987ae23a716e3bab04acf0384de86ecb8a7'],
  ['data-screen.js','c0fc0bda56be67acaad97c59aed8f668edd6b846e33285047bf2b5f921554c1c'],
@@ -60,9 +61,9 @@ const reviewedProduction=new Map([
  ['product-layout-runtime.js','13ce7ae375f61f16d3c8ecd75c824a11d733cc4ed2c108a1a20f17427772e332'],
  ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],
  ['reports-screen.js','d78a07d039d53dc10946251f9aa411272e5a184c444a77ec0d80f7e9053fcaf5'],
- ['training-history.js','f6ba4fc882f7bf11705093bba87ec3c3c4579f7e2ce0907ab019434d5c12551a'],
- ['training-reference-v2.js','d726ccbb881a9de1552bae5a8ae5f5569275f4e4af4030e5c1021d37e95d5b78'],
- ['training-screen.js','fd3c85ffe2e9a424bd1ee18925b1b43a2aa0140fe60f06316e4e3bce10263a42'],
+ ['training-history.js','f1f824fdc3ec9166a60d3ce89d180bab6305c0f499b59893507ab7d3123b386f'],
+ ['training-reference-v2.js','bf481cfc0313662c1787622aaffc52d87160b77c00e866a5dbe3d9c95b016dc6'],
+ ['training-screen.js','4ffe01fd0ff9ff20b7e213f3b206fa3615df483133fbed430e77fbcc75386a94'],
  ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc']
 ]);
 for(const file of fs.readdirSync(path.join(preview,'src')).filter(n=>n.endsWith('.js')&&n!=='preview-readonly.js')){

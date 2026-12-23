@@ -5,7 +5,7 @@ import {state,esc,fmtDate,fmtNum,num,workoutRows,exercisesFor,setsFor} from './c
 import {renderTrainingHistory,renderExerciseHistory,exerciseHistoryTitle,renderExerciseDirectory} from './training-history.js';
 import {localHealthDay} from './health-context.js';
 import {validDay,failed,errorCard} from './history-tools.js';
-import {trainingSetCounts,hasReportedMeasurementIssue,setStepLabel} from './training-session.js';
+import {trainingSetCounts,hasReportedMeasurementIssue,setStepLabel,formatReps} from './training-session.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {sessionGroupChart,sessionHistoryChart} from './training-session-visuals.js';
 import {renderTrainingPlan,trainingWeekText} from './training-plan-view.js';
@@ -15,7 +15,7 @@ const safe=(value,fallback='—')=>value==null||value===''?fallback:value;
 
 function setText(set){
   const load=recordedWeight(set)||'—',value=set.reps_raw??set.reps_numeric;
-  const reps=value==null||value===''?'—':String(value);
+  const reps=formatReps(value)||'—';
   return {load,reps,flags:setFlags(set),missing:load==='—'&&reps==='—'};
 }
 

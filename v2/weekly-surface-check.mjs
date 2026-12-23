@@ -127,14 +127,63 @@ export async function checkTrainingRecords(page){
     return !!workout&&compared+omitted===exercisesFor(workout).length;
   });
   if(!accounted)throw Error('Session verdict did not account for all exercises.');
-  await page.locator('#training-tab-history').click();
-  await page.locator('#productTrainingQuery').waitFor();
-  const found=await page.evaluate(async()=>{
-    const {state,workoutRows,exercisesFor,fmtDate}=await import('./src/core.js');
-    const {workingSetReader}=await import('./src/training-working-sets.js');
+  // Inspect a reference-only pair and a compatible pair whenever the current
+  // history has either. Keep the actual identities and observations in-page.
+  const cases=await page.evaluate(async()=>{
+    const {state,workoutRows,exercisesFor}=await import('./src/core.js');
+    const {workingSetReader,genericMachine}=await import('./src/training-working-sets.js');
+    const available=new Set();
     for(const workout of workoutRows()){
       const read=workingSetReader(workout,state.data,state.domainStatus);
-      if(!exercisesFor(workout).some(e=>['matched','recorded'].includes(read(e).kind)))continue;
+      for(const ex of exercisesFor(workout)){
+        const pair=read(ex);
+        if(pair.kind==='matched')available.add('matched');
+        if(pair.kind==='descriptive'&&pair.previous)available.add(genericMachine(ex.machine)?'generic':'descriptive');
+      }
+      if(available.has('matched')&&available.has('generic'))break;
+    }
+    return [...available].filter(k=>k!=='descriptive'||!available.has('generic'));
+  });
+  if(!cases.length)throw Error('No historical pair was available for verification.');
+  for(const target of cases){
+    await checkHistoricalPair(page,target);
+    console.log(target==='matched'?'Historical pair, dates, values and directional verdict verified.':
+      'Historical reference verified with both observations and no delta or verdict.');
+  }
+  await page.locator('.trainingRecords').click();
+  await page.locator('.ltsExerciseDirectory [data-depth-exercise]').first().waitFor();
+  const directoryOK=await page.evaluate(async()=>{
+    const {workoutRows,exercisesFor}=await import('./src/core.js');
+    const {exerciseKey}=await import('./src/training-working-sets.js');
+    const totals=new Map();
+    for(const workout of workoutRows())for(const ex of exercisesFor(workout)){
+      const k=exerciseKey(ex.exercise);
+      if(k)totals.set(k,(totals.get(k)||0)+1);
+    }
+    const list=[...document.querySelectorAll('.ltsExerciseDirectory [data-depth-exercise]')];
+    for(const row of list){
+      const k=exerciseKey(row.querySelector('b').textContent);
+      if(totals.get(k)!==parseInt(row.querySelector('small').textContent,10))return false;
+      totals.delete(k);
+    }
+    return !totals.size;
+  });
+  if(!directoryOK)throw Error('Exercise history does not reconcile after grouping labels.');
+  console.log('All session exercises accounted for; directory labels and occurrence counts verified in protected session.');
+}
+
+async function checkHistoricalPair(page,target){
+  await page.locator('#training-tab-history').click();
+  await page.locator('#productTrainingQuery').waitFor();
+  const found=await page.evaluate(async target=>{
+    const {state,workoutRows,exercisesFor,fmtDate}=await import('./src/core.js');
+    const {workingSetReader,genericMachine}=await import('./src/training-working-sets.js');
+    for(const workout of workoutRows()){
+      const read=workingSetReader(workout,state.data,state.domainStatus);
+      if(!exercisesFor(workout).some(e=>{
+        const pair=read(e);
+        return target==='matched'?pair.kind==='matched':pair.kind==='descriptive'&&pair.previous&&(target!=='generic'||genericMachine(e.machine));
+      }))continue;
       const search=document.getElementById('productTrainingQuery');
       search.value=fmtDate(workout.workout_date);
       search.dispatchEvent(new Event('input',{bubbles:true}));
@@ -143,13 +192,13 @@ export async function checkTrainingRecords(page){
       return !!row;
     }
     return false;
-  });
-  if(!found)throw Error('No historical session with a comparable pair could be opened.');
+  },target);
+  if(!found)throw Error('No historical session with the requested pair could be opened.');
   await page.locator('#training-tab-exercises').click();
-  await page.locator('.ltsRefExerciseCard [data-work-set-change]').first().waitFor();
-  const valid=await page.evaluate(async()=>{
+  await page.locator('.ltsRefExerciseCard [data-work-set-previous]').first().waitFor();
+  const valid=await page.evaluate(async target=>{
     const {state,workoutRows,exercisesFor,fmtDate,fmtNum}=await import('./src/core.js');
-    const {workingSetReader}=await import('./src/training-working-sets.js');
+    const {workingSetReader,genericMachine}=await import('./src/training-working-sets.js');
     const root=document.querySelector('.ltsTrainingReference');
     const selected=workoutRows().find(w=>w.source_record_id===root?.dataset.workoutId);
     if(!selected)return false;
@@ -157,20 +206,23 @@ export async function checkTrainingRecords(page){
     const cards=[...root.querySelectorAll('.ltsRefExerciseCard')];
     return exercisesFor(selected).some((exercise,i)=>{
       const {current,previous,kind}=read(exercise);
-      if(!['matched','recorded'].includes(kind))return false;
+      if(!previous||kind!==(target==='matched'?'matched':'descriptive')||(target==='generic'&&!genericMachine(exercise.machine)))return false;
       const box=cards[i]?.querySelector('[data-work-set-comparison]');
-      const change=box?.querySelector('[data-work-set-change]');
+      if(!box)return false;
+      const change=box.querySelector('[data-work-set-change]');
       const check=(sel,point)=>{
         const node=box.querySelector(sel),value=node?.querySelector('strong')?.innerText||'';
         return node?.querySelector('time')?.innerText===fmtDate(point.date)&&
-          value.startsWith(fmtNum(point.weight,0,20)+' ')&&value.endsWith(' × '+point.reps);
+          value.startsWith((point.approximate?'≈ ':'')+fmtNum(point.weight,0,20)+' ')&&value.endsWith(' × '+point.reps);
       };
+      if(!check('[data-work-set-current]',current)||!check('[data-work-set-previous]',previous))return false;
+      if(target!=='matched')return !change&&box.innerText.includes('Só referência')&&
+        !/vs\. anterior|[+−]\d|caiu|subiu|manteve|misto/i.test(box.innerText);
       const dw=current.weight-previous.weight,dr=current.reps-previous.reps;
       const verdict=dw*dr<0?'misto':dw>0||dr>0?'subiu':dw<0||dr<0?'caiu':'manteve';
       return change?.innerText.startsWith('vs. anterior: ')&&change.innerText.includes(verdict)&&
-        change.getBoundingClientRect().height>0&&check('[data-work-set-current]',current)&&check('[data-work-set-previous]',previous);
+        change.getBoundingClientRect().height>0;
     });
-  });
-  if(!valid)throw Error('Historical comparison or its recorded verdict did not reconcile.');
-  console.log('All session exercises accounted for; historical pair, dates, values and directional verdict verified in protected session.');
+  },target);
+  if(!valid)throw Error('Historical comparison or its reference did not reconcile.');
 }

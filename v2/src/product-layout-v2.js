@@ -1,3 +1,4 @@
+import {formatReps} from './training-session.js';
 import {state,esc,fmtDate,fmtNum,num,workoutRows,exercisesFor,setsFor} from './core.js';
 import {renderTrainingHistory,renderExerciseHistory,exerciseHistoryTitle} from './training-history.js';
 import {failed,errorCard} from './history-tools.js';
@@ -110,7 +111,7 @@ function setText(set){
   const weight=num(set.weight);
   const repsValue=set.reps_raw??set.reps_numeric??null;
   const load=weight!=null?`${fmtNum(weight,Number.isInteger(weight)?0:1)} ${set.weight_unit==='kg'?'kg':esc(set.weight_unit||'')}`:'—';
-  const reps=repsValue==null||repsValue===''?'—':String(repsValue);
+  const reps=formatReps(repsValue)||'—';
   const rawFlags=[set.phase==='warmup'?'aquec.':'',set.phase==='drop'?'drop':'',set.failure?'falha':'',set.near_failure?'quase falha':'',set.technique||''];
   const flags=[...new Set(rawFlags.map(normalizeSetFlag).filter(Boolean))];
   return {load,reps,flags,missing:load==='—'&&reps==='—'};

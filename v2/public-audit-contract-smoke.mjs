@@ -69,6 +69,12 @@ assert.match(internalCss,/body\[data-product-route="nutricao"\] \.hydrationSecon
 assert.match(internalCss,/#screenHost h1\[tabindex="-1"\]:focus[\s\S]*outline:\s*none !important;/s);
 assert.match(physicalIphoneCss,/body\[data-product-route="hoje"\] \.app\s*\{[^}]*grid-template-rows:\s*minmax\(0, 1fr\) 60px !important;/s);
 assert.match(physicalIphoneCss,/body\[data-product-route="hoje"\] \.screenHost\s*\{[^}]*grid-row:\s*1 !important;[^}]*min-height:\s*0 !important;/s);
+const navigationCss=read('./home-screen.css');
+for(const layout of ['#app{grid-template-rows:50px minmax(0,1fr) auto!important}',
+ 'body[data-product-route="hoje"] #app{grid-template-rows:minmax(0,1fr) auto!important}',
+ '#app{grid-template-rows:46px minmax(0,1fr) auto!important}']){
+ assert.ok(navigationCss.includes(layout),'Navigation grid must allow for the home indicator');
+}
 assert.match(physicalIphoneCss,/@media \(max-width: 840px\) and \(max-height: 700px\)/);
 assert.match(realAuth,/locator\('\.ltsNutritionDiary'\)\.scrollIntoViewIfNeeded\(\)/);
 assert.doesNotMatch(realAuth,/locator\('\.nutritionMonth'\)(?:\.first\(\))?\.scrollIntoViewIfNeeded\(\)/);

@@ -1,5 +1,12 @@
 const extensionPhases=new Set(['drop','rest_pause']);
 
+// Replace only the decimal separator in repetition counts. Raw expressions
+// can contain several counts, qualifiers, dates and deliberate trailing zeros.
+export function formatReps(value){
+  if(value==null)return value;
+  return String(value).replace(/(^|[^\d.\p{L}])(\d+)\.(\d+)(?!\d|\.\d)/gu,'$1$2,$3');
+}
+
 export function isSetExtension(set){
   return extensionPhases.has(set?.phase);
 }

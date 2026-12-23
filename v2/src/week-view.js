@@ -9,7 +9,7 @@ import {labResultText} from './labs-layout-v2.js';
 import {state,esc,fmtDate,fmtNum} from './core.js';
 import {comparableLoad,localDay,metrics,periods,readings,readingsForRecovery,shift,training} from './week-model.js';
 import {trainingSessionSummary} from './training-session-summary.js';
-import {hasReportedMeasurementIssue,isSetExtension,setStepLabel} from './training-session.js';
+import {hasReportedMeasurementIssue,isSetExtension,setStepLabel,formatReps} from './training-session.js';
 
 const short=d=>d?fmtDate(d).slice(0,5):'';
 const range=b=>short(b.start)+' a '+fmtDate(b.end);
@@ -161,7 +161,7 @@ function sessionView(w,store){
   if(s.available&&!s.acceptedExercises.length)html+='<p>Sem exercícios detalhados para comparar séries.</p>';
   const rows=s.acceptedExercises.map(ex=>{
     const result=compare(ex);
-    if(store.historyFailed&&['matched','recorded'].includes(result.kind)){
+    if(store.historyFailed&&result.kind==='matched'){
       return {ex,result:{...result,kind:'descriptive',reason:'Referência parcial · histórico incompleto.'}};
     }
     return {ex,result};
@@ -174,7 +174,7 @@ function sessionView(w,store){
   for(const {ex,result} of rows){
     const sets=s.acceptedSets.filter(x=>x.exercise_source_record_id===ex.source_record_id);
     html+=`<article class="wkExercise"><h2>${esc(ex.exercise)}</h2><p>${esc([ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>${pending?'':workSetComparison(result)}${sets.map((x,i)=>{
-      const reps=x.reps_raw??x.reps_numeric,flags=setFlags(x);
+      const reps=formatReps(x.reps_raw??x.reps_numeric),flags=setFlags(x);
       return `<div class="wkSet"><b>${esc(setStepLabel(sets,i))}</b><span>${esc(recordedWeight(x)||'Carga não registrada')}${reps!=null?' × '+esc(reps):''}</span><small>${flags.map(esc).join(' · ')}</small></div>`;
     }).join('')}${ex.source_text||sets.some(x=>x.source_text)?`<details><summary>Ver relato do exercício</summary><p>${esc(ex.source_text||sets.map(x=>x.source_text).filter(Boolean).join(' · '))}</p></details>`:''}</article>`;
   }

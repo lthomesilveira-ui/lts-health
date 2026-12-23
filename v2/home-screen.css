@@ -11,6 +11,16 @@ html[data-health-display="standalone"] .healthInstallOpen{display:none}
 
 html[data-health-display="standalone"]::before{content:'';position:fixed;z-index:190;top:0;left:0;right:0;height:var(--health-safe-top);background:#07131f;pointer-events:none}
 
+/* The browser bar includes the safe-area inset. Let its grid row follow
+   its actual height, including on short screens with Safari controls. */
+@media(max-width:840px){
+ #app{grid-template-rows:50px minmax(0,1fr) auto!important}
+ body[data-product-route="hoje"] #app{grid-template-rows:minmax(0,1fr) auto!important}
+}
+@media(max-width:840px) and (max-height:700px){
+ #app{grid-template-rows:46px minmax(0,1fr) auto!important}
+}
+
 /* The installed shell owns each device inset exactly once. */
 @media(max-width:840px){
  html[data-health-display="standalone"] #app{grid-template-rows:auto minmax(0,1fr) auto!important}

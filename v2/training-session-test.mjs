@@ -3,7 +3,15 @@ globalThis.location={search:'?fixture=1'};
 const {state}=await import('./src/core.js');
 const {renderProductTraining}=await import('./src/training-reference-v2.js');
 const {homeCockpitModel,renderHomeCockpit}=await import('./src/home-cockpit.js');
-const {trainingSetCounts,hasReportedMeasurementIssue,setStepLabel}=await import('./src/training-session.js');
+const {renderExerciseHistory}=await import('./src/training-history.js');
+const {renderWeek}=await import('./src/week-view.js');
+const {trainingSetCounts,hasReportedMeasurementIssue,setStepLabel,formatReps}=await import('./src/training-session.js');
+
+assert.equal(formatReps(null),null);
+assert.equal(formatReps(0),'0');
+assert.equal(formatReps('7,5'),'7,5');
+assert.equal(formatReps('5.5 + 1.50 parcial'),'5,5 + 1,50 parcial');
+assert.equal(formatReps('4 + 1.5 (16.12.2026)'),'4 + 1,5 (16.12.2026)');
 
 // Synthetic records only: an extension changes structure, never the source data.
 const workout={source_record_id:'synthetic-session',workout_date:'2025-04-29',workout_type:'Synthetic session',location:'Synthetic gym',record_status:'validated',is_canonical:true,source:'Synthetic source',heart_rate_avg:77};
@@ -13,7 +21,7 @@ const steps=[
  {phase:null,reps_numeric:7},
  {phase:'rest_pause',reps_numeric:2.5},
  {phase:'working',reps_numeric:5},
- {phase:'drop',reps_numeric:4},
+ {phase:'drop',reps_numeric:4,reps_raw:'4 + 1.5 parcial'},
  {phase:'drop',reps_numeric:9}
 ].map((row,i)=>({...row,source_record_id:`synthetic-step-${i}`,workout_source_record_id:workout.source_record_id,exercise_source_record_id:exercise.source_record_id,set_index:i+1,weight:17,weight_unit:'kg',notes:i===2?'A preserved pause note':null}));
 const evidence={workout_source_record_id:workout.source_record_id,evidence_kind:'telemetry',evidence_status:'confirmed',field_names:['measurement_issue_reported']};
@@ -27,13 +35,23 @@ assert.match(html,/Você relatou imprecisão na medição do Polar/);
 assert.doesNotMatch(html,/mau posicionamento do sensor/);
 state.ui.productTrainingView='exercises';html=renderProductTraining();
 assert.match(html,/3 séries \+ 3 prolong\./);
-assert.match(html,/Rest-pause/);assert.match(html,/<i>2.5<\/i>/);assert.match(html,/>Repetições<\/span>/);
+assert.match(html,/Rest-pause/);assert.match(html,/<i>2,5<\/i>/);assert.match(html,/4 \+ 1,5 parcial/);assert.match(html,/>Repetições<\/span>/);
 assert.match(html,/Observações registradas/);assert.match(html,/&lt;b&gt;from source&lt;\/b&gt;/);
 assert.deepEqual(steps.map((_,i)=>setStepLabel(steps,i)),['S1','S2','Rest-pause','S3','Drop','Drop']);
 const home=homeCockpitModel(data,status,'30',{},'2025-04-30');
 assert.equal(home.evo.latestSession.setCount,3);assert.equal(home.evo.latestSession.extensionCount,3);
 assert.equal(home.evo.trainingGroups.find(row=>row.label==='Costas').value,3);
 assert.match(renderHomeCockpit(home),/3 séries \+ 3 prolongamentos/);
+state.ui.productExerciseId=exercise.source_record_id;
+state.ui.weekPane={kind:'session',id:workout.source_record_id};
+state.week={data,status,readAt:{}};
+const quick=renderWeek(),history=renderExerciseHistory();
+for(const view of [quick,history]){
+  assert.match(view,/× 2,5/);
+  assert.match(view,/× 4 \+ 1,5 parcial/);
+  assert.doesNotMatch(view,/× 2\.5|× 4 \+ 1\.5/);
+}
+assert.match(history,/<title>[^<]*× 4 \+ 1,5 parcial<\/title>/);
 assert.deepEqual(data,original,'rendering preserves fractional repetitions, phases and source notes');
 assert.equal(hasReportedMeasurementIssue(workout,[{...evidence,evidence_status:'candidate'}]),false);
 assert.equal(hasReportedMeasurementIssue(workout,[{...evidence,workout_source_record_id:'other-session'}]),false);
