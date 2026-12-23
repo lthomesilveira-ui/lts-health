@@ -7,6 +7,7 @@ import {chromium,webkit} from 'playwright';
 import {reviewService} from './synthetic-review-service.mjs';
 import {syntheticNutritionPlanRow} from '../preview/compact-evidence/tests/documented-nutrition-plan-fixture.mjs';
 import {checkTodayFrame,checkOpeningText} from './native-diary-auth.mjs';
+import {widthEvidence} from './native-diary-width.mjs';
 
 // No outside requests, real sessions, clinical records or fixed personal targets.
 const root=path.resolve(process.argv[2]||fileURLToPath(new URL('./',import.meta.url)));
@@ -45,17 +46,11 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     if(!target.startsWith(root+path.sep)||!fs.existsSync(target))return route.abort();
     return route.fulfill({path:target});
   });
+  const widths=[];
   const snapshot=async name=>{
-    const wide=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1||document.getElementById('screenHost').scrollWidth>document.getElementById('screenHost').clientWidth+1);
-    if(wide){
-      const geometry=await page.evaluate(()=>{
-        const host=document.getElementById('screenHost'),limit=host.getBoundingClientRect().right;
-        return [innerWidth,document.documentElement.scrollWidth,host.clientWidth,host.scrollWidth,
-          ...[...host.querySelectorAll('*')].filter(n=>n.getBoundingClientRect().right>limit+1)
-            .slice(0,12).map(n=>[n.tagName,n.getAttribute('class'),Math.ceil(n.getBoundingClientRect().right)])];
-      });
-      assert.fail(name+' overflow '+width+' '+JSON.stringify(geometry));
-    }
+    await page.evaluate(()=>document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))));
+    const overflow=await page.evaluate(widthEvidence);
+    if(overflow)widths.push({name,width,...overflow});
     if(process.env.LTS_EVIDENCE)await page.screenshot({path:path.join(process.env.LTS_EVIDENCE,name+'-'+width+'.png')});
   };
   const checkNoFraction=async()=>{
@@ -154,6 +149,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await checkNoFraction();
     assert.deepEqual(await page.evaluate(()=>[window.__reviewWrites.length,window.__reviewWrites[0].mode,window.__reviewDb.health_personal_goals.length,window.__reviewDenied.length]),[1,'insert',2,0]);
     assert.deepEqual(errors,[]);
+    assert.ok(!widths.length,'Layout overflow '+JSON.stringify(widths));
     console.log(width,'preview, validation, edit, confirmation, reload, 3 matching weekly averages, source failure and isolated writes passed');
   }catch(e){
     console.error(errors,(await page.locator('#screenHost').innerText()).slice(0,1200));throw e;
