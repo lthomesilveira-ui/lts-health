@@ -173,6 +173,8 @@ async function surface(page,label,truth){
  check(await selected.getAttribute('data-training-view')==='summary','workout-selected');
  const trainingDetails=page.locator('.v2TrainingMore');
  if(!await trainingDetails.evaluate(element=>element.open))await trainingDetails.locator(':scope > summary').click();
+ const sourceDetails=trainingDetails.locator('.ltsDeviceRecords');
+ if(await sourceDetails.count()&&!await sourceDetails.evaluate(el=>el.open))await sourceDetails.locator(':scope > summary').click();
  const summary=space(await page.locator('.ltsTrainingV2').innerText());
  check(summary.includes(w.location)&&summary.includes(dayText(date)),'workout-date-location');
  check(await page.locator('.ltsRefOverviewGrid div:first-child b').innerText()===String(exercises.length),'workout-exercise-count');
@@ -180,7 +182,12 @@ async function surface(page,label,truth){
  const telemetry=truth.evidence.filter(e=>e.workout_source_record_id===w.source_record_id&&e.evidence_kind==='telemetry'&&e.evidence_status==='confirmed');
  check(telemetry.length>0,'polar-evidence-present');
  for(const value of [w.calories_kcal,w.heart_rate_avg,w.heart_rate_min,w.heart_rate_max])check(summary.includes(f(value,0)),'polar-visible-metric');
- check(summary.toLocaleLowerCase('pt-BR').includes('energia estimada')&&summary.includes('Polar Flow'),'polar-estimate-and-source');
+ const estimated=telemetry.some(row=>row.field_names?.includes('estimated_session_calories_kcal'))||w.documented_energy_kind==='estimate';
+ const energy=trainingDetails.locator('.ltsRefTrainMetric').filter({hasText:'kcal'});
+ check(space(await energy.locator('small').innerText()).toLocaleLowerCase('pt-BR')===(estimated?'energia estimada':'energia'),'polar-energy-label');
+ check(space(await energy.locator('strong').innerText())===f(w.calories_kcal,0),'polar-energy-value');
+ const origin=space(await trainingDetails.locator('.ltsRefHrPanel,.ltsDeviceRecords').evaluateAll(rows=>rows.map(row=>row.innerText).join(' ')));
+ check(telemetry.some(row=>row.source_family==='polar_flow'||/polar flow/i.test(row.source_name))&&/polar flow/i.test(origin),'polar-visible-source');
  await capture(page,label,'workout-summary');
  await page.locator('.ltsRefHrPanel').screenshot({path:`${evidenceDir}/${label}-polar-source.png`});
 
@@ -203,7 +210,12 @@ async function surface(page,label,truth){
    const reps=await r.locator('i').evaluate(el=>el.childNodes[0]?.textContent.trim());
    const recorded=String(s.reps_raw??s.reps_numeric).replace(/(\d+)\.(\d+)/g,'$1,$2');
    check(reps===recorded,'set-repetitions');
-   if(s.technique)check((await r.innerText()).includes(s.technique)||(e.notes?.includes(s.technique)&&(await card.locator('.ltsRefExerciseNotes').innerText()).includes(s.technique)),'set-execution-note');
+   if(s.technique){
+    const key=s.technique.toLowerCase().replace(/[ -]+/g,'_');
+    const label=({straight_set:'Série contínua',drop_set:'Drop',dropset:'Drop',near_failure:'Quase falha',to_failure:'Falha',rest_pause:'Rest-pause',drop:'Drop'})[key]||s.technique;
+    const printed=space(await r.innerText());
+    check(printed.includes(label)||(e.notes?.includes(s.technique)&&(await card.locator('.ltsRefExerciseNotes').innerText()).includes(s.technique)),'set-execution-note');
+   }
   }
   await card.screenshot({path:`${evidenceDir}/${label}-exercise-${String(i+1).padStart(2,'0')}.png`});
  }
