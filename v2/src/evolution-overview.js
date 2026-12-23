@@ -1,3 +1,5 @@
+import {progressSummary} from './progress-insights.js';
+import {currentGoal} from './progress-goal.js';
 import {weightAge} from './body-guidance.js';
 import {evolutionBodyModel,renderEvolutionBodyChart} from './evolution-body-chart.js';
 import {state,esc,fmtDate,fmtNum,num} from './core.js';
@@ -22,16 +24,19 @@ export function renderEvolutionOverview(){
  const chart=evolutionBodyModel(body,metric,{period:state.ui.evolutionOverviewPeriod,selected:state.ui.evolutionOverviewPoint});
  const short={weight_kg:'Peso',body_fat_pct:'Gordura %',skeletal_muscle_mass_kg:'Músculo',fat_mass_kg:'Gordura kg'};
  return `<section class="ltsEvolutionOverview ltsCompositionV2 bodyVisual">
- <header class="ltsPageHeader"><h1 tabindex="-1">Evolução</h1>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso</button>':''}<p data-weight-verdict>${esc(verdict)}</p></header>
+ <header class="ltsPageHeader"><h1 tabindex="-1">Progresso</h1>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso</button>':''}</header>
+ ${progressSummary(today)}
+ <div class="pgMeasurements"><p data-weight-verdict>${esc(verdict)}</p>
+ <button data-route="bio">Medições e fotos ›</button></div>
  <section class="ltsSection ltsEvolutionBody">
    <div class="ltsCompositionTabs" role="group" aria-label="Métrica de composição">${Object.entries(metrics).map(([key,[name,u]])=>`<button id="evolution-metric-${key}" data-evolution-overview-metric="${key}" aria-label="${esc(name)} · ${esc(u)}" aria-pressed="${key===metric}" class="${key===metric?'active':''}">${short[key]}</button>`).join('')}</div>
    <div class="bodySurface">
-     ${bodyFailed?errorCard(state.domainStatus.body==='error'?'Medições indisponíveis. Tente atualizar.':'Carregando medições…'):renderEvolutionBodyChart(chart,{label,unit})}
+     ${bodyFailed?errorCard(state.domainStatus.body==='error'?'Medições indisponíveis. Tente atualizar.':'Carregando medições…'):renderEvolutionBodyChart(chart,{label,unit,band:currentGoal()?.bands[metric]})}
      <div class="ltsEvolutionPeriods" role="group" aria-label="Janela das medições">${[['6m','6 meses'],['12m','1 ano'],['all','Tudo']].map(([key,name])=>`<button id="evolution-period-${key}" data-evolution-period="${key}" aria-pressed="${chart.period===key}">${name}</button>`).join('')}</div>
    </div>
  </section>
  <div class="ltsEvolutionAccess">
-   <button data-route="bio"><b>Composição corporal</b><span>${bodyFailed?'Medições indisponíveis':body.length===1?'1 medição preservada':body.length?body.length+' medições preservadas':'Sem medições'}</span></button>
+
    <button data-route="saude"><b>Exames</b><span>${labFailed?(state.domainStatus.labs==='error'?'Leitura indisponível':'Carregando exames…'):labs.length===1?'1 resultado no histórico':labs.length?labs.length+' resultados no histórico':'Sem exames'}</span></button>
    <button data-route="analise"><b>Relatórios</b><span>Comparar semanas e meses</span></button>
  </div>

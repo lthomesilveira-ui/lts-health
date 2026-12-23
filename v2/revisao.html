@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#eff3f4">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Prévia no celular · LTS Health</title>
+  <style>
+    :root {
+      --ink:#142e34;
+      --muted:#50646b;
+      --accent:#007567;
+      --rule:#d4dfe0;
+      font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+      color:var(--ink);
+      background:#eff3f4;
+    }
+    * { box-sizing:border-box }
+    body { margin:0 }
+    main {
+      display:grid;
+      grid-template-columns:244px 406px;
+      justify-content:center;
+      gap:clamp(32px,7vw,100px);
+      min-height:100vh;
+      align-content:center;
+      padding:20px;
+    }
+    .guide {
+      position:sticky;
+      top:max(24px,calc(50vh - 218px));
+      align-self:start;
+    }
+    h1 {
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:26px;
+      line-height:1.2;
+      letter-spacing:-.05em;
+      margin:0;
+    }
+    h1 svg { color:var(--accent) }
+    p { color:var(--muted); margin:8px 0 0; font-size:14px }
+    nav { display:grid; margin:28px 0; border-bottom:1px solid var(--rule) }
+    nav a {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      text-decoration:none;
+      font-weight:610;
+      letter-spacing:-.025em;
+      color:var(--ink);
+      border-top:1px solid var(--rule);
+      min-height:53px;
+      padding:0 5px 0 1px;
+    }
+    nav a::after {
+      content:"";
+      width:8px;
+      height:8px;
+      border:solid var(--accent);
+      border-width:1.8px 1.8px 0 0;
+      transform:rotate(45deg);
+    }
+    nav a:hover,nav a:focus-visible { color:var(--accent) }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:4px }
+    strong { color:var(--ink); font-weight:650 }
+    #preview:not(:empty) {
+      padding:8px;
+      border-radius:28px;
+      background:white;
+      box-shadow:0 1px 4px #17394312,0 12px 42px #17394312;
+    }
+    iframe { display:block; width:390px; height:844px; border:0; border-radius:20px }
+    @media(max-width:759px) {
+      main { grid-template-columns:minmax(0,406px); gap:16px }
+      .guide { position:static }
+      #preview { justify-self:center }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="guide" aria-labelledby="name">
+      <h1 id="name">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="10" fill="currentColor"/>
+          <path d="M5 17h6l3-8 4 14 3-8 2 2h4" stroke="white" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        LTS Health
+      </h1>
+      <p>Prévia interativa · 390 × 844</p>
+      <nav aria-label="Abrir uma tela na prévia">
+        <a href="./#evolucao" rel="noreferrer">Progresso</a>
+        <a href="./#hoje" rel="noreferrer">Hoje</a>
+        <a href="./#nutricao" rel="noreferrer">Nutrição</a>
+        <a href="./#treinos" rel="noreferrer">Treinos</a>
+      </nav>
+      <p><strong>Este é o app real.</strong> Os registros são salvos na sua conta. Durante a revisão, apenas navegue.</p>
+      <noscript><p>Ative o JavaScript para abrir o app.</p></noscript>
+    </section>
+    <div id="preview"></div>
+  </main>
+  <script>
+    const smallScreen = matchMedia('(max-width:759px), (pointer:coarse) and (max-height:520px)');
+    if (window.self === window.top && smallScreen.matches) {
+      location.replace('./#hoje');
+    } else if (window.self === window.top) {
+      // Only the app handles login. Each shortcut uses a fixed, local route.
+      const frame = document.createElement('iframe');
+      frame.title = 'LTS Health no celular';
+      frame.referrerPolicy = 'no-referrer';
+      frame.src = './#evolucao';
+      document.getElementById('preview').append(frame);
+      for (const link of document.querySelectorAll('nav a')) {
+        link.addEventListener('click', event => {
+          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
+          event.preventDefault();
+          frame.src = link.getAttribute('href');
+          frame.focus();
+        });
+      }
+    }
+  </script>
+</body>
+</html>

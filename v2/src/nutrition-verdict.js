@@ -1,5 +1,8 @@
 import {esc,fmtDate,fmtNum,num} from './core.js';
-import {goalForDate} from './personal-goals.js';
+import {goalForDate,dailyReferences} from './personal-goals.js';
+import {documentedNutritionPlanForDate} from './documented-nutrition-plan.js';
+import {diaryReadings,readings} from './week-model.js';
+import {healthDashboardComparisonRule} from './health-dashboard-model.js';
 
 const fields=[
   ['energy','Energia','calories_kcal','kcal'],
@@ -43,13 +46,85 @@ export function nutritionVerdict(week,goals,status,plan){
   }
   let verdict;
   if(compared.length)verdict=titleCase(clauses.length===3?list.format(clauses):clauses.join(', '))+(compared.every(row=>row.delta!==0)?' da referência.':'.');
-  else if(rows.some(row=>row.partial)||!rows.length)verdict='Leitura parcial. Ainda não dá para comparar.';
+  else if(rows.some(row=>row.partial)||!rows.length)verdict='Leitura parcial, sem dados suficientes para comparar.';
   else if(rows.every(row=>!row.count))verdict='Sem totais confirmados nos dias encerrados.';
   else if(!available)verdict='As referências não carregaram para a comparação.';
-  else if(current?.effective_from===week.today)verdict='As referências começam hoje. O período termina ontem.';
+  else if(current?.effective_from===week.today)verdict='As referências começam hoje e o período termina ontem.';
   else if(current||plan)verdict='A referência não cobre todos os dias registrados.';
   else verdict='Confirme as referências na tela Hoje para comparar.';
   return {rows,verdict,preview,compared:compared.length>0,current};
+}
+
+// Rank like-for-like percentages, never calories against grams. A sparse
+// week can report recorded amounts but cannot support a weekly priority.
+function diagnosis(week,{rows,verdict,preview}){
+  const {minimumDays,minimumCoverage}=healthDashboardComparisonRule;
+  const enough=Math.max(minimumDays,Math.ceil(week.bounds.days*minimumCoverage));
+  const ranked=rows.filter(r=>r.count>=enough&&r.delta!=null&&r.target>0)
+    .map(r=>({...r,percent:100*r.value/r.target})).sort((a,b)=>a.percent-b.percent);
+  const first=ranked[0];
+  if(!first||first.delta>=0)return {sentence:verdict,bottleneck:null};
+  const {key,label,unit,value,percent}=first;
+  const name=label.toLocaleLowerCase('pt-BR');
+  const ratio=percent>=99.5?'quase 100%':percent>0&&percent<.5?'menos de 1%':fmtNum(percent,0)+'%';
+  const goal=preview?'da referência do plano':first.varied?'da meta média':'da meta';
+  // Equal displayed percentages cannot justify singling out a winner.
+  const unique=ranked.length>1&&Math.round(percent)<Math.round(ranked[1].percent);
+  const prior=week.metrics[key].previous;
+  const change=prior==null?null:Math.round(value)-Math.round(prior);
+  const trend=change==null?'':change===0?' e média estável de '+amount(value,unit)+' por dia':
+    (change<0?' e queda de ':' e alta de ')+amount(prior,unit)+' para '+amount(value,unit)+' por dia';
+  // A tie gets the general verdict, with each safe pair in the comparison.
+  if(ranked.length>1&&!unique)return {sentence:verdict,bottleneck:null};
+  const lead=unique?'A '+name+' foi o gargalo da semana, com ':'A média de '+name+' ficou em ';
+  return {sentence:lead+ratio+' '+goal+trend+'.',bottleneck:unique?key:null};
+}
+
+function weekFacts(period,verdict){
+  const {start,end,days}=period.bounds;
+  const result={start,end,days,preview:Boolean(verdict.preview)};
+  for(const [key,label,,unit] of fields){
+    const m=period.metrics[key],row=verdict.rows.find(r=>r.key===key);
+    result[key]={label,unit,value:m.value,count:m.count,target:row?.target??null,
+      delta:row?.delta??null,partial:m.incomplete,previous:m.previous??null};
+  }
+  return result;
+}
+
+// Hoje loads each source metric separately. Other screens use the full
+// archive. Both adapters preserve the day's provenance and diary decisions.
+export function nutritionAdvice(data,status,today){
+  const read=date=>Object.hasOwn(status,'energy')||Object.hasOwn(status,'protein')
+    ?readings({data,status},'7',date):diaryReadings(data,status,'7',date);
+  const period=read(today),prior=read(period.bounds.start);
+  const describe=window=>nutritionVerdict(window,data.goals||[],status,
+    documentedNutritionPlanForDate(data.nutritionPlans,window.today,status.nutritionPlans));
+  const current=describe(period),week=weekFacts(period,current),previous=weekFacts(prior,describe(prior));
+  const refs=dailyReferences({data,status},period.today);
+  const day={date:period.today,preview:Boolean(refs.targets&&!refs.confirmed)};
+  for(const [key,label,field,unit] of fields){
+    const m=period.metrics[key],point=m.today;
+    const partial=m.incomplete||Boolean(hasIssue(point));
+    const target=num(refs.targets?.[field]);
+    const scale=key==='protein'||target!=null&&!Number.isInteger(target)?10:1;
+    const value=point.ambiguous||point.value==null?null:Math.round(point.value*scale)/scale;
+    day[key]={label,unit,value,count:value==null?0:1,target,partial,
+      delta:!partial&&value!=null&&target>0?Math.round((value-target)*10)/10:null};
+    previous[key].comparable=m.previous!=null;
+  }
+  return {...diagnosis(period,current),week,previous,today:day,preview:week.preview};
+}
+
+function previousWeek(week,rows){
+  const safe=rows.filter(r=>week.metrics[r.key].previous!=null);
+  if(!safe.length)return '';
+  const previous=week.metrics[safe[0].key].previousBounds;
+  const pairs=safe.map(({key,label,value,count,unit})=>'<p><b>'+label+'</b> · '+
+    amount(week.metrics[key].previous,unit)+' → '+amount(value,unit)+' por dia · '+count+'/7 dias em cada semana</p>');
+  return '<details class="nvPrior" data-nutrition-comparison data-disclosure="nutrition-previous-week">'+
+    '<summary>Comparar com a semana anterior</summary><p>De '+fmtDate(previous.start)+' a '+fmtDate(previous.end)+
+    ' em comparação com os dias acima.</p>'+pairs.join('')+
+    '<p>Só entram médias com ao menos cinco dias registrados, nos mesmos dias da semana e nas mesmas fontes.</p></details>';
 }
 
 const glyphs={
@@ -60,13 +135,12 @@ const glyphs={
 function verdictRow(row,compared){
   const {key,label,value,unit,count,target,delta}=row;
   const coverage=count+'/7 dias'+(row.partial?' · parcial':'');
-  // Only a fully read and empty diary has zero recorded. It still has no
-  // average or comparison. Pending, conflicting and partial totals stay distinct.
+  // Missing diary entries are not zero intake, including on the empty track.
   const empty=count===0&&value==null&&row.message==='Sem registro';
   const gap=delta==null||delta===0?'':(Math.abs(delta)<.5?'&lt;1 '+unit:amount(Math.abs(delta),unit));
   const balance=empty?'Sem registro':delta==null?'':delta===0?'Na referência':gap+(delta<0?' abaixo':' acima');
-  const result=value==null&&!empty?'<strong class="nvMissing">'+esc(row.message)+'</strong>':
-    '<strong class="nvValue">'+(empty?'0':fmtNum(value,0,0))+' <span>'+unit+'</span></strong>';
+  const result=value==null?'<strong class="nvMissing">'+(empty?'—':esc(row.message))+'</strong>':
+    '<strong class="nvValue">'+fmtNum(value,0,0)+' <span>'+unit+'</span></strong>';
   const goal=target!=null?(row.varied?'Referência média ':'Referência ')+amount(target,unit):(compared&&row.reason||'');
   const proportion=empty?0:delta!=null&&target>0&&value!=null?Math.min(100,Math.max(0,value/target*100)):null;
   return `<li data-week-intake="${key}"><div class="nvLabel"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[key]}</svg>${label}</span><small>${coverage}</small></div>
@@ -74,8 +148,10 @@ function verdictRow(row,compared){
     ${proportion==null?'':`<div class="nvTrack" aria-hidden="true"><span style="width:${proportion.toFixed(2)}%"></span></div>`}</li>`;
 }
 
-export function renderNutritionVerdict(week,goals,status,plan){
-  const {rows,verdict,preview,compared,current}=nutritionVerdict(week,goals,status,plan);
+export function renderNutritionVerdict(week,goals,status,plan,controls=''){
+  const result=nutritionVerdict(week,goals,status,plan);
+  const {rows,preview,compared,current}=result;
+  const {sentence}=diagnosis(week,result);
   const source=!compared?'':preview?`Prévia do plano de ${fmtDate(plan.referenceDate)}`:'Referências pessoais';
   const exact=rows.filter(r=>r.delta!=null&&[r.value,r.target,r.delta].some(v=>!Number.isInteger(v)))
     .map(r=>`<p>${r.label} · média ${amount(r.value,r.unit,1)} · referência ${amount(r.target,r.unit,1)}${r.delta?' · '+amount(Math.abs(r.delta),r.unit,1)+(r.delta<0?' abaixo':' acima'):''}</p>`).join('');
@@ -86,10 +162,12 @@ export function renderNutritionVerdict(week,goals,status,plan){
   const water=week.metrics.water,point=water.today;
   const todayWater=point.ambiguous?'A conferir':point.value!=null?amount(point.value,'mL')+(water.incomplete?' · parcial':''):'';
   return `<section class="nutritionIntake nutritionVerdict" aria-label="Médias de consumo" data-nutrition-week>
+    <h2 data-nutrition-verdict>${esc(sentence)}</h2>
+    ${controls}
     <p class="nvDates"><span>7 dias encerrados</span><span>${dates}</span></p>
-    <h2 data-nutrition-verdict>${esc(verdict)}</h2>
     ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${source?`<details data-disclosure="nutrition-week-context"><summary>${preview?'Prévia do plano':'Referências'}</summary><p>${source}. Médias por dia com registro.</p>${exact}</details>`:''}</div>`:''}
     ${rows.length?`<ul>${rows.map(row=>verdictRow(row,compared)).join('')}</ul></div>`:''}
+    ${previousWeek(week,rows)}
     ${currentNote?`<p data-intake-targets>Referências desde ${fmtDate(current.effective_from)} · ${currentNote}</p>`:''}
     ${todayWater?`<dl><dt>Água hoje · ${fmtDate(week.today)}</dt><dd>${todayWater}</dd></dl>`:''}
   </section>`;

@@ -301,7 +301,10 @@
 }
 @media(min-width:800px){
  #app #screenHost .tcBoard{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
- #app #screenHost .tcBoard>.tcProgress{grid-column:1/-1}
+ #app #screenHost .tcBoard>:is(.tcNext,.tcConsistency){grid-column:1/-1}
+ #app #screenHost .tcNext>summary:has(.tcTargets){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+ #app #screenHost .tcNext .tcHeading{grid-column:1/-1}
+ #app #screenHost .tcNext .tcTargets{grid-column:2;grid-row:2/span 2;border-left:1px solid var(--rule);padding-left:24px}
  #app #screenHost .tcBoard>.tcCard:not([open]){align-self:start}
  #app #screenHost .tcSessionBody{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
@@ -347,8 +350,7 @@
  #app #screenHost .tcNoBase{gap:8px}
 }
 
-/* The month is a single line, followed by three questions. Only the
-   expanded disclosures carry the comparison and coverage breakdowns. */
+/* The monthly pace follows the suggested workout. The breakdown stays behind a tap. */
 #app #screenHost [data-training-coach] .tcConsistency{
  padding:0;margin:0;border:none;color:var(--muted);border-radius:0;background:none;box-shadow:none;
  font:500 14px/1.4 var(--hs-font);min-width:0
@@ -371,6 +373,9 @@
 #app #screenHost .tcStats small{display:block;font-size:13px}
 #app #screenHost .tcConsistency p{font:500 13px/1.45 var(--hs-font);margin:10px 0}
 #app #screenHost .tcBoard .tcAnswer{font-size:23px;line-height:1.19;letter-spacing:-.045em;font-weight:690}
+#app #screenHost .tcBoard .tcNext .tcAnswer{font-size:clamp(19px,5.35vw,22px);line-height:1.22}
+#app #screenHost .tcNext .tcGap{color:var(--ink);font-size:14px;line-height:1.35;margin-top:3px}
+#app #screenHost .tcNext .tcGap::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#ecad18}
 #app #screenHost .tcBoard .tcSupport{font-size:14px;line-height:1.4;color:var(--muted)}
 #app #screenHost .tcSupport span{display:block;color:var(--ink)}
 #app #screenHost .tcBoard .tcHow{color:var(--mint);font-size:13px;font-weight:630;margin-top:2px}
@@ -393,7 +398,10 @@
 #app #screenHost .tcLegend{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:center;color:var(--muted);font-size:12px}
 #app #screenHost .tcLegend>span{display:inline-flex;align-items:center;gap:6px}
 #app #screenHost .tcLegend .tcDot{width:7px;height:7px}
-#app #screenHost .tcNext .tcTargets{gap:5px;margin-top:3px}
+#app #screenHost .tcNext .tcTargets{gap:6px;margin-top:3px}
+@media(max-width:799px){
+ #app #screenHost .tcNext .tcTargets{border-top:1px solid var(--rule);padding-top:9px}
+}
 #app #screenHost .tcNext .tcTargets strong{font-size:16px}
 #app #screenHost .tcLastSession>summary{background:none;border:none;padding:10px 5px}
 #app #screenHost .tcLastSession .tcHeading>b{font-size:15px}

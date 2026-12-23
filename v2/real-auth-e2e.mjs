@@ -314,6 +314,45 @@ try{
     await checkWeeklyAgreement(mobilePage);
     verificationStage='mobile-verdicts';
     await checkVerdicts(mobilePage,expectedBuild);
+    verificationStage='progress-mobile';
+    // Evidence remains in the existing encrypted, read-only flow. Never
+    // log a health value and never touch a goal or a diary action here.
+    for(const [route,selector,slug] of [
+      ['hoje','[data-today-verdict]','hoje'],['nutricao','[data-nutrition-week] [data-nutrition-verdict]','nutricao'],
+      ['treinos','[data-coach-next]','treinos'],['evolucao','[data-progress-summary]','progresso']
+    ]){
+      await mobilePage.evaluate(route=>location.hash=route,route);
+      await mobilePage.locator(selector).first().waitFor({timeout:60000});
+      if(route==='hoje'||route==='nutricao'){
+        await mobilePage.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
+        if(route==='hoje')await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
+      }
+      await mobilePage.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);window.scrollTo(0,0);});
+      await mobilePage.waitForTimeout(420);
+      const valid=await mobilePage.evaluate(({route,selector})=>{
+        const host=document.querySelector('#screenHost'),node=document.querySelector(selector);
+        const bottom=document.querySelector('#mobileNav').getBoundingClientRect().top;
+        if(innerWidth!==390||host.scrollWidth>host.clientWidth+1||node.getBoundingClientRect().top>=bottom)return false;
+        if(route==='evolucao'){
+          const answers=[...host.querySelectorAll('[data-answer]')];
+          return answers.length===5&&answers.every(a=>!a.open&&a.querySelector('summary b')?.innerText.trim())&&
+            answers.at(-1).getBoundingClientRect().top<host.querySelector('.ltsEvolutionBody').getBoundingClientRect().top;
+        }
+        if(route==='treinos')return node.getBoundingClientRect().top<host.querySelector('[data-coach-verdict]').getBoundingClientRect().top;
+        const b=document.querySelector('#quickWater [data-quick-add]'),r=b.getBoundingClientRect();
+        return r.width>0&&r.left>=-1&&r.right<=innerWidth+1&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      },{route,selector});
+      if(!valid)throw new Error('Mobile layout validation failed in '+route);
+      await mobilePage.screenshot({path:evidenceDir+'/fase1-390-'+slug+'.png'});
+      if(route==='hoje'){
+        await mobilePage.locator('#quickWater [data-quick-open]').tap();
+        await mobilePage.locator('#quickWaterPanel[open]').waitFor();
+        if(await mobilePage.locator('#quickWaterPanel [data-quick-day]').count()!==7)throw Error('Water history length');
+        await mobilePage.screenshot({path:evidenceDir+'/fase1-390-agua.png'});
+        await mobilePage.locator('[data-quick-close]').tap();
+      }
+    }
+    console.log('Phase 1 authenticated WebKit 390: Hoje, water panel, Nutrition, Training and five Progress answers before the chart. Private captures ready for sealing.');
   }finally{await mobileBrowser.close();}
 
   const integrity=await readIntegritySnapshot();

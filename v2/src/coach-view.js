@@ -1,5 +1,6 @@
 import {esc,fmtDate,fmtNum,countLabel} from './core.js';
 import {shift} from './week-model.js';
+import {validDay} from './history-tools.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {coachBalance,getDisplayGroup} from './coach-balance.js';
 import {coachProgress} from './coach-progression.js';
@@ -85,7 +86,7 @@ function plainVerdict(p,available){
   const loss=p.rows.find(r=>r.direction==='down');
   const first=p.down>p.up?loss:p.top[0]||loss;
   const example=first?esc(shortName(first.name))+' · <strong>'+esc(first.label)+'</strong>':'';
-  if(p.compared===1)return ['Só dá para avaliar um exercício.',example|| (p.same?'O resultado se manteve.':'Carga e repetições mudaram em sentidos opostos.')];
+  if(p.compared===1)return ['Ainda faltam registros.','Só dá para avaliar um exercício. '+(example||(p.same?'O resultado se manteve.':'Carga e repetições mudaram em sentidos opostos.'))];
   const verdict=p.up>p.compared/2?'Há sinais de avanço.':
     p.down>p.compared/2?'Há sinais de queda.':
     p.same>p.compared/2?'Você manteve o ritmo.':'Os resultados variam.';
@@ -114,13 +115,13 @@ function progressCard(p,start,end,available,v){
   const total=`${p.compared} de ${p.total} ${p.total===1?'comparável':'comparáveis'}`;
   return `<details class="tcCard tcProgress" data-disclosure="coach-progress">
     <summary data-coach-verdict>
-      ${heading('Seu treino está funcionando?','')}
+      ${heading('Progresso','')}
       <span class="tcAnswer">${verdict}</span>
-      <span class="tcSupport">${reason}${example?`<span>${example}</span>`:''}</span>
-      <span class="tcHow">Entenda o cálculo</span>
+      <span class="tcHow">Sobre estes dados</span>
     </summary>
     <div class="tcMore">
       <p>4 semanas · ${fmtDate(start)} a ${fmtDate(end)}</p>
+      <p class="tcSupport">${reason}${example?`<span>${example}</span>`:''}</p>
       ${!available?'<span class="tcNotice">A ficha não carregou por completo.</span>':!p.total?'<span class="tcNotice">Sem exercícios nas quatro semanas encerradas.</span>':score||
         `<span class="tcNoBase"><b aria-label="${total}">0<span>/${p.total}</span><small>comparáveis</small></b>
           <span>Sem base para concluir<small>${history}</small></span></span>`}
@@ -168,7 +169,7 @@ function balanceCard(b,weekText){
     .filter(([k])=>total(k)).map(([k,label])=>total(k)+' '+label);
   const coverage=[b.inferredSets?'* Grupo estimado':'',b.unknownSets?'Listras incluem séries sem tipo':''].filter(Boolean).join(' · ');
   return `<details class="tcCard tcBalance" data-coach-groups data-disclosure="coach-groups">
-      <summary>${heading('Você está treinando tudo?','')}
+      <summary>${heading('Grupos musculares','')}
         ${muscleList(counted)}
       </summary>
       <div class="tcMore">
@@ -224,24 +225,40 @@ function paceLine(b,today){
       </div>
     </details>`;
 }
-function nextCard(next,alert){
+// Describe a logging gap only when we can account for this week's groups.
+// A workout today also clears a gap, even though the weekly totals close yesterday.
+function leastRecentGroup(b){
+  if(b.incomplete||b.unassignedSets||!b.weekSessions)return null;
+  return b.groups.filter(g=>g.displaySets===0&&g.days>7&&g.recentDays)
+    .sort((a,b)=>b.days-a.days||b.recentDays-a.recentDays)[0]||null;
+}
+function nextCard(next,alert,b){
+  const gap=leastRecentGroup(b);
+  const notice=gap?`<span class="tcGap" data-coach-gap><b>${esc(gap.name)}</b> sem registro há ${gap.days} dias</span>`:'';
   if(!next)return `<details class="tcCard tcNext" data-coach-next data-disclosure="coach-next">
-    <summary>${heading('Próximo treino','')}<span>Registre um treino com carga e repetições.</span></summary>
-    <div class="tcMore"><p>Sem série recente com carga e repetições válidas para sugerir metas.</p></div>
+    <summary>${heading('Próximo treino','')}
+      <span class="tcAnswer" data-coach-advice>Use “Registrar treino” para anotar cargas e repetições.</span>
+      ${notice}
+    </summary>
+    <div class="tcMore"><p>Para sugerir uma carga, usamos séries recentes com peso em kg, repetições e pelo menos dois dias desde o último treino do grupo.</p></div>
   </details>`;
   const {focus:g,title,rows}=next;
   const recorded=g.zone==='missing'?'sem séries registradas':g.possible?setText(g)+' séries':countLabel(g.sets,'série');
-  const since=g.days%7===0?'há '+countLabel(g.days/7,'semana'):age(g.days);
-  const why='Último treino de '+g.name.toLocaleLowerCase('pt-BR')+' '+since+'.';
+  const group=g.name.toLocaleLowerCase('pt-BR');
+  const missing=gap?.name===g.name;
+  const why=missing?'Retome '+group+', sem registro na última semana.':
+    g.light==='low'&&!b.unassignedSets?'Priorize '+group+', com poucas séries registradas na semana.':
+    'Priorize '+group+' pelo intervalo entre treinos.';
   const allRepeat=rows.every(r=>!r.increase&&!r.limit);
   const allUnknown=rows.every(r=>!r.typed);
   return `<details class="tcCard tcNext" data-coach-next data-disclosure="coach-next">
-    <summary>${heading('Próximo treino','Sugestão · '+esc(title))}
-      <small>${esc(why)}</small>
+    <summary>${heading('Próximo treino','Sugestão'+(title===g.name?'':' · '+esc(title)))}
+      <span class="tcAnswer" data-coach-advice${missing?' data-coach-gap':''}>${esc(why)}</span>
+      ${missing?'':notice}
       <span class="tcTargets">${rows.map(r=>`<span class="tcHighlight"><span>${esc(shortName(r.name))}</span><strong>${esc(r.target)}</strong></span>`).join('')}</span>
     </summary>
     <div class="tcMore">
-      <p>${esc(g.name)} · último registro em ${fmtDate(g.last)}. Na semana, ${recorded} para uma faixa inicial de ${g.min}–${g.max}.${title!==g.name?' O treino inclui grupos relacionados abaixo da faixa.':''}</p>
+      <p>${esc(g.name)} · último registro em ${fmtDate(g.last)} (${age(g.days)}). Na semana, ${recorded} para uma faixa inicial de ${g.min}–${g.max}.${title!==g.name?' O treino inclui grupos relacionados abaixo da faixa.':''}</p>
       <p>${allRepeat?'Repita a carga e as repetições da série registrada no mesmo equipamento.':'Metas para uma série no mesmo equipamento. Aumento só com base comparável.'}${allUnknown?' As séries de referência não têm tipo informado.':''}${rows.length<3?' Só há base para estes movimentos no grupo.':''}</p>
       ${alert?`<p>${esc(alert)}</p>`:''}
       ${rows.map(r=>`<div class="tcDetail">
@@ -280,20 +297,32 @@ function volumeCard(v,start,end){
   </details>`;
 }
 
-export function renderCoach(rows,data,status,today,weekText,sessionHTML){
-  const start=shift(today,-28),end=shift(today,-1);
+// The home screen and Treinos use the same closed days and comparison rules.
+// Keep the original arrays intact so the session reader can detect conflicting IDs.
+export function trainingAdvice(data={},status={},today){
+  const rows=(Array.isArray(data.workouts)?data.workouts:[]).filter(w=>{
+    const day=validDay(w?.workout_date);
+    return day&&day<=today&&w.is_canonical===true&&w.record_status!=='quarantined';
+  }).sort((a,b)=>String(b.workout_date).localeCompare(String(a.workout_date)));
   const sessions=coachSessions(rows,data,status);
-  const input={sessions,data,status,today,start,end};
-  const b=coachBalance(input),v=coachVolume(input);
-  const p=coachProgress({...input,preferredGroup:b.preferredGroup,groupFor:getDisplayGroup});
-  const w=rows[0],available=status.exercises==='ready'&&status.sets==='ready';
-  const last=sessionHTML?`<details class="tcLastSession" data-disclosure="coach-last-${esc(w.source_record_id)}" data-coach-latest>
+  const input={sessions,data,status,today,start:shift(today,-28),end:shift(today,-1)};
+  const balance=coachBalance(input),volume=coachVolume(input);
+  const progress=coachProgress({...input,preferredGroup:balance.preferredGroup,groupFor:getDisplayGroup});
+  const next=nextWorkout(input,balance,progress.next,volume.alert);
+  return {balance,next,progress,volume};
+}
+
+export function renderCoach(rows,data,status,today,weekText,sessionHTML){
+  const {balance:b,next,progress:p,volume:v}=trainingAdvice(data,status,today);
+  const w=rows[0],available=['workouts','exercises','sets'].every(k=>status[k]==='ready'&&Array.isArray(data[k]));
+  const last=w&&sessionHTML?`<details class="tcLastSession" data-disclosure="coach-last-${esc(w.source_record_id)}" data-coach-latest>
     <summary>${heading('Último treino',fmtDate(w.workout_date))}</summary>
     <div class="tcSessionBody">${sessionHTML}</div>
   </details>`:'';
-  return `${paceLine(b,today)}<div class="tcBoard">
-    ${progressCard(p,start,end,available,v)}
+  return `<div class="tcBoard">
+    ${nextCard(next,v.alert,b)}
+    ${paceLine(b,today)}
     ${balanceCard(b,weekText)}
-    ${nextCard(nextWorkout(input,b,p.next,v.alert),v.alert)}
+    ${progressCard(p,v.weeks[0].start,b.end,available,v)}
   </div>${last}`;
 }

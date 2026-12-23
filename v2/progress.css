@@ -1,0 +1,85 @@
+/* First decision, then today's diary. Keep the touch controls in the flow. */
+#app #screenHost .wkHome:has(.pgDaily){--flow:12px;--pad:16px;--ring:98px}
+#app #screenHost .wkHome:has(.pgDaily) .dayIntro{margin-bottom:8px;align-items:center}
+#app #screenHost .pgDaily,#app #screenHost .pgSummary{
+ background:var(--hs-paper);border-radius:var(--hs-round);box-shadow:var(--hs-shadow);
+ font:500 14px/1.35 var(--hs-font);letter-spacing:-.012em;color:var(--hs-ink);
+ text-align:left;min-width:0;box-sizing:border-box
+}
+#app #screenHost .pgDaily{padding:14px 16px 10px;margin:0 0 12px}
+#app #screenHost .pgDaily h2,#app #screenHost .pgSummary h2{
+ font:690 clamp(18px,5.1vw,23px)/1.18 var(--hs-font)!important;letter-spacing:-.04em!important;
+ margin:0;color:var(--hs-ink);text-wrap:pretty
+}
+#app #screenHost .pgNextLine{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:5px 0}
+#app #screenHost :is(.pgDaily,.pgSummary,.pgMeasurements,.pgBack) button{
+ display:block;background:none;box-shadow:none;min-width:0;width:auto;height:auto;word-break:normal;
+ border:0;margin:0;padding:2px 0;letter-spacing:-.016em;min-height:40px;
+ color:var(--hs-accent);font:640 13px/1.3 var(--hs-font);white-space:normal;text-align:left
+}
+#app #screenHost .pgNextLine button:first-child{flex:none;max-width:44%}
+#app #screenHost .pgNextLine button+button{font-weight:500;font-size:12.5px;color:var(--hs-muted);text-align:right;text-wrap:balance}
+#app #screenHost .pgChoose{display:grid;grid-template-columns:1.2fr 1.15fr .78fr;gap:5px}
+#app #screenHost .pgChoose button{background:var(--hs-soft);border-radius:22px;padding:4px 2px;text-align:center;font-size:clamp(11.5px,3.15vw,13px)}
+#app #screenHost .pgPhase button{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--hs-line);border-radius:0;width:100%;color:var(--hs-ink)}
+#app #screenHost .pgPhase span{color:var(--hs-accent)}
+#app #screenHost .wkHome .dayIntake .pgBlank,#app #screenHost .wkHome .pgBlank b{color:var(--hs-muted)}
+#app #screenHost .wkHome:has(.pgDaily) .dayActivity{margin-top:10px}
+#app #screenHost .wkHome:has(.pgDaily) .dayActivity :is(.wkLink,.dayWeight){padding-block:10px}
+#app #screenHost .pgSummary{padding:16px 18px 12px}
+#app #screenHost .pgSummary .pgAnswer{background:none;border:0;border-radius:0;margin:0;padding:0;box-shadow:none}
+#app #screenHost .pgSummary .pgAnswer+.pgAnswer{border-top:1px solid var(--hs-line)}
+#app #screenHost .pgSummary .pgAnswer summary{
+ display:grid;gap:3px;padding:12px 18px 12px 0;position:relative;cursor:pointer;list-style:none;
+ background:none;white-space:normal;text-align:left;color:var(--hs-ink);border:none
+}
+#app #screenHost .pgAnswer summary::-webkit-details-marker{display:none}
+#app #screenHost .pgAnswer summary:after{
+ position:absolute;content:"";right:2px;top:calc(50% - 4px);height:7px;width:7px;
+ border:solid var(--hs-accent);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+}
+#app #screenHost .pgAnswer[open] summary:after{transform:rotate(-135deg)}
+#app #screenHost .pgQuestion{font:610 13px/1.27 var(--hs-font);color:var(--hs-accent)}
+#app #screenHost .pgAnswer summary b{font:620 16px/1.25 var(--hs-font);letter-spacing:-.028em;text-wrap:pretty}
+#app #screenHost .pgSummary small{font:500 12px/1.3 var(--hs-font);color:var(--hs-muted)}
+#app #screenHost .pgAnswer div{padding:0 0 8px}
+#app #screenHost .pgAnswer div p,#app #screenHost .pgMeasurements p{
+ font:500 13.5px/1.43 var(--hs-font);margin:0 0 6px;color:var(--hs-muted)
+}
+#app #screenHost .pgAnswer div button{display:inline-block;margin-right:16px}
+#app #screenHost .pgObjective{border-top:1px solid var(--hs-line);padding-top:10px}
+#app #screenHost .pgObjective>small{display:block;margin:0 0 6px}
+#app #screenHost .pgObjective .pgPhase button{border-top:none}
+#app #screenHost :is(.pgMeasurements,.pgBack){display:flex;align-items:center;gap:10px;justify-content:space-between;padding:0 5px}
+#app #screenHost .pgMeasurements p{margin:0}
+#app #screenHost .pgMeasurements button{flex:none}
+#app #screenHost .pgChartKey{color:var(--hs-accent);font-weight:600}
+#pgDialog{background:white;border:0;border-radius:24px;max-width:420px;width:calc(100% - 32px);max-height:84dvh;box-sizing:border-box;margin:auto;padding:22px;font:500 15px/1.44 var(--hs-font,system-ui);color:#152c30}
+#pgDialog::backdrop{background:#102d355c}
+#pgDialog h2{font-size:22px;margin:0}
+#pgDialog p,#pgDialog small{font-size:14px;color:#455d63;margin:3px 0}
+#pgDialog form{display:grid;gap:10px}
+#pgDialog form>div{display:grid;align-items:center;grid-template-columns:1.4fr 1fr 1fr;gap:6px;font-size:13px}
+#pgDialog :is(input,select,button){min-width:0;box-sizing:border-box;width:100%;border:1px solid #c5d6d5;background:white;font:inherit;font-size:16px;padding:8px;border-radius:12px;min-height:44px;color:inherit}
+#pgDialog button{font-weight:630;color:#006b60;border:none;font-size:14px}
+#pgDialog button[type=submit]{background:#00796b;color:white}
+@media(max-width:375px),(max-height:760px){
+ #app #screenHost .wkHome:has(.pgDaily){--flow:7px;--ring:74px;--pad:11px}
+ #app #screenHost .wkHome:has(.pgDaily) .dayIntro{margin-bottom:4px}
+ #app #screenHost .pgDaily{padding:9px 10px 7px;margin-bottom:7px}
+ #app #screenHost .pgDaily h2{font-size:17px!important}
+ #app #screenHost .pgNextLine{gap:7px;margin:2px 0}
+ #app #screenHost .pgNextLine button{font-size:12px;min-height:34px}
+ #app #screenHost .pgNextLine button+button{font-size:11.5px}
+ #app #screenHost .pgChoose button{min-height:35px}
+ #app #screenHost .wkHome:has(.pgDaily) .dayActivity :is(.wkLink,.dayWeight){padding-block:6px}
+ #app #screenHost .wkHome:has(.pgDaily) .dayActivity{margin-top:6px}
+ #app #screenHost .pgSummary{padding-inline:12px}
+}
+@media(min-width:840px){
+ #app #screenHost .pgDaily{display:grid;grid-template-columns:1fr minmax(320px,.65fr);gap:5px 24px;align-items:center}
+ #app #screenHost .pgNextLine{grid-column:1;grid-row:2;margin:0;justify-content:start}
+ #app #screenHost .pgNextLine button+button{text-align:left}
+ #app #screenHost .pgDaily>:is(.pgPhase,.pgChoose){grid-row:1/3;grid-column:2}
+ #app #screenHost .pgSummary,.pgMeasurements{grid-column:1/-1}
+}

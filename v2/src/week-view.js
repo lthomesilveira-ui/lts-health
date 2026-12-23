@@ -1,3 +1,4 @@
+import {dailyFocus} from './progress-home.js';
 import {weightAge,bioNote} from './body-guidance.js';
 import {dailyReferences,referenceEditor} from './personal-goals.js';
 import {mealJournal,mealActionButton} from './native-meal.js';
@@ -55,16 +56,17 @@ function dailyValue(m,refs,point=m.today){
     if(missing)return m.status==='loading'?'<strong>Buscando registro…</strong>':'';
     return '<strong>'+fmt(m.key,v)+'</strong>'+(m.key==='water'?'':'<small>Total parcial</small>');
   }
+  if(m.key==='water'&&!(v>0))return '<strong class="dayReading pgBlank" data-empty-diary><b>—</b> <span>Sem registro</span></strong>'+indicator('water',null)+'<small class="wkGap pgBlank">'+(target>0?'Meta de '+num(target)+' mL':'Registrar água')+'</small>';
   // A diary placeholder is presentation only. A failed, partial or ambiguous read
   // has already returned above. Never inject this zero into points or means.
-  const amount=missing?'0':fmtNum(v,0,1);
+  const amount=missing?'0':num(v);
   const inactive=missing?' data-empty-diary aria-label="Sem registro de '+metrics[m.key][0].toLowerCase()+' hoje"':'';
   if(!(target>0))return '<strong class="dayReading"'+inactive+'><b>'+amount+'</b> <span>'+unit+'</span></strong>';
   // No entry is different from zero intake. The gap is relative to the diary only.
   const delta=Math.round((target-(v??0))*1000)/1000;
   const exact=Math.abs(delta),rounded=Math.round(exact);
   const measure=exact<1?fmtNum(exact,0,3):(rounded===exact?'':'~')+num(rounded);
-  const verdict=delta===0?'Meta atingida':delta<0?'+'+fmtNum(exact,0,3)+' '+unit+' acima da referência':
+  const verdict=delta===0?'Meta atingida':delta<0?(exact<1?'Menos de 1':'+'+num(exact))+' '+unit+' acima da meta':
     m.key==='protein'&&exact<1?'Falta menos de 1 g':
     (rounded===1&&exact>=1?'Falta ':'Faltam ')+measure+' '+unit;
   const targetText=m.key==='protein'&&target>=1?num(target):fmtNum(target,0,1);
@@ -108,21 +110,12 @@ function dailyActivity(store,week,day,latest,weights){
      <button class="dayRegister" data-entry="workout" aria-label="Registrar treino">+</button>
     </div>
     ${count>1?day.sessions.slice(1).map(w=>workoutButton(w,store)).join(''):''}
-    ${store.status.body==='error'&&!weight?'':`<button class="dayWeight" type="button" data-current-weight ${age.stale?'data-entry="body"':'data-route="bio"'}>
+    ${store.status.body==='error'&&!weight?'':`<button class="dayWeight" type="button" data-current-weight ${age.stale||!weight?'data-entry="body"':'data-route="evolucao"'}>
       ${icon('weight')}<span><span>${age.label}</span><strong>${weight?fmtNum(weight.weight_kg,1,2)+' kg':empty(store.status.body)}</strong>${weight?'<small>'+fmtDate(weight.measured_at)+'</small>':''}</span>
       ${recentWeights(weights)}${age.stale?'<em class="wkUpdateWeight">Atualizar</em>':''}${icon('arrow')}</button>`}</section>`;
 }
 function currentHeading(today,week){
-  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format());
-  const greeting=hour<12?'Bom dia':hour<18?'Boa tarde':'Boa noite';
-  const day=new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(today+'T12:00:00Z'));
-  const missing=['energy','protein','water'].filter(k=>{
-    const metric=week.metrics[k],point=metric.today;
-    return !metric.incomplete&&!point.ambiguous&&!point.mealPending&&point.value==null;
-  });
-  const label=missing.length===3?'Sem registro hoje':missing.length
-    ?'Sem registro de '+missing.map(k=>metrics[k][0].toLowerCase()).join(' e '):greeting;
-  return `<header class="dayHeading"><h1>Hoje</h1><p>${day} · ${label}</p></header>`;
+  return '<header class="dayHeading"><h1>Hoje</h1></header>';
 }
 function foodDay(store,week,date=week.today,separateAction=false){
   const point=key=>date===week.today?week.metrics[key].today:week.metrics[key].points.find(p=>p.date===date);
@@ -291,7 +284,7 @@ export function renderWeek(){
     const bodyDays=new Set(thisWeek.map(r=>r.measured_at.slice(0,10))).size;
     const weightContext=thisWeek.length?num(thisWeek[0].weight_kg,1)+' kg · '+short(thisWeek[0].measured_at):empty(store.status.body);
     const refs=dailyReferences(store,today);
-    html='<div class="dayIntro">'+currentHeading(today,week)+referenceEditor(store,today,refs)+'</div>'+syncNotice(store)+
+    html='<div class="dayIntro">'+currentHeading(today,week)+referenceEditor(store,today,refs)+'</div>'+dailyFocus(store,week,refs,t.sessions)+syncNotice(store)+
       '<section class="dayIntake wkToday">'+metricCard(week.metrics.energy,store,refs)+metricCard(week.metrics.protein,store,refs)+
       mealActionButton(store)+waterJournal(store,week,today,true,refs)+'</section>'+
       dailyActivity(store,week,day,latest,weights)+foodDay(store,week,today,true)+

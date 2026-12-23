@@ -7,7 +7,7 @@
   display:block; min-width:0; color:var(--nv-ink); margin:0 auto; padding:0;
   max-width:830px; border:0; background:transparent; box-shadow:none; font-variant-numeric:tabular-nums;
 }
-#screenHost .ltsNutritionProduct .ltsCockpitHeading {display:flex; margin:0; padding:0; min-height:0; align-items:center; background:none; border:0}
+#screenHost .ltsNutritionProduct .ltsCockpitHeading {display:flex; margin:0; padding:0; min-height:44px; gap:8px; align-items:center; justify-content:space-between; background:none; border:0}
 #screenHost .ltsNutritionProduct .ltsCockpitHeading h1 {font-size:32px!important; letter-spacing:-.04em; line-height:1.15; color:var(--nv-ink); padding:0; margin:0; font-weight:700}
 #screenHost .ltsNutritionProduct .ltsCockpitWindow {display:block; margin:16px 0 0; padding:0; background:none; border:0; border-radius:0; position:static}
 #screenHost .ltsNutritionProduct .ltsHomePeriod {
@@ -23,13 +23,27 @@
 }
 #screenHost .ltsNutritionProduct .nutritionVerdict {margin:0; padding:0; border:0; background:transparent; border-radius:0; color:inherit}
 #screenHost .ltsNutritionProduct .nvDates {
-  font-size:clamp(12px,3.15vw,14px)!important; margin:21px 1px 6px; line-height:1.35; color:var(--nv-sub);
+  font-size:clamp(12px,3.15vw,14px)!important; margin:16px 1px 9px; line-height:1.35; color:var(--nv-sub);
   display:flex; align-items:center; gap:4px 12px; flex-wrap:wrap; justify-content:space-between; font-weight:500;
 }
 #screenHost .ltsNutritionProduct .nvDates span {font-size:inherit!important; color:inherit}
-#screenHost .ltsNutritionProduct .nutritionVerdict h2 {
-  font-size:clamp(19px,5vw,23px)!important; margin:0 0 17px; line-height:1.25; letter-spacing:-.024em; font-weight:630; color:inherit; text-wrap:balance;
+#screenHost .ltsNutritionProduct [data-nutrition-verdict] {
+  font:630 clamp(18px,4.85vw,22px)/1.3 var(--hs-font)!important; letter-spacing:-.023em; margin:12px 0 0;
+  max-width:54ch; text-wrap:pretty; overflow-wrap:anywhere; color:var(--nv-ink);
 }
+#screenHost .ltsNutritionProduct .nvPrior {
+  padding:0; margin:8px 0 0; background:none; border:0; box-shadow:none;
+}
+#screenHost .ltsNutritionProduct .nvPrior summary {
+  display:flex; gap:10px; min-height:44px; align-items:center; list-style:none; cursor:pointer;
+  font:600 14px/1.35 var(--hs-font); color:var(--nv-accent);
+}
+#screenHost .ltsNutritionProduct .nvPrior summary::after {
+  content:""; width:6px; height:6px; flex-shrink:0; border:solid currentColor;
+  border-width:0 1.6px 1.6px 0; transform:rotate(45deg); margin-top:-3px;
+}
+#screenHost .ltsNutritionProduct .nvPrior[open] summary::after {transform:rotate(225deg)}
+#screenHost .ltsNutritionProduct .nvPrior p {margin:6px 0 12px; font-size:14px; color:var(--nv-sub); line-height:1.45}
 #screenHost .ltsNutritionProduct .nvSurface, #screenHost .ltsNutritionProduct .nvDetails {
   margin:0; padding:0 clamp(15px,4.9vw,24px); border-radius:var(--hs-round); background:var(--hs-paper); box-shadow:var(--hs-shadow);
 }
@@ -83,10 +97,10 @@
   background:transparent; color:var(--nv-ink); border:none; box-shadow:none; border-radius:0; padding:0 1px; margin:18px 0;
 }
 #screenHost .ltsNutritionProduct [data-meal-diary]:has(+.nvNoMeals) {margin-bottom:0}
-#screenHost .ltsNutritionProduct .nvNoMeals {font:500 13px/1.35 var(--hs-font);padding:0 1px;margin:-2px 0 18px;color:var(--nv-sub)}
+#screenHost .ltsNutritionProduct .nvNoMeals {font:500 14px/1.4 var(--hs-font);padding:0 1px;margin:5px 0 18px;color:var(--nv-sub)}
 #screenHost .ltsNutritionProduct .mealTop b {font-size:17px; font-weight:650; letter-spacing:-.03em; color:var(--nv-ink)}
 #screenHost .ltsNutritionProduct button[data-meal-open] {
-  padding:0 15px; min-height:44px; font-size:14px; border-radius:30px; color:white!important; background:var(--nv-accent)!important; border:0!important; -webkit-appearance:none; appearance:none; width:auto; font-weight:650;
+  padding:0 15px; flex-shrink:0; min-height:44px; font-size:14px; border-radius:30px; color:white!important; background:var(--nv-accent)!important; border:0!important; -webkit-appearance:none; appearance:none; width:auto; font-weight:650;
 }
 #screenHost .ltsNutritionProduct .nvDetails>details {
   box-shadow:none; background:none; margin:0; padding:0; border:none; color:inherit; border-radius:0;

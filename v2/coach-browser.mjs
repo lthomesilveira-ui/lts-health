@@ -10,6 +10,8 @@ import {widthEvidence} from './native-diary-width.mjs';
 const root=fileURLToPath(new URL('./',import.meta.url)),base='http://localhost:17885/v2/';
 const day=d=>new Date(Date.UTC(2026,11,d,12)).toISOString().slice(0,10);
 function sample(scenario){
+  const gap=scenario==='gap';
+  if(gap)scenario='full';
   const db={health_workouts:[],health_workout_exercises:[],health_workout_sets:[],health_workout_plans:[],health_source_daily_metrics:[]};
   if(scenario==='empty')return db;
   for(let i=0;i<4;i++){
@@ -18,7 +20,7 @@ function sample(scenario){
       [18,'Peito',[['Supino inclinado',50,55,8,8,4],['Voador',40,40,9,9,4],['Supino reto',65,65,7,7,4]]],
       [21,'Pernas',[['Leg press',170,180,9,9,5],['Mesa flexora',45,45,8,7,4],['Agachamento',80,80,7,7,4],['Cadeira extensora',50,50,8,8,4]]]
     ]){
-      const d=last-7*(3-i),workout_date=day(d),workout_source_record_id='w'+d;
+      const d=gap&&last===16&&i===3?15:last-7*(3-i),workout_date=day(d),workout_source_record_id='w'+d;
       db.health_workouts.push({workout_date,workout_type:muscle_group,source_record_id:workout_source_record_id,is_canonical:true,location:'Academia Central',duration_minutes:52});
       list.forEach(([exercise,from,to,r1,r2,count],pos)=>{
         const exercise_source_record_id=workout_source_record_id+'e'+pos;
@@ -51,7 +53,7 @@ const browser=await chromium.launch({executablePath:process.env.LTS_BROWSER_PATH
 const dir=process.env.EVIDENCE||'coach-visual';
 mkdirSync(dir,{recursive:true});
 try{
- for(const [scenario,width] of [['full',390],['refs',390],['refs',320],['full',320],['full',1440],['empty',390]]){
+ for(const [scenario,width] of [['full',390],['refs',390],['refs',320],['full',320],['full',1440],['gap',390],['empty',390]]){
   const mobile=width<600,height=mobile?844:900,errors=[],db=sample(scenario);
   const context=await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile,locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block',deviceScaleFactor:Number(process.env.SCALE||2)});
   const page=await context.newPage();
@@ -89,15 +91,23 @@ try{
   const progress=board.locator('.tcProgress'),groups=board.locator('[data-coach-groups]'),next=board.locator('.tcNext');
   const pace=page.locator('[data-coach-pace]');
   await page.locator('[data-coach-verdict]').waitFor();
-  await capture(({full:'01-Resumo',refs:'05-Referencias',empty:'06-Vazio'})[scenario]);
-  assert.deepEqual(await board.locator(':scope > .tcCard').evaluateAll(cards=>cards.map(el=>
-    ['.tcProgress','[data-coach-groups]','.tcNext'].find(selector=>el.matches(selector)))),
-    ['.tcProgress','[data-coach-groups]','.tcNext'],'three questions in order');
-  assert.equal(await board.locator('[data-coach-pace]').count(),0,'pace stays outside the three blocks');
+  await capture(({full:'01-Resumo',refs:'05-Referencias',gap:'12-Grupo-sem-registro',empty:'06-Vazio'})[scenario]);
+  assert.deepEqual(await board.locator(':scope > details').evaluateAll(cards=>cards.map(el=>el.dataset.disclosure)),
+    ['coach-next','coach-consistency','coach-groups','coach-progress'],'suggestion and reason come before any counters');
+  const lead=next.locator(':scope > summary [data-coach-advice]');
+  assert(await lead.isVisible());
+  assert.doesNotMatch(await lead.innerText(),/\d/u,'the lead sentence precedes the first number');
+  assert.equal(await board.locator('[data-coach-gap]').count(),scenario==='gap'?1:0);
+  assert.match(await progress.locator(':scope > summary').innerText(),/Sobre estes dados/);
+  if(scenario==='empty'){
+    assert.match(await lead.innerText(),/Registrar treino/);
+    assert(await page.locator('[data-training-coach] [data-entry="workout"]').first().isVisible());
+    assert.equal(await next.locator('.tcTargets').count(),0);
+  }
   const questions=[
-    [progress,'Seu treino está funcionando?'],
-    [groups,'Você está treinando tudo?'],
-    [next,'Próximo treino']
+    [next,'Próximo treino'],
+    [groups,'Grupos musculares'],
+    [progress,'Progresso']
   ];
   const forbidden=/comparáv(?:el|eis)|tonelagem|faixa\s+inicial|estimad[oa]|parcia(?:l|is)|critério|referência|[()*]|\d\s*(?:[–—−-]|a|até)\s*\d/iu;
   for(const [card,title] of questions){
@@ -109,7 +119,12 @@ try{
     assert(copy.includes(title)&&copy.length>title.length,title+' and its answer');
     assert.doesNotMatch(copy,forbidden,title);
   }
-  if(scenario!=='empty'){
+  if(scenario==='gap'){
+    assert.match(await lead.innerText(),/costas.*sem registro/i);
+    assert(await next.locator('[data-coach-gap]').isVisible());
+    assert.equal(await next.locator('.tcTargets .tcHighlight').count(),3);
+    assert.equal(await groups.locator('.tcMuscle[data-light="none"] b').innerText(),'0');
+  }else if(scenario!=='empty'){
     const paceHeader=pace.locator(':scope > summary');
     assert(await paceHeader.isVisible());
     assert.doesNotMatch(await paceHeader.innerText(),forbidden);
@@ -148,7 +163,7 @@ try{
     assert.equal(await targets.locator('strong').count(),3);
     const summary=await next.locator(':scope > summary').innerText();
     assert.match(summary,/Costas/i);
-    assert.match(summary,/dias?|semana|falt|pouc|menos|abaixo|ainda|tempo|prioridade/i,'group choice explained');
+    assert.match(await lead.innerText(),/semana|pouc|tempo|intervalo/i,'group choice explained');
     assert.match(summary,/36 kg × 8/,'hold the recorded load with a recovery alert or insufficient evidence');
     assert.doesNotMatch(summary,/38 kg × 8/);
     if(width===390)assert(await next.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#mobileNav').getBoundingClientRect().top));

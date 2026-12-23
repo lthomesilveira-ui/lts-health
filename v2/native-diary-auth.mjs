@@ -173,6 +173,8 @@ async function oneMeal(page,photo){
     },{kcal,photo}));
   };
   await assertSaved();
+  await page.locator('[data-quick-prompt] [data-quick-add="500"]').waitFor({timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__diaryTest.snapshot().waterPosts),0);
   await page.reload({waitUntil:'domcontentloaded'});
   await assertSaved();
 }
@@ -288,6 +290,21 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
       await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes('700 mL'),selector);
     }
+    stage='quick-water';
+    // Page-level network block and the synthetic fetch interceptor above
+    // remain installed. This test must never submit a real drink.
+    await page.goto(appUrl+'#nutricao',{waitUntil:'domcontentloaded'});
+    const quick=page.locator('#quickWater [data-quick-add="250"]:enabled');
+    await quick.waitFor();
+    const prior=await page.evaluate(()=>window.__diaryTest.snapshot().waterPosts);
+    await quick.tap();
+    await page.locator('#quickWaterNotice [data-quick-undo]').tap({timeout:8000});
+    await page.waitForFunction(n=>{
+      const row=window.__diaryTest.snapshot();
+      return row.waterPosts===n+1&&row.water[0]?.volume_ml===0;
+    },prior);
+    await page.locator('#quickWaterNotice [data-quick-undo]').waitFor({state:'hidden'});
+    console.log('Synthetic WebKit diary: optional meal water prompt, one Nutrition tap, one write and 5-second undo verified.');
     assert.equal(escaped,0);
     console.log('Selected 700 mL import vs. 500 mL native: same single total in Today, Nutrition and historical report. No remote writes.');
   }catch(error){

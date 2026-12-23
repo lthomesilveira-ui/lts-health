@@ -5,6 +5,7 @@ import {syntheticData,syntheticStatus,foodRow} from '../preview/compact-evidence
 globalThis.location={search:'?fixture=1'};
 const {state}=await import('./src/core.js');
 const {renderProductNutrition}=await import('./src/nutrition-product.js');
+const {nutritionAdvice}=await import('./src/nutrition-verdict.js');
 const {localDay,shift}=await import('./src/week-model.js');
 const today=localDay(),date=i=>shift(today,i);
 const fmt=d=>d.split('-').reverse().join('/');
@@ -77,14 +78,16 @@ test('Empty, failed and partially read inputs never generate an adherence verdic
   assert.match(empty,/Sem totais confirmados/);
   assert.doesNotMatch(empty,/acima|abaixo|Na referência/);
   assert.equal((empty.match(/width:0\.00%/g)||[]).length,3);
-  assert.match(row(empty,'water'),/0\/7 dias[\s\S]*0 mL[\s\S]*Sem registro/);
+  assert.match(row(empty,'water'),/0\/7 dias[\s\S]*—[\s\S]*Sem registro/);
+  assert.doesNotMatch(row(empty,'water'),/0 mL/);
 });
 
 test('An empty water diary has an unfilled track without adding water to the verdict',()=>{
   setup(); state.data.waterEntries=[];
   const original=structuredClone(state.data),html=renderProductNutrition(),panel=top(html);
   assert.match(panel,/data-nutrition-verdict>Energia abaixo, proteína acima da referência\./);
-  assert.match(row(panel,'water'),/0\/7 dias[\s\S]*0 mL[\s\S]*Sem registro/);
+  assert.match(row(panel,'water'),/0\/7 dias[\s\S]*—[\s\S]*Sem registro/);
+  assert.doesNotMatch(row(panel,'water'),/0 mL/);
   assert.equal((panel.match(/width:0\.00%/g)||[]).length,1);
   assert.deepEqual(state.data,original);
   assert.match(html,/class="nvNoMeals"/);
@@ -109,4 +112,62 @@ test('Explicit longer periods remain available with the original water panel and
     assert.match(html,/nutritionArchiveDiary/);
     assert.match(html,/data-nutrition-week/);
   }
+});
+
+function matchedWeeks(){
+  setup();
+  state.data.goals=[{effective_from:date(-14),calories_kcal:2000,protein_g:150,water_ml:2000}];
+  state.data.nutrition=Array.from({length:15},(_,i)=>foodRow(date(-i),{
+    calories_kcal:i?1900:940,protein_g:i===0?48:i<=7?120.2:168.4,water_ml:null
+  }));
+  state.data.waterEntries=[];
+}
+
+test('Diagnosis precedes period numbers and uses matched closed weeks, separately from imported food today',()=>{
+  matchedWeeks();
+  const snapshot=structuredClone(state.data),result=nutritionAdvice(state.data,state.domainStatus,today);
+  const html=renderProductNutrition(),panel=top(html);
+  assert.equal(result.bottleneck,'protein');
+  assert.equal(result.week.protein.count,7);
+  assert.equal(result.week.protein.delta,-29.8);
+  assert.equal(result.today.protein.delta,-102);
+  assert.equal(result.today.water.value,null);
+  assert.equal(result.today.water.delta,null);
+  assert.equal(result.previous.start,date(-14));
+  assert.equal(result.previous.end,date(-8));
+  assert.equal(result.previous.protein.comparable,true);
+  assert.match(result.sentence,/proteína.*80% da meta.*168 g para 120 g/);
+  assert.ok(panel.includes(result.sentence));
+  assert.ok(panel.indexOf('data-nutrition-verdict')<panel.indexOf('data-nutrition-window'));
+  assert.match(panel,/data-nutrition-comparison/);
+  assert.ok(panel.includes(fmt(date(-14))+' a '+fmt(date(-8))));
+  assert.match(html,/940 kcal no total importado de hoje/);
+  assert.equal((html.match(/data-meal-open/g)||[]).length,1);
+  assert.ok(html.indexOf('data-meal-open')<html.indexOf('data-nutrition-week'));
+  const direct=nutritionAdvice({...state.data,energy:[],protein:[],water:[]},
+    {...state.domainStatus,energy:'ready',protein:'ready',water:'ready'},today);
+  assert.deepEqual(direct,result);
+  assert.deepEqual(state.data,snapshot);
+});
+
+test('Changed sources, partial days or mismatched coverage suppress the prior-week trend',()=>{
+  for(const replacement of [{source:'Other journal'},{known_partial:true},{protein_g:null}]){
+    matchedWeeks();
+    Object.assign(state.data.nutrition[9],replacement);
+    const result=nutritionAdvice(state.data,state.domainStatus,today);
+    assert.equal(result.previous.protein.comparable,false);
+    assert.equal(result.week.protein.previous,null);
+    assert.doesNotMatch(result.sentence,/queda|alta|estável|168 g/);
+  }
+});
+
+test('A documented preview never becomes a confirmed target or a retroactive meal count',()=>{
+  matchedWeeks();
+  state.data.goals=[];
+  state.data.nutritionPlans[0].nutrition_plan.daily_targets.protein_g.value=150;
+  const result=nutritionAdvice(state.data,state.domainStatus,today);
+  assert.equal(result.preview,true);
+  assert.equal(result.today.preview,true);
+  assert.match(result.sentence,/referência do plano/);
+  assert.doesNotMatch(result.sentence,/da meta/);
 });

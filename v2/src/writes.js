@@ -62,7 +62,7 @@ export async function saveBodyRecord(payload){
 }
 
 export async function saveWorkout(payload){
-  requiredSession();
+  const owner=requiredSession().user.id;
   const exercises=(payload.exercises||[]).map(ex=>({
     name:String(ex.name||'').trim(),
     muscle_group:String(ex.muscle_group||'').trim()||null,
@@ -96,6 +96,14 @@ export async function saveWorkout(payload){
   if(fixtureMode) return {ok:true,source_record_id:'fixture-manual-workout'};
   const {data,error}=await sb.rpc('health_log_structured_workout',{p_payload:body});
   if(error) throw error;
+  if(data?.source_record_id&&state.session?.user?.id===owner){
+    // The UI waits for the entry dialog to close. Planning a workout and
+    // logging a past date never produce a hydration prompt.
+    try{
+      if(body.workout_date===new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date()))
+        document.dispatchEvent(new CustomEvent('lts-water-invite',{detail:'workout'}));
+    }catch{}
+  }
   return data;
 }
 

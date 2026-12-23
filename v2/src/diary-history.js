@@ -5,7 +5,7 @@ import {ensureRouteData as loadRoute,refreshData as reloadRoute,fetchAll} from '
 import {waterScope} from './native-water-model.js';
 import {mealFields,withMeals} from './native-meal-model.js';
 
-const routes=new Set(['nutricao','analise','hoje']);
+const routes=new Set(['nutricao','analise','hoje','evolucao']);
 const projections={
   waterEntries:['health_water_diary','entry_id,entry_date,kind,volume_ml,created_at'],
   mealEntries:['health_meal_diary',mealFields]

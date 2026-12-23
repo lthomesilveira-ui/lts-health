@@ -4,12 +4,17 @@ import {waterVolume,waterScope} from './native-water-model.js';
 const scope=waterScope(location.search);
 const key=owner=>'lts-water-pending:'+owner+':'+scope;
 let busy=false,notice='',memory=null,ownerAtStart=null;
+// An acknowledged write can be undone even if the following read is slow.
+// This receipt is memory-only, scoped to this owner and this page.
+let receipt=null;
+export function clearWaterReceipt(){receipt=null;}
 export function waterUi(){
  const owner=state.session?.user?.id;
  let pending=null;
  if(owner){try{pending=JSON.parse(sessionStorage.getItem(key(owner))||'null');}catch{}}
  if(memory?.owner===owner)pending=memory.op;
- return {busy:busy&&ownerAtStart===owner,notice:ownerAtStart===owner?notice:'',pending};
+ const undo=receipt?.owner===owner&&receipt&&performance.now()<receipt.until?receipt:null;
+ return {busy:busy&&ownerAtStart===owner,notice:ownerAtStart===owner?notice:'',pending,undo};
 }
 function persist(owner,op){
  memory=op?{owner,op}:null;
@@ -26,7 +31,8 @@ export async function waterAction(action,raw,redraw,refresh){
    if(old)throw new Error('pending');
    if(action==='add')op={kind:'drink',entry_id:crypto.randomUUID(),entry_date:localDay(),volume_ml:waterVolume(raw)};
    else if(action==='correct'||action==='undo'){
-    const row=state.week?.data?.waterEntries?.find(r=>r.entry_id===raw.id&&r.kind==='drink'&&r.entry_date<=localDay());
+    const recent=action==='undo'&&waterUi().undo;
+    const row=recent&&recent.id===raw.id?recent.op:state.week?.data?.waterEntries?.find(r=>r.entry_id===raw.id&&r.kind==='drink'&&r.entry_date<=localDay());
     if(!row)throw new Error('not_found');
     op={kind:'correct',entry_id:row.entry_id,entry_date:row.entry_date,volume_ml:action==='undo'?0:waterVolume(raw.value)};
    }else if(action==='use_manual'||action==='use_imported')op={kind:action,entry_id:crypto.randomUUID(),entry_date:raw||localDay(),volume_ml:0};
@@ -44,12 +50,15 @@ export async function waterAction(action,raw,redraw,refresh){
   }finally{clearTimeout(timeout);}
   persist(owner,null);notice='Registro salvo';
   if(state.session?.user?.id===owner){
+   if(op.kind==='drink')receipt={owner,op,id:op.entry_id,until:performance.now()+5000};
+   if(op.kind==='correct'&&receipt?.id===op.entry_id)receipt=null;
    // Invalidate the independent, all-dates report read, too.
    delete state.domainStatus.waterEntries;
    delete state.data.waterEntries;
    // loadWeek marks the diary loading synchronously. Its own status locks
    // further taps until that read returns, even if imports are still pending.
    void refreshTotals(refresh,owner,redraw);
+   return true;
   }
  }catch(err){
   notice=err.message==='invalid_volume'?'Informe um volume inteiro, maior que zero.':err.message==='pending'?'Há um registro pendente. Tente novamente.':err.message==='not_found'?'Registro não encontrado. Atualize.':'Não foi possível confirmar. Tente novamente.';

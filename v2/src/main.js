@@ -1,3 +1,5 @@
+import {setupQuickWater,syncQuickWater,clearQuickWater} from './quick-water.js';
+import {handleGoalAction,closeGoalEditor} from './progress-goal.js';
 import {renderEvolutionOverview} from './evolution-overview.js';
 import {dashboardChangeAction} from './dashboard-changes.js';
 import {printCalendarReport,updateCalendarReportSelection} from './calendar-report-view.js';
@@ -99,7 +101,7 @@ const dataInstallHelp=$('dataInstallHelp');
 
 function setSync(text){const el=$('syncText'),rail=$('railSyncText');if(el)el.textContent=text;if(rail)rail.textContent=text;}
 function completeStartup(){window.dispatchEvent(new Event('lts-health-ready'));}
-function showLogin(message=''){closeMeal();clearWeek();returnContext=null;referenceDraft=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
+function showLogin(message=''){clearQuickWater();closeGoalEditor();closeMeal();clearWeek();returnContext=null;referenceDraft=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');completeStartup();}
 
 function syncNav(){
@@ -223,6 +225,7 @@ function applyUploadFeedback(){
 function render(){
   renderQueued=false;if(!$('app')||$('app').classList.contains('hidden'))return;
   const host=$('screenHost');
+  syncQuickWater();
   if(weeklyRoute()){
     const context=captureRenderContext(host);
     // Weekly domains complete independently; a background repaint must not
@@ -373,6 +376,10 @@ function bindStaticEvents(){
     if(inventoryPress&&Math.hypot(event.clientX-inventoryPress.x,event.clientY-inventoryPress.y)>8)inventoryPress=null;
   },true);
   document.addEventListener('click',async event=>{
+    if(handleGoalAction(event,render))return;
+    if(event.target.closest('[data-guide-meal]')){document.querySelector('.dayIntake [data-meal-open]')?.click();return;}
+    if(event.target.closest('[data-guide-water]')){document.querySelector('#quickWater [data-quick-add="250"]')?.click();return;}
+    if(event.target.closest('[data-open-training-plan]')){state.ui.productTrainingView='summary';setRoute('treinos',{replace:false});return;}
     const press=inventoryPress;inventoryPress=null;
     const retargeted=event.target===$('screenHost')&&press?.button.isConnected&&event.timeStamp-press.time<800&&
       Math.hypot(event.clientX-press.x,event.clientY-press.y)<=8;
@@ -695,6 +702,7 @@ function bindStaticEvents(){
 }
 
 async function boot(){
+  setupQuickWater({refreshWeek,render,scheduleRender,ensureRouteData,setRoute});
   bindStaticEvents();setupEntryController({onSaved:refresh});setupProgressPhotos();state.route=routeFromLocation();
   if(!fixtureMode){setGlobalPeriod('90');state.ui.weekPeriod=history.state?.week?.period||'7';state.ui.weekPane=history.state?.week?.pane||null;}
   try{const session=await restoreSession();if(!session){showLogin();}else{showApp();setRoute(state.route);void loadCurrentRoute().then(scheduleRender);void updatePolarOnOpen();}}

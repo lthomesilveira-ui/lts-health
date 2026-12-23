@@ -45,6 +45,10 @@ async function save(owner,entry,refresh){
       {onConflict:'user_id,entry_id',ignoreDuplicates:true}).abortSignal(controller.signal);
     if(error)throw error;
     if(state.session?.user?.id!==owner)return;
+    if(entry.kind==='meal'&&entry.entry_date===localDay()){
+      // The optional invitation must never change a confirmed save into a retry.
+      try{document.dispatchEvent(new CustomEvent('lts-water-invite',{detail:'meal'}));}catch{}
+    }
     delete state.domainStatus.mealEntries;
     delete state.data.mealEntries;
     // A failed reread must never turn a persisted meal into another write.

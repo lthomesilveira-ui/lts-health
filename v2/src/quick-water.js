@@ -1,0 +1,359 @@
+import {state,fixtureMode,esc,fmtDate,fmtNum} from './core.js';
+import {readings,localDay,shift} from './week-model.js';
+import {dailyReferences,goalForDate} from './personal-goals.js';
+import {waterScope} from './native-water-model.js';
+import {waterAction,waterUi,clearWaterReceipt} from './native-water.js';
+
+
+let hooks,bar,panel,notice,owner,shortcut,invite,queuedWorkout,expiry,editRequested;
+let message='',notificationHint='',lockUntil=0,hourCheck='';
+const who=()=>state.session?.user?.id;
+const onPage=()=>state.route==='hoje'||state.route==='nutricao';
+const week=()=>state.week?.owner===who()?state.week:null;
+const currentStore=()=>state.route==='nutricao'?{data:state.data,status:state.domainStatus}:week();
+const ready=()=>currentStore()?.status?.waterEntries==='ready';
+const ml=v=>fmtNum(v,0,1)+' mL';
+const short=d=>fmtDate(d).slice(0,5);
+const percent=(v,g)=>g>0&&v!=null?Math.max(0,Math.min(100,v/g*100)):0;
+const clock=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'});
+
+export function canAddQuickWater(){
+  if(fixtureMode||!who()||!ready()||performance.now()<lockUntil)return false;
+  const ui=waterUi();
+  return !ui.pending&&!ui.busy;
+}
+
+// These checkpoints describe the user's daily target. They never change
+// a target or write an observation, including when a source is missing.
+export function waterPace(goal,value,hour,partial=false){
+  const steps=goal>0?[12,16,20,24].map((h,i)=>({h,target:goal*(i+1)/4})):[];
+  const due=steps.filter(s=>s.h<=hour).at(-1);
+  const next=steps.find(s=>s.h>hour);
+  const phase=!goal?'unset':partial?'partial':value==null?'missing':value>=goal?'done':
+    !due?'early':value>=due.target?'on':'behind';
+  return {steps,due,next,phase};
+}
+
+// Restrict the historical nutrition feed to the same eight dates as the
+// live diary. Use its existing conflict resolver and never sum two sources.
+function model(){
+  const today=localDay(),start=shift(today,-7);
+  const {data,status}=currentStore()||{data:{},status:{}};
+  const historic=state.route==='nutricao';
+  const recent=(rows,key)=>(rows||[]).filter(r=>r[key]>=start&&r[key]<=today);
+  const daily={
+    water:recent(historic?data.sourceMetrics:data.water,'metric_date'),
+    waterEntries:recent(data.waterEntries,'entry_date'),
+    nutrition:recent(historic?data.weekNutrition||data.nutrition:data.nutrition,'nutrition_date')
+  };
+  const freshness={water:(historic?status.sourceMetrics:status.water)||'loading',
+    waterEntries:status.waterEntries||'loading',nutrition:status.nutrition||'loading'};
+  const water=readings({data:daily,status:freshness},'7',today).metrics.water;
+  const refs=dailyReferences({data,status},today);
+  const personal=status.goals==='ready'&&goalForDate(data.goals,today);
+  const amount=Number(refs.targets?.water_ml??personal?.water_ml);
+  const goal=amount>0&&Number.isFinite(amount)?amount:null;
+  const body=status.body==='ready'?(data.body||[]).filter(r=>Number(r.weight_kg)>0&&r.measured_at&&r.measured_at.slice(0,10)<=today)
+    .sort((a,b)=>b.measured_at.localeCompare(a.measured_at))[0]:null;
+  const hour=Number(clock.format(new Date()));
+  const point=water.today,partial=water.incomplete||point.ambiguous||point.incomplete;
+  const value=point.value??null;
+  const pace=waterPace(goal,value,hour,partial);
+  const selected=pace.phase==='behind'?pace.due:pace.next;
+  const statusText=point.ambiguous?'Conciliar':water.status==='loading'?'Atualizando':partial?'Total parcial':
+    !goal?'Ver água':pace.phase==='done'?'Meta atingida':pace.phase==='on'?'No ritmo':
+    pace.phase==='behind'?'Abaixo do ritmo':ml(Math.round(selected.target))+' até '+selected.h+'h';
+  const days=water.points.map(p=>{
+    const date=p.date;
+    const kind=p.ambiguous?'review':water.incomplete||p.partial?'partial':p.value==null?'none':'logged';
+    const label=p.ambiguous?'Conciliar':p.value!=null?ml(p.value)+(kind==='partial'?' · parcial':''):
+      kind==='partial'?'Sem total confirmado':'Sem registro';
+    return {date,kind,label};
+  });
+  return {water,today,goal,personal,body,hour,pace,days,value,statusText,refs,point};
+}
+
+function bottle(m){
+  const level=25-18*percent(m.value,m.goal)/100;
+  const mark=m.pace.due?25-18*percent(m.pace.due.target,m.goal)/100:null;
+  return `<svg width="20" height="28" viewBox="0 0 20 28" aria-hidden="true">
+    <defs><clipPath id="qwSilhouette"><path d="M7 5h6v2l3 3v13q0 2-2 2H6q-2 0-2-2V10l3-3Z"/></clipPath></defs>
+    <rect clip-path="url(#qwSilhouette)" x="4" y="${level}" width="12" height="${25-level}" fill="currentColor" opacity=".65"/>
+    <path d="M7 2h6M7 5h6v2l3 3v13q0 2-2 2H6q-2 0-2-2V10l3-3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"/>
+    ${mark!=null?`<path d="M12 ${mark}h5" stroke="currentColor" stroke-width="2"/>`:''}
+  </svg>`;
+}
+function compact(m){
+  const value=m.value==null?'Sem registro':ml(m.value);
+  const target=m.goal?' de '+ml(m.goal)+(m.personal?.water_ml?'':' em prévia'):'';
+  const disabled=canAddQuickWater()?'':'disabled';
+  return `<button type="button" data-quick-add="250" aria-label="Registrar 250 mL de água" ${disabled}>${bottle(m)}+250 mL</button>
+    <button type="button" data-quick-open aria-haspopup="dialog" aria-controls="quickWaterPanel" data-pace="${m.pace.phase}"
+      aria-label="Água de hoje · ${esc(value+target+' · '+m.statusText)}. Ver ritmo, meta e últimos sete dias">
+      <span>${esc(m.statusText)}</span>
+      <span class="qwDots" aria-hidden="true">${m.days.map(d=>`<i data-day-kind="${d.kind}"></i>`).join('')}</span>
+    </button>`;
+}
+
+function details(m){
+  const {goal,value,point,personal,body,pace,water,days}=m;
+  const total=point.ambiguous?'Conciliar fontes':value!=null?ml(value):
+    water.status==='loading'?'Atualizando':water.incomplete?'Total indisponível':'Sem registro';
+  const origin=personal?.water_ml?'Meta pessoal desde '+fmtDate(personal.effective_from):'Prévia do plano alimentar';
+  const ratio=body?' ≈ '+fmtNum(goal/Number(body.weight_kg),0)+' mL/kg para '+fmtNum(body.weight_kg,1,2)+' kg':'';
+  const hydration=goal?`<p class="qwGoal">${fmtNum(goal/1000,1,3)} L${ratio}</p>
+    <p>${esc(origin)}${body?' · peso de '+fmtDate(body.measured_at):''}</p>`:
+    '<p>Sem meta disponível para calcular o ritmo.</p>';
+  const track=goal?`<div class="qwSteps">
+    ${pace.steps.map(step=>{
+      const done=value!=null&&!water.incomplete&&!point.ambiguous&&value>=step.target;
+      return `<span data-quick-milestone="${step.h}" data-step="${done?'done':step.h<=m.hour?'due':'later'}">
+        <small>${step.h===24?'Fim do dia':step.h+'h'}</small><i></i><b>${ml(Math.round(step.target))}</b></span>`;
+    }).join('')}</div>`:'';
+  const enabled=notifyEnabled();
+  const supported=supportsNotifications();
+  const blocked=supported&&Notification.permission==='denied';
+  const wording=enabled?'Desativar avisos':supported&&!blocked?'Ativar avisos':'Avisos indisponíveis';
+  return `<header><h2 id="qwHeading">Água de hoje</h2><button type="button" data-quick-close aria-label="Fechar">×</button></header>
+    <div class="qwToday"><strong>${total}</strong>${goal?'<span> de '+ml(goal)+'</span>':''}</div>
+    <p>${esc(m.statusText)}</p>${track}
+    <section>${hydration}<button type="button" data-quick-goal>${personal?.water_ml?'Editar meta':goal?'Revisar prévia':'Ver metas'}</button></section>
+    <section><h3>Últimos 7 dias encerrados</h3>
+      <div class="qwDays">${days.map(d=>`<span data-quick-day="${d.date}" title="${esc(d.label)}">
+        <i data-day-kind="${d.kind}"></i><small>${short(d.date)}</small></span>`).join('')}</div>
+      <details><summary>Ver volumes por dia</summary>${days.map(d=>`<p>${fmtDate(d.date)} · ${esc(d.label)}</p>`).join('')}
+      <button type="button" data-quick-journal>Registros de hoje</button></details>
+    </section>
+    <section><button type="button" data-quick-notify ${!enabled&&(!supported||blocked)?'disabled':''}>${wording}</button>
+      <p role="status">${esc(notificationHint||(blocked?'A permissão está bloqueada neste dispositivo.':
+        !supported?'Este navegador não oferece avisos aqui.':'Às 12h, 16h e 20h se faltar água registrada. Requer Hoje ou Nutrição em execução. O aviso abre o registro.'))}</p></section>`;
+}
+
+const preference=()=>`lts-quick-water:${who()}`;
+function supportsNotifications(){
+  return !!(window.isSecureContext&&'Notification' in window&&'serviceWorker' in navigator&&
+    globalThis.ServiceWorkerRegistration?.prototype?.showNotification&&waterScope(location.search)==='live');
+}
+function notifyEnabled(){
+  try{return !!who()&&localStorage.getItem(preference())==='on';}catch{return false;}
+}
+async function toggleNotifications(){
+  const id=who();
+  if(!id)return;
+  const key=preference();
+  let hint='';
+  try{
+    if(notifyEnabled()){
+      localStorage.removeItem(key);
+      const reg=await navigator.serviceWorker?.getRegistration();
+      const list=await reg?.getNotifications?.({tag:'lts-water-reminder'});
+      list?.forEach(n=>n.close());
+    }else if(supportsNotifications()){
+      // Only this explicit button requests a permission. There is no
+      // subscription, upload, repeating background job or push provider.
+      const consent=await Notification.requestPermission();
+      if(id!==who())return;
+      if(consent!=='granted')hint='Avisos não autorizados.';
+      else if(!await navigator.serviceWorker.getRegistration())hint='O app ainda está iniciando. Tente de novo.';
+      else if(id===who())localStorage.setItem(key,'on');
+    }
+  }catch{hint='Não foi possível configurar avisos neste dispositivo.';}
+  if(who()!==id)return;
+  notificationHint=hint;
+  if(panel.open)paint(panel,details(model()));
+}
+
+async function checkReminder(m){
+  if(!supportsNotifications()||!notifyEnabled()||Notification.permission!=='granted'||!m.pace.due||
+     m.hour!==m.pace.due.h||!['behind','missing'].includes(m.pace.phase)||waterUi().pending||!ready())return;
+  const key=preference()+':last',stamp=m.today+'-'+m.hour;
+  if(hourCheck===stamp)return;
+  hourCheck=stamp;
+  const id=who();
+  try{
+    if(localStorage.getItem(key)===stamp)return;
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(!reg||id!==who()||!notifyEnabled()||waterUi().pending)return;
+    const opts={body:'Bebeu água?',tag:'lts-water-reminder'};
+    // Some platforms display the notification but ignore its actions.
+    if(Notification.maxActions!==0)opts.actions=[{action:'open-water',title:'Abrir registro'}];
+    await reg.showNotification('LTS Health',opts);
+    localStorage.setItem(key,stamp);
+  }catch{notificationHint='Não foi possível exibir o aviso neste dispositivo.';}
+}
+
+function paint(node,html){
+  if(node._quickMarkup===html)return;
+  const focus=node.contains(document.activeElement)?[...node.querySelectorAll('button')].indexOf(document.activeElement):-1;
+  const expanded=node.querySelector('details[open]');
+  node.innerHTML=html;node._quickMarkup=html;
+  if(expanded&&node.querySelector('details'))node.querySelector('details').open=true;
+  if(focus>=0)node.querySelectorAll('button')[focus]?.focus({preventScroll:true});
+}
+
+function renderNotice(){
+  clearTimeout(expiry);
+  const ui=waterUi();
+  if(invite&&(performance.now()>=invite.until||invite.route!==state.route))invite=null;
+  let html='';
+  if(ui.pending&&!ui.busy&&onPage()){
+    html=`<span role="status">Registro pendente</span><button data-quick-retry>Tentar novamente</button>`;
+  }else if(ui.undo&&!ui.busy){
+    html=`<span role="status">${ml(ui.undo.op.volume_ml)} registrados</span><button data-quick-undo>Desfazer</button>`;
+    expiry=setTimeout(renderNotice,Math.max(1,ui.undo.until-performance.now()+1));
+  }else if(invite&&!ui.busy){
+    const disabled=canAddQuickWater()?'':'disabled';
+    html=`<div data-quick-prompt><span>Bebeu água?</span>
+      <button type="button" data-quick-add="250" aria-label="Registrar 250 mL" ${disabled}>+250</button>
+      <button type="button" data-quick-add="500" aria-label="Registrar 500 mL" ${disabled}>+500</button>
+      <button type="button" data-quick-dismiss aria-label="Agora não">×</button></div>`;
+    expiry=setTimeout(renderNotice,Math.max(1,invite.until-performance.now()+1));
+  }else if(message){
+    html='<span role="status">'+esc(message)+'</span>';
+    expiry=setTimeout(()=>{message='';renderNotice();},2600);
+  }
+  notice.hidden=!html;
+  paint(notice,html);
+}
+
+function showPrompt(){
+  if(!who()||fixtureMode)return;
+  invite={route:state.route,until:performance.now()+30000};
+  renderNotice();
+  if(!ready()&&!onPage())void hooks.refreshWeek(false).then(syncQuickWater).catch(()=>{});
+}
+function focusAction(){
+  if(!onPage()){
+    showPrompt();
+    return;
+  }
+  const add=bar.querySelector('[data-quick-add]');
+  if(add&&!add.disabled){
+    add.focus({preventScroll:true});shortcut=false;
+  }else shortcut=true;
+}
+
+// Keep the existing weekly owner/lock and the Nutrition history invalidation
+// together. Loading the imported total must not block a healthy native diary.
+async function write(button){
+  const id=who(),ui=waterUi();
+  if(!id||ui.busy||button.disabled)return;
+  const action=button.hasAttribute('data-quick-undo')?'undo':button.hasAttribute('data-quick-retry')?'retry':'add';
+  if(action==='undo'&&!ui.undo||action==='add'&&!canAddQuickWater())return;
+  const raw=action==='undo'?{id:ui.undo.id}:button.dataset.quickAdd;
+  if(action==='add'&&!['250','500'].includes(raw))return;
+  invite=null;message='';
+  lockUntil=performance.now()+600;
+  setTimeout(()=>{if(id===who())state.route==='hoje'?hooks.scheduleRender():syncQuickWater();},610);
+  const refresh=async()=>{
+    const recent=hooks.refreshWeek(true);
+    if(['nutricao','analise'].includes(state.route)){
+      void hooks.ensureRouteData(state.route).then(hooks.scheduleRender).catch(syncQuickWater);
+    }
+    await recent;
+    if(id===who())syncQuickWater();
+  };
+  const redraw=()=>{
+    if(id!==who())return;
+    if(state.route==='hoje')hooks.render();
+    else syncQuickWater();
+  };
+  const saved=await waterAction(action,raw,redraw,refresh);
+  if(who()!==id)return;
+  if(!saved)message=waterUi().notice;
+  else if(action==='undo')message='Registro desfeito';
+  renderNotice();
+}
+
+function openEditor(journal=false){
+  const snapshot=model(),preview=!snapshot.personal?.water_ml&&!!snapshot.goal;
+  panel.close();
+  const route=journal||preview?'hoje':'nutricao';
+  editRequested={route,journal,until:performance.now()+15000};
+  if(route==='hoje')state.ui.weekPane=null;
+  if(state.route!==route)hooks.setRoute(route,{replace:false});
+  else hooks.scheduleRender();
+}
+function locateEditor(){
+  if(!editRequested||!who())return;
+  const {route,journal,until}=editRequested;
+  if(route!==state.route||performance.now()>until){editRequested=null;return;}
+  const target=document.querySelector(journal?'.wkWater details':route==='hoje'?'#confirmReferences':'#personalGoalsForm');
+  if(!target){
+    if(!journal&&route==='hoje'&&week()?.status.goals==='ready'&&week()?.status.nutritionPlans!=='loading'){
+      editRequested.route='nutricao';hooks.setRoute('nutricao',{replace:false});
+    }
+    return;
+  }
+  editRequested=null;
+  const holder=target.closest('details');
+  if(holder)holder.open=true;
+  const field=journal?target.querySelector('summary'):target.querySelector('[name="water_ml"]');
+  field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true});
+}
+export function syncQuickWater(){
+  if(!hooks||fixtureMode||!who())return;
+  if(owner&&owner!==who())clearQuickWater();
+  owner=who();
+  const active=onPage();
+  bar.hidden=!active;
+  bar.parentElement.classList.toggle('qwActive',active);
+  if(!active&&panel.open)panel.close();
+  if(active){
+    const m=model();
+    paint(bar,compact(m));
+    if(panel.open)paint(panel,details(m));
+    if(shortcut&&ready())focusAction();
+    void checkReminder(m);
+  }
+  if(editRequested)requestAnimationFrame(locateEditor);
+  renderNotice();
+}
+export function clearQuickWater(){
+  if(!hooks)return;
+  owner=null;invite=null;queuedWorkout=null;editRequested=null;
+  hourCheck='';message='';lockUntil=0;notificationHint='';
+  clearTimeout(expiry);clearWaterReceipt();
+  panel.close();bar.parentElement.classList.remove('qwActive');
+  for(const node of [bar,notice,panel])paint(node,'');
+  bar.hidden=notice.hidden=true;
+}
+
+export function setupQuickWater(options){
+  if(hooks||fixtureMode)return;
+  const actions=document.querySelector('#app .topbar .topActions');
+  if(!actions)return;
+  hooks=options;
+  bar=document.createElement('div');bar.id='quickWater';bar.hidden=true;
+  actions.before(bar);
+  notice=document.createElement('div');notice.id='quickWaterNotice';notice.hidden=true;
+  panel=document.createElement('dialog');panel.id='quickWaterPanel';
+  panel.setAttribute('aria-labelledby','qwHeading');
+  document.body.append(notice,panel);
+  shortcut=new URLSearchParams(location.search).get('quick')==='water';
+  for(const node of [bar,panel,notice])node.addEventListener('click',event=>{
+    const b=event.target.closest('button');
+    if(!b||b.disabled||!who())return;
+    event.preventDefault();
+    if(b.hasAttribute('data-quick-open')){paint(panel,details(model()));panel.showModal();}
+    else if(b.hasAttribute('data-quick-close'))panel.close();
+    else if(b.hasAttribute('data-quick-dismiss')){invite=null;renderNotice();}
+    else if(b.hasAttribute('data-quick-goal'))openEditor();
+    else if(b.hasAttribute('data-quick-journal'))openEditor(true);
+    else if(b.hasAttribute('data-quick-notify'))void toggleNotifications();
+    else if(b.matches('[data-quick-add],[data-quick-undo],[data-quick-retry]'))void write(b);
+  });
+  document.addEventListener('lts-water-invite',event=>{
+    if(event.detail==='meal')showPrompt();
+    if(event.detail==='workout')queuedWorkout=who();
+  });
+  document.addEventListener('lts-health-entry-closed',()=>{
+    if(queuedWorkout&&queuedWorkout===who())showPrompt();
+    queuedWorkout=null;
+  });
+  navigator.serviceWorker?.addEventListener('message',event=>{
+    if(event.data?.type==='lts-water-open'&&who()&&!document.querySelector('dialog[open],#entryModal:not(.hidden)'))focusAction();
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncQuickWater();});
+  setInterval(()=>{if(who()&&onPage())syncQuickWater();},60000);
+}
