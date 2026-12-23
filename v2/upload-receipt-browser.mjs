@@ -108,7 +108,8 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
   if(!['metadata-failure','storage-failure'].includes(mode)){
    await page.waitForFunction(()=>window.__uploadQA.stage==='inspect');
    if(mode==='leave'){
-    await page.locator('#screenHost [data-route="hoje"]').first().click();
+    const nav=width<=840?'#mobileNav':'#primaryNav';
+    await page.locator(nav+' [data-route="hoje"]').click();
     await page.locator('[data-week-pane="legacy"]').click();
     await page.locator('[data-health-dashboard]').waitFor();
    }
@@ -150,16 +151,20 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    }
    assert.ok(await page.locator('#uploadMsg').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=14);
    for(const control of ['#uploadType','#uploadFile','#uploadForm button[type="submit"]','#backupExportBtn'])assert.ok(await page.locator(control).evaluate(el=>el.getBoundingClientRect().height)>=44,'touch target: '+control);
-   const inventory=await page.locator('#dataHistoryInventory .sourceCard>div').evaluateAll(nodes=>nodes.map(el=>{
-    const title=el.querySelector('b'),detail=el.querySelector('small');
-    return {titleBottom:title.getBoundingClientRect().bottom,detailTop:detail.getBoundingClientRect().top,font:parseFloat(getComputedStyle(title).fontSize)};
-   }));
-   assert.equal(inventory.length,9);assert.ok(inventory.every(x=>x.titleBottom<=x.detailTop+1&&x.font>=14),'data inventory keeps labels and explanations on separate readable lines');
    const color=await page.locator('#uploadMsg').evaluate(el=>getComputedStyle(el).color);
    const rgb=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
    const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];assert.ok(1.05/(luminance+.05)>=4.5,'normal text contrast against the light card');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    if(['review','refresh-failure','metadata-failure'].includes(mode))await page.screenshot({path:output+'/upload-'+name+'-'+mode+'-'+width+'.png'});
+   const history=page.locator('#dataHistoryInventory');
+   assert.equal(await history.evaluate(el=>el.open),false,'inventory is secondary to the receipt');
+   await history.locator(':scope > summary').click();
+   await history.locator('.sourceCard').first().waitFor({state:'visible'});
+   const inventory=await page.locator('#dataHistoryInventory .sourceCard>div').evaluateAll(nodes=>nodes.map(el=>{
+    const title=el.querySelector('b'),detail=el.querySelector('small');
+    return {titleBottom:title.getBoundingClientRect().bottom,detailTop:detail.getBoundingClientRect().top,font:parseFloat(getComputedStyle(title).fontSize)};
+   }));
+   assert.equal(inventory.length,9);assert.ok(inventory.every(x=>x.titleBottom<=x.detailTop+1&&x.font>=14),'data inventory keeps labels and explanations on separate readable lines');
    if(mode==='review'){
     const row=page.locator('.uploadAuditRow').filter({hasText:filename});assert.equal(await row.count(),1,'the received original is identifiable in file history');
     assert.ok(await row.locator('time').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=14);
