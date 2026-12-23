@@ -126,7 +126,9 @@ export async function checkTrainingRecords(page){
     const selected=document.querySelector('.ltsTrainingReference')?.dataset.workoutId;
     const workout=workoutRows().find(w=>w.source_record_id===selected);
     const verdict=document.querySelector('[data-training-verdict]');
-    const compared=Number(verdict?.querySelector('small')?.innerText.match(/^(\d+) de /)?.[1]);
+    const unpaired=verdict?.hasAttribute('data-training-incomplete');
+    if(unpaired&&verdict.querySelector('summary')?.innerText.trim()!=='Sem comparação segura')return false;
+    const compared=unpaired?0:Number(verdict?.querySelector('small')?.innerText.match(/^(\d+) de /)?.[1]);
     const reasons=verdict?.querySelector('[data-training-reasons]')?.innerText||'';
     const omitted=reasons.split(' · ').reduce((n,s)=>n+Number(s.match(/^(\d+) /)?.[1]||0),0);
     return !!workout&&compared+omitted===exercisesFor(workout).length;
@@ -218,7 +220,7 @@ async function checkHistoricalPair(page,target){
       const check=(sel,point)=>{
         const node=box.querySelector(sel),value=node?.querySelector('strong')?.innerText||'';
         return node?.querySelector('time')?.innerText===fmtDate(point.date)&&
-          value.startsWith((point.approximate?'≈ ':'')+fmtNum(point.weight,0,20)+' ')&&value.endsWith(' × '+point.reps);
+          value.startsWith((point.approximate?'≈ ':'')+fmtNum(point.weight,0,20)+' ')&&value.endsWith(' × '+(Number.isFinite(Number(point.reps))?fmtNum(Number(point.reps),0,10):point.reps));
       };
       if(!check('[data-work-set-current]',current)||!check('[data-work-set-previous]',previous))return false;
       if(target!=='matched')return !change&&box.innerText.includes('Só referência')&&

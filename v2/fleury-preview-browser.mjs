@@ -30,6 +30,8 @@ for(const [engine,name]of [[chromium,'chromium'],[webkit,'webkit']]){
     });
     assert.match(receipt.message,/Laudo recebido e conferido/);assert.equal(receipt.status,'review_required');assert.equal(receipt.labCount,1);
     const source=page.locator('.sourceStatus').filter({has:page.locator('[data-source-upload="fleury"]')});
+    assert.equal(await source.locator('summary time').innerText(),'03/02/2001');
+    await source.locator(':scope > summary').click();
     assert.match(await source.innerText(),/com dados/);assert.match(await source.innerText(),/03\/02\/2001/);
     assert.match(await page.locator('.uploadAuditRow').innerText(),/laudo conferido/);
     assert.doesNotMatch(await page.locator('.uploadAuditRow').innerText(),/aguardando leitura segura/);

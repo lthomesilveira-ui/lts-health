@@ -316,7 +316,7 @@ export function renderDataHub(){
       <div class="card"><div class="cardHead"><div><b>Backup dos dados</b><small>Baixe uma cópia dos registros disponíveis na sua conta. O backup não inclui os arquivos originais nem as informações de acesso.</small></div></div><button type="button" id="backupExportBtn">Criar backup</button><p id="backupExportMsg" class="footerNote" aria-live="polite"></p><p class="footerNote">Se alguma área não carregar, o backup não será criado.</p></div>
     </section>
 
-    <details class="card sectionGap dsMetrics" id="dataHistoryInventory" data-disclosure="inventory"><summary>Registros por área</summary><div class="sourceGrid">${areaDefs.map(([label,key])=>areaCard(label,key)).join('')}</div></details>
+    <details class="card sectionGap dsMetrics" id="dataHistoryInventory" data-disclosure="inventory"><summary>O que já está no seu histórico</summary><div class="sourceGrid">${areaDefs.map(([label,key])=>areaCard(label,key)).join('')}</div></details>
 
     <details class="card sectionGap reviewDetails provenancePanel"><summary><span><b>Detalhes por origem</b><small>Abra se quiser entender de qual dispositivo ou aplicativo vieram os registros.</small></span><span>Ver detalhes</span></summary><div class="reviewDetailsBody">${provenanceOverview(sourceMetrics,workoutEvidence)}</div></details>
 

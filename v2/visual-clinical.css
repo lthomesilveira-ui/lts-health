@@ -130,6 +130,10 @@
   color:var(--hs-muted)!important; font-size:13px!important; text-transform:none!important; letter-spacing:0!important;
 }
 #screenHost .ltsLabsV2 :is(.ltsField input,.ltsField select) {background-color:var(--hs-canvas)!important; color:var(--hs-ink)!important}
+#screenHost .ltsLabsV2 #productLabCohort {
+  padding-right:32px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--hs-muted) 50%),linear-gradient(135deg,var(--hs-muted) 50%,transparent 50%)!important;
+}
 #screenHost .ltsLabsV2 :is(.ltsLabReferenceLegend b,.ltsDepthAxis b,.ltsSectionHead h2,.ltsLabEndpoints b,.ltsLabsHeroContext b,.ltsLabsMarkerRail b,.ltsLabsHistoryRow time,.ltsLabsHistoryRow b,.ltsRecordFlag,.ltsLabSeriesContext dd,.ltsPager button) {color:var(--hs-ink)!important}
 #screenHost .ltsLabsV2 :is(.ltsLabsHeroTop span,.ltsLabsHeroContext b,.ltsLabsMarkerRail b) {font-size:14px!important}
 #screenHost .ltsLabsV2 .ltsLabReferenceLegend>span {background:var(--hs-soft); border-color:var(--hs-accent)}

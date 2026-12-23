@@ -83,7 +83,8 @@ try{
    const areas=[
     ['nutricao','.nutritionIntake','.nutritionIntake','.ltsNutritionArchive'],
     ['timeline','#timelineDomain','.timelineGroups','.timelineAreaTotals'],
-    ['tratamentos','[data-latest-applications]','[data-latest-applications]','.protocolSummaryGrid'],
+    origin.pathname==='/v2/'?['tratamentos','[data-protocol-verdict]','[data-protocol-verdict]','.protocolSummaryGrid']:
+      ['tratamentos','[data-latest-applications]','[data-latest-applications]','.protocolSummaryGrid'],
     ['analise','#calendarReport','.ltsCalendarHeading','.ltsReportHistory'],
     ['dados','[data-connections]','[data-connections]','.dataActions']
    ];
@@ -113,6 +114,11 @@ try{
      }else assert.deepEqual(await page.locator('.nutritionIntake dt').allTextContents(),['Água','Proteína','Energia']);
      await page.locator('[data-period="30"]').click();
      await page.waitForFunction(()=>document.querySelector('.ltsNutritionProduct [data-period="30"]')?.getAttribute('aria-pressed')==='true');
+    }
+    if(route==='tratamentos'&&origin.pathname==='/v2/'){
+     assert.ok(await page.locator('[data-protocol-verdict]').innerText());
+     await page.locator('[data-disclosure="protocol-applications"]>summary').click();
+     assert.ok(await page.locator('[data-latest-applications]').isVisible());
     }
     if(route==='timeline'){await page.locator('.timelineAreaTotals summary').click();assert.ok(await page.locator('.timelineAreaTotals').evaluate(el=>el.open));}
    }

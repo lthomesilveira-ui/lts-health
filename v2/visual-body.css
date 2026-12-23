@@ -206,3 +206,22 @@
 }
 #app #screenHost .ltsCompositionV2.bodyVisual:not([data-composition-view=detail]) .ltsPageHeader .ltsRoundAction{grid-column:3}
 @media(max-width:355px){#app #screenHost .ltsCompositionV2.bodyVisual .ltsPageHeader h1{font-size:27px!important}}
+
+/* Keep units and original dates legible, including small devices. */
+#app #screenHost .bodyVisual select{font-size:16px!important}
+#app #screenHost .bodyVisual[data-composition-view] :is(.ltsCompositionHeroTop span,.ltsCompositionHeroTop small,.ltsCompositionMetric span,.ltsCompositionMetric b small,.ltsCompositionTabs button,.ltsPeriodControl button,.ltsDepthScale span,.ltsDepthAxis span,.ltsField,.ltsDepthNote,.ltsCompositionHistoryRow time,.ltsCompositionHistoryRow small,.ltsCompositionHistoryRow>span,.ltsDetailGrid span,.ltsHistoryContext,.ltsHistoryContext b){font-size:14px!important}
+#app #screenHost .bodyVisual[data-composition-view] .ltsCompositionTabs{grid-template-columns:1.1fr 1fr .75fr 1.15fr!important}
+#app #screenHost .bodyVisual[data-composition-view] .ltsCompositionHistoryRow time{white-space:nowrap}
+#app #screenHost .bodyVisual[data-composition-view] .ltsCompositionHistoryRow{grid-template-columns:minmax(90px,auto) minmax(0,1fr)!important}
+@media(max-width:767px){
+ #app #screenHost .bodyVisual .ltsDepthPlot{height:156px!important}
+ #app #screenHost .bodyVisual .ltsDepthPlot circle{transform:scaleY(.51)}
+}
+@media(max-height:710px){
+ #app #screenHost .bodyVisual[data-composition-view=overview]{gap:9px!important}
+ #app #screenHost .bodyVisual .ltsCompositionHero{gap:8px!important;padding:12px 14px!important}
+ #app #screenHost .bodyVisual .ltsCompositionTrend{gap:8px!important}
+ #app #screenHost .bodyVisual .ltsCompositionTrend .bodySurface{gap:8px!important;padding:12px 14px!important}
+ #app #screenHost .bodyVisual .ltsPageHeader{row-gap:3px!important}
+ #app #screenHost .bodyVisual .bodyConditions{line-height:1.27!important}
+}
