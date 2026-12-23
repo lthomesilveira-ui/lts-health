@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const db={};
 // Authenticated synthetic transport. All unrecognized reads and every write fail closed.
-const tables=['health_personal_goals','health_polar_sessions','health_body_composition','health_segmental_composition','health_workouts','health_workout_source_evidence','health_workout_exercises','health_workout_sets','health_lab_results','health_documents','health_medication_events','health_medication_regimens','health_uploads','health_ingestion_previews','health_data_quality_issues','health_daily_nutrition','health_nutrition_meals','health_activity_records','health_metrics','health_source_daily_metrics'];
+const tables=['health_water_diary','health_personal_goals','health_polar_sessions','health_body_composition','health_segmental_composition','health_workouts','health_workout_source_evidence','health_workout_exercises','health_workout_sets','health_lab_results','health_documents','health_medication_events','health_medication_regimens','health_uploads','health_ingestion_previews','health_data_quality_issues','health_daily_nutrition','health_nutrition_meals','health_activity_records','health_metrics','health_source_daily_metrics'];
 function installService(db,tables){
  window.__qaDb=db;window.__qaDenied=[];window.__qaCalls=[];window.__qaSession={user:{id:'synthetic-evidence-owner'}};
  window.__qaHaeStatus={configured:false,received:false};
@@ -94,6 +94,8 @@ try{
     await card.getByText('Conexão indisponível agora',{exact:true}).waitFor();
     assert.match(await card.innerText(),/histórico já importado continua guardado/);
     assert.doesNotMatch(await card.innerText(),/Histórico disponível|Água recebida até/,'a failed check must not claim confirmed current status');
+    assert.equal(await page.evaluate(()=>window.__qaCalls.some(c=>c.table==='health_water_diary'&&c.projection.includes('volume_ml'))),true,'Sources checks actual diary volumes separately from connection status');
+    await page.locator('[data-water-priority="missing"]').waitFor();
     const calls=await page.evaluate(()=>window.__qaCalls.filter(call=>call.name));
     assert.ok(calls.some(call=>call.name==='health-auto-export-connection'&&call.action==='status'));
     assert.ok(calls.every(call=>call.action==='status'),'only read-only connection status is invoked');
