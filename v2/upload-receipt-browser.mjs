@@ -65,7 +65,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
  const browser=await engine.launch({headless:true});
  for(const width of [320,393,1440])for(const mode of ['review','imported','rejected','inspect-failure','refresh-failure','metadata-failure','storage-failure','leave','signout']){
   console.log('Upload case:',name,width,mode);
-  const page=await browser.newPage({viewport:{width,height:650}}),external=[],errors=[];
+  const page=await browser.newPage({viewport:{width,height:650},hasTouch:width<=840}),external=[],errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
@@ -158,7 +158,20 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    if(['review','refresh-failure','metadata-failure'].includes(mode))await page.screenshot({path:output+'/upload-'+name+'-'+mode+'-'+width+'.png'});
    const history=page.locator('#dataHistoryInventory');
    assert.equal(await history.evaluate(el=>el.open),false,'inventory is secondary to the receipt');
-   await history.locator(':scope > summary').click();
+   // This disclosure is below both the receipt and the backup action.
+   // Settle the inner scroller before sending a real touch on phone widths.
+   const summary=history.locator(':scope > summary');
+   await summary.evaluate(el=>{
+     el.scrollIntoView({block:'center',behavior:'instant'});
+     return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))));
+   });
+   const target=await summary.evaluate(el=>{
+     const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+     return el.contains(document.elementFromPoint(x,y));
+   });
+   assert.ok(target,'inventory summary must be reachable above the navigation bar');
+   if(width<=840)await summary.tap();else await summary.click();
+   await page.waitForFunction(()=>document.querySelector('#dataHistoryInventory')?.open,null,{timeout:5000});
    await history.locator('.sourceCard').first().waitFor({state:'visible'});
    const inventory=await page.locator('#dataHistoryInventory .sourceCard>div').evaluateAll(nodes=>nodes.map(el=>{
     const title=el.querySelector('b'),detail=el.querySelector('small');

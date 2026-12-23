@@ -110,7 +110,10 @@ for(const width of [320,393,1440]){
   assert.equal(await page.getByRole('searchbox',{name:'Buscar',exact:true}).inputValue(),'');
  }
  assert.equal(await page.locator('#training-tab-progress').count(),0,'exercise history stays behind the records action');
- await page.locator('.trainingRecords').press('Enter');
+ // Let the route and the restored search state settle before moving keyboard focus.
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+ await page.locator('.trainingRecords').focus();
+ await page.keyboard.press('Enter');
  await page.locator('.ltsExerciseDirectory').waitFor();
  await page.locator('#training-tab-history').press('Enter');
  await page.locator('.ltsTrainingHistory [data-depth-clear="training"]').waitFor();
