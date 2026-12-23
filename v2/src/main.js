@@ -360,8 +360,23 @@ function openTimelineTarget(button){
 }
 
 function bindStaticEvents(){
+  // WebKit can retarget a tap to the scroll host when the focused upload
+  // receipt loses focus. Recover only the same stationary, uncancelled press.
+  let inventoryPress=null;
+  document.addEventListener('pointerdown',event=>{
+    const button=event.target.closest('#inventoryToggle');
+    inventoryPress=button&&event.isPrimary&&event.button===0
+      ?{button,x:event.clientX,y:event.clientY,time:event.timeStamp}:null;
+  },true);
+  document.addEventListener('pointercancel',()=>{inventoryPress=null;},true);
+  document.addEventListener('pointermove',event=>{
+    if(inventoryPress&&Math.hypot(event.clientX-inventoryPress.x,event.clientY-inventoryPress.y)>8)inventoryPress=null;
+  },true);
   document.addEventListener('click',async event=>{
-    const inventoryToggle=event.target.closest('#inventoryToggle');
+    const press=inventoryPress;inventoryPress=null;
+    const retargeted=event.target===$('screenHost')&&press?.button.isConnected&&event.timeStamp-press.time<800&&
+      Math.hypot(event.clientX-press.x,event.clientY-press.y)<=8;
+    const inventoryToggle=retargeted?press.button:event.target.closest('#inventoryToggle');
     if(inventoryToggle){
       const rows=$('inventoryRows');if(!rows)return;
       state.ui.inventoryVisible=rows.hidden;

@@ -172,10 +172,28 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
      return el.contains(document.elementFromPoint(x,y));
    });
    assert.ok(target,'inventory summary must be reachable above the navigation bar');
+   if(mode==='review'){
+     const guarded=await summary.evaluate(el=>{
+       const host=document.querySelector('#screenHost'),box=el.getBoundingClientRect();
+       const p={bubbles:true,clientX:box.left+12,clientY:box.top+15,isPrimary:true,pointerType:'touch'};
+       const retarget=()=>host.dispatchEvent(new MouseEvent('click',p));
+       const down=()=>el.dispatchEvent(new PointerEvent('pointerdown',p));
+       const expanded=()=>el.getAttribute('aria-expanded');
+       down();el.dispatchEvent(new PointerEvent('pointercancel',p));retarget();
+       const cancel=expanded();
+       down();el.dispatchEvent(new PointerEvent('pointermove',{...p,clientY:p.clientY+30}));retarget();
+       const drag=expanded();
+       down();retarget();
+       const stationary=expanded();
+       el.click();
+       return [cancel,drag,stationary,expanded()];
+     });
+     assert.deepEqual(guarded,['false','false','true','false'],'only a stationary tap may be recovered');
+   }
    await summary.evaluate(el=>{
      window.__uploadQA.inventoryEvents=[];
-     for(const type of ['pointerdown','click'])document.addEventListener(type,event=>{
-       window.__uploadQA.inventoryEvents.push([type,event.target.id||event.target.tagName,el.isConnected]);
+     for(const type of ['pointerdown','pointerup','pointercancel','click'])document.addEventListener(type,event=>{
+       window.__uploadQA.inventoryEvents.push([type,event.target.id||event.target.tagName,el.isConnected,event.clientX,event.clientY,event.isPrimary,Math.round(event.timeStamp)]);
      },{once:true,capture:true});
    });
    if(width<=840)await summary.tap();else await summary.click();
