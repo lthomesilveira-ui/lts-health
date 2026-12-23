@@ -337,7 +337,7 @@ try{
         await mobilePage.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
         if(route==='hoje'){
           await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
-          await mobilePage.locator('details[data-daily-insight] > summary, [data-daily-insight] details > summary').first().waitFor({timeout:60000});
+          await mobilePage.locator('details[data-daily-insight] > summary small.ixContext').waitFor({timeout:60000});
         }
       }
       if(route==='evolucao'){
@@ -361,7 +361,11 @@ try{
           r.bottom>host.getBoundingClientRect().top+1||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||
           !/Água\s*\+250\s*mL/.test(b.innerText)||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return false;
         if(route==='hoje'){
-          const teaser=host.querySelector('details[data-daily-insight] > summary, [data-daily-insight] details > summary'),box=teaser?.getBoundingClientRect();
+          const teaser=host.querySelector('details[data-daily-insight] > summary'),box=teaser?.getBoundingClientRect();
+          const context=teaser?.querySelector('small.ixContext'),line=context?.getBoundingClientRect();
+          if(!line||teaser.parentElement.open||!line.width||!line.height||line.top<box.top-1||line.bottom>box.bottom+1||
+            line.left<box.left-1||line.right>box.right+1||context.scrollWidth>context.clientWidth+1||context.scrollHeight>context.clientHeight+1||
+            !/^confiança (baixa|moderada|alta) · \d{2}\/\d{2}(?:\/\d{4})? a \d{2}\/\d{2}\/\d{4}$/i.test(context.innerText.trim().replace(/\s+/g,' ')))return false;
           return !!teaser?.innerText.trim()&&box.width>0&&box.height>0&&box.top>=0&&box.bottom<=bottom+1&&
             box.left>=0&&box.right<=innerWidth+1&&teaser.scrollWidth<=teaser.clientWidth+1&&teaser.scrollHeight<=teaser.clientHeight+1&&
             teaser.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
@@ -392,6 +396,25 @@ try{
         });
         if(!fits)throw Error('Progress insights failed the 390 px layout check.');
         await mobilePage.screenshot({path:evidenceDir+'/insights-390-progresso.png',scale:'css'});
+        verificationStage='insight-invitations-390';
+        const invitations=mobilePage.locator('section[data-insight-invitations]');
+        await invitations.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+        const exposed=await invitations.evaluate(async el=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const rows=[...el.querySelectorAll('.ixInvitation')],heading=el.querySelector('h2,h3,h4');
+          const visible=node=>{
+            const rect=node?.getBoundingClientRect();
+            return !!rect?.width&&rect.height>0&&rect.left>=-1&&rect.right<=innerWidth+1&&
+              !!node.innerText.trim()&&!node.closest('details,[hidden],[aria-hidden="true"]')&&
+              getComputedStyle(node).visibility==='visible'&&node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1;
+          };
+          return innerWidth===390&&visible(heading)&&heading.innerText.trim()==='O que vale registrar'&&
+            heading.getBoundingClientRect().bottom<=document.querySelector('#mobileNav').getBoundingClientRect().top&&
+            rows.length===4&&rows.every(row=>visible(row.querySelector('b,strong,h3,h4'))&&visible(row.querySelector('p'))&&
+              visible(row.querySelector('button:is([data-route],[data-entry]):enabled')));
+        });
+        if(!exposed)throw Error('Progress invitations must be readable without opening a disclosure.');
+        await mobilePage.screenshot({path:evidenceDir+'/insights-390-convites.png',scale:'css'});
       }
       if(route==='hoje'){
         await mobilePage.locator('#quickWater [data-quick-open]').tap();
@@ -423,7 +446,7 @@ try{
       if(!ok)throw Error('Phase 2 phone check failed for '+route);
       await mobilePage.screenshot({path:evidenceDir+'/fase2-390-'+route+'.png',scale:'css'});
     }
-    console.log('WebKit 390: visible daily insight, unclipped Progress summaries and 44 px water actions on Today and Nutrition verified.');
+    console.log('WebKit 390: closed daily insight shows confidence and dates, Progress shows four invitations without expansion, unclipped summaries and 44 px water actions verified.');
     console.log('Phase 2 authenticated WebKit 390: Labs, Protocols, Reports and Sources. Private captures ready for sealing.');
     console.log('Phase 1 authenticated WebKit 390: Hoje, water panel, Nutrition, Training and five Progress answers before the chart. Private captures ready for sealing.');
   }finally{await mobileBrowser.close();}

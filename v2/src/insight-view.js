@@ -19,11 +19,15 @@ export function insightOfDay(store,today){
   if(!i&&store.status.workouts==='ready'&&store.status.sets==='ready'&&store.status.exercises==='ready')
     i=trainingInsights(store.data,store.status,today).find(x=>x.id==='volume'&&!x.empty);
   if(!i)return '';
+  // A training-day contrast uses just the latest week, even when its
+  // parent insight compares two weeks. Keep the label tied to the headline.
+  const context=i.dailyHeadline?i.dailyContext:i;
   return `<details class="ixDay" data-daily-insight="${i.id}" data-disclosure="day-cross">
     <summary><span class="ixKicker">Insight do dia ${arrow}</span>
       <b>${esc(i.dailyHeadline||i.headline)}</b>
       <span class="ixTip">${esc(i.dailyHeadline?i.dailyAction:i.action)}</span>
-    </summary>${info(i.dailyHeadline?i.dailyContext:i)}${evidence(i)}
+      <small class="ixContext">confiança ${esc(context.confidence.toLowerCase())} · ${esc(context.period)}</small>
+    </summary><small class="ixSample">${esc(context.sample)}</small>${evidence(i)}
     <button type="button" data-route="evolucao">Ver Progresso ›</button>
   </details>`;
 }
@@ -50,18 +54,22 @@ function invitations(data,status,today){
   const wet=water?[...water].filter(([d,p])=>d>=shift(today,-21)&&d<today&&!p.partial&&!p.ambiguous&&p.value>0).length:null;
   const days=n=>n+(n===1?' dia':' dias');
   const items=[
-    ['Água e desempenho',wet==null?'Confira o diário.':wet?days(wet)+' com água nas últimas 3 semanas.':'Sem volume nos últimos 21 dias.',
-     'Anote a água por 2 a 3 semanas para comparar com seus treinos.','data-route="hoje"','Abrir diário'],
-    ['Recuperação após treinar',hrv?'Último registro em '+fmtDate(hrv)+'.':'',
-      'Se o relógio permitir, registre a variação dos batimentos pela manhã por 4 a 6 semanas.','data-route="dados"','Conferir fontes'],
-    ['Gasto e alimentação',status.body==='ready'?days(weights)+' com peso nas últimas 4 semanas.':'',
-      'Pese-se em condições parecidas 3 a 4 vezes por semana. Isso ajuda a conferir a estimativa de gasto.','data-entry="body"','Anotar peso'],
-    ['Proteína e massa magra',bio?'Última avaliação em '+fmtDate(bio)+'.':'',
-      'Para acompanhar a tendência, repita a cada 6 a 8 semanas no mesmo aparelho, pela manhã, em jejum e antes de treinar.','data-entry="body"','Anotar avaliação']
+    ['Água',wet==null?'':wet?days(wet)+' com água nas últimas 3 semanas':'Sem registro nos últimos 21 dias',
+      'Anote por 2 a 3 semanas para comparar com o desempenho nos treinos.','data-route="hoje"','Abrir diário'],
+    ['HRV pela manhã',hrv?'Último registro em '+fmtDate(hrv):'',
+      'Se o relógio medir a variação entre batimentos, acompanhe por 4 a 6 semanas para avaliar a recuperação.','data-route="dados"','Conferir fontes'],
+    ['Pesagem',status.body==='ready'?(weights?days(weights)+' com peso nas últimas 4 semanas':'Sem pesagem nas últimas 4 semanas'):'',
+      'Pese-se em condições parecidas 3 a 4 vezes por semana para conferir a estimativa de gasto.','data-entry="body"','Anotar peso'],
+    ['Bioimpedância',bio?'Última avaliação em '+fmtDate(bio):'',
+      'Compare proteína e massa magra a cada 6 a 8 semanas. Use o mesmo aparelho, de manhã, em jejum e antes de treinar.','data-entry="body"','Anotar avaliação']
   ];
-  return `<details class="ixLink" data-disclosure="ix-invite"><summary>O que vale registrar</summary>
-    ${items.map(([what,fact,tip,attr,cta])=>`<div class="ixInvitation"><b>${what}</b><p>${esc(fact)} ${tip}</p><button type="button" ${attr}>${cta} ›</button></div>`).join('')}
-  </details>`;
+  return `<section data-insight-invitations aria-labelledby="ixInvitations">
+    <h3 id="ixInvitations">O que vale registrar</h3>
+    ${items.map(([what,fact,tip,attr,cta])=>`<div class="ixInvitation">
+      <b>${what}</b><button type="button" ${attr}>${cta} ›</button>
+      ${fact?'<small>'+esc(fact)+'</small>':''}<p>${tip}</p>
+    </div>`).join('')}
+  </section>`;
 }
 function linked({link,insight:i},idx){
   return `<details data-linked-result class="ixArticle" data-disclosure="ix-pair-${idx}">
