@@ -280,7 +280,10 @@ try{
       await page.locator('.ltsLabsV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'7');
       await selectPeriod(page,'90');
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="nutricao"]').click();}else await page.locator('#primaryNav [data-route="nutricao"]').click();
-      await page.waitForSelector('.ltsNutritionProduct');assert.equal(await page.locator('[data-period="90"]').getAttribute('aria-pressed'),'true');
+      await page.waitForSelector('.ltsNutritionProduct');
+      assert.equal(await page.locator('[data-nutrition-window][data-period="7"]').getAttribute('aria-pressed'),'true','Nutrition opens on seven completed days independently of Home');
+      await page.locator('[data-nutrition-window][data-period="30"]').click();
+      await page.waitForSelector('[data-nutrition-window][data-period="30"][aria-pressed="true"]');
       await returnHome(page,width);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'90');
       // A calendar year is not always 365 days: unrelated domain selection must
       // not silently rewrite Home's separately selected 12-month calendar.

@@ -101,7 +101,12 @@ try{
      // No plan in this fixture. Keep the intake and archive, hide the
      // comparison controls. The documented-plan suite covers the other case.
      if(origin.pathname==='/v2/')assert.equal(await page.locator('.nutritionPlanSource').count(),0);
-     assert.deepEqual(await page.locator('.nutritionIntake dt').allTextContents(),['Água','Proteína','Energia']);
+     if(origin.pathname==='/v2/'){
+      assert.equal(await page.locator('[data-nutrition-window][data-period="7"]').getAttribute('aria-pressed'),'true');
+      assert.ok(await page.locator('[data-nutrition-verdict]').isVisible());
+      assert.deepEqual(await page.locator('.nutritionIntake [data-week-intake]').evaluateAll(rows=>rows.map(row=>row.dataset.weekIntake)),['energy','protein','water']);
+      for(const label of ['Energia','Proteína','Água'])assert.ok((await page.locator('.nutritionIntake').innerText()).includes(label));
+     }else assert.deepEqual(await page.locator('.nutritionIntake dt').allTextContents(),['Água','Proteína','Energia']);
      await page.locator('[data-period="30"]').click();
      await page.waitForFunction(()=>document.querySelector('.ltsNutritionProduct [data-period="30"]')?.getAttribute('aria-pressed')==='true');
     }

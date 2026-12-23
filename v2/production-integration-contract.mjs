@@ -23,7 +23,7 @@ for(const [key,value] of Object.entries(map)){
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
  ['mobile-study.js','d66ecf74eaee710bb50e6552f8c0dc23dce8106b6b476071962ced7dc300cc2a'],
- ['integrated-review-view.js','352d5177eff94ca91e83535c7a6a77b28f87ee499b49907b41674562178dc529'],
+ ['integrated-review-view.js','98f640f54b2ae1ce710eb8aa7916fb517b1735d3b35fd997641c0fa7a2ddd2d6'],
  ['health-dashboard.js','210a60b7dcb3404d04dd514c7a58f033c65e529a6834dcd3740b3d8f8c38be94'],
  ['treatment-screen.js','127cff5607c7501c0a9f27cd4213fce37fe128388f32db32ba10af352af35997'],
  ['labs-layout-v2.js','6325c1d7ffd553566b7de30636915dad772a7ab6b56de613e20662fbac314f45'],
@@ -40,7 +40,7 @@ const reviewedProduction=new Map([
  ['body-interval-view.js','d9a7d43250205df95cc18fc189d983ef4d533dc53d67ca408980341578278af4'],
  ['calendar-report-model.js','6107db4a24ac5988639057c2f630c467f258fd609b6001e20fd70e04b07ff35b'],
  ['calendar-report-view.js','7e2cd892824a12480673c6f9deee273be0188c7591379c1037fda164d2ce8ce1'],
- ['composition-layout-v2.js','8c1a78721dcaff25a836c31261612bd9805691a3ef1d480063072c4d25dc1dd3'],
+ ['composition-layout-v2.js','60a896f1c5957a43a4a827b9b92f7286d0396420586e71107100dd8b6b093aa5'],
  ['data-layer.js','479651357e014e817de6419b11f02987ae23a716e3bab04acf0384de86ecb8a7'],
  ['data-screen.js','3d3f0854e839d122268953a484ceefe2411963cd6d54b4df99ddc3ee6523347a'],
  ['health-context.js','8c879fbb0832f6c3a97a74fcd01ee08957febe243efe2f877cf4285758793bf9'],

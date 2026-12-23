@@ -37,7 +37,7 @@ function readingVisual(kind,e,m,r){
   }
   if(kind==='body'){
     const change=key=>e.bodyPairs&&num(e.bodyPairs.changes[key])!=null?`${e.bodyPairs.changes[key]>0?'+':''}${value(e.bodyPairs.changes[key],'kg')}`:'';
-    return readingFacts([['Peso',e.body?.weight_kg,'kg',1,change('weight_kg')],['Gordura estimada',e.body?.fat_mass_kg,'kg',1,change('fat_mass_kg')],['Músculo estimado',e.body?.skeletal_muscle_mass_kg,'kg',1,change('skeletal_muscle_mass_kg')]])+`<p class="ltsReadingContext">${e.bodyPairs?`${fmtDate(e.bodyPairs.start)} → ${fmtDate(e.bodyPairs.end)} · diferenças registradas`:`${fmtDate(e.body.measured_at)} · sem comparação confirmada`}</p>${e.bodyPairs?bioNote:''}`;
+    return readingFacts([['Peso',e.body?.weight_kg,'kg',1,change('weight_kg')],['Gordura estimada',e.body?.fat_mass_kg,'kg',1,change('fat_mass_kg')],['Músculo estimado',e.body?.skeletal_muscle_mass_kg,'kg',1,change('skeletal_muscle_mass_kg')]])+`<p class="ltsReadingContext">${e.bodyPairs?`${fmtDate(e.bodyPairs.start)} → ${fmtDate(e.bodyPairs.end)}`:`${fmtDate(e.body.measured_at)} · sem comparação confirmada`}</p>${e.bodyPairs?bioNote:''}`;
   }
   if(kind==='training'){
     const s=e.latestSession,l=e.freshLoad;
@@ -55,7 +55,7 @@ function readingCard(f,e,m,r){
   const [label,icon]=readingDomains[f.kind]||['Histórico','◷'];
   const lab=e.labReferenceRows[0]?.current||e.domainReadings.labs?.rows?.[0]?.current;
   const origin={labs:lab?.laboratory||lab?.source,body:e.body?bodySourceLabel(e.body):null,training:e.latestSession?.source,nutrition:r.nutrition.source?.label,sleep:r.sleep.source?.label,water:r.water.source?.label}[f.kind];
-  return `<article class="ltsReviewContrast ltsReviewReading" data-reading-kind="${esc(f.kind)}"><header><span class="ltsReadingIcon" aria-hidden="true">${icon}</span><span>${label}</span></header><h3>${esc(f.title)}</h3>${readingVisual(f.kind,e,m,r)}${origin?`<p class="ltsReadingOrigin">${esc(sourceLabel(origin))}</p>`:''}<details class="ltsReadingEvidence" data-disclosure="review-reading-${esc(f.kind)}"><summary>Leitura e referências</summary><p>${esc(f.meaning)}</p><p>${esc(f.evidence)}</p><small>${esc(f.limit)}</small></details><button type="button" ${f.kind==='sleep'?'data-report-section="reportRecovery"':`data-route="${esc(f.route)}"`}>${f.kind==='sleep'?'Ver sono e recuperação':esc(f.action)} <span aria-hidden="true">↗</span></button></article>`;
+  return `<article class="ltsReviewContrast ltsReviewReading" data-reading-kind="${esc(f.kind)}"><header><span class="ltsReadingIcon" aria-hidden="true">${icon}</span><span>${label}</span></header><h3>${f.kind==='body'&&e.bodyPairs?'Mudanças nas medições':esc(f.title)}</h3>${readingVisual(f.kind,e,m,r)}${origin?`<p class="ltsReadingOrigin">${esc(sourceLabel(origin))}</p>`:''}<details class="ltsReadingEvidence" data-disclosure="review-reading-${esc(f.kind)}"><summary>Leitura e referências</summary><p>${esc(f.meaning)}</p><p>${esc(f.evidence)}</p><small>${esc(f.limit)}</small></details><button type="button" ${f.kind==='sleep'?'data-report-section="reportRecovery"':`data-route="${esc(f.route)}"`}>${f.kind==='sleep'?'Ver sono e recuperação':esc(f.action)} <span aria-hidden="true">↗</span></button></article>`;
 }
 function overview(r,m){
   const e=evolutionModel(state.data,state.domainStatus,m,r,state.ui);

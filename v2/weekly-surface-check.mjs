@@ -1,3 +1,4 @@
+import {checkOpeningText} from './native-diary-auth.mjs';
 // Run only in the existing read-only browser context. Compare in the page
 // so no health values, targets, text or identifiers appear in job output.
 export async function checkWeeklyAgreement(page){
@@ -46,6 +47,7 @@ export async function checkVerdicts(page,build){
   const ready=async(route,selector)=>{
     await page.evaluate(route=>{location.hash=route;},route);
     await page.locator(selector).first().waitFor({timeout:60000});
+    if(selector.includes('ltsPageHeader')||selector==='[data-weight-verdict]')return checkOpeningText(page,selector);
     const ok=await page.evaluate(selector=>{
       const el=document.querySelector(selector);
       return !!el?.innerText.trim()&&el.getBoundingClientRect().width>0&&el.scrollWidth<=el.clientWidth+2;

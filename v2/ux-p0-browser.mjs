@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {chromium,webkit} from 'playwright';
 import {reviewService} from './synthetic-review-service.mjs';
 import {syntheticNutritionPlanRow} from '../preview/compact-evidence/tests/documented-nutrition-plan-fixture.mjs';
-import {checkTodayFrame} from './native-diary-auth.mjs';
+import {checkTodayFrame,checkOpeningText} from './native-diary-auth.mjs';
 
 // No outside requests, real sessions, clinical records or fixed personal targets.
 const root=path.resolve(process.argv[2]||fileURLToPath(new URL('./',import.meta.url)));
@@ -75,7 +75,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.goto(base+'#bio');
     await page.locator('[data-bio-conditions]').first().waitFor();
     assert.equal(await page.locator('.compositionMetricDelta').count(),3);
-    assert.ok(await page.locator('.ltsCompositionV2 .ltsPageHeader p').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.clientHeight>0));
+    await checkOpeningText(page,'.ltsCompositionV2 .ltsPageHeader p');
     assert.match(await page.locator('[data-next-measurement]').innerText(),/10\/01\/2027/);
     assert.doesNotMatch(await page.locator('#screenHost').innerText(),/necessárias duas medições|Sem par comparável/);
     await snapshot('composition');

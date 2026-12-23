@@ -293,3 +293,17 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     throw error;
   }finally{await page.close();}
 }
+
+// Check the line rectangles themselves. WebKit can include an invisible
+// trailing space at a soft wrap in scrollWidth when overflow is visible.
+export async function checkOpeningText(page,selector){
+  await page.waitForFunction(selector=>{
+    const el=document.querySelector(selector);
+    if(!el?.innerText.trim())return false;
+    const style=getComputedStyle(el),box=el.getBoundingClientRect(),range=document.createRange();
+    range.selectNodeContents(el);
+    const lines=[...range.getClientRects()].filter(r=>r.width>0);
+    return box.width>0&&box.height>0&&box.left>=-1&&box.right<=innerWidth+1&&
+      style.visibility==='visible'&&lines.length>0&&lines.every(r=>r.left>=box.left-1&&r.right<=box.right+1&&r.top>=box.top-2&&r.bottom<=box.bottom+2);
+  },selector,{timeout:12000});
+}
