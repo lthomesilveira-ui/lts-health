@@ -321,7 +321,10 @@ try{
       ['hoje','[data-today-verdict]','hoje'],['nutricao','[data-nutrition-week] [data-nutrition-verdict]','nutricao'],
       ['treinos','[data-coach-next]','treinos'],['evolucao','[data-progress-summary]','progresso']
     ]){
-      await mobilePage.evaluate(route=>location.hash=route,route);
+      verificationStage='progress-mobile-'+slug;
+      // The earlier test visits the exercise directory. The user-facing
+      // tab returns to the summary, while a history URL restores detail.
+      await mobilePage.locator('#mobileNav [data-route="'+route+'"]').tap();
       await mobilePage.locator(selector).first().waitFor({timeout:60000});
       if(route==='hoje'||route==='nutricao'){
         await mobilePage.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
