@@ -7,3 +7,21 @@ self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET'||event.request.mode!=='navigate'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
   event.respondWith(fetch(new Request(event.request,{cache:'no-store'})).catch(()=>new Response(offline,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})));
 });
+
+/* A reminder opens the signed-in app. Only an explicit tap there can write. */
+self.addEventListener('notificationclick',event=>{
+  if(event.notification.tag!=='lts-water-reminder')return;
+  event.notification.close();
+  const scope=new URL(self.registration.scope);
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window'});
+    const app=windows.find(client=>{
+      const url=new URL(client.url);
+      return url.origin===scope.origin&&[scope.pathname,scope.pathname+'index.html'].includes(url.pathname)&&!url.searchParams.has('fixture')&&!url.searchParams.has('water-test');
+    });
+    if(app){
+      try{await app.focus();app.postMessage({type:'lts-water-open'});return;}catch{}
+    }
+    await self.clients.openWindow(new URL('./?quick=water#hoje',scope).href);
+  })());
+});

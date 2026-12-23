@@ -29,6 +29,7 @@ export async function checkTodayFrame(page,expectedBuild){
     return {build:document.querySelector('meta[name=lts-build]')?.content===build,fits,
       overflow:host.scrollWidth>host.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
   },expectedBuild);
+  if(!result.fits.every(Boolean)||result.overflow)console.log('Today frame geometry only',JSON.stringify(await page.evaluate(()=>[innerWidth,innerHeight,...['#mobileNav','.dayIntro','.pgDaily','.dayIntake','.dayActivity','[data-current-weight]'].map(s=>{const r=document.querySelector(s)?.getBoundingClientRect();return [s,Math.round(r?.top),Math.round(r?.bottom)];})])));
   assert.deepEqual(result,{build:true,fits:[true,true,true,true,true],overflow:false});
 }
 

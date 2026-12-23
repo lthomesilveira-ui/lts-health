@@ -34,6 +34,16 @@ async function worker(file){
  vm.runInNewContext(read(file),context);let pending;events.activate({waitUntil:p=>{pending=p;}});await pending;
  assert.deepEqual(deleted,['lts-health-shell-product-v63'],'only obsolete Health shell caches may be removed');
  if(file==='../sw.js'){assert.equal(unregistered,1);assert.equal(events.fetch,undefined,'retired root worker never intercepts another app');return;}
+ const shortcut=actual.shortcuts?.find(s=>s.name==='Registrar água');
+ assert.ok(shortcut&&new URL(shortcut.url,base).href===base.href+'?quick=water#hoje');
+ const opened=[];
+ context.self.clients.matchAll=async()=>[];
+ context.self.clients.openWindow=async url=>opened.push(url);
+ const notification={tag:'lts-water-reminder',close(){}};
+ events.notificationclick({notification,action:'open-water',waitUntil:p=>{pending=p;}});
+ await pending;
+ assert.deepEqual(opened,[new URL(shortcut.url,base).href],'reminder only opens the diary');
+ assert.equal(fetches.length,0,'URL and notification cannot log a drink');
  assert.equal(claimed,1);assert.equal(unregistered,0);
  const request={url:base.href,method:'GET',mode:'navigate'};let response;
  events.fetch({request,respondWith:p=>{response=p;}});assert.equal(await (await response).text(),'fresh synthetic shell');assert.equal(fetches[0].cache,'no-store','cold launches request current HTML');

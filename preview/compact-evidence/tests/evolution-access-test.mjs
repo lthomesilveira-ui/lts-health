@@ -30,5 +30,9 @@ state.data.workouts.push({...state.data.workouts[1],workout_date:'2026-10-16'});
 state.domainStatus.body='loading';state.domainStatus.labs='idle';html=renderEvolutionOverview();assert.match(html,/Carregando medições/);assert.match(html,/Carregando exames/);assert.doesNotMatch(html,/data-evolution-body=/);assert.doesNotMatch(html,/2 resultados preservados/);
 state.domainStatus.labs='error';assert.match(renderEvolutionOverview(),/Leitura indisponível/);
 state.domainStatus.body='ready';state.data.body=[{source_record_id:'<img onerror=x>',measured_at:'2026-01-01',weight_kg:80,source:'<script>bad</script>'}];html=renderEvolutionOverview();assert.doesNotMatch(html,/<script>bad/);assert.match(html,/&lt;script&gt;/);
-const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(index,/data-route="evolucao"[^>]*>[\s\S]{0,150}?Evolução/);
+const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');if(index.includes('./src/progress-insights.js')){
+  assert.match(index,/data-route="evolucao"[^>]*>Progresso<\/button>/);
+  assert.equal((html.match(/data-answer="/g)||[]).length,5);
+  assert.ok(html.indexOf('data-progress-summary')<html.indexOf('ltsEvolutionBody'));
+}else assert.match(index,/data-route="evolucao"[^>]*>[\s\S]{0,150}?Evolução/);
 console.log('Evolution access: all observed body points, unknown-model safeguards, ambiguous links, named exercise history, independent windows, loading/error isolation, escaping and correct navigation passed.');

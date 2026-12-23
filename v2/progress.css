@@ -83,3 +83,32 @@
  #app #screenHost .pgDaily>:is(.pgPhase,.pgChoose){grid-row:1/3;grid-column:2}
  #app #screenHost .pgSummary,.pgMeasurements{grid-column:1/-1}
 }
+/* Reserve space for the food decision and the day’s two activity rows. */
+@media(max-width:840px){
+ #app #screenHost .wkHome:has(.pgDaily){--flow:9px;--pad:13px;--ring:77px}
+ #app #screenHost .pgDaily{padding-block:10px;margin-bottom:8px}
+ #app #screenHost .pgNextLine{margin:3px 0}
+ #app #screenHost .dayIntake [data-week-id=today-energy] .dayReading b{display:inline;font-size:34px}
+ #app #screenHost .dayIntake [data-week-id=today-energy] .dayReading span{font-size:13px}
+ #app #screenHost .dayIntake [data-week-id=today-energy] .dayRing svg.dayIcon{width:17px;height:17px}
+ #app #screenHost .dayIntake [data-week-id=today-energy] .dayRing b{font-size:17px}
+ #app #screenHost .dayIntake .dayReading{margin-top:3px}
+ #app #screenHost .dayIntake .dayTrack,#app #screenHost .dayIntake .wkGap{margin-top:5px}
+}
+@media(max-height:735px) and (max-width:840px){
+ #app #screenHost .wkHome:has(.pgDaily){--pad:10px;--flow:6px}
+ #app #screenHost .wkHome:has(.pgDaily) .dayIntake{grid-template-columns:1.18fr 1fr 1fr;column-gap:6px}
+ #app #screenHost .wkHome:has(.pgDaily) .dayIntake [data-week-id=today-energy]{
+  grid-column:1;grid-row:1;min-height:0;justify-content:flex-start;border:0;padding:0;margin:0
+ }
+ #app #screenHost .dayIntake .dayRing{display:none}
+ #app #screenHost .dayIntake [data-week-id=today-protein]{grid-column:2;grid-row:1}
+ #app #screenHost .dayIntake .wkWater>.wkWaterHead{grid-column:3;grid-row:1}
+ #app #screenHost .dayIntake .dayLabel,#app #screenHost .dayIntake .dayLabel span{font-size:12px}
+ #app #screenHost .dayIntake .dayLabel svg{display:none}
+ #app #screenHost .dayIntake .dayReading b,#app #screenHost .dayIntake [data-week-id=today-energy] .dayReading b{display:block;font-size:21px}
+ #app #screenHost .dayIntake .dayReading span,#app #screenHost .dayIntake [data-week-id=today-energy] .dayReading span{display:block;font-size:11px}
+ #app #screenHost .dayIntake small.wkGap,#app #screenHost .dayIntake [data-week-id=today-energy] small.wkGap{font-size:11px}
+ #app #screenHost .dayIntake .dayTrack{display:none}
+ #app #screenHost .wkHome:has(.pgDaily) .dayActivity :is(.wkLink,.dayWeight){padding-block:4px}
+}

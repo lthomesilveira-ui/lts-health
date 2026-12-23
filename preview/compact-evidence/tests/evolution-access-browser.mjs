@@ -32,7 +32,15 @@ try{
   assert.equal(new URL(page.url()).hash,'#evolucao');assert.equal(await page.locator((width<900?'#mobileNav':'#primaryNav')+' [data-route].active').count(),1,'only the actual Evolution destination is active');assert.match(await page.locator('.ltsEvolutionOverview').innerText(),/41 medições preservadas/);
   assert.equal(await page.locator('.ltsEvolutionOverview .ltsContextLine').count(),0);assert.equal(await page.locator('.ltsEvolutionOverview .ltsEvolutionMark').count(),40);
   assert.equal(await page.locator('[data-evolution-period="12m"]').getAttribute('aria-pressed'),'true');
-  const chartGeometry=await page.locator('.ltsEvolutionChart').evaluate(el=>{const r=el.getBoundingClientRect(),nav=document.querySelector('#mobileNav'),n=nav?.getBoundingClientRect(),bottom=n&&n.height>0?n.top:innerHeight;return{top:r.top,bottom:r.bottom,height:r.height,visible:Math.max(0,Math.min(r.bottom,bottom)-Math.max(0,r.top)),viewport:innerHeight};});geometry.push({width,...chartGeometry});writeFileSync(`${directory}/geometry.json`,JSON.stringify(geometry,null,2));assert.ok(chartGeometry.top<500&&chartGeometry.visible/chartGeometry.height>=.65,'at least65% of the recent chart is visible above navigation on entry');
+  const board=page.locator('[data-progress-summary]');
+  if(await board.count()){
+    const answers=board.locator('[data-answer]>summary');
+    assert.equal(await answers.count(),5);
+    assert.ok(await answers.evaluateAll(nodes=>nodes.every(n=>n.innerText.trim()&&!n.parentElement.open&&n.getBoundingClientRect().height>0)),'five readable answers without expanding them');
+    assert.ok(await board.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.ltsEvolutionChart').getBoundingClientRect().top),'answers come before the chart');
+    await page.locator('.ltsEvolutionChart').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  }
+  const chartGeometry=await page.locator('.ltsEvolutionChart').evaluate(el=>{const r=el.getBoundingClientRect(),nav=document.querySelector('#mobileNav'),n=nav?.getBoundingClientRect(),bottom=n&&n.height>0?n.top:innerHeight;return{top:r.top,bottom:r.bottom,height:r.height,visible:Math.max(0,Math.min(r.bottom,bottom)-Math.max(0,r.top)),viewport:innerHeight};});geometry.push({width,...chartGeometry});writeFileSync(`${directory}/geometry.json`,JSON.stringify(geometry,null,2));assert.ok(chartGeometry.top<500&&chartGeometry.visible/chartGeometry.height>=.65,'at least65% of the recent chart is visible above navigation when viewing the chart');
   assert.equal(await page.locator('.ltsEvolutionLegend span').count(),2);
   assert.ok(await page.locator('.ltsEvolutionTick').evaluateAll(nodes=>nodes.every((el,i)=>!i||nodes[i-1].getBoundingClientRect().right<=el.getBoundingClientRect().left+1)),'readable time ticks do not overlap');
   await page.locator('[data-evolution-period="all"]').click();assert.equal(await page.locator('.ltsEvolutionMark').count(),41);
@@ -41,7 +49,7 @@ try{
   await page.locator('[data-evolution-period="12m"]').click();assert.equal(await page.locator('.ltsEvolutionMark').count(),40);
   assert.match(await page.locator('.ltsEvolutionReading').innerText(),/01\/09\/2026/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Evolution has no horizontal overflow');await page.screenshot({path:`${directory}/evolution-${width}.png`});
-  await page.locator('.ltsEvolutionAccess [data-route="bio"]').click();await page.waitForSelector('[data-composition-overview]');
+  await page.locator('.ltsEvolutionAccess [data-route="bio"],.pgMeasurements [data-route="bio"]').click();await page.waitForSelector('[data-composition-overview]');
   assert.match(await page.locator('[data-composition-overview]').innerText(),/41 medições no histórico · 40 nesta janela/);
   assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#productCompositionSource').inputValue(),'all');assert.equal(await page.locator('.ltsCompositionTrend circle').count(),40);assert.equal(await page.locator('.ltsCompositionTrend .ltsDepthLine').count(),0);
