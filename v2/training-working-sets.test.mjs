@@ -57,8 +57,8 @@ for(const [change,reason] of [
   [d=>d.sets[1].side='left',/lado/],
   [d=>d.sets[0].reps_convention='per_leg',/contar/],
   [d=>d.sets[1].technique='unilateral',/Lado/],
-  [d=>d.sets[1].reps_numeric=5.5,/parciais/],
-  [d=>d.sets[0].reps_raw='6 completas + 2 parciais',/parciais/],
+  [d=>{d.sets[1].reps_numeric=5.5;d.sets[5].reps_numeric=4.5;},/parciais/],
+  [d=>{d.sets[0].reps_raw='6 completas + 2 parciais';d.sets[2].phase='warmup';},/parciais/],
   [d=>d.sets[0].reps_raw='3',/revisão/],
   [d=>d.sets[1].set_index=2,/posição/],
   [d=>d.sets[0].set_index=null,/Ordem/],
@@ -121,8 +121,8 @@ for(const [edit,expected] of [
   assert.equal(model(sample).kind,'unavailable','a numeric-only change still requires compatible side');
 }
 const noBase=trainingVerdict(['Sem anterior.','Sem equipamento.','Sem anterior.'].map(reason=>({result:{kind:'unavailable',reason}})));
-assert.match(noBase,/3 exercícios sem base para comparação/);
-assert.match(noBase,/Em 2 de 3 · Sem anterior/);
+assert.match(noBase,/0 de 3 exercícios com comparação segura/);
+assert.match(noBase,/2 Sem anterior. · 1 Sem equipamento./);
 assert.doesNotMatch(noBase,/subi|mantiv|caíram/);
 const exact=structuredClone(data);
 exact.sets.forEach(s=>{delete s.failure;delete s.near_failure;s.rir=1;});
@@ -140,7 +140,7 @@ for(const [kg,reps,label,direction] of [
   const sample=structuredClone(data);
   Object.assign(sample.sets[0],{weight:kg,reps_numeric:reps});
   const result=model(sample),html=workSetComparison(result);
-  assert.ok(html.includes('vs. anterior: '+label));
+  assert.ok(html.includes('vs. anterior: '+label+' · '+({up:'subiu',same:'manteve',down:'caiu',mixed:'misto'})[direction]));
   assert.ok(html.includes('data-work-set-change="'+direction+'"'));
   verdictRows.push({result});
 }
@@ -194,3 +194,55 @@ assert.match(missing,/data-chart-scope="productExercise"/);
 assert.doesNotMatch(missing,/class="ltsDepthLine"/);
 assert.deepEqual(data,original);
 console.log('Last working sets passed on weekly sheet, full session and summary, with earlier dates, explicit working phase, true order, exact context, ambiguity, partial reps and preserved source values.');
+
+const pair={
+  workouts:[workout('a','2026-12-21'),workout('b','2026-12-16')],
+  exercises:['a','b'].map(id=>({...exercise(id),exercise:'Leg press horizontal',machine:'Modelo A'})),
+  sets:[set('a',1,80,9),set('b',1,80,8),set('a',2,80,4.5),set('b',2,80,1.5)]
+};
+const unchanged=structuredClone(pair);
+const compared=model(pair);
+assert.equal(compared.kind,'matched');
+assert.equal(compared.current.reps,9);
+assert.equal(compared.previous.reps,8);
+assert.match(workSetComparison(compared),/vs. anterior: \+1 rep · subiu/);
+assert.match(workSetComparison(compared),/Repetições parciais fora da comparação/);
+assert.deepEqual(pair,unchanged);
+const generic=structuredClone(pair);
+generic.exercises.forEach(e=>{e.machine='Máquina';});
+assert.equal(model(generic).kind,'descriptive');
+assert.match(workSetComparison(model(generic)),/data-work-set-literal="up">vs. anterior: \+1 rep · subiu no registro/);
+assert.doesNotMatch(workSetComparison(model(generic)),/data-work-set-change/);
+assert.match(trainingVerdict([{result:model(generic)}]),/0 de 1 exercício com comparação segura/);
+generic.sets[1].failure=true;
+assert.doesNotMatch(workSetComparison(model(generic)),/data-work-set-literal/);
+
+const nine=[
+  ...Array(2).fill('Sem série marcada como trabalho nesta ficha.'),
+  ...Array(3).fill('Máquina não informada.'),
+  ...Array(4).fill('Sem registro anterior desta variação.')
+].map(reason=>({result:{kind:'unavailable',reason}}));
+const breakdown=trainingVerdict(nine,'2026-12-21');
+assert.match(breakdown,/21\/12 · Sem veredito de progressão/);
+assert.match(breakdown,/0 de 9 exercícios com comparação segura/);
+assert.match(breakdown,/4 sem registro anterior da variação · 3 sem máquina informada · 2 sem série de trabalho identificada/);
+const noSet=structuredClone(pair);
+noSet.sets.forEach(s=>{s.phase=null;});
+assert.match(workSetComparison(model(noSet)),/data-work-set-current[\s\S]*Indisponível[\s\S]*Sem série marcada como trabalho/);
+
+const {exerciseDirectoryModel,exerciseHistoryModel,renderExerciseDirectory}=await import('./src/training-history.js');
+state.data=structuredClone(pair);
+state.data.exercises[0].exercise='Bíceps Scott na máquina bilateral';
+state.data.exercises[1].exercise='Bíceps Scott máquina bilateral';
+assert.equal(model(state.data).kind,'matched');
+other(state.data,'2026-12-11');
+state.data.exercises[2].exercise='Bíceps Scott unilateral';
+assert.equal(exerciseDirectoryModel().length,2);
+assert.equal(exerciseHistoryModel('ex-a').occurrences.length,2);
+assert.match(renderExerciseDirectory(),/2 ocorrências/);
+assert.match(renderExerciseDirectory(),/1 ocorrência · 1 série vinculada/);
+assert.doesNotMatch(renderExerciseDirectory(),/1 ocorrências/);
+state.data.exercises[1].variation='Pegada neutra';
+assert.equal(model(state.data).kind,'unavailable');
+assert.equal(exerciseHistoryModel('ex-a').same.length,1);
+console.log('Session reasons, complete-set fallback, numeric-only context, exercise aliases and singular counts passed.');

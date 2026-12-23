@@ -131,6 +131,7 @@ async function returnHome(page,width){
 }
 async function visitAndReturn(page,width,route,from,expected){
   if(from){await openDetails(page,'[data-disclosure="cockpit-details"]');await from.click();}
+  else if(width<=840&&await page.locator(`#mobileNav [data-route="${route}"]`).count())await page.locator(`#mobileNav [data-route="${route}"]`).click();
   else if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator(`#moreSheet [data-route="${route}"]`).click();}
   else await page.locator(`#primaryNav [data-route="${route}"]`).click();
   await page.waitForURL(`**/#${route}`);
@@ -166,7 +167,7 @@ try{
       if(!sparse){const content=await page.locator('.healthMetricGrid,.healthGuidance,.healthContextGrid').evaluateAll(nodes=>nodes.map(node=>node.textContent.replace(/\s+/g,' ').trim()));if(label==='desktop')desktopContent=content;else assert.deepEqual(content,desktopContent,'every responsive size retains all values, sources, insights and domain context');}
       assert.deepEqual(await page.locator('[data-study-domain]').evaluateAll(nodes=>nodes.map(node=>node.dataset.studyDomain)),['training','labs','protocols','body']);
       await quality(page,`${name}/default`);
-      if(width<=840){assert.deepEqual(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.map(node=>node.dataset.route)),['hoje','treinos','evolucao','mais']);assert.ok(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.every(node=>node.getBoundingClientRect().height>=44)));}
+      if(width<=840){assert.deepEqual(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.map(node=>node.dataset.route)),['hoje','nutricao','treinos','evolucao','mais']);assert.ok(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.every(node=>node.getBoundingClientRect().height>=44)));}
       await capture(page,`${name}-period-7-top`);
       await openDetails(page,'[data-disclosure="cockpit-details"]');
       for(const [section,selector] of [['metrics','.healthMetricGrid'],['guidance','.healthGuidance'],['training','[data-study-domain="training"]'],['labs','[data-study-domain="labs"]'],['protocols','[data-study-domain="protocols"]'],['body','[data-study-domain="body"]']])await capture(page,`${name}-${section}`,selector);
@@ -279,7 +280,7 @@ try{
       await page.waitForSelector('.ltsLabsV2');assert.equal(await page.locator('[data-depth-period="productLabPeriod"][data-value="30"]').getAttribute('aria-pressed'),'true','labs keep their chosen window after Home changes');assert.equal(await page.locator('#productLabCollection option').count(),1);
       await page.locator('.ltsLabsV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'7');
       await selectPeriod(page,'90');
-      if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="nutricao"]').click();}else await page.locator('#primaryNav [data-route="nutricao"]').click();
+      if(width<=840){await page.locator('#mobileNav [data-route="nutricao"]').click();}else await page.locator('#primaryNav [data-route="nutricao"]').click();
       await page.waitForSelector('.ltsNutritionProduct');
       assert.equal(await page.locator('[data-nutrition-window][data-period="7"]').getAttribute('aria-pressed'),'true','Nutrition opens on seven completed days independently of Home');
       await page.locator('[data-nutrition-window][data-period="30"]').click();

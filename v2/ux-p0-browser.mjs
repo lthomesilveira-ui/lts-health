@@ -17,6 +17,9 @@ const plan=syntheticNutritionPlanRow();
 plan.nutrition_plan.daily_targets.protein_g.value=130.5;
 const db={
   health_documents:[plan],
+  health_workouts:['21','16'].map(d=>({workout_date:'2026-12-'+d,source_record_id:'session-'+d,is_canonical:true,location:'Academia A'})),
+  health_workout_exercises:['21','16'].map(d=>({workout_date:'2026-12-'+d,source_record_id:'press-'+d,workout_source_record_id:'session-'+d,exercise:'Leg press horizontal',machine:'Modelo H-2',muscle_group:'Pernas',order_index:1})),
+  health_workout_sets:['21','16'].map(d=>({workout_date:'2026-12-'+d,workout_source_record_id:'session-'+d,exercise_source_record_id:'press-'+d,source_record_id:'set-'+d,set_index:1,phase:'working',weight:80,weight_unit:'kg',reps_numeric:d==='21'?9:8,technique:'straight_set',rir:1})),
   health_body_composition:['2026-11-10','2026-12-13'].map((measured_at,i)=>({
     source_record_id:'synthetic-body-'+i,source:'Lab A',device_name:'Device A',measured_at,
     weight_kg:79+i,body_fat_pct:21-i,skeletal_muscle_mass_kg:34+i
@@ -65,6 +68,36 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.locator('.wkPreview').count(),3);
     assert.equal(await page.locator('[data-training-dates]').innerText(),'15/12 a 21/12/2026');
     assert.match(await page.locator('[data-current-weight]').innerText(),/Último peso há 9 dias/i);
+    assert.equal(await page.locator('[data-recovery-insight],.wkWaterWeekly,[data-disclosure="wk-recovery"]').count(),0);
+    assert.equal(await page.locator('.wkHome > .wkLink:not([data-week-pane="session"])').count(),0);
+    const navKeys=selector=>page.locator(selector+' [data-route]').evaluateAll(els=>els.map(el=>el.dataset.route));
+    const tabs=['hoje','nutricao','treinos','evolucao'],secondary=['bio','saude','analise','tratamentos','dados'];
+    assert.deepEqual(await navKeys('#primaryNav'),[...tabs,...secondary]);
+    assert.deepEqual(await navKeys('#mobileNav'),[...tabs,'mais']);
+    assert.deepEqual(await navKeys('#moreSheet'),secondary);
+    if(width<500){
+      const buttons=page.locator('#mobileNav button');
+      assert.ok(await buttons.evaluateAll(nodes=>nodes.every(n=>{
+        const b=n.getBoundingClientRect(),label=n.lastElementChild.getBoundingClientRect();
+        return b.top===nodes[0].getBoundingClientRect().top&&b.width>=44&&b.height>=44&&label.left>=b.left-1&&label.right<=b.right+1;
+      })));
+      await page.locator('#mobileNav [data-route="mais"]').click();
+      await page.locator('#moreSheet:not(.hidden)').waitFor();
+      assert.equal(await page.locator('#moreSheet button:not(#closeMore)').count(),5);
+      assert.ok(await page.locator('#moreSheet [data-route]').evaluateAll(nodes=>nodes.every(el=>{
+        const r=el.getBoundingClientRect();
+        return r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })),'All five choices are reachable above the navigation bar');
+      await snapshot('more');
+      await page.locator('#closeMore').click();
+    }
+    await page.locator('.wkClosed').scrollIntoViewIfNeeded();
+    await snapshot('week');
+    await page.locator('.wkLink[data-week-id="session-21"]').click();
+    await page.locator('.wkExercise [data-work-set-change]').first().waitFor();
+    assert.match(await page.locator('.wkExercise [data-work-set-change]').first().innerText(),/vs\. anterior: \+1 rep · subiu/);
+    await snapshot('exercise');
+    await page.locator('[data-week-back]').click();
     await page.locator('[data-current-weight]').click();
     await page.locator('#bodyEntryForm [name=weight_kg]').waitFor();
     await page.locator('#closeEntry').click();
@@ -74,6 +107,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     const option=page.locator('[data-evolution-point-select] option:checked');
     assert.equal(await option.textContent(),'13/12/2026 · 80,0 kg');
     assert.match(await option.getAttribute('aria-label'),/Device A/);
+    assert.match(await page.locator('[data-evolution-week]').textContent(),/7 dias encerrados · 15\/12 a 21\/12\/2026/);
     await snapshot('weight');
     await page.locator('.weightEntry').click();
     await page.locator('#bodyEntryForm').waitFor();
@@ -94,6 +128,11 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('[data-app-version]').waitFor();
     assert.ok((await page.locator('[data-app-version]').innerText()).endsWith(build.slice(build.lastIndexOf('.'))));
     await snapshot('data-version');
+    await page.locator('[data-all-records]').click();
+    await page.waitForURL('**/#timeline');
+    await page.locator('.timelineSummary').waitFor();
+    await snapshot('timeline');
+    assert.ok(await page.locator('[data-day-summary]').count()>0);
     await page.goto(base+'#hoje');
     await page.locator('.wkReferences').waitFor();
     await checkNoFraction();
@@ -101,7 +140,8 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.match(await energy.textContent(),/1.100 de 2.000 kcal.*Faltam 900 kcal/);
     assert.match(await protein.textContent(),/85 de 130,5 g.*Faltam ~46 g/);
     assert.match(await page.locator('.wkWaterHead').textContent(),/Nada registrado.*Faltam 2.400 mL/);
-    assert.match(await page.locator('.wkWaterWeekly').textContent(),/15\/12 a 21\/12\/2026.*1.400 mL.*1\/7/);
+    assert.equal(await page.locator('.wkWaterWeekly').count(),0);
+    assert.match(await page.locator('.wkClosed [data-week-id="water"]').textContent(),/1.400 mL.*1\/7/);
     await page.locator('.wkReferences summary').click();
     await page.locator('#ref-protein_g').fill('0');
     await page.locator('#confirmReferences button').click();

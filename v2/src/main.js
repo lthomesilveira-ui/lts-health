@@ -94,7 +94,8 @@ let renderQueued=false;
 let loginBusy=false;
 let renderedRoute=null;
 let routeScrollRevision=0;
-const mobileMoreRoutes=new Set(['timeline','nutricao','bio','saude','tratamentos','dados','analise']);
+const mobileMoreRoutes=new Set(['timeline','bio','saude','tratamentos','dados','analise']);
+const dataInstallHelp=$('dataInstallHelp');
 
 function setSync(text){const el=$('syncText'),rail=$('railSyncText');if(el)el.textContent=text;if(rail)rail.textContent=text;}
 function completeStartup(){window.dispatchEvent(new Event('lts-health-ready'));}
@@ -102,7 +103,7 @@ function showLogin(message=''){closeMeal();clearWeek();returnContext=null;refere
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');completeStartup();}
 
 function syncNav(){
-  document.querySelectorAll('#primaryNav [data-route],#moreSheet [data-route]').forEach(button=>{const active=button.dataset.route===state.route;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
+  document.querySelectorAll('#primaryNav [data-route],#moreSheet [data-route]').forEach(button=>{const active=button.dataset.route===(state.route==='timeline'?'dados':state.route);button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
   document.querySelectorAll('#mobileNav [data-route]').forEach(button=>{const route=button.dataset.route;button.classList.toggle('active',route===state.route||(route==='mais'&&mobileMoreRoutes.has(state.route)));if(route===state.route)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
   const action=$('routeAction');
   if(state.route==='bio'){action.textContent='Registrar bio';action.dataset.entry='body';action.classList.remove('hidden');}
@@ -270,6 +271,7 @@ function render(){
   const context=routeChanged&&host.dataset.productLayoutRoute!==state.route?{openDisclosures:[],focus:null}:captureRenderContext(host);
   try{host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayoutRoute=state.route;}
   catch(error){console.error(error);host.innerHTML='<div class="errorState"><b>Não foi possível abrir esta área.</b><span>Os outros dados continuam disponíveis. Tente atualizar ou abra outra aba.</span></div>';}
+  if(state.route==='dados'&&dataInstallHelp)host.append(dataInstallHelp);
   if(selectedFile?.files?.length)$('uploadFile')?.replaceWith(selectedFile);
   applyControlState();mountEvidencePanels();restoreRenderContext(host,context);
   const feedback=state.ui.uploadFeedback;
@@ -394,7 +396,7 @@ function bindStaticEvents(){
     if(event.target.closest('[data-route-back]')){
       event.preventDefault();
       if(canNavigateBack(history.state,location.pathname,state.route))history.back();
-      else setRoute('hoje');
+      else setRoute(state.route==='timeline'?'dados':'hoje');
       return;
     }
     const overviewMetric=event.target.closest('[data-evolution-overview-metric]');if(overviewMetric){state.ui.evolutionOverviewMetric=overviewMetric.dataset.evolutionOverviewMetric;state.ui.evolutionOverviewPoint=null;render();return;}
@@ -514,7 +516,19 @@ function bindStaticEvents(){
     }
     const homeMetric=event.target.closest('[data-home-metric]');if(homeMetric){event.preventDefault();state.ui.homeMetric=homeMetric.dataset.homeMetric;render();return;}
     const healthDate=event.target.closest('[data-health-date]');if(healthDate){event.preventDefault();state.ui.healthContextDate=healthDate.dataset.healthDate;scheduleRender();return;}
-    const routeButton=event.target.closest('[data-route]');if(routeButton){event.preventDefault();if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}const destination=routeButton.dataset.route;state.ui.sourceFocus=destination==='dados'&&routeButton.dataset.sourceFocus==='water'?'water':null;if(destination==='treinos')state.ui.trainingReturnRoute=routeButton.dataset.returnRoute==='analise'?'analise':null;if(routeButton.hasAttribute('data-consume-training-return'))state.ui.trainingReturnRoute=null;setRoute(destination,{replace:false});return;}
+    const routeButton=event.target.closest('[data-route]');
+    if(routeButton){
+      event.preventDefault();
+      if(routeButton.dataset.route==='saude'&&!dashboardLab&&!routeButton.hasAttribute('data-study-lab-context')){
+        Object.assign(state.ui,{productLabMarker:null,productLabCohort:null,productLabPoint:null,productLabQuery:'',
+          productLabCollection:null,productLabPage:1,productLabAsOf:null});
+      }
+      if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}
+      const destination=routeButton.dataset.route;
+      if(destination==='treinos'&&state.route!=='treinos'&&routeButton.closest('#primaryNav,#mobileNav')){
+        state.ui.productTrainingView='summary';state.ui.openWorkout=null;
+      }
+      state.ui.sourceFocus=destination==='dados'&&routeButton.dataset.sourceFocus==='water'?'water':null;if(destination==='treinos')state.ui.trainingReturnRoute=routeButton.dataset.returnRoute==='analise'?'analise':null;if(routeButton.hasAttribute('data-consume-training-return'))state.ui.trainingReturnRoute=null;setRoute(destination,{replace:false});return;}
     const metricButton=event.target.closest('[data-bio-metric]');if(metricButton){state.ui.bioMetric=metricButton.dataset.bioMetric;scheduleRender();return;}
     const bodyDate=event.target.closest('[data-body-date]');if(bodyDate){state.ui.selectedBodyDate=bodyDate.dataset.bodyDate;scheduleRender();return;}
     const evolutionMetric=event.target.closest('[data-evolution-metric]');if(evolutionMetric){state.ui.evolutionMetric=evolutionMetric.dataset.evolutionMetric;scheduleRender();return;}

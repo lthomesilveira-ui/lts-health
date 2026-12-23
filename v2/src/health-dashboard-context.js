@@ -83,7 +83,7 @@ function trainingContext(data,status,bounds,today){
   }
   const alphabetical=(a,b)=>a.label.localeCompare(b.label,'pt-BR');groupRows.sort(alphabetical);missingGroups.sort(alphabetical);
   const durationCoverage={sessions:available?durationRows.length:null,total:available?rows.length:null,fraction:available&&rows.length?durationRows.length/rows.length:null,
-    complete:available&&rows.length>0&&durationRows.length===rows.length,label:available?`${durationRows.length}/${rows.length} sessões com duração registrada`:'Duração indisponível'};
+    complete:available&&rows.length>0&&durationRows.length===rows.length,label:available?`${durationRows.length}/${rows.length} ${rows.length===1?'sessão':'sessões'} com duração registrada`:'Duração indisponível'};
   const partial=available&&(!detailsAvailable||conflictingRecords);
   const gapLabel=latest?`${bounds.end<today?`Em ${dateLabel(bounds.end)}: `:''}${daysSinceLast} dias desde o último treino registrado${!latest.inPeriod?' (registro fora do período selecionado)':''}`:null;
   return {available,status:!available?sourceState(status,'workouts'):partial?'partial':rows.length?'ready':'empty',detailsAvailable:available&&detailsAvailable,

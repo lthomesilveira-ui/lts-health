@@ -61,6 +61,43 @@ assert.equal(aliased.compared,0,'a catalogue alias must not bypass raw compariso
 
 state.domainStatus={labs:'ready'};
 state.errors={};
+state.ui={};
+const namesByMarker=[
+  ['Ferro Sérico','Ferro'],['Saturação de Ferro','Saturação Transferrina','Saturação da Transferrina'],
+  ['VPM','Volume Médio Plaquetário'],['Hemácias','Eritrócitos'],['Urina - Hemácias'],
+  ['Saturação de oxigênio'],['Hemoglobina Glicada (A1C)'],['Ferritina']
+];
+const catalogueRows=namesByMarker.flatMap(aliases=>aliases.map((name,i)=>row(name,[last,first,'2024-01-02'][i],10+i)));
+const catalogueSnapshot=structuredClone(catalogueRows);
+const known=labGroups(catalogueRows);
+assert.equal(known.length,namesByMarker.length);
+const expectedCatalogue=expectedLabCatalogue(catalogueRows.map(r=>[r.biomarker,1]));
+assert.deepEqual(expectedCatalogue.markerCounts,new Map(known.map(g=>[g.key,g.rows.length])));
+assert.equal(labCollectionSummary(known).total,namesByMarker.length);
+assert.equal(labCollectionSummary(known).compared,0,'aliases alone cannot authorize numeric comparisons');
+state.data={labs:catalogueRows};
+assert.equal(labsModel().item,null,'no preselected marker even when A1C appears in the latest collection');
+const unselected=renderProductLabs();
+assert.match(unselected,/8 marcadores na coleta/);
+assert.match(unselected,/Histórico completo · 8 marcadores únicos · 13 resultados/);
+assert.match(unselected,/data-lab-catalogue/);
+assert.doesNotMatch(unselected,/class="ltsLabsHero"|id="productLabPoint"|id="productLabsHistory"/);
+for(const aliases of namesByMarker){
+  for(const name of aliases){
+    state.ui={productLabQuery:name,productLabMarker:name};
+    const m=labsModel();
+    assert.ok(m.matches.includes(m.item.group));
+    assert.equal(m.history.total,aliases.length);
+    assert.ok(m.history.rows.some(row=>row.biomarker===name));
+    assert.match(renderProductLabs(),/data-lab-dismiss/);
+  }
+}
+state.ui={productLabQuery:'VPM'};
+state.data={labs:catalogueRows.filter(r=>r.biomarker!=='VPM')};
+assert.equal(labsModel().matches.length,1,'an alias finds the canonical marker even outside a narrow historical window');
+assert.deepEqual(catalogueRows,catalogueSnapshot);
+
+state.errors={};
 state.ui={productLabPeriod:'all',productLabMarker:'marcador c',productLabCollection:first};
 state.data={labs:fixture};
 const snapshot=structuredClone(state.data);
@@ -68,7 +105,7 @@ const html=renderProductLabs();
 const top=html.split('<nav class="ltsLabsJump"')[0];
 assert.ok(top.includes('Última coleta')&&!top.includes('ltsLabsHero'));
 assert.match(top,/12\/09\/2024/);assert.match(top,/04\/08\/2024/);assert.match(top,/6 de 9 fora da faixa/);
-assert.match(top,/10 marcadores · 1 sem classificação/);
+assert.match(top,/10 marcadores na coleta · 1 sem classificação/);
 assert.equal((top.split('class="ltsLabVerdictChanges"')[1].split('</div>')[0].match(/<button /g)||[]).length,3);
 assert.equal(labsModel().item.group.label,'Marcador C');
 const summaryMarkers=[...top.matchAll(/data-lab-(?:summary-)?marker="([^"]+)"/g)].map(m=>m[1]);

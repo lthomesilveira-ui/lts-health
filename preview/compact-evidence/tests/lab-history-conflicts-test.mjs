@@ -110,7 +110,7 @@ test('latest same-day method conflicts cannot select a hero value in either coho
     row('last-b','2025-02-10',7,{biomarker:'Glicose',method:'Método sintético B'})];
   const original={data:state.data,domainStatus:state.domainStatus,ui:state.ui,errors:state.errors};
   try{
-    state.data={labs:rows};state.domainStatus=status;state.errors={};state.ui={productLabPeriod:'all',homePeriod:'all'};
+    state.data={labs:rows};state.domainStatus=status;state.errors={};state.ui={productLabPeriod:'all',productLabMarker:'glicose',homePeriod:'all'};
     const cohorts=labsModel().item.cohorts;assert.equal(cohorts.length,2);
     for(const cohort of cohorts){
       state.ui.productLabCohort=cohort.key;
@@ -139,7 +139,7 @@ test('a uniquely dated but conflicted identity has no selected hero or computed 
   const rows=[row('reused','2025-01-10',2,{biomarker:'Glicose'}),row('middle','2025-02-10',3,{biomarker:'Glicose'}),row('reused','2025-03-10',9,{biomarker:'Glicose'})];
   const original={data:state.data,domainStatus:state.domainStatus,ui:state.ui,errors:state.errors};
   try{
-    state.data={labs:rows};state.domainStatus=status;state.errors={};state.ui={productLabPeriod:'all',homePeriod:'all'};
+    state.data={labs:rows};state.domainStatus=status;state.errors={};state.ui={productLabPeriod:'all',productLabMarker:'glicose',homePeriod:'all'};
     const m=labsModel(),html=renderProductLabs();
     assert.equal(m.latest,null);assert.equal(m.latestRows[0],rows[2]);assert.equal(m.history.total,3);
     assert.ok(html.includes('Resultado com registros divergentes'));

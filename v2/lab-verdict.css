@@ -66,3 +66,21 @@
   .ltsLabVerdict button {padding: 7px 10px;gap: 2px 8px}
   .ltsLabVerdict button small {font-size: 11px}
 }
+
+.ltsLabsV2 .ltsLabCatalogueScope {
+  margin: 4px 0 12px;
+  color: #65455d;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ltsLabsV2 .ltsLabClose {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: #fff;
+  border: 1px solid #ffffff80;
+  background: transparent;
+  font-size: 24px;
+  cursor: pointer;
+}
+.ltsLabsV2 .ltsLabClose:focus-visible { outline: 2px solid #fff; outline-offset: 2px }

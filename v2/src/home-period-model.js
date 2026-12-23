@@ -256,7 +256,7 @@ function describe(model){
     const pair=body.first&&body.latest&&body.first.date!==body.latest.date;
     add('body',`${body.rows.length} avaliações no período`,pair?`Gordura estimada: ${format(body.first.fat_mass_kg,1)} → ${format(body.latest.fat_mass_kg,1)} kg; músculo estimado: ${format(body.first.skeletal_muscle_mass_kg,1)} → ${format(body.latest.skeletal_muscle_mass_kg,1)} kg.`:`Última avaliação sem conflito: ${displayDate(body.latest?.date)}.`,pair?`${displayDate(body.first.date)} → ${displayDate(body.latest.date)}. ${body.comparability.note}`:body.comparability.note);
   }
-  if(training.available&&training.sessions)add('training',`${training.sessions} sessões registradas`,training.primarySets==null?'Detalhes das séries indisponíveis.':`${training.primarySets} séries principais e ${training.extensions} prolongamentos registrados.`,`${range}. ${training.note}`);
+  if(training.available&&training.sessions)add('training',`${training.sessions} ${training.sessions===1?'sessão registrada':'sessões registradas'}`,training.primarySets==null?'Detalhes das séries indisponíveis.':`${training.primarySets} séries principais e ${training.extensions} prolongamentos registrados.`,`${range}. ${training.note}`);
   for(const[domain,field,label,unit,digits,kind]of [[nutrition,'protein_g','Proteína','g',0,'nutrition'],[nutrition,'calories_kcal','Energia','kcal',0,'nutrition'],[sleep,'value','Sono','h',1,'sleep'],[water,'value','Água','mL',0,'water']]){
     const value=domain.means[field],count=domain.counts[field];if(value==null)continue;
     const comparison=kind==='nutrition'?domain.comparison[field]:domain.comparison;
@@ -265,7 +265,7 @@ function describe(model){
   }
   if(labs.rows.length)add('labs',`${labs.collectionCount} coletas no período`,`${labs.count} resultados registrados; última coleta em ${displayDate(labs.latestDate)}.`,labs.note);
   const errors=Object.entries(model.coverage).filter(([key])=>['error','unavailable','partial'].includes(model[key].status)).map(([key])=>({body:'composição',training:'treino',nutrition:'alimentação',sleep:'sono',water:'água',labs:'exames',treatments:'tratamentos',polar:'Polar'}[key]));
-  const pieces=[body.rows.length?`${body.rows.length} registros corporais`:null,training.available?`${training.sessions} sessões registradas`:null,
+  const pieces=[body.rows.length?`${body.rows.length} registros corporais`:null,training.available?`${training.sessions} ${training.sessions===1?'sessão registrada':'sessões registradas'}`:null,
     nutrition.means.protein_g!=null?`proteína média ${format(nutrition.means.protein_g)} g em ${nutrition.counts.protein_g}/${bounds.closedDays} dias`:null,
     nutrition.means.calories_kcal!=null?`energia média ${format(nutrition.means.calories_kcal)} kcal em ${nutrition.counts.calories_kcal}/${bounds.closedDays} dias`:null,
     sleep.mean!=null?`sono médio ${format(sleep.mean,1)} h em ${sleep.count}/${bounds.closedDays} dias`:null,

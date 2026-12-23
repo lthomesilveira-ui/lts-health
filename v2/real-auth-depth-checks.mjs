@@ -3,13 +3,17 @@ import {auditObservedNutritionContrast} from './real-auth-dashboard-checks.mjs';
 // until this point, then total the aliases without using application code.
 export function expectedLabCatalogue(rawCounts){
   const groups=new Map();
+  const synonyms=new Map([
+    ['ferro','ferro serico'],['vpm','volume medio plaquetario'],['hemacias','eritrocitos'],
+    ['saturacao de ferro','saturacao da transferrina'],['saturacao transferrina','saturacao da transferrina']
+  ]);
   for(const [name,count] of rawCounts){
     const clean=name.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
       .replace(/[‐‑–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ');
     if(!clean)continue;
     const key=['vitamina b12','vitamina b 12'].includes(clean)?'vitamina b-12':
       ['hdl colesterol','ldl colesterol','gama gt'].includes(clean)?clean.replace(' ','-'):
-      clean.startsWith('relacao ')&&clean.slice(8).replaceAll(' ','')==='apob/apoa1'?'relacao apob/apoa1':clean;
+      clean.startsWith('relacao ')&&clean.slice(8).replaceAll(' ','')==='apob/apoa1'?'relacao apob/apoa1':synonyms.get(clean)||clean;
     groups.set(key,(groups.get(key)||0)+count);
   }
   const ranked=[...groups].sort((a,b)=>b[1]-a[1]);
@@ -74,7 +78,26 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
   await goto('saude','.ltsLabsV2');
   // Full-history audit explicitly chooses the global history window first.
   await page.locator('[data-depth-period="productLabPeriod"][data-value="all"]').click();
-  await page.waitForSelector('.ltsLabsHero');
+  await page.waitForSelector('[data-lab-catalogue]');
+  check(await page.locator('.ltsLabsHero,.ltsLabsTrend,.ltsLabsHistory').count()===0&&
+    await page.locator('#productLabMarkerSelect').inputValue()==='','lab detail opened without a choice');
+  const totals=await page.locator('[data-lab-catalogue]').evaluate(n=>[Number(n.dataset.markerCount),Number(n.dataset.resultCount)]);
+  check(totals[0]===truth.markerKeys.length&&totals[1]===truth.rawCounts.reduce((sum,[,n])=>sum+n,0),'catalogue totals disagree with complete marker and result counts');
+  const summaryMatches=await page.evaluate(async()=>{
+    const {state}=await import('./src/core.js');
+    const {labResultReading,labHistoryConflicts}=await import('./src/health-dashboard-labs.js');
+    const latest=document.querySelector('.ltsLabVerdict'),date=latest?.querySelector('time')?.dateTime;
+    const {markerKey}=await import('./src/labs-layout-v2.js');
+    const rows=state.data.labs.filter(r=>r.collection_date===date),conflicts=labHistoryConflicts(state.data.labs);
+    const distinct=new Set(rows.map(r=>markerKey(r.biomarker)));
+    const positions=rows.filter(r=>!conflicts.has(r)&&rows.filter(other=>markerKey(other.biomarker)===markerKey(r.biomarker)).length===1)
+      .map(r=>labResultReading(r)).filter(r=>r.markerKnown).map(r=>r.referencePosition);
+    return !!date&&Number(latest.dataset.labTotal)===distinct.size&&
+      Number(latest.dataset.labClassified)===positions.filter(p=>p!=='unknown').length&&
+      Number(latest.dataset.labOutside)===positions.filter(p=>p==='above'||p==='below').length;
+  });
+  check(summaryMatches,'latest collection coverage differs from individual report readings');
+  console.log('Lab catalogue, result totals, latest collection and unselected opening verified.');
   const catalogue=await page.locator('#productLabMarkerSelect option').evaluateAll(es=>es.filter(e=>e.value).map(e=>[e.value,Number(e.textContent.match(/\((\d+)\)$/)?.[1])]));
   check(same(truth.markerKeys,catalogue.map(([key])=>key)),'some lab markers are duplicated or unreachable');
   check(catalogue.every(([key,count])=>truth.markerCounts.get(key)===count),'lab marker coverage differs from the independent database read');
@@ -97,7 +120,7 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
   check(same(bodyIds,truth.bodyIds),'composition history coverage differs from independent database read');
   if(bodyIds.length){await page.locator('.ltsCompositionHistoryList [data-depth-composition-record]').last().click();await page.waitForSelector('[data-composition-view="detail"]');check((await page.locator('.ltsRecordDetails').count())>=2,'measurement and segmental context missing');await noOverflow();await assertStableMobileShell('mobile measurement detail');await page.screenshot({path:`${evidenceDir}/mobile-measurement-detail.png`});await page.setViewportSize({width:1440,height:1000});await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-measurement-detail.png`});await page.locator('[data-depth-composition-back]').last().click();}
   await goto('treinos','.ltsTrainingV2');await page.locator('[data-depth-training-view="history"]').first().click();await page.evaluate(()=>document.querySelector('#screenHost').scrollTo(0,0));await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-training-full-history.png`});
-  await goto('saude','.ltsLabsV2 .ltsLabsHero');if(truth.largestMarker)await page.locator('#productLabMarkerSelect').selectOption(truth.largestMarker);await page.evaluate(()=>document.querySelector('#screenHost').scrollTo(0,0));await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-labs-full-history.png`});
+  await goto('saude','.ltsLabsV2 [data-lab-catalogue]');if(truth.largestMarker)await page.locator('#productLabMarkerSelect').selectOption(truth.largestMarker);await page.evaluate(()=>document.querySelector('#screenHost').scrollTo(0,0));await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-labs-full-history.png`});
   await goto('analise','.ltsUsefulReports');
   const insightBeforePeriod=await page.locator('#reportEvidenceInsights').elementHandle();
   await page.locator('#analysisPeriod').selectOption('all');

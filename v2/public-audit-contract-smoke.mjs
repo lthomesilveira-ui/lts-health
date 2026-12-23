@@ -54,7 +54,7 @@ assert.match(timeline,/Math\.min\(50,matching\.length-filtered\.length\)/);
 assert.match(analysis,/option value="365"\$\{selected\('365'\)\}/);
 assert.match(evolution,/grid sectionGap evolutionLowerGrid/);
 assert.match(evolution,/evolutionTrainingRhythm[\s\S]*evolutionSegmental/);
-assert.match(main,/mobileMoreRoutes=new Set\(\['timeline','nutricao','bio','saude','tratamentos','dados','analise'\]\)/);
+assert.match(main,/mobileMoreRoutes=new Set\(\['timeline','bio','saude','tratamentos','dados','analise'\]\)/);
 
 for(const selector of ['.timelineContextCard','.protocolSummaryCard','.reviewInbox','.analysisDigestCard']){
   assert.ok(internalCss.includes(selector),`audited readability reset is missing ${selector}`);
@@ -73,7 +73,7 @@ assert.match(physicalIphoneCss,/@media \(max-width: 840px\) and \(max-height: 70
 assert.match(realAuth,/locator\('\.ltsNutritionDiary'\)\.scrollIntoViewIfNeeded\(\)/);
 assert.doesNotMatch(realAuth,/locator\('\.nutritionMonth'\)(?:\.first\(\))?\.scrollIntoViewIfNeeded\(\)/);
 assert.match(realAuth,/document\.body\.dataset\.productRoute===value/);
-assert.match(realAuth,/mobileButtons\.length===4/);
+assert.match(realAuth,/mobileButtons\.length===5/);
 assert.match(realAuth,/mobile navigation has competing or incorrect active destinations/);
 assert.match(realAuth,/page\.locator\(direct\)\.click\(\)/);
 assert.match(realAuth,/page\.locator\(more\)\.click\(\)/);

@@ -104,7 +104,7 @@ function recordedSessionContext(workout){
   const countText=row=>row.primary==null?'Séries indisponíveis agora':row.total===0?'Sem séries detalhadas':`${row.primary} ${row.primary===1?'série registrada':'séries registradas'}${row.extensions?` + ${row.extensions} prolong.`:''}`;
   const phases=model.phases||{},effort=model.effort||{};
   const qualifiers=[
-    phases.working>0?`${phases.working} séries identificadas como trabalho`:null,
+    phases.working>0?`${phases.working} ${phases.working===1?'série identificada':'séries identificadas'} como trabalho`:null,
     phases.warmup>0?`${phases.warmup} de aquecimento`:null,
     phases.other>0?`${phases.other} com outro tipo informado`:null,
     phases.unknown>0?`${phases.unknown} sem tipo informado`:null
@@ -130,7 +130,7 @@ function summaryView(workout,latest){
   const model=trainingSessionSummary(workout,state.data,state.domainStatus);
   const compare=workingSetReader(workout,state.data,state.domainStatus);
   const rows=exercises.map(ex=>({ex,result:compare(ex)}));
-  return `${trainingVerdict(rows)}
+  return `${trainingVerdict(rows,workout.workout_date)}
     ${sessionHero(workout,latest)}
     ${workSetOverview(rows)}
     <section class="ltsRefTrainMetrics">
@@ -145,7 +145,7 @@ function summaryView(workout,latest){
     ${hrPanel(workout,evidence)}
     <section class="ltsRefTrainPanel ltsRefSessionOverview">
       <header><div><span>Seu treino</span><h2>Exercícios da sessão</h2></div><button type="button" data-depth-training-view="exercises">Abrir exercícios ›</button></header>
-      <div class="ltsRefOverviewGrid"><div><b>${exerciseCount==null?'—':exerciseCount}</b><span>exercícios registrados</span></div><div><b>${setCount==null||textualSets?'—':setCount}</b><span>${textualSets?'séries preservadas em texto':'séries registradas'}</span></div></div>
+      <div class="ltsRefOverviewGrid"><div><b>${exerciseCount==null?'—':exerciseCount}</b><span>${exerciseCount===1?'exercício registrado':'exercícios registrados'}</span></div><div><b>${setCount==null||textualSets?'—':setCount}</b><span>${textualSets?'séries preservadas em texto':setCount===1?'série registrada':'séries registradas'}</span></div></div>
       ${extensionCount?`<p class="ltsRefExtensionNote">${extensionCount} prolongamento${extensionCount===1?'':'s'} por drop ou rest-pause, separado${extensionCount===1?'':'s'} das séries. Aquecimentos e ajustes informados entram na contagem das séries.</p>`:''}
       ${recordedSessionContext(workout)}
       ${summaryExercisePreview(exercises,acceptedSets,setsAvailable)}
@@ -177,11 +177,11 @@ function exercisesView(workout){
 }
 
 function tabs(view){
-  const options=[['summary','Resumo'],['exercises','Exercícios'],['history','Sessões'],['progress','Por exercício'],['plan','Plano']];
+  const options=[['summary','Resumo'],['exercises','Exercícios'],['history','Sessões'],['plan','Plano']];
   return `<div class="ltsRefTrainTabs ltsRefTrainPrimaryTabs" role="tablist" aria-label="Detalhes do treino">${options.map(([key,label])=>`<button type="button" id="training-tab-${key}" data-depth-training-view="${key}" role="tab" aria-selected="${view===key}" aria-controls="training-tab-panel" tabindex="${view===key?0:-1}" class="${view===key?'active':''}">${label}</button>`).join('')}</div>`;
 }
 
-function exerciseNav(){return `<div class="ltsRefTrainTabs ltsRefExerciseNav" role="navigation" aria-label="Retorno do histórico do exercício"><button type="button" data-depth-training-view="exercises">Exercícios</button><button type="button" data-depth-training-view="progress">Todos os exercícios</button><button type="button" data-depth-training-view="history">Sessões</button></div>`;}
+function exerciseNav(){return `<div class="ltsRefTrainTabs ltsRefExerciseNav" role="navigation" aria-label="Retorno do histórico do exercício"><button type="button" data-depth-training-view="exercises">Exercícios</button><button type="button" data-depth-training-view="progress">Ver todos os registros</button><button type="button" data-depth-training-view="history">Sessões</button></div>`;}
 
 function renderPersonalWorkoutPlans(data,status,today=localHealthDay()){
   const plans=(data.workoutPlans||[]).filter(row=>row.status==='planned');
@@ -211,8 +211,9 @@ export function renderProductTraining(){
   const subtitle=view==='summary'?trainingWeekText(state.data,state.domainStatus):view==='plan'?'Planeje suas sessões e consulte a comparação com o plano recebido.':view==='progress'?'Escolha um exercício para ver datas, cargas e repetições registradas.':view==='history'?'Busque qualquer sessão por ano, exercício ou local.':view==='exercise'?'Datas, cargas e repetições registradas por sessão.':selected?`${fmtDate(selected.workout_date)}${selected.location?` · ${selected.location}`:''}`:'Selecione uma sessão.';
   const returnRoute=state.ui.trainingReturnRoute==='analise'?'analise':'hoje';
   return `<section class="ltsTrainingV2 ltsTrainingReference" data-training-design="visual-session" data-training-view="${view}" data-workout-id="${esc(selected?.source_record_id||'')}">
-    <header class="ltsRefTrainHeader"><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><div><span>Treinos</span><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino"><span aria-hidden="true">+</span> Registrar treino</button></header>
-    ${view==='exercise'?exerciseNav():tabs(view)}
-    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+view+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Ainda não há treinos registrados.</div>'}</div>
+    <header class="ltsRefTrainHeader"><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><div><span>Treinos</span><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino"><span aria-hidden="true">+</span> Registrar treino</button></header>
+    ${view==='exercise'?exerciseNav():tabs(view==='progress'?'history':view)}
+    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Ainda não há treinos registrados.</div>'}
+    ${['summary','exercises','history'].includes(view)&&!failed(state,'exercises')&&state.data.exercises?.length?'<button type="button" class="trainingRecords" data-depth-training-view="progress">Ver todos os registros <span aria-hidden="true">›</span></button>':''}</div>
   </section>`;
 }

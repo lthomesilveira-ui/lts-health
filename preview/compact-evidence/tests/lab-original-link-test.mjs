@@ -43,7 +43,7 @@ const docCall=c.calls.find(x=>x.table==='health_documents');assert.deepEqual(doc
 for(const forbidden of ['contacts','care_ui','raw_text','treatment','*'])assert.ok(!docCall.columns.includes(forbidden),'only bounded original-document metadata is requested');
 const partial=await fetchLaboratoryRows(client({docsError:true}));assert.equal(partial[0].result_raw,row.result_raw);assert.equal(partial[0].result_numeric,row.result_numeric);assert.equal(partial[0].original_pdf_status,'error');assert.equal(labOriginalUrl(partial[0]),null);
 await assert.rejects(()=>fetchLaboratoryRows(client({labsError:true})),/synthetic read unavailable/);
-Object.assign(state.ui,{productLabPeriod:'all',productLabMarker:null,productLabQuery:'',productLabAsOf:null,productLabPage:1});state.domainStatus={labs:'ready'};
+Object.assign(state.ui,{productLabPeriod:'all',productLabMarker:'ferritina',productLabQuery:'',productLabAsOf:null,productLabPage:1});state.domainStatus={labs:'ready'};
 state.data={labs:loaded};let html=renderProductLabs();assert.match(html,/data-lab-original/);assert.match(html,/5,25/);
 state.data={labs:partial};html=renderProductLabs();assert.doesNotMatch(html,/data-lab-original(?:\s|>)/);assert.match(html,/laudos originais não carregaram agora/);assert.match(html,/5,25/);
 state.data={labs:loaded};state.domainStatus.labs='error';assert.doesNotMatch(renderProductLabs(),/data-lab-original/);

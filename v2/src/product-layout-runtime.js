@@ -66,7 +66,11 @@ if(!fixtureMode){
   }
   const redraw=scroll=>renderIntoHost(route(),{force:true,scroll:scroll||'preserve'});
   function selectMarker(value){
-    if(!value)return;state.ui.productLabMarker=value;state.ui.productLabCohort=null;state.ui.productLabPage=1;state.ui.productLabPoint=null;
+    state.ui.productLabMarker=value||null;state.ui.productLabCohort=null;state.ui.productLabPage=1;state.ui.productLabPoint=null;
+    if(!value){redraw('top');return;}
+    // A collection card can select another marker while a search is active.
+    const options=document.getElementById('productLabMarkerSelect')?.options||[];
+    if(state.ui.productLabQuery&&![...options].some(option=>option.value===value))state.ui.productLabQuery='';
     if(redraw('.ltsLabsHero'))document.querySelector('#screenHost .ltsLabsHeroTop')?.focus({preventScroll:true});
   }
   function fieldChanged(target){
@@ -109,6 +113,7 @@ if(!fixtureMode){
       const jump=target.closest('[data-ux-scroll]');if(jump&&['productCompositionHistory','productCompositionTrend','productLabsTrend','productLabsHistory','productLabsCollection','productLabsMarkers'].includes(jump.dataset.uxScroll)){const el=document.getElementById(jump.dataset.uxScroll);if(el){el.scrollIntoView({block:'start'});const heading=jump.dataset.uxScroll==='productLabsMarkers'?el.querySelector('input'):el.querySelector('h2');if(heading){if(heading.matches('h2'))heading.tabIndex=-1;heading.focus({preventScroll:true});}}return;}
       const metric=target.closest('[data-composition-metric]');
       if(metric&&route()==='bio'){state.ui.productCompositionMetric=metric.dataset.compositionMetric;state.ui.productCompositionPoint=null;redraw();return;}
+      if(route()==='saude'&&target.closest('[data-lab-dismiss]')){selectMarker('');return;}
       const marker=target.closest('[data-lab-marker],[data-lab-summary-marker]');if(marker&&route()==='saude'){selectMarker(marker.dataset.labMarker||marker.dataset.labSummaryMarker);return;}
       const view=target.closest('[data-depth-training-view]');
       if(view){state.ui.productTrainingView=view.dataset.depthTrainingView;redraw('top');if(view.getAttribute('role')==='tab')document.getElementById(view.id)?.focus({preventScroll:true});return;}

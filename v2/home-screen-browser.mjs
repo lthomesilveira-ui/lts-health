@@ -39,7 +39,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   }
   // The installed-display layout and More action run through normal app routing.
   for(const installed of [false,true]){
-   const f=makeDashboardFixture(),sdk=sourceWindowService(languageDatabase(f.data)),context=await browser.newContext({viewport:{width:393,height:650},serviceWorkers:'block'}),page=await context.newPage();
+   const f=makeDashboardFixture(),sdk=sourceWindowService(languageDatabase(f.data),{connectionStatusReads:true}),context=await browser.newContext({viewport:{width:393,height:650},serviceWorkers:'block'}),page=await context.newPage();
    if(installed)await context.addInitScript(()=>Object.defineProperty(navigator,'standalone',{get:()=>true}));
    await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());if(u.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'application/javascript',body:sdk});if(u.origin===origin.origin&&['GET','HEAD'].includes(r.method()))return route.continue();return route.abort();});
    await page.clock.setFixedTime(new Date(f.today+'T15:00:00Z'));await page.goto(base+'#hoje');await page.locator('[data-week-pane="legacy"]').click();
@@ -47,9 +47,15 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    await page.waitForFunction(consumerRouteSettled,{route:'hoje',selector:'[data-health-dashboard]'});
    assert.equal(await page.locator('[data-dashboard-card]').count(),7);
    await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet:not(.hidden)').waitFor();
-   assert.equal(await page.locator('#moreSheet [data-health-install]').isVisible(),!installed);
-   if(!installed){await page.locator('#moreSheet [data-health-install]').click();await fit(page);await page.locator('[data-health-install-close]').click();await page.locator('#closeMore').click();}
+   assert.equal(await page.locator('#moreSheet [data-health-install]').count(),0);
+   assert.equal(await page.locator('#moreSheet [data-route]').count(),5);
+   if(!installed){
+    await page.locator('#moreSheet [data-route="dados"]').click();
+    await page.locator('#screenHost [data-health-install]').click();
+    await fit(page);await page.locator('[data-health-install-close]').click();
+   }
    else{
+    assert.equal(await page.locator('#dataInstallHelp').isVisible(),false);
     await page.locator('#closeMore').click();await page.addStyleTag({content:':root{--health-safe-top:38px;--health-safe-bottom:24px;--health-safe-left:12px;--health-safe-right:12px}body[data-product-route="hoje"] #screenHost{padding-top:44px!important}'});
     const layout=await page.evaluate(()=>{const header=document.querySelector('.topbar'),host=document.querySelector('#screenHost'),nav=document.querySelector('#mobileNav');return {top:parseFloat(getComputedStyle(document.querySelector('#app')).paddingTop),headerBottom:header.getBoundingClientRect().bottom,hostTop:host.getBoundingClientRect().top,hostBottom:host.getBoundingClientRect().bottom,navTop:nav.getBoundingClientRect().top,navBottom:nav.getBoundingClientRect().bottom,navHeight:nav.getBoundingClientRect().height,hostPadding:parseFloat(getComputedStyle(host).paddingTop)};});
     assert.ok(layout.top>=38,'installed shell reserves the simulated status area');assert.ok(layout.hostTop>=38,'the cockpit begins below the simulated status area even with a hidden header');assert.ok(layout.headerBottom<=layout.hostTop+1,'header does not cover the cockpit');assert.ok(layout.hostBottom<=layout.navTop+1,'navigation does not cover content');assert.ok(layout.navBottom<=650.5,'the home indicator inset stays within the installed viewport');assert.ok(layout.navHeight>=84,'bottom inset has its own grid space');assert.equal(layout.hostPadding,6,'legacy Home safe-area padding is not counted twice');

@@ -1,10 +1,12 @@
 import { chromium } from 'playwright';
 
-const base='http://127.0.0.1:4173/?fixture=1#timeline';
+const base=(process.env.LTS_HEALTH_BASE_URL||'http://127.0.0.1:4173/')+'?fixture=1#timeline';
 
 async function run(viewport,label){
-  const browser=await chromium.launch({headless:true});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.LTS_BROWSER_PATH||undefined});
   const page=await browser.newPage({viewport});
+  await page.clock.setFixedTime(new Date('2026-05-01T15:00:00Z'));
+  page.setDefaultTimeout(6000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
@@ -12,7 +14,9 @@ async function run(viewport,label){
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.waitForSelector('#app:not(.hidden)');
   await page.waitForFunction(()=>document.querySelector('#screenHost h1')?.textContent==='Timeline');
+  await page.locator('.timelineAreaTotals > summary').click();
   await page.waitForSelector('.timelineStats');
+  await page.locator('details.timelineContext > summary').click();
   await page.waitForSelector('.timelineContext');
   const contextText=(await page.locator('.timelineContext').textContent())||'';
   if(!contextText.includes('Visão cruzada por dia'))throw new Error(`${label}: cross-domain daily context is missing`);
@@ -76,7 +80,7 @@ async function run(viewport,label){
   await page.selectOption('#timelineDomain','Sono em conferência');
   await page.waitForTimeout(80);
   const sleepText=(await page.locator('#screenHost').textContent())||'';
-  for(const expected of ['Apple Watch','RingConn','Sono 7,1 h','Sono 6,8 h','aguardando conferência; mantido separado dos dados confirmados']){
+  for(const expected of ['Apple Watch','RingConn','Sono 7,1 h','Sono 6,8 h','Registros desta origem aguardam conferência. Permanecem separados']){
     if(!sleepText.includes(expected))throw new Error(`${label}: source-preserving sleep evidence missing ${expected}`);
   }
   for(const forbidden of ['Origem sem status','8,2 h','Em validação','Não consolidado','candidate','canonical','source_family','ActivitySummary','count/min','MME']){
@@ -87,6 +91,7 @@ async function run(viewport,label){
   await page.selectOption('#timelineDomain','Treinos');
   await page.waitForTimeout(80);
   const jump=page.locator('.timelineGroups [data-timeline-jump][data-timeline-kind="workout"]').first();
+  await jump.locator('xpath=ancestor::details[contains(@class,"timelineDay")]/summary').click();
   await jump.click();
   await page.waitForFunction(()=>document.querySelector('#screenHost h1')?.textContent==='Treinos');
   await page.waitForSelector('.session.open .sessionBody');

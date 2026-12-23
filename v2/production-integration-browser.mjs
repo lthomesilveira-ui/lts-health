@@ -89,7 +89,7 @@ for(const width of [320,393,1440]){
  assert.equal(await page.locator('[data-dashboard-card]').count(),7);
  const navigate=async destination=>{
   if(width>840)await page.locator(`#primaryNav [data-route="${destination}"]`).click();
-  else if(['hoje','treinos','evolucao'].includes(destination))await page.locator(`#mobileNav [data-route="${destination}"]`).click();
+  else if(['hoje','nutricao','treinos','evolucao'].includes(destination))await page.locator(`#mobileNav [data-route="${destination}"]`).click();
   else{await page.locator('#mobileNav [data-route="mais"]').click();await page.locator(`#moreSheet [data-route="${destination}"]`).click();}
   await page.waitForFunction(r=>document.querySelector(`#primaryNav [data-route="${r}"]`)?.getAttribute('aria-current')==='page',destination);
   if(destination==='hoje')await page.locator('[data-week-pane="legacy"]').click();
@@ -109,11 +109,16 @@ for(const width of [320,393,1440]){
   await page.waitForURL('**/#treinos');
   assert.equal(await page.getByRole('searchbox',{name:'Buscar',exact:true}).inputValue(),'');
  }
+ assert.equal(await page.locator('#training-tab-progress').count(),0,'exercise history stays behind the records action');
+ await page.locator('.trainingRecords').press('Enter');
+ await page.locator('.ltsExerciseDirectory').waitFor();
+ await page.locator('#training-tab-history').press('Enter');
+ await page.locator('.ltsTrainingHistory [data-depth-clear="training"]').waitFor();
  await page.locator('#training-tab-history').press('ArrowRight');
- assert.equal(await page.locator('#training-tab-progress').getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#training-tab-plan').getAttribute('aria-selected'),'true');
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
- assert.equal(await page.evaluate(()=>document.activeElement.id),'training-tab-progress','arrow navigation retains focus on the selected tab');
- await page.locator('#training-tab-progress').press('End');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'training-tab-plan','arrow navigation retains focus on the selected tab');
+ await page.locator('#training-tab-history').press('End');
  assert.equal(await page.locator('#training-tab-plan').getAttribute('aria-selected'),'true');
  await page.locator('#training-tab-plan').press('ArrowRight');
  assert.equal(await page.locator('#training-tab-summary').getAttribute('aria-selected'),'true','arrow navigation wraps');

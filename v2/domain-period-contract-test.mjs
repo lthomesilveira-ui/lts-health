@@ -6,7 +6,7 @@ const {homePeriodModel}=await import('./src/home-period-model.js');
 const {compositionModel,renderProductComposition}=await import('./src/composition-layout-v2.js');
 const {labsModel,renderProductLabs}=await import('./src/labs-layout-v2.js');
 const today=localHealthDay(),date=n=>new Date(Date.parse(today+'T12:00:00Z')-n*86400000).toISOString().slice(0,10);
-state.domainStatus={body:'ready',segmental:'ready',labs:'ready'};state.errors={};state.ui={homePeriod:'7',dashboardPeriod:'7'};
+state.domainStatus={body:'ready',segmental:'ready',labs:'ready'};state.errors={};state.ui={homePeriod:'7',dashboardPeriod:'7',productLabMarker:'synthetic marker'};
 state.data={body:[10,45,120,400].map(n=>({source_record_id:'b'+n,measured_at:date(n),source:'Synthetic body',device_name:'Synthetic model',fat_mass_kg:n/10,body_fat_pct:20,weight_kg:80})),labs:[10,45,120,400].map(n=>({source_record_id:'l'+n,collection_date:date(n),biomarker:'Synthetic marker',laboratory:'Synthetic lab',method:'Synthetic method',unit:'u',result_numeric:n})),segmental:[]};
 const original=structuredClone(state.data);
 for(const home of ['30','90','365','all']){

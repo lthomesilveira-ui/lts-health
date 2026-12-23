@@ -68,6 +68,7 @@ state.data=structuredClone(f.data);state.domainStatus={...f.status};state.errors
 state.data.labs=[{source_record_id:'synthetic-old-lab',collection_date:f.date(40),biomarker:'Synthetic lab marker',result_raw:'< 0,004',result_numeric:.004,unit:'mg/L',reference_range:'Ver condições no laudo',laboratory:'Synthetic lab',method:'Synthetic method'}];
 const labHome=renderHealthDashboard(state.data,state.domainStatus,{},f.today);
 assert.match(labHome,/Última coleta:/);assert.match(labHome,/fora do período/);assert.match(labHome,/&lt; 0,004 mg\/L/);
+state.ui.productLabMarker='synthetic lab marker';
 assert.match(renderProductLabs(),/&lt; 0,004 mg\/L/,'clinical censor and exact written precision survive');
 // An observed importer code must read as a report annotation, while the stored
 // flag and all clinical text/precision remain intact.
@@ -149,7 +150,7 @@ const setsBefore=structuredClone(state.data),priorSummary=trainingSummary(state.
 assert.equal(priorSummary.sets,0,'original structured row count is retained');
 assert.equal(priorSummary.setCoverage,0);assert.equal(priorSummary.setComplete,false);
 let periodHtml=renderUsefulReports().match(/<tr><th scope="row">Séries estruturadas<\/th>([\s\S]*?)<\/tr>/)?.[1]||'';
-assert.match(periodHtml,/Sem séries estruturadas/);assert.match(periodHtml,/0 de 1 sessões/);assert.match(periodHtml,/Cobertura incompleta/);assert.doesNotMatch(periodHtml,/\+1/);
+assert.match(periodHtml,/Sem séries estruturadas/);assert.match(periodHtml,import.meta.url.includes('/v2/')?/0 de 1 sessão\b/:/0 de 1 sessões/);assert.match(periodHtml,/Cobertura incompleta/);assert.doesNotMatch(periodHtml,/\+1/);
 state.data.workouts.push({source_record_id:'synthetic-text-current',workout_date:windows.current.end,is_canonical:true,notes:'Preserved original series',duration_minutes:30});
 const mixedSummary=trainingSummary(state.data,state.domainStatus,windows.current);
 assert.equal(mixedSummary.sets,1);assert.equal(mixedSummary.setCoverage,1);assert.equal(mixedSummary.setTotal,2);assert.equal(mixedSummary.setComplete,false);

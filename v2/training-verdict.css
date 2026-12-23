@@ -28,3 +28,26 @@
   color: #3c5365 !important;
   background: #f2f6f8;
 }
+.ltsTrainingReference[data-training-design="visual-session"] .ltsRefTrainPrimaryTabs {
+  grid-template-columns: 1fr 1.2fr 1fr .85fr !important;
+}
+.ltsTrainingReference .trainingRecords {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin:12px 0;
+  padding:10px 14px;
+  min-height:44px;
+  width:100%;
+  border:1px solid #c6d9e0;
+  border-radius:12px;
+  background:#fff;
+  font:600 14px/1.4 system-ui,sans-serif;
+  color:#19565d;
+}
+.trainingRecords span { font-size:20px; line-height:1; }
+.trainingVerdict[data-training-incomplete] { background:#edf3f8; color:#193e59; }
+.trainingVerdict [data-training-reasons] { font-size:13px; color:#283f51; line-height:1.4; }
+[data-work-set-literal],[data-work-set-unmatched] { font-size:14px; font-weight:650; color:#28485e }
+[data-work-set-comparison="descriptive"] { background:#f2f6f8 }

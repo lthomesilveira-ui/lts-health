@@ -39,11 +39,11 @@ try{
   assert.ok(await page.locator('[data-evolution-overview-metric]').evaluateAll(es=>es.every(e=>parseFloat(getComputedStyle(e).fontSize)>=10.5&&e.getBoundingClientRect().height>=44)),'current history metric controls are readable and touchable');
   await page.screenshot({path:`water-continuity-visual/current-evolution-${width}.png`});
   await page.goto(base+'#analise');await page.locator('.ltsUsefulReports').waitFor();await page.locator('#analysisPeriod').selectOption('all');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await auditObservedNutritionContrast(page);
-  for(const route of ['hoje','treinos','evolucao','analise','bio','nutricao','saude','tratamentos','timeline','dados']){
+  for(const route of ['hoje','nutricao','treinos','evolucao','analise','bio','saude','tratamentos','timeline','dados']){
    await page.goto(base+'#'+route);await page.waitForFunction(route=>document.body.dataset.productRoute===route&&!document.querySelector('.loadingState'),route);
    if(width<=840){
     const active=await page.locator('#mobileNav button.active').evaluateAll(es=>es.map(e=>e.dataset.route));
-    assert.deepEqual(active,[['hoje','treinos','evolucao'].includes(route)?route:'mais'],'each current mobile destination has one correct active tab');
+    assert.deepEqual(active,[['hoje','nutricao','treinos','evolucao'].includes(route)?route:'mais'],'each current mobile destination has one correct active tab');
    }
   }
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);assert.deepEqual(await page.evaluate(()=>window.__historyQA.writes),[]);

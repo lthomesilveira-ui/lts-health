@@ -13,7 +13,63 @@ const number=value=>typeof value==='number'||typeof value==='string'&&/^\d+(?:[.
 const units={...recordedLoadUnits,plate_index:'placas'};
 const generic=/^(?:maquina|machine|equipamento|aparelho)$/;
 const known=value=>id(value)&&!/^(-|—|n\/?a|null|none|unknown|unspecified|desconhecid[oa]|sem (?:registro|informacao)|(?:(?:maquina|equipamento|local|modelo) )?nao (?:informad|identificad|registrad|especificad)[oa])$/.test(key(value));
-const variant=exercise=>JSON.stringify([exercise.exercise,exercise.variation,exercise.variant].map(key));
+// Only registered spelling equivalents. Do not strip angles, grip, machine
+// models, side, exercise families or other phrases that may identify a variant.
+const spelling=value=>key(value).replace(/\bmaq\.?\s*(?= |$)/g,'maquina').replace(/(?:\s*[—–,]\s*)/g,' ').trim();
+const aliases=new Map();
+for(const names of [
+  ['Abdominal na bola','Abdominal bola'],
+  ['Abdominal na máquina','Abdominal máquina'],
+  ['Abdominal sentado na máquina','Abdominal máquina sentado','Abdominal sentado máquina'],
+  ['Abdominal sentado na máquina com flexão de tronco','Abdominal dobrando tronco máquina sentado','Abdominal máquina dobrando tronco sentado','Abdominal máquina, flexão de tronco sentado'],
+  ['Agachamento no Smith','Agachamento Smith'],
+  ['Bíceps na polia','Bíceps polia'],
+  ['Bíceps na polia com barra reta','Bíceps barra reta polia'],
+  ['Bíceps Scott','Scott bíceps','Scott'],
+  ['Bíceps Scott bilateral','Rosca Scott bilateral'],
+  ['Bíceps Scott unilateral','Scott unilateral','Bíceps rosca Scott unilateral'],
+  ['Bíceps Scott na máquina','Bíceps Scott máquina'],
+  ['Bíceps Scott bilateral na máquina','Bíceps Scott na máquina bilateral','Bíceps Scott máquina bilateral'],
+  ['Cadeira abdutora','Abdutora'],
+  ['Cadeira adutora','Adutora'],
+  ['Cadeira extensora','Extensora','Leg extension'],
+  ['Cadeira extensora unilateral','Extensora unilateral'],
+  ['Cadeira flexora bilateral','Cadeira flexora sentada bilateral'],
+  ['Elevação lateral com halteres','Elevação lateral halter'],
+  ['Elevação lateral na máquina','Elevação lateral máquina','Elevação lateral ombro máquina'],
+  ['Extensão de tríceps','Extensão tríceps'],
+  ['Extensão de tríceps na máquina','Extensão tríceps máquina','Extensão de tríceps máquina'],
+  ['Flexão de bíceps na máquina','Flexão bíceps máquina','Flexão de bíceps máquina','Flexão do bíceps na máquina','Rosca bíceps na máquina'],
+  ['Flexão de tríceps','Flexão tríceps','Tríceps flexão'],
+  ['Flexão de tríceps na máquina','Flexão tríceps máquina','Tríceps flexão máquina'],
+  ['Glúteo unilateral na máquina','Glúteo na máquina unilateral'],
+  ['Leg press linear','Linear leg press'],
+  ['Panturrilha no leg press','Panturrilha leg press'],
+  ['Panturrilha na máquina','Panturrilha máquina'],
+  ['Panturrilha bilateral na máquina','Panturrilha máquina bilateral'],
+  ['Pulldown com barra reta na polia','Pulldown barra reta na polia','Pulldown na polia com barra reta'],
+  ['Pulldown com corda na polia','Pulldown corda na polia','Pulldown corda polia','Pulldown na polia com corda','Pulldown polia com corda'],
+  ['Pullover com corda na polia','Pullover polia corda'],
+  ['Puxada alta na máquina','Puxada alta máquina'],
+  ['Puxada alta com pegada aberta','Puxada alta aberta','Puxada alta pegada aberta'],
+  ['Puxada alta com pegada neutra','Puxada alta pegada neutra'],
+  ['Puxada alta na máquina com pegada neutra','Puxada alta máquina — pegada neutra','Puxada alta pegada neutra máquina','Puxada alta pegada neutra na máquina'],
+  ['Remada na máquina','Remada máquina'],
+  ['Remada baixa na máquina','Remada baixa máquina'],
+  ['Rosca martelo na polia com corda','Rosca bíceps martelo na polia com corda'],
+  ['Shoulder press na máquina','Shoulder press máquina'],
+  ['Stiff no Smith','Stiff Smith'],
+  ['Supino na máquina','Supino máquina'],
+  ['Supino reto no Smith','Supino reto Smith','Supino reto no banco Smith'],
+  ['Tríceps com barra reta na polia','Tríceps barra reta na polia','Tríceps na polia com barra reta','Tríceps polia barra reta'],
+  ['Tríceps com corda na polia','Tríceps corda na polia','Tríceps push down com corda na polia','Tríceps pushdown com corda na polia','Tríceps pushdown corda na polia','Tríceps pushdown na polia com corda'],
+  ['Tríceps com corda','Tríceps corda','Tríceps push down corda','Tríceps pushdown com corda','Tríceps push down com corda'],
+  ['Voador peitoral','Voador peito','Voador de peito','Voador (Peitoral Fly)'],
+  ['Voador inverso (deltoide posterior)','Deltoide voador ao contrário','Deltoide posterior (voador inverso)','Deltoide posterior no voador','Rear deltoid / voador ao contrário','Voador inverso (deltoide)','Voador inverso / deltoide posterior','Voador inverso de deltoide'],
+])for(const name of names)aliases.set(spelling(name),names[0]);
+export const exerciseLabel=value=>aliases.get(spelling(value))||String(value||'').trim();
+export const exerciseKey=value=>spelling(exerciseLabel(value));
+const variant=exercise=>JSON.stringify([exerciseKey(exercise.exercise),key(exercise.variation),key(exercise.variant)]);
 const conditions=set=>JSON.stringify([set.technique,set.side,set.both_sides,set.reps_convention,set.load_convention].map(key));
 
 // The short sheet and the full exercise list share units, flags and deltas.
@@ -54,11 +110,11 @@ function effort(set){
 function comparisonIssue(current,previous,machine){
   if(previous.unit!==current.unit)return {reason:'Unidades de carga diferentes entre as fichas.'};
   if(conditions(current.set)!==conditions(previous.set))return {reason:'Técnica, lado ou forma de contar diferentes entre as fichas.'};
-  if(generic.test(key(machine)))return {reason:'Só referência · modelo da máquina não informado.',descriptive:true};
   if(current.approximate||previous.approximate)return {reason:'Só referência · há carga aproximada.',descriptive:true};
   const a=effort(current.set),b=effort(previous.set);
   if(!a||!b)return {reason:'Dados de esforço inconsistentes.'};
   if(a.value!==b.value)return {reason:'Esforço diferente ou incompleto entre as séries.'};
+  if(generic.test(key(machine)))return {reason:'Modelo da máquina não informado. A diferença entre os registros não confirma progressão.',descriptive:true,numericOnly:true};
   // A symmetric gap supports a literal number-to-number change only. Never
   // imply equivalent effort or execution, and never accept a one-sided gap.
   const missing=[!known(current.set.technique)&&'técnica',!a.known&&'esforço'].filter(Boolean);
@@ -109,10 +165,26 @@ export function workingSetReader(workout,data,status){
       rows.sort((a,b)=>number(b.set_index)-number(a.set_index));
       if(number(rows[0].set_index)===number(rows[1].set_index))return unavailable('Duas séries têm a mesma posição final.');
     }
-    const set=rows[0],weight=number(set.weight),reps=number(set.reps_numeric??set.reps_raw),unit=key(set.weight_unit);
+    // A partial repetition cannot be rounded to a whole one. Look back
+    // only through explicitly marked working sets, preserving the last row
+    // for display if no comparable complete set is found.
+    if(rows.some((row,i)=>i&&number(row.set_index)===number(rows[i-1].set_index)))return unavailable('Duas séries têm a mesma posição.');
+    let skipped=null;
+    for(const set of rows){
+      const point=readSet(ex,set,date);
+      if(!point.partial)return point.reason?point:{...point,skipped};
+      skipped??=point;
+    }
+    return skipped;
+  }
+
+  function readSet(ex,set,date){
+    const weight=number(set.weight),reps=number(set.reps_numeric??set.reps_raw),unit=key(set.weight_unit);
     if(!Number.isFinite(weight)||weight<0||!Object.hasOwn(units,unit))return unavailable('Carga ou unidade ausente na última série de trabalho.');
     if(/parcia|partial/.test(key([set.technique,set.reps_raw].join(' ')))||Number.isFinite(reps)&&!Number.isInteger(reps)){
-      return unavailable('Repetições parciais na última série de trabalho.');
+      const value=String(set.reps_raw??set.reps_numeric??'');
+      const current=value?{date,weight,unit,reps:value,approximate:isApproximateTrainingLoad(set)}:null;
+      return {...unavailable('Repetições parciais na última série de trabalho.',current),partial:true};
     }
     if(!Number.isInteger(reps)||reps<=0)return unavailable('Repetições incompletas na última série de trabalho.');
     if(set.reps_raw!=null&&String(set.reps_raw).trim()&&number(set.reps_raw)!==reps)return unavailable('A contagem das repetições exige revisão.');
@@ -120,14 +192,14 @@ export function workingSetReader(workout,data,status){
     return {set,date,weight,unit,reps,approximate:isApproximateTrainingLoad(set)};
   }
 
-  return ex=>{
+  const compare=ex=>{
     if(!sessionDate||workout.is_canonical!==true||workout.record_status==='quarantined'||parents.get(workout.source_record_id)?.length!==1||ex.workout_source_record_id!==workout.source_record_id){
       return unavailable('Sessão sem identificação ou data única.');
     }
     const current=lastWorking(ex,sessionDate);
     if(!current)return unavailable('Sem série marcada como trabalho nesta ficha.');
     if(current.reason)return current;
-    const missing=reason=>unavailable(reason,current);
+    const missing=reason=>current.skipped||unavailable(reason,current);
     if(!known(ex.exercise))return missing('Variação não identificada.');
     if(data.exercises.some(item=>item?.workout_source_record_id===workout.source_record_id&&item.source_record_id!==ex.source_record_id&&variant(item)===variant(ex)&&key(item.machine)===key(ex.machine))){
       return missing('Mais de uma execução nesta sessão, sem referência única.');
@@ -159,19 +231,20 @@ export function workingSetReader(workout,data,status){
       const issue=comparisonIssue(current,previous,ex.machine);
       if(!issue)return {current,previous,reason:'',kind:'matched'};
       if(issue.missing)return {current,previous,missing:issue.missing,kind:'recorded'};
-      fallback??=issue.descriptive?{current,previous,reason:issue.reason,kind:'descriptive'}:missing(issue.reason);
+      fallback??=issue.descriptive?{current,previous,reason:issue.reason,kind:'descriptive',numericOnly:issue.numericOnly}:missing(issue.reason);
     }
     return fallback;
   };
+  return ex=>({...compare(ex),sessionDate});
 }
 
-function changeInSet({kind,current,previous}){
-  if(!['matched','recorded'].includes(kind)||!current||!previous)return null;
+function changeInSet({kind,current,previous,numericOnly},includeLiteral=false){
+  if((!['matched','recorded'].includes(kind)&&!(includeLiteral&&numericOnly))||!current||!previous)return null;
   const weight=current.weight-previous.weight,reps=current.reps-previous.reps;
   const change=n=>(n>0?'+':'−')+fmtNum(Math.abs(n),0,6);
   const direction=weight*reps<0?'mixed':weight>0||reps>0?'up':weight<0||reps<0?'down':'same';
   const parts=[weight?change(weight)+' '+units[current.unit]:'',reps?change(reps)+(Math.abs(reps)===1?' rep':' reps'):''];
-  return {direction,label:parts.filter(Boolean).join(' · ')||'='};
+  return {direction,label:parts.filter(Boolean).join(' · ')||'=',verb:({up:'subiu',same:'manteve',down:'caiu',mixed:'misto'})[direction]};
 }
 
 function missingNote(missing){
@@ -180,7 +253,20 @@ function missingNote(missing){
   return `Só os registros · ${fields.join(' e ')} sem confirmação.`;
 }
 
-export function trainingVerdict(rows){
+const shortReasons=new Map([
+  ['Sem registro anterior desta variação.','sem registro anterior da variação'],
+  ['Máquina não informada.','sem máquina informada'],
+  ['Repetições parciais na última série de trabalho.','com repetições parciais na última série'],
+  ['Sem série marcada como trabalho nesta ficha.','sem série de trabalho identificada'],
+  ['Sem registro anterior desta variação neste local.','sem registro anterior neste local'],
+  ['Sem série anterior marcada como trabalho nesta máquina.','sem série de trabalho anterior nesta máquina'],
+  ['Máquina anterior diferente ou não identificada.','com outra máquina ou modelo anterior desconhecido'],
+  ['Modelo da máquina não informado. A diferença entre os registros não confirma progressão.','sem modelo da máquina'],
+  ['Esforço diferente ou incompleto entre as séries.','com esforço diferente ou incompleto'],
+  ['Técnica, lado ou forma de contar diferentes entre as fichas.','com técnica, lado ou contagem diferentes']
+]);
+
+export function trainingVerdict(rows,date){
   if(!rows.length)return '';
   const counts={up:0,same:0,down:0,mixed:0},reasons=new Map(),missing=[];
   const label=(n,one,many)=>n+' '+(n===1?one:many);
@@ -191,18 +277,29 @@ export function trainingVerdict(rows){
     if(change){
       counts[change.direction]++;compared++;
       if(result.kind==='recorded'){recorded++;missing.push(...result.missing);}
-    }else if(result.reason)reasons.set(result.reason,(reasons.get(result.reason)||0)+1);
+    }else{
+      const reason=shortReasons.get(result.reason)||result.reason||'sem duas séries de trabalho compatíveis';
+      reasons.set(reason,(reasons.get(reason)||0)+1);
+    }
   }
+  const prefix=validDay(date)?fmtDate(date).slice(0,5)+' · ':'';
+  const breakdown=[...reasons].sort((a,b)=>b[1]-a[1]).map(([reason,n])=>n+' '+esc(reason)).join(' · ');
+  const details=breakdown?`<small data-training-reasons>${breakdown}</small>`:'';
   if(!compared){
-    const [reason,n]=[...reasons].sort((a,b)=>b[1]-a[1])[0]||[];
-    const context=n&&n!==rows.length?'Em '+n+' de '+rows.length+' · ':'';
-    return `<section class="trainingVerdict" data-training-verdict><b>${total} sem base para comparação.</b><small>${context}${esc(reason||'Não há duas séries de trabalho compatíveis.')}</small></section>`;
+    const tip=reasons.has('sem máquina informada')||reasons.has('sem modelo da máquina')||reasons.has('sem registro anterior da variação')
+      ?'Registre a máquina e a variação no próximo treino para facilitar a comparação.'
+      :reasons.has('sem série de trabalho identificada')?'Marque as séries de trabalho na próxima ficha.':'';
+    return `<section class="trainingVerdict" data-training-verdict data-training-incomplete>
+      <b>${prefix}Sem veredito de progressão</b>
+      <small>0 de ${total} com comparação segura</small>
+      ${details}${tip?`<small>${tip}</small>`:''}</section>`;
   }
   const changes=[label(counts.up,'subiu','subiram'),label(counts.same,'se manteve','se mantiveram'),label(counts.down,'caiu','caíram')];
   if(counts.mixed)changes.push(label(counts.mixed,'misto','mistos'));
   return `<section class="trainingVerdict" data-training-verdict>
-    <b>${recorded?'Registros · ':''}${changes.join(' · ')}</b>
-    <small>Carga e repetições na última série de trabalho · ${compared} de ${total} com comparação</small>
+    <b>${prefix}${recorded?'Registros · ':''}${changes.join(' · ')}</b>
+    <small>${compared} de ${total} com comparação · última série de trabalho comparável</small>
+    ${details}
     ${recorded?`<small data-work-set-note>${recorded!==compared?'Em '+recorded+' de '+compared+' · ':''}${missingNote(missing)}</small>`:''}
     ${counts.mixed?'<small>Nos mistos, carga e repetições mudaram em sentidos opostos.</small>':''}
   </section>`;
@@ -214,13 +311,15 @@ export function featuredWorkSet(rows){
 
 export function workSetComparison(result){
   const {current,previous,kind,reason}=result;
-  const change=changeInSet(result);
-  const item=(point,which)=>`<div data-work-set-${which}><time datetime="${point.date}">${fmtDate(point.date)}</time><strong>${point.approximate?'≈ ':''}${fmtNum(point.weight,0,20)} ${units[point.unit]} × ${point.reps}</strong></div>`;
+  const change=changeInSet(result,true);
+  const item=(point,which)=>`<div data-work-set-${which}><time datetime="${point.date}">${fmtDate(point.date)}</time><strong>${point.approximate?'≈ ':''}${fmtNum(point.weight,0,20)} ${units[point.unit]} × ${esc(Number.isFinite(number(point.reps))?fmtNum(number(point.reps),0,10):point.reps)}</strong></div>`;
+  const skipped=current?.skipped||previous?.skipped;
   return `<div data-work-set-comparison="${kind}">
-    ${change?`<span data-work-set-change="${change.direction}">vs. anterior: ${esc(change.label)}${change.direction==='same'?' · mesma carga e repetições':''}</span>`:''}
+    ${change?`<span data-work-set-${result.numericOnly?'literal':'change'}="${change.direction}">vs. anterior: ${esc(change.label)} · ${change.verb}${result.numericOnly?' no registro':''}${change.direction==='same'?' · mesma carga e repetições':''}</span>`:'<span data-work-set-unmatched>Sem comparação segura</span>'}
     ${kind==='recorded'?`<span data-work-set-note>${missingNote(result.missing)}</span>`:''}
-    ${current?'<span>Última série de trabalho</span>'+item(current,'current'):''}
+    ${current?'<span>'+(skipped?'Última série de trabalho completa':'Última série de trabalho')+'</span>'+item(current,'current'):result.sessionDate?`<span>Última série de trabalho</span><div data-work-set-current><time datetime="${result.sessionDate}">${fmtDate(result.sessionDate)}</time><strong>Indisponível</strong></div>`:''}
     ${previous?item(previous,'previous'):''}
+    ${skipped?'<span data-work-set-note>Repetições parciais fora da comparação.</span>':''}
     ${reason?`<span data-work-set-reason>${esc(reason)}</span>`:''}
   </div>`;
 }

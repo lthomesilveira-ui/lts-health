@@ -36,4 +36,25 @@ input.data.sets=[null,'working','rest_pause'].map((phase,i)=>({source_record_id:
 const t=training(input,bounds);
 assert.equal(t.sessions.length,1);assert.equal(t.groups[0].working,1);assert.equal(t.groups[0].unknown,1);
 assert.deepEqual(trainingSessionSummary(session,input.data,input.status).counts,{exercises:1,primary:2,extensions:1,total:3});
+globalThis.location={search:'?fixture=1'};
+const {recoveryInsight}=await import('./src/week-view.js');
+const recovery={data:{active:[],sleep:[]},status:{active:'ready',sleep:'ready'}};
+const insight=()=>recoveryInsight(readings(recovery,'7',today));
+const addPair=i=>{
+ const date=new Date(Date.UTC(2025,2,3+i)).toISOString().slice(0,10);
+ recovery.data.active.push(metric(date,'Watch',i<0?400:475,date));
+};
+assert.equal(insight(),'');
+for(const day of [-7,-6,-5,-4,0,1,2,3])addPair(day);
+assert.equal(insight(),'','insufficient coverage');
+addPair(-3);addPair(5);
+assert.equal(insight(),'','different days observed');
+recovery.data.active.pop();addPair(4);
+assert.match(insight(),/75 kcal a mais por dia/);assert.match(insight(),/5\/7 dias em cada período/);
+recovery.data.active.at(-1).source_name='Polar';
+assert.equal(insight(),'','different device');
+recovery.data.sleep=recovery.data.active.map(r=>({...r,source_name:'Watch',unit:'h',metric_type:'sleep_duration_h',value:r.metric_date<bounds.start?8:7.75}));
+assert.match(insight(),/15 min a menos por dia/);
+recovery.data.sleep.at(-1).value=0;
+assert.equal(insight(),'','zero is not a night of sleep');
 console.log('Weekly calendar, eligible observations, isolated gaps, watch alternation and structured training passed.');

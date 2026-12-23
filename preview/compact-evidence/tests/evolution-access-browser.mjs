@@ -93,6 +93,7 @@ try{
   await page.locator('[data-depth-workout="workout-0"]').click();await page.waitForSelector('[data-workout-id="workout-0"]');
   await page.locator('[data-route="evolucao"]:visible').first().click();await page.waitForSelector('.ltsEvolutionOverview');await page.locator('.ltsEvolutionAccess [data-route="saude"]').click();await page.waitForSelector('#productLabQuery');
   assert.match(await page.locator('.ltsLabsV2').innerText(),/Synthetic marker/);await page.screenshot({path:`${directory}/labs-${width}.png`});
+  await page.locator('#productLabMarkerSelect').selectOption('synthetic marker');
   await page.getByRole('button',{name:'Histórico do marcador',exact:true}).click();
   const labHistory=page.locator('#productLabsHistory .ltsLabsHistoryRow').first();
   assert.ok(await labHistory.isVisible(),'The dated laboratory history remains reachable');

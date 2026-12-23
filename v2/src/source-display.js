@@ -7,6 +7,17 @@ function displaySourceName(value,family=''){
   const names={'Apple Saúde · MyFitnessPal (Health Auto Export)':'MyFitnessPal via Saúde','MyFitnessPal export':'MyFitnessPal · histórico','Apple Saúde · Health Sync':'Água do Saúde'};
   if(names[label])return names[label];
   if(exact[label])return exact[label];
+  if(key==='medication application log')return'Histórico de aplicações';
+  if(key==='lts health structured manual entry')return'Registro manual no LTS Health';
+  if(key==='user uploaded pdf'||key==='pdf enviado pelo usuario · library')return'PDF enviado por você';
+  if(key==='user upload in chatgpt conversation')return'Arquivo enviado por você';
+  if(key==='polar flow screenshot uploaded by user')return'Imagem do Polar Flow';
+  if(key==='fleury laboratory report')return'Laudo do Fleury';
+  if(key==='workout log (annotated text from user)')return'Registro de treino';
+  if(key.startsWith('user-reported completed workout + ')&&key.includes('polar flow'))return'Treino informado por você e Polar Flow';
+  if(key==='apple health')return'Apple Saúde';
+  if(key==='google health app')return'Google Health';
+  if(key==='apple saude · origem nao informada pelo saude (health auto export)')return'Apple Saúde · aplicativo de origem não informado';
   if(key==='apple_watch')return'Apple Watch';
   if(/^[a-z][a-z0-9]*_[a-z0-9_]+$/i.test(label))return'Origem importada';
   if(key==='apple health activitysummary')return'Apple Saúde';

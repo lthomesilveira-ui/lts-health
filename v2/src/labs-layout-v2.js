@@ -42,8 +42,19 @@ export const labReferenceLabel=row=>{
 };
 // Catalogue aliases only. Source labels remain intact for the shared reader,
 // which still checks the original identity, laboratory, method, unit and range.
+// Only exact, reviewed names share a catalogue entry. Do not collapse
+// ferritin, urinary results, oxygen saturation or absolute vs percentage.
+const markerNames=[
+  ['Ferro sérico','Ferro'],
+  ['Saturação da transferrina','Saturação transferrina','Saturação de ferro'],
+  ['Volume médio plaquetário','VPM'],
+  ['Eritrócitos','Hemácias']
+];
+const catalogueNames=new Map(markerNames.flatMap(labels=>labels.map(label=>[norm(label),labels])));
+const displayMarker=name=>catalogueNames.get(norm(name).replace(/\s+/g,' '))?.[0]||String(name||'Marcador não informado').trim();
 export function markerKey(name){
-  return norm(name).replace(/\s+/g,' ').replace(/\s*[-‐‑–—]\s*/g,'-')
+  if(!norm(name))return '';
+  return norm(displayMarker(name)).replace(/\s+/g,' ').replace(/\s*[-‐‑–—]\s*/g,'-')
     .replace(/^vitamina b[ -]?12$/,'vitamina b-12')
     .replace(/^(hdl|ldl) colesterol$/,'$1-colesterol')
     .replace(/^gama gt$/,'gama-gt')
@@ -53,7 +64,7 @@ export function labGroups(rows,evidenceRows=rows){
   const map=new Map(),identityConflicts=labHistoryConflicts(evidenceRows);
   for(const [index,row] of rows.entries()){
     const key=markerKey(row.biomarker)||`sem-marcador-${index}`;
-    if(!map.has(key))map.set(key,{key,label:String(row.biomarker||'Marcador não informado').trim(),rows:[]});
+    if(!map.has(key))map.set(key,{key,label:displayMarker(row.biomarker),rows:[]});
     map.get(key).rows.push(row);
   }
   return [...map.values()].map(group=>({...group,identityConflicts,rows:group.rows.slice().sort((a,b)=>String(a.collection_date||'').localeCompare(String(b.collection_date||'')))})).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
@@ -190,16 +201,21 @@ export function labsModel(){
   const selected=selectedCalendar(state.data,state.domainStatus,state.ui.productLabPeriod||'all');
   const period=selected.period,bounds=asOf?{...selected.bounds,start:selected.bounds.start<asOf?selected.bounds.start:asOf,end:asOf}:selected.bounds;
   const rows=allRows.filter(r=>validDay(r.collection_date)>=bounds.start&&validDay(r.collection_date)<=bounds.end),groups=labGroups(rows,allRows.filter(row=>validDay(row.collection_date)&&validDay(row.collection_date)<=bounds.end));
-  const ranked=groups.map(group=>({group,cohorts:labCohorts(group)})).sort((a,b)=>String(b.group.rows.at(-1)?.collection_date||'').localeCompare(String(a.group.rows.at(-1)?.collection_date||''))||a.group.label.localeCompare(b.group.label,'pt-BR'));
-  const item=ranked.find(i=>i.group.key===markerKey(state.ui.productLabMarker))||ranked.find(i=>i.group.key===norm('Hemoglobina Glicada (A1C)')&&i.group.rows.at(-1)?.collection_date===ranked[0]?.group.rows.at(-1)?.collection_date)||ranked[0]||null;
-  if(!item)return{allRows,rows,groups,ranked,item:null,period,bounds,asOf};
+  // Ranking only provides shortcuts. A cohort belongs to the marker that was explicitly selected.
+  const ranked=groups.slice().sort((a,b)=>String(b.rows.at(-1)?.collection_date||'').localeCompare(String(a.rows.at(-1)?.collection_date||''))||a.label.localeCompare(b.label,'pt-BR'));
+  const key=markerKey(state.ui.productLabMarker);
+  const group=groups.find(g=>g.key===key);
+  const query=norm(state.ui.productLabQuery);
+  const matches=groups.filter(g=>!query||g.key.includes(markerKey(query))||
+    catalogueNames.get(g.key)?.some(name=>norm(name).includes(query))||g.rows.some(r=>norm(r.biomarker).includes(query)));
+  if(!group)return{allRows,rows,groups,ranked,matches,item:null,period,bounds,asOf};
+  const item={group,cohorts:labCohorts(group)};
   const cohort=item.cohorts.find(c=>c.key===state.ui.productLabCohort)||item.cohorts[0];
   const lastDate=validDay(cohort?.all.at(-1)?.collection_date);
   const latestRows=lastDate?cohort.all.filter(row=>validDay(row.collection_date)===lastDate):cohort?.all||[];
   const latest=latestRows.length===1&&!cohort?.identityConflicts?.has(latestRows[0])&&!cohort?.ambiguousDates?.includes(lastDate)?latestRows[0]:null;
   const recent=cohort?.rows||[];
   const history=pageOf([...(labGroups(allRows).find(g=>g.key===item.group.key)?.rows||[])].reverse(),state.ui.productLabPage,10);
-  const query=norm(state.ui.productLabQuery),matches=groups.filter(g=>!query||g.key.includes(markerKey(query))||g.rows.some(r=>norm(r.biomarker).includes(query)));
   return{allRows,rows,bounds,groups,ranked,item,cohort,latestRows,latest,lastDate,period,recent,history,matches,asOf};
 }
 const header=()=>`<header class="ltsPageHeader"><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button><div><h1 tabindex="-1" id="productLabsTitle">Exames</h1><p>Seus resultados, referências e coletas anteriores.</p></div><button class="ltsRoundAction" data-route="dados" aria-label="Dados e fontes">i</button></header>`;
@@ -238,7 +254,7 @@ export function labCollectionSummary(groups){
     if(!current)continue;
     const reading=labResultReading(current);
     if(!reading.markerKnown)continue;
-    item.label=reading.biomarker;
+    item.label=displayMarker(reading.biomarker);
     item.position=reading.referencePosition;
     if(!previous)continue;
     const pair=compareLabResults(current,previous);
@@ -267,7 +283,7 @@ function renderCollectionSummary(summary){
   const verdict=!classified?'Coleta sem classificação pela faixa do laudo.':
     outside.length?`${outside.length} de ${classified} fora da faixa do laudo.`:
     `${countLabel(classified,'marcador dentro','marcadores dentro')} da faixa do laudo.`;
-  const coverage=total>classified?`${countLabel(total,'marcador','marcadores')} · ${total-classified} sem classificação`:'';
+  const coverage=countLabel(total,'marcador','marcadores')+' na coleta'+(total>classified?' · '+(total-classified)+' sem classificação':'');
   const comparison=!previousDate?'Sem coleta anterior no período.':
     !compared?`Sem pares comparáveis com a coleta de ${fmtDate(previousDate)}.`:
     `Em relação a ${fmtDate(previousDate)} · ${compared} de ${total} ${compared===1?'comparável':'comparáveis'}`;
@@ -280,7 +296,7 @@ function renderCollectionSummary(summary){
   const fartherText=farther.length&&farther.every(m=>m.movement==='left')?(farther.length===1?'saiu da faixa':'saíram da faixa'):'mais longe da faixa';
   const value=n=>n.toLocaleString('pt-BR',{maximumSignificantDigits:12});
   const relative=n=>Math.abs(n)<.1?`${n>0?'↑':'↓'} &lt;0,1%`:`${n>0?'+':'−'}${fmtNum(Math.abs(n),0,1)}%`;
-  return `<section class="ltsLabVerdict" aria-labelledby="labVerdictTitle">
+  return `<section class="ltsLabVerdict" aria-labelledby="labVerdictTitle" data-lab-total="${total}" data-lab-classified="${classified}" data-lab-outside="${outside.length}">
     <div class="ltsLabVerdictDate">Última coleta · <time datetime="${date}">${fmtDate(date)}</time></div>
     <h2 id="labVerdictTitle">${esc(verdict)}</h2>
     ${coverage?`<p>${esc(coverage)}</p>`:''}
@@ -304,7 +320,7 @@ function collectionOverview(rows,identityConflicts=new Set()){
   const panels=[['Metabolismo e lipídios',['Hemoglobina Glicada (A1C)','Glicose','LDL-Colesterol','HDL-Colesterol','Triglicérides','Apolipoproteína B']],['Hemograma e reservas',['Hemoglobina','Hematócrito','Leucócitos','Ferritina','Vitamina B-12','25-OH Vitamina D Total']],['Hormônios e contexto',['Testosterona Total','Testosterona livre','Estradiol','SHBG','TSH','T4 Livre']]];
   const values=rows.filter(r=>validDay(r.collection_date)===date);
   const listed=new Set(panels.flatMap(([,names])=>names.map(markerKey)));
-  const otherNames=[...new Map(values.map(row=>String(row.biomarker||'').trim()).filter(name=>norm(name)&&!listed.has(markerKey(name))).map(name=>[markerKey(name),name])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const otherNames=[...new Map(values.map(row=>String(row.biomarker||'').trim()).filter(name=>norm(name)&&!listed.has(markerKey(name))).map(name=>[markerKey(name),displayMarker(name)])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   if(otherNames.length)panels.push(['Outros resultados da coleta',otherNames]);
   return `<section class="ltsLabCollection" id="productLabsCollection"><div class="ltsSectionHead"><div><span>RESULTADOS JUNTOS</span><h2 tabindex="-1">Coleta de ${esc(fmtDate(date))}</h2></div></div><label class="ltsField">Consultar coleta<select id="productLabCollection" data-depth-field="productLabCollection">${dates.map(d=>`<option value="${d}" ${d===date?'selected':''}>${fmtDate(d)}</option>`).join('')}</select></label>${panels.map(([title,names])=>{const cards=names.map(name=>{const matches=values.filter(r=>markerKey(r.biomarker)===markerKey(name));if(!matches.length)return '';return `<button type="button" class="ltsLabValueCard" data-lab-marker="${esc(markerKey(name))}"><span>${esc(name)}</span><strong>${esc(matches.length===1?labResultText(matches[0]):'Resultados distintos')}</strong>${matches.length===1&&!identityConflicts.has(matches[0])&&labReferenceLabel(matches[0])?`<small class="ltsLabReferencePosition">${esc(labReferenceLabel(matches[0]))} · ${esc(fmtDate(date))}</small>`:''}<small>${esc(matches.length===1?matches[0].reference_range?`Referência do laudo: ${matches[0].reference_range}`:'Sem referência registrada':'Consulte cada resultado no histórico.')}</small><em>Histórico e detalhes ›</em></button>`;}).join('');return cards?`<h3>${esc(title)}</h3><div class="ltsLabValueGrid">${cards}</div>`:'';}).join('')}<p class="ltsDepthNote">A posição na faixa usa somente um intervalo explícito do próprio laudo, na mesma unidade. Referências não são metas individuais; estar dentro da faixa não garante saúde, e estar fora não define diagnóstico. Faixas com múltiplas condições exigem leitura do laudo. Outros marcadores, métodos e resultados textuais continuam disponíveis na busca por marcador.</p></section>`;
 }
@@ -313,16 +329,37 @@ export function renderProductLabs(){
   if(failed(state,'labs'))return `<section class="ltsLabsV2">${header()}${errorCard('Os resultados laboratoriais não carregaram agora.')}</section>`;
   const m=labsModel();
   const windowControl=`${m.asOf?`<p class="ltsDepthNote" data-lab-asof>Consulta até ${esc(fmtDate(m.asOf))}, data da leitura selecionada. <button type="button" data-lab-clear-asof>Ver histórico sem este corte</button></p>`:''}<div class="ltsLabsWindow"><span class="ltsLabsWindowLabel">Período de Exames</span>${periodControl('productLabPeriod',m.period)}<p class="ltsDepthNote">${esc(fmtDate(m.bounds.start))}–${esc(fmtDate(m.bounds.end))} · ${m.asOf?'corte da leitura selecionada.':'Período próprio, independente da Visão geral.'}</p></div>`;
-  if(!m.item)return `<section class="ltsLabsV2">${header()}${windowControl}${emptyCard('Nenhum resultado laboratorial nesta janela. Selecione Histórico para consultar coletas anteriores.')}</section>`;
-  const group=m.item.group,c=m.cohort,comparison=labCohortComparison(c),first=comparison.first,last=comparison.last;
-  const change=comparison.comparable?`${fmtDate(first.collection_date)} → ${fmtDate(last.collection_date)}: ${labDeltaText(comparison.delta,c.unit)}`:labComparisonText(comparison.comparisonReason);
-  const shortcuts=(state.ui.productLabQuery?m.matches:m.ranked.map(i=>i.group)).filter(g=>g.key!==group.key).slice(0,8);
-  const latestValue=m.latest?labResultText(m.latest):m.latestRows.length===1?'Resultado com registros divergentes':`${m.latestRows.length} resultados na mesma data`;
+  if(!m.groups.length)return `<section class="ltsLabsV2">${header()}${windowControl}${emptyCard('Nenhum resultado laboratorial nesta janela. Selecione Histórico para consultar coletas anteriores.')}</section>`;
+  const selected=m.item?.group.key;
+  const shortcuts=(state.ui.productLabQuery?m.matches:m.ranked).filter(g=>g.key!==selected).slice(0,8);
+  const all=m.period==='all'&&!m.asOf;
   return `<section class="ltsLabsV2">
     ${header()}
     ${renderCollectionSummary(labCollectionSummary(m.groups))}
-    <nav class="ltsLabsJump" aria-label="Navegar pelos exames"><button type="button" data-ux-scroll="productLabsMarkers">Buscar marcador</button><button type="button" data-ux-scroll="productLabsTrend">Gráfico e evolução</button><button type="button" data-ux-scroll="productLabsHistory">Histórico do marcador</button><button type="button" data-ux-scroll="productLabsCollection">Coletas completas</button></nav>${windowControl}
-    <section class="ltsLabsHero"><div class="ltsLabsHeroTop" tabindex="-1"><div><span>${esc(group.label)}</span><strong>${esc(latestValue)}</strong><small>${esc(m.lastDate?fmtDate(m.lastDate):'Data não informada')} · ${esc(c.origin||'Origem não informada')}</small></div><span class="ltsLabsGlyph" aria-hidden="true">✦</span></div><div class="ltsLabsHeroContext"><div><span>Último resultado desta origem</span><b>${m.latest?'Resultado como aparece no laudo.':'Nenhum resultado foi escolhido automaticamente.'}</b></div><div><span>Referência registrada</span><b>${esc(m.latest?.reference_range||'Consulte o contexto de cada resultado no histórico.')}</b></div></div></section>
+    <nav class="ltsLabsJump" aria-label="Navegar pelos exames"><button type="button" data-ux-scroll="productLabsMarkers">Buscar marcador</button>${selected?'<button type="button" data-ux-scroll="productLabsTrend">Gráfico e evolução</button><button type="button" data-ux-scroll="productLabsHistory">Histórico do marcador</button>':''}<button type="button" data-ux-scroll="productLabsCollection">Coletas completas</button></nav>${windowControl}
+    ${selected?renderSelectedMarker(m):''}
+    <section class="ltsSection ltsLabsMarkers" id="productLabsMarkers" data-lab-catalogue data-marker-count="${m.groups.length}" data-result-count="${m.rows.length}"><div class="ltsSectionHead"><div><h2>Todos os marcadores</h2></div></div>
+      <p class="ltsLabCatalogueScope">${all?'Histórico completo':'Período selecionado'} · ${countLabel(m.groups.length,'marcador único','marcadores únicos')} · ${countLabel(m.rows.length,'resultado','resultados')}</p>
+      ${searchField('productLabQuery',state.ui.productLabQuery,'Nome do marcador','Buscar em todos os marcadores')}
+      <label class="ltsField ltsSourceSelect">Marcador · ${countLabel(m.matches.length,'encontrado','encontrados')}<select id="productLabMarkerSelect" data-depth-field="productLabMarkerSelect"><option value="">Selecione um marcador</option>${m.matches.map(g=>`<option value="${esc(g.key)}" ${g.key===selected?'selected':''}>${esc(g.label)} (${g.rows.length})</option>`).join('')}</select></label>
+      <div class="ltsLabsMarkerRail">${shortcuts.map(g=>`<button type="button" data-lab-marker="${esc(g.key)}"><b>${esc(g.label)}</b><small>${g.rows.length} ${g.rows.length===1?'resultado':'resultados'}</small></button>`).join('')||(!m.matches.length?emptyCard('Nenhum marcador corresponde à busca. Apague a busca para ver todos.'):'')}</div>
+      <p class="ltsDepthNote">Cada marcador aparece uma vez na lista. O número ao lado do nome indica quantos resultados foram registrados.</p>
+    </section>
+
+    ${selected?renderMarkerHistory(m):''}
+    ${collectionOverview(m.rows,m.groups[0].identityConflicts)}
+
+
+    <section class="ltsLabsTrust"><span>i</span><details><summary>Sobre estes dados</summary><p>O histórico preserva cada resultado. Curvas e diferenças usam somente números com leitura exata, no mesmo laboratório, unidade, método e referência registrados, em datas sem conflito. Notas, limites e coletas incompatíveis interrompem a comparação. Sem conversão automática, diagnóstico ou interpretação clínica.</p></details></section>
+  </section>`;
+}
+
+function renderSelectedMarker(m){
+  const group=m.item.group,c=m.cohort,comparison=labCohortComparison(c),first=comparison.first,last=comparison.last;
+  const change=comparison.comparable?`${fmtDate(first.collection_date)} → ${fmtDate(last.collection_date)}: ${labDeltaText(comparison.delta,c.unit)}`:labComparisonText(comparison.comparisonReason);
+  const latestValue=m.latest?labResultText(m.latest):m.latestRows.length===1?'Resultado com registros divergentes':`${m.latestRows.length} resultados na mesma data`;
+  return `
+    <section class="ltsLabsHero"><div class="ltsLabsHeroTop" tabindex="-1"><div><span>${esc(group.label)}</span><strong>${esc(latestValue)}</strong><small>${esc(m.lastDate?fmtDate(m.lastDate):'Data não informada')} · ${esc(c.origin||'Origem não informada')}</small></div><button type="button" class="ltsLabClose" data-lab-dismiss aria-label="Fechar marcador">×</button></div><div class="ltsLabsHeroContext"><div><span>Último resultado desta origem</span><b>${m.latest?'Resultado como aparece no laudo.':'Nenhum resultado foi escolhido automaticamente.'}</b></div><div><span>Referência registrada</span><b>${esc(m.latest?.reference_range||'Consulte o contexto de cada resultado no histórico.')}</b></div></div></section>
     <section class="ltsSection ltsLabsTrend" id="productLabsTrend"><div class="ltsSectionHead"><div><span>Evolução</span><h2 tabindex="-1">${esc(group.label)}</h2></div></div>
       <label class="ltsField ltsSourceSelect">Série · laboratório e unidade<select id="productLabCohort" data-depth-field="productLabCohort" aria-describedby="productLabSeriesContext">${m.item.cohorts.map((co,index)=>`<option value="${esc(co.key)}" ${co.key===c.key?'selected':''}>${esc(labSeriesChoice(co,index))}</option>`).join('')}</select></label>
 
@@ -330,19 +367,10 @@ export function renderProductLabs(){
             <div class="ltsHistoryContext ltsLabDelta"><b>Diferença na série selecionada</b><span>${esc(change)}</span>${comparison.comparable?'<small>Diferença numérica entre coletas; não é uma avaliação clínica.</small>':''}</div>
 
       <p class="ltsDepthNote">${countLabel(m.recent.length,'ponto exibido','pontos exibidos')} de ${countLabel(c.all.length,'resultado','resultados')} desta série. Os demais resultados permanecem no histórico, com suas notas, limites e referências originais. A janela usa o período de Exames; os intervalos do gráfico representam o tempo entre as coletas.${c.ambiguousDates.length?` ${c.ambiguousDates.length} data(s) com múltiplos resultados fica(m) fora da curva.`:''}</p>
-    </section>
+    </section>`;
+}
 
-    <section class="ltsSection ltsLabsMarkers" id="productLabsMarkers"><div class="ltsSectionHead"><div><h2>Todos os marcadores</h2></div><small>${countLabel(m.groups.length,'marcador','marcadores')} · ${countLabel(m.rows.length,'resultado','resultados')}</small></div>
-      ${searchField('productLabQuery',state.ui.productLabQuery,'Nome do marcador','Buscar em todos os marcadores')}
-      <label class="ltsField ltsSourceSelect">Marcador · ${countLabel(m.matches.length,'encontrado','encontrados')}<select id="productLabMarkerSelect" data-depth-field="productLabMarkerSelect"><option value="">Selecione um marcador</option>${m.matches.map(g=>`<option value="${esc(g.key)}" ${g.key===group.key?'selected':''}>${esc(g.label)} (${g.rows.length})</option>`).join('')}</select></label>
-      <div class="ltsLabsMarkerRail">${shortcuts.map(g=>`<button type="button" data-lab-marker="${esc(g.key)}" class="${g.key===group.key?'active':''}" aria-pressed="${g.key===group.key}"><b>${esc(g.label)}</b><small>${g.rows.length} ${g.rows.length===1?'resultado':'resultados'}</small></button>`).join('')||(!m.matches.length?emptyCard('Nenhum marcador corresponde à busca. Apague a busca para ver todos.'):'')}</div>
-      <p class="ltsDepthNote">O seletor inclui os marcadores desta janela, inclusive resultados textuais e marcadores com uma única coleta. Selecione Histórico para acessar outras datas.</p>
-    </section>
-
-    <section class="ltsSection ltsLabsHistory" id="productLabsHistory"><div class="ltsSectionHead"><div><span>Consultar</span><h2 tabindex="-1">Histórico completo do marcador</h2></div><small>Todas as origens e unidades</small></div>${m.allRows.some(row=>row.original_pdf_status==='error')?'<p class="ltsDepthNote" role="status" data-lab-original-read-error>Os resultados estão disponíveis, mas os laudos originais não carregaram agora.</p>':''}<div class="ltsLabsHistoryList" data-lab-history-total="${m.history.total}">${m.history.rows.map(row=>`<article class="ltsLabsHistoryRow"><time>${esc(fmtDate(row.collection_date))}</time><div><b>${esc(labResultText(row))}</b><small>${esc(resultMeta(row))}</small>${renderLabOriginalLink(row)}</div>${row.flag?`<span class="ltsRecordFlag" title="Sinalização transcrita da fonte">${esc(labFlagText(row.flag))}</span>`:''}</article>`).join('')}</div>${pager(m.history,'productLabPage')}</section>
-    ${collectionOverview(m.rows,new Set(m.groups.flatMap(group=>[...group.identityConflicts])))}
-
-
-    <section class="ltsLabsTrust"><span>i</span><details><summary>Sobre estes dados</summary><p>O histórico preserva cada resultado. Curvas e diferenças usam somente números com leitura exata, no mesmo laboratório, unidade, método e referência registrados, em datas sem conflito. Notas, limites e coletas incompatíveis interrompem a comparação. Sem conversão automática, diagnóstico ou interpretação clínica.</p></details></section>
-  </section>`;
+function renderMarkerHistory(m){
+  return `
+    <section class="ltsSection ltsLabsHistory" id="productLabsHistory"><div class="ltsSectionHead"><div><span>Consultar</span><h2 tabindex="-1">Histórico completo do marcador</h2></div><small>Todas as origens e unidades</small></div>${m.allRows.some(row=>row.original_pdf_status==='error')?'<p class="ltsDepthNote" role="status" data-lab-original-read-error>Os resultados estão disponíveis, mas os laudos originais não carregaram agora.</p>':''}<div class="ltsLabsHistoryList" data-lab-history-total="${m.history.total}">${m.history.rows.map(row=>`<article class="ltsLabsHistoryRow"><time>${esc(fmtDate(row.collection_date))}</time><div><b>${esc(labResultText(row))}</b><small>${esc(resultMeta(row))}</small>${row.biomarker&&row.biomarker!==m.item.group.label?`<small>Nome no laudo · ${esc(row.biomarker)}</small>`:''}${renderLabOriginalLink(row)}</div>${row.flag?`<span class="ltsRecordFlag" title="Sinalização transcrita da fonte">${esc(labFlagText(row.flag))}</span>`:''}</article>`).join('')}</div>${pager(m.history,'productLabPage')}</section>`;
 }

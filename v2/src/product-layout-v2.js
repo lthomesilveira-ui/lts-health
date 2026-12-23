@@ -146,6 +146,6 @@ export function renderProductTraining(){
     ${tabs}
     ${failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():selected?`
     <section class="ltsWorkoutHero"><div class="ltsWorkoutHeroCopy"><span>Sessão registrada</span><strong>${esc(safe(selected.workout_type,'Treino'))}</strong><small>${fmtDate(selected.workout_date)}${selected.location?` · ${esc(selected.location)}`:''}</small></div><div class="ltsPulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></section>${workoutDetail(selected)}
-    <button type="button" class="ltsDepthLink" data-depth-training-view="history">Abrir as ${rows.length} sessões do histórico ›</button>`:'<div class="ltsEmptyCard">Nenhum treino estruturado disponível.</div>'}
+    <button type="button" class="ltsDepthLink" data-depth-training-view="history">Abrir ${rows.length===1?"a sessão":"as "+rows.length+" sessões"} do histórico ›</button>`:'<div class="ltsEmptyCard">Nenhum treino estruturado disponível.</div>'}
   </section>`;
 }

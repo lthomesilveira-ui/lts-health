@@ -82,7 +82,11 @@ async function waitForRoute(route){
   if(!readySelector)throw new Error(`no authenticated ready selector registered for ${route}`);
   const mobile=(await page.viewportSize()).width<=840;
   const direct=`#${mobile?'mobileNav':'primaryNav'} [data-route="${route}"]`;
-  if(await page.locator(direct).count()){
+  if(route==='timeline'){
+    await waitForRoute('dados');
+    verificationStage=route;
+    await page.locator('#screenHost [data-all-records]').click();
+  }else if(await page.locator(direct).count()){
     await page.locator(direct).click();
   }else{
     const more=`#${mobile?'mobileNav':'primaryNav'} [data-route="mais"]`;
@@ -96,9 +100,9 @@ async function waitForRoute(route){
       const rect=button.getBoundingClientRect(),style=getComputedStyle(button);
       return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>=44&&rect.left>=-1&&rect.right<=window.innerWidth+1;
     });
-    const expectedMobileRoute=['hoje','treinos','evolucao'].includes(value)?value:'mais';
+    const expectedMobileRoute=['hoje','nutricao','treinos','evolucao'].includes(value)?value:'mais';
     const mobileActive=mobileButtons.filter(button=>button.classList.contains('active'));
-    const mobileShellReady=window.innerWidth>840||(mobileButtons.length===4&&mobileActive.length===1&&mobileActive[0].dataset.route===expectedMobileRoute);
+    const mobileShellReady=window.innerWidth>840||(mobileButtons.length===5&&mobileActive.length===1&&mobileActive[0].dataset.route===expectedMobileRoute);
     return location.hash===`#${value}`
       &&document.body.dataset.productRoute===value
       &&Boolean(document.querySelector('#screenHost h1'))
@@ -133,8 +137,8 @@ async function assertStableMobileShell(label){
     return{desktop:false,route:document.body.dataset.productRoute||'',viewportWidth:window.innerWidth,buttons,brand:brand?.textContent?.trim()||'',routeActionVisible:visible(routeAction)};
   });
   if(result.desktop)return;
-  if(result.buttons.map(button=>button.route).join(',')!=='hoje,treinos,evolucao,mais'||result.buttons.length!==4||result.buttons.some(button=>button.width<44||button.left< -1||button.right>result.viewportWidth+1))throw new Error(`${label}: mobile navigation is not fully settled ${JSON.stringify(result.buttons)}`);
-  const expected=['hoje','treinos','evolucao'].includes(result.route)?result.route:'mais';
+  if(result.buttons.map(button=>button.route).join(',')!=='hoje,nutricao,treinos,evolucao,mais'||result.buttons.length!==5||result.buttons.some(button=>button.width<44||button.left< -1||button.right>result.viewportWidth+1))throw new Error(`${label}: mobile navigation is not fully settled ${JSON.stringify(result.buttons)}`);
+  const expected=['hoje','nutricao','treinos','evolucao'].includes(result.route)?result.route:'mais';
   const active=result.buttons.filter(button=>button.active);
   if(active.length!==1||active[0].route!==expected)throw new Error(`${label}: mobile navigation has competing or incorrect active destinations ${JSON.stringify({route:result.route,expected,active})}`);
   if(!result.brand.includes('LTS Health'))throw new Error(`${label}: mobile brand is not visible`);
@@ -625,6 +629,9 @@ try{
   if(timelineVisible>50)throw new Error(`mobile Timeline rendered ${timelineVisible} records before progressive loading`);
   await assertNoHorizontalOverflow();
   await assertStableMobileShell('mobile Timeline');
+  const days=await page.locator('[data-day-summary]').count();
+  if(!days||await page.locator('#screenHost').getByText(/Tempo na cama\s*0[,.]0 h|1 ocorrências\b/).count())throw Error('Timeline summary, value or grammar check failed.');
+  console.log('P2 real Timeline: opened via Data, progressive day summaries and mobile menu passed.');
   await page.screenshot({path:`${evidenceDir}/mobile-timeline.png`});
 
   await waitForRoute('dados');
@@ -635,7 +642,8 @@ try{
   await page.waitForSelector('#moreSheet:not(.hidden)',{timeout:30000});
   await assertStableMobileShell('mobile More');
   await page.screenshot({path:`${evidenceDir}/mobile-more.png`});
-  await page.locator('#moreSheet [data-route="evolucao"]').click();
+  await page.locator('#closeMore').click();
+  await page.locator('#mobileNav [data-route="evolucao"]').click();
 
   verificationStage='deep-history';
   await runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,evidenceDir,waitForRoute,assertStableMobileShell});

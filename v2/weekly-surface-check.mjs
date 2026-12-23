@@ -10,7 +10,11 @@ export async function checkWeeklyAgreement(page){
     if(series.some(s=>!s||s.includes('Buscando')))return false;
     const range=root.querySelector('.wkClosed')?.previousElementSibling?.textContent;
     if(!range||/\b[01]\/1\b|Fonte indisponível/i.test(root.innerText))return false;
-    if(root.querySelector('[data-training-dates]')?.innerText!==range)return false;
+    const dates=root.querySelector('[data-training-dates]');
+    if(dates&&dates.innerText!==range)return false;
+    if(root.querySelector('.wkWaterWeekly,.wkWater [data-weekly],.wkHome > .wkLink:not([data-week-pane="session"])'))return false;
+    const recovery=root.querySelector('[data-recovery-insight]');
+    if(recovery&&!recovery.querySelector('.wkChange'))return false;
     const preview=!!root.querySelector('.wkReferences');
     if(root.querySelectorAll('.wkPreview').length!==(preview?3:0))return false;
     window.__closedWeek={series,range};
@@ -55,7 +59,9 @@ export async function checkVerdicts(page,build){
     if(!ok)throw new Error('Missing or clipped opening verdict on '+route);
   };
   await ready('treinos','.ltsTrainingReference [data-training-verdict]');
+  await checkTrainingRecords(page);
   await ready('evolucao','[data-weight-verdict]');
+  await page.locator('[data-evolution-week]').filter({hasText:'7 dias encerrados'}).waitFor({timeout:30000});
   const weight=await page.evaluate(()=>{
     const day=document.querySelector('[data-weight-verdict]').innerText.match(/(\d{2})\/(\d{2})\/(\d{4})/);
     if(!day)return false;
@@ -78,7 +84,7 @@ export async function checkVerdicts(page,build){
   if(!await page.evaluate(()=>{
     const overview=document.querySelector('.ltsLabVerdict'),marker=document.querySelector('.ltsLabsHero');
     const count=overview.querySelectorAll('.ltsLabVerdictChanges button').length;
-    return !!overview.querySelector('time')&&overview.getBoundingClientRect().top<marker.getBoundingClientRect().top&&count>0&&count<=3;
+    return !!overview.querySelector('time')&&!marker&&document.querySelector('#productLabMarkerSelect')?.value===''&&!!document.querySelector('[data-lab-catalogue]')&&count>0&&count<=3;
   }))throw Error('Latest collection and comparable changes did not precede the marker.');
   await ready('tratamentos','[data-protocol-verdict]');
   if(!await page.evaluate(()=>{
@@ -95,5 +101,76 @@ export async function checkVerdicts(page,build){
   console.log(estimated?'Documented next dates verified in protected session.':'Protocol dates checked, no current interval estimate.');
   await ready('dados','[data-app-version]');
   if(!(await page.locator('[data-app-version]').innerText()).endsWith(build.slice(build.lastIndexOf('.'))))throw Error('Visible version differs from deployed build.');
+  const navigation=await page.evaluate(()=>{
+    const keys=id=>[...document.querySelectorAll(id+' [data-route]')].map(b=>b.dataset.route);
+    return keys('#mobileNav').join(',')==='hoje,nutricao,treinos,evolucao,mais'&&
+      keys('#moreSheet').join(',')==='bio,saude,analise,tratamentos,dados'&&
+      document.querySelectorAll('#moreSheet .sheetPanel button:not(#closeMore)').length===5&&
+      !!document.querySelector('#screenHost [data-all-records]');
+  });
+  if(!navigation)throw Error('Mobile destinations or complete record access did not match.');
+  console.log('P2 WebKit: unique navigation, closed week on Evolution, no preselected lab marker and data history entry verified.');
   console.log('P1 WebKit opening verdicts, weight age, bioimpedance context and date, latest laboratory overview, protocols and visible version verified.');
+}
+
+// Navigate the actual session list. All IDs, dates and values stay in the
+// read-only page. Find a usable pair instead of hardcoding one person's log.
+export async function checkTrainingRecords(page){
+  const accounted=await page.evaluate(async()=>{
+    const {workoutRows,exercisesFor}=await import('./src/core.js');
+    const selected=document.querySelector('.ltsTrainingReference')?.dataset.workoutId;
+    const workout=workoutRows().find(w=>w.source_record_id===selected);
+    const verdict=document.querySelector('[data-training-verdict]');
+    const compared=Number(verdict?.querySelector('small')?.innerText.match(/^(\d+) de /)?.[1]);
+    const reasons=verdict?.querySelector('[data-training-reasons]')?.innerText||'';
+    const omitted=reasons.split(' · ').reduce((n,s)=>n+Number(s.match(/^(\d+) /)?.[1]||0),0);
+    return !!workout&&compared+omitted===exercisesFor(workout).length;
+  });
+  if(!accounted)throw Error('Session verdict did not account for all exercises.');
+  await page.locator('#training-tab-history').click();
+  await page.locator('#productTrainingQuery').waitFor();
+  const found=await page.evaluate(async()=>{
+    const {state,workoutRows,exercisesFor,fmtDate}=await import('./src/core.js');
+    const {workingSetReader}=await import('./src/training-working-sets.js');
+    for(const workout of workoutRows()){
+      const read=workingSetReader(workout,state.data,state.domainStatus);
+      if(!exercisesFor(workout).some(e=>['matched','recorded'].includes(read(e).kind)))continue;
+      const search=document.getElementById('productTrainingQuery');
+      search.value=fmtDate(workout.workout_date);
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+      const row=[...document.querySelectorAll('.ltsTrainingHistory [data-depth-workout]')].find(b=>b.dataset.depthWorkout===workout.source_record_id);
+      row?.click();
+      return !!row;
+    }
+    return false;
+  });
+  if(!found)throw Error('No historical session with a comparable pair could be opened.');
+  await page.locator('#training-tab-exercises').click();
+  await page.locator('.ltsRefExerciseCard [data-work-set-change]').first().waitFor();
+  const valid=await page.evaluate(async()=>{
+    const {state,workoutRows,exercisesFor,fmtDate,fmtNum}=await import('./src/core.js');
+    const {workingSetReader}=await import('./src/training-working-sets.js');
+    const root=document.querySelector('.ltsTrainingReference');
+    const selected=workoutRows().find(w=>w.source_record_id===root?.dataset.workoutId);
+    if(!selected)return false;
+    const read=workingSetReader(selected,state.data,state.domainStatus);
+    const cards=[...root.querySelectorAll('.ltsRefExerciseCard')];
+    return exercisesFor(selected).some((exercise,i)=>{
+      const {current,previous,kind}=read(exercise);
+      if(!['matched','recorded'].includes(kind))return false;
+      const box=cards[i]?.querySelector('[data-work-set-comparison]');
+      const change=box?.querySelector('[data-work-set-change]');
+      const check=(sel,point)=>{
+        const node=box.querySelector(sel),value=node?.querySelector('strong')?.innerText||'';
+        return node?.querySelector('time')?.innerText===fmtDate(point.date)&&
+          value.startsWith(fmtNum(point.weight,0,20)+' ')&&value.endsWith(' × '+point.reps);
+      };
+      const dw=current.weight-previous.weight,dr=current.reps-previous.reps;
+      const verdict=dw*dr<0?'misto':dw>0||dr>0?'subiu':dw<0||dr<0?'caiu':'manteve';
+      return change?.innerText.startsWith('vs. anterior: ')&&change.innerText.includes(verdict)&&
+        change.getBoundingClientRect().height>0&&check('[data-work-set-current]',current)&&check('[data-work-set-previous]',previous);
+    });
+  });
+  if(!valid)throw Error('Historical comparison or its recorded verdict did not reconcile.');
+  console.log('All session exercises accounted for; historical pair, dates, values and directional verdict verified in protected session.');
 }

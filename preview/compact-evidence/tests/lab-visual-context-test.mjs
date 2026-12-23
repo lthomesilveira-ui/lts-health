@@ -114,7 +114,7 @@ test('the point picker retains exact numeric precision, dates, raw strings and s
   for(const selected of [-1,999,'bogus'])assert.match(labPointChart(c,{selected}),/value="1" selected/);
 });
 test('long selected methods remain in a labeled post-plot disclosure, not before the values',()=>{
-  state.data={labs:pair()};state.domainStatus={labs:'ready'};state.errors={};state.ui={productLabPeriod:'all'};
+  state.data={labs:pair()};state.domainStatus={labs:'ready'};state.errors={};state.ui={productLabPeriod:'all',productLabMarker:'marcador visual sintetico'};
   const html=renderProductLabs();assert.match(html,/class="ltsLabSeriesContext"/);assert.ok(html.includes(`<dd>${method}</dd>`));
   assert.match(html,/<details class="ltsLabSeriesDetails" id="productLabMethodDetails"><summary>Método e contexto<\/summary>/);
   assert.ok(html.indexOf('class="ltsLabEndpoints"')<html.indexOf('class="ltsLabSeriesDetails"'));
@@ -131,7 +131,7 @@ test('long selected methods remain in a labeled post-plot disclosure, not before
 });
 test('source strings are escaped and deeply frozen original records are never changed',()=>{
   const rows=pair({method:'<img src=x onerror=alert(1)>',reference_range:'<img src=x onerror=alert(2)>'}),before=structuredClone(rows);freeze(rows);
-  state.data={labs:rows};state.ui={productLabPeriod:'all'};const html=renderProductLabs();
+  state.data={labs:rows};state.ui={productLabPeriod:'all',productLabMarker:'marcador visual sintetico'};const html=renderProductLabs();
   assert.doesNotMatch(html,/<img src=x onerror/);assert.match(html,/&lt;img src=x onerror/);
   assert.equal(model(rows).band,null);assert.deepEqual(rows,before);
 });

@@ -80,7 +80,7 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     stage='correction-confirm';await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='persistence';await mobilePage.reload({waitUntil:'domcontentloaded'});
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
-    assert.match(await water.locator('.wkWaterWeekly small').innerText(),/\/7 dias com dados/);
+    assert.match(await mobilePage.locator('.wkClosed [data-week-id="water"] small').innerText(),/\/7 dias com dados/);
     stage='undo';await water.locator('[data-water-action="undo"]').first().click();
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('250')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='week-detail';await water.getByRole('button',{name:'Detalhes ›'}).click();

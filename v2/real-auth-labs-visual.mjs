@@ -29,12 +29,14 @@ page.on('console',message=>{if(message.type()==='error'){runtimeErrors++;runtime
 const runtimeRoot=new URL('./',import.meta.url),assets=deployedRuntimeAssets(readFileSync(new URL('index.html',runtimeRoot),'utf8'),url=>readFileSync(url,'utf8'),runtimeRoot);
 const network=observePublicFailures(page,appUrl,new Set(['','index.html','favicon.ico',...assets.map(asset=>asset.file)]));
 
-async function assertLabs(){
-  await page.waitForSelector('.ltsLabsV2',{timeout:30000});
+async function assertLabs(selected){
+  await page.waitForSelector('.ltsLabsV2 [data-lab-catalogue]',{timeout:30000});
   const state=await page.evaluate(()=>{
     const action=document.querySelector('#routeAction');
     return{
       title:document.querySelector('.ltsLabsV2 h1')?.textContent?.trim()||'',
+      summary:Boolean(document.querySelector('.ltsLabVerdict')),
+      chosen:Boolean(document.querySelector('#productLabMarkerSelect')?.value),
       hero:Boolean(document.querySelector('.ltsLabsHero')),
       chart:Boolean(document.querySelector('.ltsLabsChart')),
       markers:document.querySelectorAll('[data-lab-marker]').length,
@@ -43,7 +45,7 @@ async function assertLabs(){
       routeActionVisible:Boolean(action&&!action.classList.contains('hidden')&&getComputedStyle(action).display!=='none')
     };
   });
-  if(state.title!=='Exames'||!state.hero||!state.chart||!state.trust||state.overflow>1||state.routeActionVisible)throw new Error(`structural Labs visual contract failed: ${JSON.stringify(state)}`);
+  if(state.title!=='Exames'||!state.summary||state.chosen!==selected||state.hero!==selected||state.chart!==selected||!state.trust||state.overflow>1||state.routeActionVisible)throw new Error(`structural Labs visual contract failed: ${JSON.stringify(state)}`);
   return state;
 }
 
@@ -60,7 +62,7 @@ try{
   await page.waitForSelector('#app:not(.hidden)',{timeout:30000});
   verificationStage='desktop-labs';
   await page.evaluate(()=>{location.hash='#saude';});
-  await assertLabs();
+  await assertLabs(false);
   await page.screenshot({path:`${evidenceDir}/desktop-labs.png`,fullPage:true});
 
   const marker=page.locator('[data-lab-marker]').nth(1);
@@ -68,13 +70,14 @@ try{
     verificationStage='marker-selection';
     await marker.click();
     await page.waitForTimeout(250);
-    await assertLabs();
+    await assertLabs(true);
+    await page.locator('[data-lab-dismiss]').click();
   }
 
   verificationStage='mobile-labs';
   await page.setViewportSize({width:390,height:844});
   await page.waitForTimeout(250);
-  await assertLabs();
+  await assertLabs(false);
   await page.screenshot({path:`${evidenceDir}/mobile-labs.png`,fullPage:true});
   if(runtimeErrors)throw new Error(`browser runtime errors occurred during authenticated Labs visual check: ${runtimeErrors}`);
 }catch(error){

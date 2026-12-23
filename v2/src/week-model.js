@@ -27,6 +27,7 @@ function dailyPoints(key,store,today){
   const [,type,unit,field]=metrics[key],byDay=new Map();
   function add(date,source,value,rank,partial,updated,id,cohort){
     if(!date||date>today||!source||!validNumber(value))return;
+    if(key==='sleep'&&(Number(value)<.05||Number(value)>24))return;
     const entry={date,source,cohort,value:Number(value),rank,partial:date===today||partial,updated,id};
     if(!byDay.has(date))byDay.set(date,[]);
     byDay.get(date).push(entry);

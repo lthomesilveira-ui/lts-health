@@ -262,6 +262,9 @@ export function renderDataHub(){
   const uploads=failed('uploads')?[]:[...(state.data.uploads||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))),previews=failed('previews')?[]:(state.data.previews||[]),issues=failed('quality')?[]:(state.data.quality||[]),sourceMetrics=state.data.sourceMetrics||[],workoutEvidence=state.data.workoutEvidence||[],filtered=filteredUploads(uploads);
   return `${title('Dados & fontes','Conecte seus aplicativos, envie arquivos e acompanhe as atualizações do seu histórico.','Seu histórico')}
     ${version?`<p class="appRelease" data-app-version>LTS Health · versão ${esc(version)}</p>`:''}
+    <button type="button" class="allHistoryAction" data-route="timeline" data-all-records aria-label="Ver todos os registros na Timeline">
+      <span><b>Ver todos os registros</b><small>Timeline por dia</small></span><span aria-hidden="true">›</span>
+    </button>
     ${renderConnections()}
     ${renderGoogleHealthConnection()}
     ${latestMetricDates(sourceMetrics)}
