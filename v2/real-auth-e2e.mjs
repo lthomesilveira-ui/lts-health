@@ -140,8 +140,15 @@ async function assertStableMobileShell(label){
     const visible=element=>{const rect=element?.getBoundingClientRect(),style=element?getComputedStyle(element):null;return Boolean(element&&style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0);};
     const buttons=[...document.querySelectorAll('#mobileNav button')].filter(visible).map(button=>{const rect=button.getBoundingClientRect();return{route:button.dataset.route,text:button.textContent.trim(),left:rect.left,right:rect.right,width:rect.width,active:button.classList.contains('active')};});
     const brand=[document.querySelector('.studyBrand'),document.querySelector('.refMobileBrand'),document.querySelector('.ltsOverview .ltsHomeMobileBrand'),document.querySelector('.topbar .brand b'),document.querySelector('.ltsEvolutionEyebrow')].find(visible);
+    // At phone widths the water shortcut shares the bar with the brand
+    // mark. Verify the actual icon, its name and its separation from the action.
+    const mark=document.querySelector('.topbar.qwActive .brand[role="img"] .brandMark svg');
+    const water=document.querySelector('#quickWater [data-quick-add]');
+    const compact=innerWidth<=490&&['hoje','nutricao'].includes(document.body.dataset.productRoute)&&
+      visible(mark)&&visible(water)&&mark.getBoundingClientRect().width>=24&&
+      mark.getBoundingClientRect().left>=0&&mark.getBoundingClientRect().right<=water.getBoundingClientRect().left;
     const routeAction=document.querySelector('#routeAction');
-    return{desktop:false,route:document.body.dataset.productRoute||'',viewportWidth:window.innerWidth,buttons,brand:brand?.textContent?.trim()||'',routeActionVisible:visible(routeAction)};
+    return{desktop:false,route:document.body.dataset.productRoute||'',viewportWidth:window.innerWidth,buttons,brand:compact?mark.closest('.brand').getAttribute('aria-label')||'':brand?.textContent?.trim()||'',routeActionVisible:visible(routeAction)};
   });
   if(result.desktop)return;
   if(result.buttons.map(button=>button.route).join(',')!=='hoje,nutricao,treinos,evolucao,mais'||result.buttons.length!==5||result.buttons.some(button=>button.width<44||button.left< -1||button.right>result.viewportWidth+1))throw new Error(`${label}: mobile navigation is not fully settled ${JSON.stringify(result.buttons)}`);
@@ -557,7 +564,9 @@ try{
   await assertNoHorizontalOverflow();
   if(await page.locator('#routeAction').isVisible())throw new Error('mobile Nutrition duplicates its import action in the top bar');
   await page.evaluate(()=>document.querySelector('#screenHost')?.scrollTo(0,0));
+  verificationStage='nutrition-shell';
   await assertStableMobileShell('mobile Nutrition');
+  verificationStage='nutrition-history';
   await page.screenshot({path:`${evidenceDir}/mobile-nutrition.png`});
   if(!await page.locator('[data-disclosure="nutrition-archive"]').evaluate(el=>el.open)){
     await page.locator('[data-disclosure="nutrition-archive"]>summary').click();
@@ -567,6 +576,7 @@ try{
   await page.locator('.ltsNutritionDiary').scrollIntoViewIfNeeded();
   await assertStableMobileShell('mobile Nutrition history');
   await page.screenshot({path:`${evidenceDir}/mobile-nutrition-history.png`});
+  verificationStage='nutrition-history-day';
   const nutritionDates=page.locator('#nutritionDateProduct');
   const diaryOptions=await nutritionDates.locator('option').evaluateAll(es=>es.map(e=>e.value));
   if(diaryOptions.length>1){await nutritionDates.selectOption(diaryOptions.at(-1));if(await nutritionDates.inputValue()!==diaryOptions.at(-1))throw new Error('Nutrition day selector did not open the historical diary');}
