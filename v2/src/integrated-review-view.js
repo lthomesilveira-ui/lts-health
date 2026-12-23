@@ -41,7 +41,9 @@ function readingVisual(kind,e,m,r){
   }
   if(kind==='training'){
     const s=e.latestSession,l=e.freshLoad;
-    return (l?`<div class="ltsReadingPair"><span>${value(l.previous.weight,'',1)}</span><i aria-hidden="true">→</i><strong>${value(l.latest.weight,'',1)} <small>${esc(loadInsightUnits[l.unit]||l.unit)}</small></strong></div><p class="ltsReadingContext">${esc(l.exercise)} · ${l.reps} repetições</p>`:readingFacts([['Exercícios',s?.exerciseCount,'',0],['Séries principais',s?.setCount,'',0],['Duração',s?.duration_minutes,'min',0]]))+`<p class="ltsReadingContext">Última sessão · ${fmtDate(s.workout_date)}${l?'':' · sem par de cargas equivalente'}</p>`;
+    const facts=[['Exercícios',s?.exerciseCount,'',0],['Séries principais',s?.setCount,'',0]];
+    if(num(s?.duration_minutes)!=null)facts.push(['Duração',s.duration_minutes,'min',0]);
+    return (l?`<div class="ltsReadingPair"><span>${value(l.previous.weight,'',1)}</span><i aria-hidden="true">→</i><strong>${value(l.latest.weight,'',1)} <small>${esc(loadInsightUnits[l.unit]||l.unit)}</small></strong></div><p class="ltsReadingContext">${esc(l.exercise)} · ${l.reps} repetições</p>`:readingFacts(facts))+`<p class="ltsReadingContext">Última sessão · ${fmtDate(s.workout_date)}${l?'':' · sem par de cargas equivalente'}</p>`;
   }
   if(kind==='nutrition')return readingFacts([['Energia média',e.recent.nutrition.calories_kcal.current,'kcal',0,`${e.recent.nutrition.calories_kcal.currentDays} dias com valor`],['Proteína média',e.recent.nutrition.protein_g.current,'g',0,`${e.recent.nutrition.protein_g.currentDays} dias com valor`]])+`<p class="ltsReadingContext">Dias encerrados · ${e.recent.nutrition.protein_g.comparable||e.recent.nutrition.calories_kcal.comparable?'comparação disponível':'sem comparação equivalente'}</p>`;
   if(kind==='sleep'){

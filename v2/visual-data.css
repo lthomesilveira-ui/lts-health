@@ -6,7 +6,7 @@
 #app #screenHost .dsHeading h1{margin:0;padding:0;font:720 32px/1.15 var(--hs-font);letter-spacing:-.045em;color:var(--hs-ink)}
 #app #screenHost .dsHeading [data-app-version]{color:var(--hs-muted);font:550 13px/1.3 var(--hs-font);white-space:nowrap}
 #app #screenHost :is(.dsOverview,.dsTasks){display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
-#app #screenHost :is(.dsCoverage,.dsShortcuts,.dsTasks .reviewInbox){
+#app #screenHost :is(.dsCoverage,.dsShortcuts,.dsFiles){
  border-radius:var(--hs-round)!important;background:var(--hs-paper)!important;box-shadow:var(--hs-shadow)!important;
  margin:0!important;padding:20px 20px 8px!important;border:0!important;min-width:0;color:var(--hs-ink)!important
 }
@@ -18,7 +18,7 @@
 #app #screenHost .dsMeter .filled{background:var(--hs-accent)}
 #app #screenHost .dsLegend{display:flex;justify-content:space-between;color:var(--hs-muted);font:500 13px/1.3 var(--hs-font);margin:0 20px 4px 0}
 #app #screenHost .dsCoverage .dsOrigin.sourceStatus{
- display:block;background:var(--hs-paper)!important;color:var(--hs-ink)!important;padding:0!important;
+ display:block;min-height:0;background:var(--hs-paper)!important;color:var(--hs-ink)!important;padding:0!important;
  margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important
 }
 #app #screenHost .dsCoverage .dsOrigin+.dsOrigin{border-top:1px solid var(--hs-line)!important}
@@ -31,13 +31,14 @@
 #app #screenHost .dsCoverage .dsOrigin>summary b{font:560 15px/1.25 var(--hs-font);letter-spacing:-.02em;color:var(--hs-ink)}
 #app #screenHost .dsCoverage .dsOrigin>summary span{font:430 13px/1.25 var(--hs-font);color:var(--hs-muted);text-align:right}
 #app #screenHost .dsCoverage .dsOrigin>summary time{font:530 14px/1 var(--hs-font);color:var(--hs-ink)}
-#app #screenHost .dsOrigin>summary:after,#app #screenHost .dsShortcuts button:after{
+#app #screenHost .dsOrigin>summary:after,#app #screenHost .dsShortcuts button:after,
+#app #screenHost .dsFiles :is(.sourceMore,.evidenceTraceability>details)>summary:after{
  display:block;content:"";box-sizing:border-box;width:7px;height:7px;border:solid var(--hs-accent);
  border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin:0 3px 0 auto
 }
-#app #screenHost .dsOrigin[open]>summary:after{transform:rotate(135deg)}
+#app #screenHost .dsOrigin[open]>summary:after,#app #screenHost .dsFiles details[open]>summary:after{transform:rotate(135deg)}
 #app #screenHost .dsDetail{padding-bottom:14px}
-#app #screenHost .dsShortcuts{padding:2px 20px!important}
+#app #screenHost .dsShortcuts{padding:14px 20px!important}
 #app #screenHost .dsShortcuts button{
  display:flex!important;align-items:center;justify-content:start;gap:12px;width:100%!important;
  height:auto!important;min-height:54px!important;padding:8px 0!important;margin:0!important;
@@ -51,14 +52,22 @@
 #app #screenHost .dsTasks .reviewInboxHero h2{font:620 18px/1.25 var(--hs-font);letter-spacing:-.025em;margin:5px 0}
 #app #screenHost .dsTasks .reviewEyebrow{font:500 13px/1.3 var(--hs-font);letter-spacing:0;text-transform:none}
 #app #screenHost .dsTasks .reviewInbox .sourceMore{padding:0;margin:8px 0 0}
-#app #screenHost .dsTasks .reviewInbox .sourceMore>summary{min-height:44px;display:flex;align-items:center}
+#app #screenHost .dsFiles :is(.sourceMore,.evidenceTraceability>details)>summary{
+ min-height:46px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;
+ font:560 14px/1.35 var(--hs-font)
+}
+#app #screenHost .dsFiles summary::-webkit-details-marker{display:none}
+#app #screenHost .dsFiles .evidenceTraceability>details{border-top:1px solid var(--hs-line)}
 #app #screenHost .dsMetrics>summary{font:590 16px/1.3 var(--hs-font);cursor:pointer}
 body[data-product-route=dados] #app #screenHost :is(.card,#dataInstallHelp){
  box-sizing:border-box;max-width:1120px;margin:16px auto!important;padding:18px 20px!important;
  border:0!important;border-radius:var(--hs-round)!important;box-shadow:var(--hs-shadow)!important;
  background:var(--hs-paper)!important;color:var(--hs-ink)!important
 }
-body[data-product-route=dados] #app #screenHost .dsTasks .reviewInbox{margin:0!important}
+body[data-product-route=dados] #app #screenHost .dsFiles :is(.card,#dataInstallHelp){
+ margin:0!important;padding:0!important;border-radius:0!important;box-shadow:none!important
+}
+#app #screenHost .dsFiles :is(.evidenceTraceabilityMetrics span,.evidenceTraceabilityFlow b){font-size:13px}
 body[data-product-route=dados] #app #screenHost .dataActions{margin:0 auto!important;max-width:1120px;gap:16px}
 body[data-product-route=dados] #app #screenHost .dataActions .card{width:100%;margin:0!important}
 body[data-product-route=dados] #app #screenHost :is(.card,.dsDetail,#dataInstallHelp) :is(button,a,summary,select){font-family:var(--hs-font);box-shadow:none!important;color:var(--hs-accent)!important}
@@ -78,6 +87,7 @@ body[data-product-route=dados] #app #screenHost :is(.card,.dsDetail) .pill{color
 body[data-product-route=dados] #app #screenHost #dsAccounts .sourceStatus{border:0!important;border-top:1px solid var(--hs-line)!important;padding:16px 0 0!important;border-radius:0!important}
 @media(min-width:930px){
  #app #screenHost .dsOverview{grid-template-columns:1.1fr 1fr;align-items:start}
+ #app #screenHost .dsFiles :is(.evidenceTraceabilityMetrics,.evidenceTraceabilityFlow){grid-template-columns:1fr 1fr}
 }
 @media(max-height:735px),(max-width:355px){
  #app #screenHost .dsHeading h1{font-size:28px}

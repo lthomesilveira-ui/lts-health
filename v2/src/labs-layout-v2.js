@@ -292,6 +292,9 @@ function renderCollectionSummary(summary){
   const attention=markers.filter(m=>(direction(m)||m.movement==='returned')&&!largest.some(change=>change.key===m.key));
   const otherOutside=attention.filter(direction).length;
   const position=m=>[direction(m),movement[m.movement]].filter(Boolean).join(' · ');
+  // Only an established crossing from within the report interval merits the alert.
+  const alert=m=>m.movement==='left'?' data-lab-alert="left"':'';
+  const icon=m=>m.movement==='left'?`<svg class="clRangeAlert" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.8"/><path d="M8 4.5v4M8 11.2v.1"/></svg>`:'';
   const closerText=closer.length&&closer.every(m=>m.movement==='returned')?(closer.length===1?'voltou à faixa':'voltaram à faixa'):'mais perto ou de volta à faixa';
   const fartherText=farther.length&&farther.every(m=>m.movement==='left')?(farther.length===1?'saiu da faixa':'saíram da faixa'):'mais longe da faixa';
   const value=n=>n.toLocaleString('pt-BR',{maximumSignificantDigits:12});
@@ -314,10 +317,10 @@ function renderCollectionSummary(summary){
       ${compared?`<div><span><strong>${closer.length}</strong> ${closerText}</span><span><strong>${farther.length}</strong> ${fartherText}</span></div>`:''}
     </div>
     ${largest.length?`<h3>${largest.length===1?'Maior variação':'Maiores variações'}</h3>
-    <div class="ltsLabVerdictChanges">${largest.map(m=>`<button type="button" data-lab-marker="${esc(m.key)}"><span>${esc(m.label)}</span><b>${relative(m.percent)}</b><small>${value(m.previous)} → ${value(m.current)} ${esc(m.unit)} · ${position(m)}</small></button>`).join('')}</div>`:''}
+    <div class="ltsLabVerdictChanges">${largest.map(m=>`<button type="button" data-lab-marker="${esc(m.key)}"${alert(m)}><span>${esc(m.label)}</span><b>${icon(m)}${relative(m.percent)}</b><small>${value(m.previous)} → ${value(m.current)} ${esc(m.unit)} · ${position(m)}</small></button>`).join('')}</div>`:''}
     <details data-disclosure="lab-verdict"><summary>${otherOutside?`Ver ${largest.some(direction)?'mais ':''}${otherOutside} fora da faixa e critérios`:attention.length?'Ver retornos à faixa e critérios':'Como ler a coleta'}</summary>
       ${total===classified?`<p>${esc(coverage)}</p>`:''}
-      ${attention.map(m=>`<button type="button" data-lab-summary-marker="${esc(m.key)}"><span>${esc(m.label)}</span><small>${position(m)}</small></button>`).join('')}
+      ${attention.map(m=>`<button type="button" data-lab-summary-marker="${esc(m.key)}"${alert(m)}><span>${esc(m.label)}</span><small>${icon(m)}${position(m)}</small></button>`).join('')}
       <p>A faixa é a do próprio laudo. Resultados ambíguos ou sem faixa aplicável ficam sem classificação. Só há comparação quando marcador, laboratório, método, unidade e faixa coincidem nas duas coletas. Variações dentro da faixa e mudanças de um extremo ao outro não entram na contagem de aproximações ou afastamentos.</p>
       <p>Mostramos até três mudanças por ordem de variação percentual absoluta. Se o valor anterior era zero, não há cálculo percentual. A ordem não indica gravidade.</p>
     </details>

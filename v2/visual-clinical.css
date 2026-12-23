@@ -81,6 +81,9 @@
 }
 #screenHost .ltsLabVerdict button b {color:var(--hs-accent); font-weight:620}
 #screenHost .ltsLabVerdict button small {font-size:12px; color:var(--hs-muted)}
+#screenHost .ltsLabVerdict [data-lab-alert="left"] b,
+#screenHost .ltsLabVerdict details [data-lab-alert="left"] small {color:#ac352e}
+#screenHost .ltsLabVerdict .clRangeAlert {display:inline-block; width:15px; height:15px; vertical-align:-2px; margin-right:5px}
 #screenHost .ltsLabsV2 .ltsLabsJump {gap:8px; margin:0 0 18px}
 #screenHost .ltsLabsV2 .ltsLabsJump button,#screenHost .ltsLabsV2 .ltsLabOriginal a {
   background:var(--hs-soft)!important; color:var(--hs-accent)!important; border:0!important; font-size:14px!important; font-weight:600;
@@ -113,6 +116,11 @@
 #screenHost .clList .protocolSummaryCard+.protocolSummaryCard,#screenHost .clHistory>details+details {border-top:1px solid var(--hs-line)}
 #screenHost .clProtocols details {margin:0; border:0; background:none; padding:0; box-shadow:none}
 #screenHost .clList .protocolSummaryCard h3 {font-size:16px; font-weight:610; margin:0 0 5px}
+#screenHost .clList [data-protocol-undated] #undatedLabel {
+  border-top:1px solid var(--hs-line); padding:14px 0 1px; font-weight:550; color:var(--hs-muted);
+}
+#screenHost .clList [data-protocol-undated]:first-child #undatedLabel {border:0; padding-top:9px}
+#screenHost .clList [data-protocol-undated] h3 {margin-bottom:0; font-weight:540}
 #screenHost .clProtocols .protocolDates {font:500 13px/1.5 var(--hs-font); color:var(--hs-muted); margin:0; padding:0}
 #screenHost .clProtocols .protocolDates b {font:650 13px/1.5 var(--hs-font); color:var(--hs-ink)}
 #screenHost .clProtocols .protocolDates small {display:block; margin-top:4px}

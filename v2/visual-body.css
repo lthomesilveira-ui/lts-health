@@ -35,6 +35,16 @@
  grid-column:2;grid-row:1;border-radius:24px!important;padding:0 15px!important;width:auto!important;
  background:var(--hs-accent)!important;color:white!important;font:650 13px/1.2 var(--hs-font)!important
 }
+/* Only the composition header has two icon columns. Allow the weight
+   action to take its text width and move intact when text is enlarged. */
+#app #screenHost .bodyVisual.ltsEvolutionOverview .ltsPageHeader{
+ display:flex!important;flex-wrap:wrap;justify-content:space-between
+}
+#app #screenHost .bodyVisual.ltsEvolutionOverview .ltsPageHeader p{flex-basis:100%}
+#app #screenHost .bodyVisual.ltsEvolutionOverview .weightEntry{
+ flex:none;max-width:100%!important;min-height:44px!important;height:auto!important;
+ padding:10px 16px!important;line-height:1.25!important;text-align:center
+}
 #app #screenHost .bodyVisual .ltsPageHeader .ltsRoundAction{
  display:grid!important;place-items:center!important;padding:0!important;height:44px!important;width:44px!important;font:400 24px/1 var(--hs-font)!important
 }
@@ -197,14 +207,14 @@
  #app #screenHost .bodyVisual .ltsPageHeader h1 .bodyLongTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 }
 
-#app #screenHost .ltsCompositionV2.bodyVisual:not([data-composition-view=detail]) .ltsPageHeader{
+#app #screenHost .ltsCompositionV2.bodyVisual[data-composition-view=overview] .ltsPageHeader{
  grid-template-columns:minmax(0,1fr) 44px 44px!important;column-gap:1px!important
 }
 #app #screenHost .ltsCompositionV2.bodyVisual .ltsPageHeader .ltsBack[data-route-back]{
  grid-area:1/2;display:grid!important;place-items:center;width:44px!important;
  color:var(--hs-muted)!important;font:500 26px/1 var(--hs-font)!important
 }
-#app #screenHost .ltsCompositionV2.bodyVisual:not([data-composition-view=detail]) .ltsPageHeader .ltsRoundAction{grid-column:3}
+#app #screenHost .ltsCompositionV2.bodyVisual[data-composition-view=overview] .ltsPageHeader .ltsRoundAction{grid-column:3}
 @media(max-width:355px){#app #screenHost .ltsCompositionV2.bodyVisual .ltsPageHeader h1{font-size:27px!important}}
 
 /* Keep units and original dates legible, including small devices. */

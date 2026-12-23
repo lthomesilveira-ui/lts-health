@@ -56,6 +56,8 @@ r=integratedReview(data,status,m.current,{},today);
 const lines=consultationLines(r,m).join('\n');assert.match(lines,/1\.100 mL/);assert.match(lines,/9 dias com valor/);assert.match(lines,/hoje.*incompletos/i);assert.match(lines,/sem provar causa/i);
 state.data={...data,sourceMetrics:data.sourceMetrics.map(row=>({...row,source_name:row.metric_type==='dietary_water_ml'?'<img src=x onerror=bad>':row.source_name}))};state.domainStatus=status;state.ui={analysisPeriod:'30'};
 const html=renderIntegratedReview(usefulReports(state.data,status,state.ui,today));assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img src=x/);
+assert.match(html,/data-reading-kind="training"/);
+assert.doesNotMatch(html,/<dt>Duração<\/dt>/,'a session without recorded minutes must not show an empty duration');
 state.ui.reviewView='consultation';assert.match(renderIntegratedReview(m),/data-review-export/);
 state.ui.reviewView='day';state.ui.reviewDate='2025-04-02';assert.match(renderIntegratedReview(m),/id="reviewDate"/);assert.match(renderIntegratedReview(m),/Mapa de registros/);
 const now=localHealthDay(),previous=new Date(`${now}T12:00:00Z`);previous.setUTCDate(previous.getUTCDate()-1);const yesterday=previous.toISOString().slice(0,10);

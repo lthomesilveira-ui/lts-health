@@ -114,6 +114,11 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await option.textContent(),'13/12/2026 · 80,0 kg');
     assert.match(await option.getAttribute('aria-label'),/Device A/);
     assert.match(await page.locator('[data-evolution-week]').textContent(),/7 dias encerrados · 15\/12 a 21\/12\/2026/);
+    assert.ok(await page.locator('.weightEntry').evaluate(button=>{
+      const range=document.createRange();range.selectNodeContents(button);
+      const r=range.getBoundingClientRect(),b=button.getBoundingClientRect();
+      return range.getClientRects().length===1&&b.height>=44&&r.left>=b.left+8&&r.right<=b.right-8&&r.top>=b.top&&r.bottom<=b.bottom;
+    }),'the entire weight action label fits its touch target');
     await snapshot('weight');
     await page.locator('.weightEntry').click();
     await page.locator('#bodyEntryForm').waitFor();
@@ -145,13 +150,14 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await checkNoFraction();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     assert.match(await energy.textContent(),/1.100 de 2.000 kcal.*Faltam 900 kcal/);
-    assert.match(await protein.textContent(),/85 de 130,5 g.*Faltam ~46 g/);
+    assert.match(await protein.textContent(),/85 de 131 g.*Faltam ~46 g/);
     assert.match(await page.locator('.wkWaterHead').textContent(),/0 de 2.400 mL.*Faltam 2.400 mL/);
     assert.equal(await page.locator('.wkWaterHead [data-empty-diary]').count(),1);
     assert.match(await page.locator('.dayHeading').textContent(),/Sem registro de água/);
     assert.equal(await page.locator('.wkWaterWeekly').count(),0);
     assert.match(await page.locator('.wkClosed [data-week-id="water"]').textContent(),/1.400 mL.*1\/7/);
     await page.locator('.wkReferences summary').click();
+    assert.equal(await page.locator('#ref-protein_g').inputValue(),'130,5','editor retains the exact reference');
     await page.locator('#ref-protein_g').fill('0');
     await page.locator('#confirmReferences button').click();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
@@ -169,7 +175,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.locator('.wkPreview').count(),0);
     assert.equal(await page.locator('.wkReferences').count(),0);
     assert.match(await energy.textContent(),/Meta atingida/);
-    assert.match(await protein.textContent(),/85 de 78,5 g.*\+6,5 g acima da referência/);
+    assert.match(await protein.textContent(),/85 de 79 g.*\+6,5 g acima da referência/);
     assert.match(await page.locator('.wkWaterHead').textContent(),/Faltam 2.600 mL/);
     assert.match(await home.innerText(),/Últimos 7 dias encerrados/);
     const week=Object.fromEntries(await Promise.all(['energy','protein','water'].map(async k=>[k,await page.locator('.wkClosed [data-week-id='+k+'] strong').textContent()])));

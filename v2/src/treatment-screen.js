@@ -25,15 +25,15 @@ function timing(dates,brief=false){
   const next=dates.next?fmtDate(dates.next):'a confirmar';
   const note=dates.kind==='scheduled'?'Agendada':dates.kind==='estimate'?'Estimativa pelo intervalo documentado de '+countLabel(dates.days,'dia','dias')+'.':dates.past?'A previsão de '+fmtDate(dates.past)+' passou sem novo registro.':dates.reason;
   const label=dates.kind==='scheduled'?'Agendada':dates.kind==='estimate'?'Estimada':'Próxima';
-  return `<div class="protocolDates" data-protocol-dates="${dates.kind||'unknown'}"><span data-next-application="${dates.next||''}">${brief?label:'Próxima aplicação'} <b>${next}</b></span> · ${dates.last?'última em '+fmtDate(dates.last):'sem aplicação registrada'}${brief&&dates.next?'':`<small>${esc(note)}</small>`}</div>`;
+  return `<div class="protocolDates" data-protocol-dates="${dates.kind||'unknown'}"><span data-next-application="${dates.next||''}">${brief?label:'Próxima aplicação'} <b>${next}</b></span>${dates.last?' · última em '+fmtDate(dates.last):''}${brief&&dates.next?'':`<small>${esc(note)}</small>`}</div>`;
 }
 function itemSummary(name,allEvents,regimen,dates){
   const related=allEvents.filter(r=>r.medication===name).sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date))),first=related[0]?.event_date||null;
   const origins=unique([regimen?.source,regimen?.source_file,...related.map(r=>r.source)].filter(Boolean));
   const latest=related.at(-1);
   return `<article class="protocolSummaryCard">
-    <details><summary><h3>${esc(name)}</h3>${timing(dates,true)}</summary>
-      ${dates.kind==='estimate'?`<p>Estimativa pelo intervalo documentado de ${countLabel(dates.days,'dia','dias')}.</p>`:''}
+    <details><summary${dates?'':' data-protocol-dates="unknown"'}><h3>${esc(name)}</h3>${dates?timing(dates,true):''}</summary>
+      ${dates?.kind==='estimate'?`<p>Estimativa pelo intervalo documentado de ${countLabel(dates.days,'dia','dias')}.</p>`:''}
       ${latest?`<p>${esc(medicationContext(latest))}</p>`:''}
       <p>${countLabel(related.length,'registro','registros')}${first?' desde '+fmtDate(first):''} · ${origins.length?esc(origins.join(' · ')):'Origem não detalhada.'}</p>
     </details>
@@ -49,7 +49,7 @@ function lead(dates,firstDate,mostRecent){
   return `<section class="clNext" data-protocol-verdict>
     <div>Próxima aplicação ${firstDate?`<span>${status}</span>`:''}</div>
     ${firstDate?`<time datetime="${firstDate}">${fmtDate(firstDate)}</time><h2>${esc(first.map(([name])=>name).join(' · '))}</h2>`:'<h2>Sem próxima data confirmada.</h2>'}
-    <p>${mostRecent?lastLabel+fmtDate(mostRecent):'Nenhuma aplicação registrada.'}</p>
+    ${mostRecent?`<p>${lastLabel}${fmtDate(mostRecent)}</p>`:''}
   </section>`;
 }
 
@@ -61,6 +61,13 @@ export function renderTreatmentHub(){
   const today=localHealthDay(),applications=allEvents.filter(row=>row.event_type==='application'&&validDay(row.event_date)===row.event_date&&row.event_date<=today);
   const intervals=state.domainStatus.protocolIntervals==='ready'?state.data.protocolIntervals:null;
   const dates=new Map(names.map(name=>[name,protocolDates(name,allEvents,allRegimens,intervals,today)]));
+  // A scheduled first application is a dated row even without a prior event.
+  const dated=[],undated=[];
+  for(const name of filteredNames){
+    const timing=dates.get(name),known=timing.next||timing.last;
+    const list=known?dated:undated;
+    list.push(itemSummary(name,applications,regimenByName.get(name),known?timing:null));
+  }
   const firstDate=[...dates.values()].map(d=>d.next).filter(Boolean).sort()[0];
   const mostRecent=applications.reduce((last,row)=>row.event_date>last?row.event_date:last,'');
   const lastApplications=applications.filter(row=>row.event_date===mostRecent);
@@ -73,7 +80,11 @@ export function renderTreatmentHub(){
       <h2>Seus protocolos</h2>
       <p>Confira as datas estimadas no plano vigente.</p>
       <input id="treatmentQuery" type="search" aria-label="Buscar protocolo ou origem" placeholder="Buscar protocolo ou origem" value="${esc(state.ui.treatmentQuery||'')}">
-      <div class="protocolSummaryGrid">${filteredNames.map(name=>itemSummary(name,applications,regimenByName.get(name),dates.get(name))).join('')||empty(query()?'Nenhum registro corresponde à busca.':'Nenhum protocolo registrado.')}</div>
+      <div class="protocolSummaryGrid">
+        ${dated.join('')}
+        ${undated.length?`<div role="group" data-protocol-undated aria-labelledby="undatedLabel"><p id="undatedLabel">Sem aplicação registrada</p>${undated.join('')}</div>`:''}
+        ${filteredNames.length?'':empty(query()?'Nenhum registro corresponde à busca.':'Nenhum protocolo registrado.')}
+      </div>
     </section>
     ${renderCurrentTreatmentStatus(state.data,state.domainStatus)}
     <div class="clHistory">

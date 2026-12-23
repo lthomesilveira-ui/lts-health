@@ -47,8 +47,7 @@ function indicator(key,percent){
 }
 function dailyValue(m,refs,point=m.today){
   const unit=metrics[m.key][2],target=refs.targets?.[metrics[m.key][3]||'water_ml'];
-  // Use the same precision in the headline and the balance. Imported
-  // measurements can contain several insignificant decimal places.
+  // Derive the balance before rounding its label or the displayed target.
   const scale=m.key==='protein'||target!=null&&!Number.isInteger(Number(target))?10:1;
   const missing=point.value==null,v=missing?null:Math.round(Number(point.value)*scale)/scale;
   if(point.ambiguous)return '<strong>'+(point.needsReview?'Conciliar':'Sem total confirmado')+'</strong>';
@@ -66,8 +65,10 @@ function dailyValue(m,refs,point=m.today){
   const exact=Math.abs(delta),rounded=Math.round(exact);
   const measure=exact<1?fmtNum(exact,0,3):(rounded===exact?'':'~')+num(rounded);
   const verdict=delta===0?'Meta atingida':delta<0?'+'+fmtNum(exact,0,3)+' '+unit+' acima da referência':
-    (exact===1?'Falta ':'Faltam ')+measure+' '+unit;
-  const line=`<b>${amount}</b> <span>de ${fmtNum(target,0,1)} ${unit}</span>`;
+    m.key==='protein'&&exact<1?'Falta menos de 1 g':
+    (rounded===1&&exact>=1?'Falta ':'Faltam ')+measure+' '+unit;
+  const targetText=m.key==='protein'&&target>=1?num(target):fmtNum(target,0,1);
+  const line=`<b>${amount}</b> <span>de ${targetText} ${unit}</span>`;
   return `<strong class="dayReading"${inactive}>${line}</strong>${indicator(m.key,missing?null:100*v/target)}<small class="wkGap">${verdict}</small>`;
 }
 const previewTag=refs=>refs?.targets&&!refs.confirmed?'<em class="wkPreview">Prévia</em>':'';
@@ -229,7 +230,9 @@ function sessionView(w,store){
 }
 function metricDetail(m,store,period,open,week){
   const points=open?[m.today]:m.points;
-  const extra=open?'Hoje, parcial':range(week.bounds);
+  const refs=open&&m.key==='protein'?dailyReferences(store,localDay()):null;
+  const target=refs?.targets?.protein_g;
+  const extra=open?'Hoje, parcial'+(target>0?' · '+(refs.confirmed?'Referência':'Prévia')+' de '+fmtNum(target,0,3)+' g':''):range(week.bounds);
   const last=m.latest;
   const food=['energy','protein'].includes(m.key)
     ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice).map(p=>foodDay(store,week,p.date)).join('')):'';
