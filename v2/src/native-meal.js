@@ -1,11 +1,12 @@
 import {state,sb,esc,fmtNum,fmtDate} from './core.js';
 import {localDay} from './week-model.js';
 import {mealDays} from './native-meal-model.js';
+import {mealVision} from '../meal-pilot/meal-api.js';
 import {mealDraft} from '../meal-pilot/meal-model.js';
 import {openMealPilot} from '../meal-pilot/meal-ui.js';
 
 const number=value=>fmtNum(value,0,1);
-const macros=t=>number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura';
+const macros=t=>number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura'+(Number.isFinite(t.fiber)?' · '+number(t.fiber)+' g de fibra':'');
 const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
 let writing=false,modal=null,message='',messageOwner;
 export function closeMeal(){modal?.close();modal=null;message='';}
@@ -31,8 +32,8 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
     ${total?`<div class="mealSum"><b data-meal-kcal="${total.kcal}">${number(total.kcal)} kcal</b> · ${rows.length} ${rows.length===1?'refeição':'refeições'} no Health<small>${macros(total)}</small></div>`:''}
     ${choices}
     ${rows.map(row=>`<details data-meal-row data-disclosure="meal-${esc(row.id)}"><summary>${esc(clock(row.created))} · ${esc(row.items.map(x=>x.food).join(', '))} · ${number(row.totals.kcal)} kcal</summary>
-      ${row.items.map(x=>`<p><b>${esc(x.food)} · ${number(x.grams)} g · ${number(x.kcal)} kcal</b><small>${macros(x)}</small><small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small></p>`).join('')}
-      <small>Estimativa confirmada${row.photoUsed?' com auxílio de foto local':''}</small></details>`).join('')}
+      ${row.items.map(x=>`<p><b>${esc(x.food)} · ${number(x.grams)} g${x.unitCount?" · "+number(x.unitCount)+" un.":""} · ${number(x.kcal)} kcal</b><small>${macros(x)}</small><small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small></p>`).join('')}
+      <small>Estimativa confirmada${row.photoUsed?' com foto':''}</small></details>`).join('')}
   </section>`;
 }
 
@@ -62,7 +63,9 @@ export async function mealAction(button,refresh,redraw){
   message='';
   if(button.hasAttribute('data-meal-open')){
     const date=localDay();
-    modal=openMealPilot({onConfirm:async draft=>{
+    const history=state.route==='nutricao'?state.data.mealEntries:
+      state.week?.owner===owner?state.week.data.mealEntries:[];
+    modal=openMealPilot({history:history||[],vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
       const reviewed=mealDraft(draft.items,{photoUsed:draft.photoUsed});
       await save(owner,{entry_id:draft.entry_id,entry_date:date,kind:'meal',items:reviewed.items,photo_used:reviewed.photoUsed},refresh);
     }});

@@ -130,7 +130,7 @@ function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferen
   const label=date===week.today?dailyValue(m,refs):
     '<strong>'+(point.ambiguous?'Conciliar':point.value!=null?fmt('water',point.value):empty(m.status))+'</strong>';
   const detail=`<details data-disclosure="native-water-${esc(date)}"><summary aria-label="Outro volume, registros e fontes de água"><span>Registros e fontes</span><b aria-hidden="true">Outro</b></summary>
-    ${allowAdd?`<div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="Outro (mL)" aria-label="Outro volume em mL" data-water-draft="new-${esc(date)}"><button data-water-action="custom" ${disabled}>Registrar</button></div>`:''}
+    ${allowAdd?`<div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ex. 700" aria-label="Outro volume em mL" data-water-draft="new-${esc(date)}"><span aria-hidden="true">mL</span><button data-water-action="custom" ${disabled}>Registrar</button></div>`:''}
     <b>Registros de água${manual.drinks.length?' · '+manual.drinks.length:''}</b>
     ${m.incomplete?'<p>Leitura parcial. Ainda falta conferir uma das fontes de água.</p>':''}
     ${point.source?`<p>Fonte: ${esc(displaySource(point.source))}</p>`:''}${point.needsReview?'<p>Use só o Health se todos os volumes do dia estiverem registrados nele.</p>':''}

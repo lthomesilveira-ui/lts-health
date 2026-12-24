@@ -104,3 +104,34 @@ body:has(:is(#entryModal,#moreSheet):not(.hidden)) #quickWaterNotice {visibility
 }
 @media (min-width:841px){#quickWaterNotice:not([hidden]) {bottom:24px}}
 @media print {#quickWater,#quickWaterNotice,#quickWaterPanel {display:none!important}}
+
+/* Keep both pill targets usable at phone widths. The right half opens
+   volume entry and the history without an intermediate menu. */
+html body #app #quickWater [data-quick-open]>.qwDots {
+ align-items:center;gap:2px;min-height:13px
+}
+html body #app #quickWater .qwDots b {
+ color:var(--hs-accent);font:650 11.5px/1.15 var(--hs-font);white-space:nowrap;margin-right:2px
+}
+#quickWater .qwDots [data-day-kind] {width:4px;height:4px}
+#quickWaterPanel [data-quick-form] {margin:14px 0 18px;padding:0}
+#quickWaterPanel [data-quick-form] label {display:block;font:650 15px/1.4 var(--hs-font);margin-bottom:6px}
+#quickWaterPanel [data-quick-form]>div {display:flex;gap:8px;align-items:center;position:relative}
+#quickWaterPanel #qwVolume {
+ min-width:0;flex:1;box-sizing:border-box;height:48px;padding:0 40px 0 12px;
+ border-radius:14px;border:1px solid var(--hs-line);background:var(--hs-paper);
+ color:var(--hs-ink);font:600 18px/1.2 var(--hs-font);font-variant-numeric:tabular-nums
+}
+#screenHost .dayIntake .wkWaterEdit input[data-water-draft^="new-"] {padding-right:40px}
+#screenHost .dayIntake .wkWaterEdit input[data-water-draft^="new-"]+span,
+#quickWaterPanel #qwVolume+span {margin-left:-48px;width:40px;text-align:center;color:var(--hs-muted);pointer-events:none}
+#quickWaterPanel button[data-quick-save] {
+ background:var(--hs-accent)!important;color:white!important;padding:0 16px!important;min-height:48px!important
+}
+#quickWaterPanel #qwFeedback:not(:empty){margin-top:6px}
+@media(max-width:374px){
+ html body #app #quickWater .qwDots b{font-size:11px}
+}
+@media(max-width:540px){
+ #quickWaterPanel[open]{margin-top:max(12px,env(safe-area-inset-top,0px))}
+}

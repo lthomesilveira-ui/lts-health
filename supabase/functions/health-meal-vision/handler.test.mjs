@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createMealVisionHandler} from './handler.mjs';
+
+const origin = 'https://lthomesilveira-ui.github.io';
+const user = {id:'AABBCCDD-1234-4567-890a-BBCCDDEEFF00', role:'authenticated', is_anonymous:false};
+const secretName = 'LTS_MEAL_OPENAI_aabbccdd12344567890abbccddeeff00';
+const item = {food:'Pão francês', grams:50, unitCount:1, kcal:140, protein:5, carbs:27, fat:1, fiber:1, confidence:'média'};
+const prefix = 'data:image/jpeg;base64,';
+// Generated 16px solid-color JPEG fixture. No user photo or external endpoint.
+const image = prefix + '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKjAB//Z';
+const analyze = {action:'analyze', consent:true, image};
+const result = items => ({status:'completed', output:[{type:'message',content:[
+  {type:'output_text', text:JSON.stringify({items})}
+]}]});
+const setup = (overrides={}) => {
+  const calls = [], reads = [];
+  const env = {SUPABASE_URL:'https://sandbox.invalid', SUPABASE_ANON_KEY:'public-fixture', [secretName]:'fixture-owner-key', ...overrides.env};
+  const handler = createMealVisionHandler({
+    getEnv(name) { reads.push(name);return env[name]; },
+    async request(url,opts) {
+      calls.push({url:String(url),...opts});
+      if (String(url) === 'https://sandbox.invalid/auth/v1/user')
+        return Response.json(overrides.user ?? user,{status:overrides.status ?? 200});
+      if (overrides.reject) throw Error('do not leak private details');
+      return Response.json(overrides.output ?? result([item]), {status:overrides.modelStatus ?? 200});
+    }
+  });
+  async function send(payload=analyze, headers={}, method='POST') {
+    return handler(new Request('https://sandbox.invalid/functions/v1/health-meal-vision', {
+      method, headers:{origin,authorization:'Bearer sandbox-user-token','content-type':'application/json',...headers},
+      body:method==='POST'?JSON.stringify(payload):undefined
+    }));
+  }
+  return {send, calls, reads};
+};
+
+test('exact origin and preflight only, no cookie auth',async()=>{
+  const {send,calls}=setup();
+  assert.equal((await send(analyze,{origin:'https://other.invalid'})).status,403);
+  assert.equal((await send(analyze,{},'GET')).status,405);
+  assert.equal((await send(analyze,{authorization:''})).status,401);
+  const res=await send(null,{},'OPTIONS');
+  assert.equal(res.status,204);
+  assert.equal(res.headers.get('access-control-allow-origin'),origin);
+  assert.equal(calls.length,0);
+});
+test('failed, malformed or anonymous accounts cannot reach any private key',async()=>{
+  for(const overrides of [{status:401},{user:{...user,is_anonymous:true}},{user:{...user,id:'invalid'}},{user:{...user,role:'anon'}}]){
+    const {send,calls,reads}=setup(overrides);
+    assert.equal((await send()).status,401);
+    assert.equal(calls.length,1);
+    assert(!reads.includes(secretName));
+  }
+});
+test('status validates the bearer and exposes the verified owner key name only',async()=>{
+  for(const key of [undefined,'fixture-owner-key']){
+    const {send,calls}=setup({env:{[secretName]:key,OPENAI_API_KEY:'never-use'}});
+    const status=await send({action:'status'});
+    assert.deepEqual(await status.json(),{configured:!!key,secretName});
+    assert.equal(status.headers.get('cache-control'),'no-store');
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].headers.authorization,'Bearer sandbox-user-token');
+    assert.equal(calls[0].headers.apikey,'public-fixture');
+    assert.equal(calls[0].body,undefined);
+    if(!key)assert.equal((await send()).status,409);
+    assert(calls.every(c=>c.method==='GET'));
+  }
+});
+test('owner isolation, explicit consent and no user-supplied key or model',async()=>{
+  const other=setup({user:{...user,id:'b83aef17-5299-4497-a3d4-7ad7d78e6e67'}});
+  assert.equal((await other.send()).status,409);
+  const {send,calls}=setup();
+  for(const fields of [{consent:false},{consent:'true'},{consent:undefined},{key:'override'},{model:'override'},{user_id:user.id}]){
+    assert((await send({...analyze,...fields})).status>=400);
+  }
+  assert(calls.every(c=>c.method==='GET'));
+});
+test('rejects malformed, oversized and disguised images before the model call',async()=>{
+  const {send,calls}=setup();
+  for(const value of ['https://example.invalid',null,prefix+'broken',prefix+btoa('\xff\xd8\xff\xd9'),image.slice(0,-12),prefix+'a'.repeat(1_335_000)]){
+    assert((await send({...analyze,image:value})).status>=400);
+  }
+  assert(calls.every(c=>c.method==='GET'));
+});
+test('one image, stripped metadata, fixed model and schema, no history or identifiers',async()=>{
+  const {send,calls}=setup();
+  const raw=atob(image.slice(prefix.length));
+  const withMetadata=prefix+btoa(raw.slice(0,2)+'\xff\xe1\0\x08SECRET\xff\xe2\0\x05ICC'+raw.slice(2));
+  assert.deepEqual(await (await send({...analyze,image:withMetadata})).json(),{items:[item]});
+  assert.equal(calls.length,2);
+  const c=calls[1],body=JSON.parse(c.body);
+  assert.equal(c.url,'https://api.openai.com/v1/responses');
+  assert.equal(c.headers.Authorization,'Bearer fixture-owner-key');
+  assert.equal(body.model,'gpt-5.4-mini');
+  assert.equal(body.max_output_tokens,1800);
+  assert.equal(body.reasoning.effort,'none');
+  assert.equal(body.store,false);
+  assert.equal(body.text.format.strict,true);
+  assert.deepEqual(body.text.format.schema.properties.items.items.required,Object.keys(item));
+  assert.equal(body.input.length,1);
+  const data=body.input[0].content[0];
+  assert.equal(data.detail,'high');
+  assert(!atob(data.image_url.slice(prefix.length)).includes('SECRET'));
+  for(const forbidden of [user.id,secretName,'sandbox-user-token','fixture-owner-key'])assert(!c.body.includes(forbidden));
+});
+test('no visible food yields an empty draft, never a fabricated item',async()=>{
+  assert.deepEqual(await (await setup({output:result([])}).send()).json(),{items:[]});
+});
+test('rejects invalid nutrient ranges, missing data, extra keys, partial answers and excess rows',async()=>{
+  const invalid = [{protein:null},{fiber:undefined},{carbs:-1},{kcal:1e8},{fat:80},{grams:0},{unitCount:0},
+    {food:' '},{confidence:'unknown'},{extra:true}].map(x=>result([{...item,...x}]));
+  for(const output of [...invalid,result(Array(13).fill(item)),{...result([item]),status:'incomplete'}]){
+    assert.equal((await setup({output}).send()).status,502);
+  }
+});
+test('no automatic provider retries, errors are redacted',async()=>{
+  for(const overrides of [{reject:true},{modelStatus:429},{modelStatus:500}]){
+    const {send,calls}=setup(overrides);
+    const res=await send();
+    assert.equal(res.status,overrides.modelStatus===429?429:502);
+    assert.doesNotMatch(await res.text(),/private details|fixture|data:image|Pão/);
+    assert.equal(calls.length,2);
+  }
+});

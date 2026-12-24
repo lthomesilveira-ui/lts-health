@@ -48,7 +48,7 @@ export async function waterAction(action,raw,redraw,refresh){
    const {error}=await query.abortSignal(controller.signal);
    if(error)throw error;
   }finally{clearTimeout(timeout);}
-  persist(owner,null);notice='Registro salvo';
+  persist(owner,null);notice=action==='undo'?'Registro desfeito':'Registro salvo';
   if(state.session?.user?.id===owner){
    if(op.kind==='drink')receipt={owner,op,id:op.entry_id,until:performance.now()+5000};
    if(op.kind==='correct'&&receipt?.id===op.entry_id)receipt=null;

@@ -2,7 +2,8 @@ import {mealDraft,reconcileMealDay} from '../meal-pilot/meal-model.js';
 
 export const mealFields='entry_id,entry_date,kind,items,photo_used,created_at';
 const nativeSource='LTS Health';
-const macros=t=>({calories_kcal:t.kcal,protein_g:t.protein,carbs_g:t.carbs,fat_g:t.fat});
+const macros=t=>({calories_kcal:t.kcal,protein_g:t.protein,carbs_g:t.carbs,fat_g:t.fat,
+  ...(Number.isFinite(t.fiber)?{fiber_g:t.fiber}:{})});
 
 // Only a confirmed diary entry contributes. Never infer a meal from an image,
 // a meal plan, a daily sum, or from the presence of a source in another field.
