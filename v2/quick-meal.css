@@ -1,0 +1,64 @@
+/* The same search surface in Nutrition and the meal editor. */
+body :is(#app #screenHost .ltsNutritionProduct,dialog.mfEditor) .mealFast{
+ --mf-ink:#162e32;--mf-muted:#4c6465;--mf-teal:#006d61;--mf-faint:#edf6f4;
+ min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;
+ text-align:left;line-height:1.35;align-content:start;color:var(--mf-ink);margin:0 0 6px;padding:0;
+}
+body #app #screenHost .ltsNutritionProduct .mealFast,body dialog.mfEditor .mealFast{
+ & *{min-width:0;box-sizing:border-box}
+ & [hidden],&[data-querying] :is(.mfStrip,details){display:none!important}
+ & .mfField{display:flex;gap:10px;padding:0 14px;align-items:center;height:50px;background:white;border:1px solid #ccdcda;border-radius:16px;color:var(--mf-teal);box-shadow:0 3px 9px #193d3806}
+ & .mfField:focus-within{border-color:var(--mf-teal);box-shadow:0 0 0 3px #00837618}
+ & svg{flex:none}
+ & input[type=search]{width:100%!important;flex:1;color:var(--mf-ink)!important;font:450 16px/1.3 system-ui!important;padding:0!important;height:46px!important;border:0!important;outline:0!important;background:none!important;box-shadow:none!important}
+ & input::placeholder{color:#526969}
+ & .mfStrip{display:flex;flex-wrap:nowrap;align-items:stretch;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+ & .mfStrip::-webkit-scrollbar{display:none}
+ & button{display:grid!important;align-content:center!important;justify-content:start!important;flex:none;margin:0!important;padding:6px 11px!important;gap:2px!important;min-height:49px!important;height:auto!important;width:auto!important;
+ max-width:168px;text-align:left!important;white-space:normal!important;background:#fff!important;border:none!important;border-radius:13px!important;box-shadow:none!important;line-height:1.3!important;color:var(--mf-ink)!important;touch-action:manipulation;cursor:pointer;scroll-snap-align:start}
+ & [data-combos] button{background:#def0ec!important;color:#065f57!important}
+ & b,& small{font:600 14px/1.35 system-ui!important;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;letter-spacing:normal!important;color:inherit!important}
+ & small{font:450 12px/1.35 system-ui!important;color:var(--mf-muted)!important}
+ & [data-quick-foods] b{font-size:13px!important;font-weight:520!important}
+ & [data-quick-foods] button{padding:3px 10px!important;background:#ffffffc9!important}
+ & [data-food-list]{max-height:min(55dvh,460px);background:white;border-radius:16px;padding:0 12px;overscroll-behavior:contain;overflow:auto;box-shadow:0 3px 14px #183b3910}
+ & [data-food-list] button{width:100%!important;max-width:none!important;grid-template-columns:minmax(0,1fr) 36px!important;gap:2px!important;padding:10px 1px!important;border-radius:0!important;align-items:center;border-bottom:1px solid #e4eeec!important}
+ & [data-food-list] button:last-child{border:0!important}
+ & [data-food-list] b{font-size:15px!important;white-space:normal;overflow-wrap:anywhere;letter-spacing:-.2px!important}
+ & [data-food-list] span{font:550 13px/1.3 system-ui!important;color:#284644!important}
+ & [data-food-list] i{grid-column:2;grid-row:1/4;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--mf-faint);font:500 21px system-ui;color:var(--mf-teal)}
+ & [data-food-list] button:is(:active,:focus-visible,[aria-selected=true]){background:var(--mf-faint)!important}
+ & [data-more-meals]{background:none!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important}
+ & [data-more-meals] summary{font:550 13px/1.3 system-ui!important;color:var(--mf-teal)!important;padding:6px 2px!important;min-height:0!important;cursor:pointer}
+}
+body dialog.mfEditor {
+ & [hidden],& [data-filled] .mealFast :is(.mfStrip,details),& [data-filled] [data-usuals]{display:none!important}
+ & [data-slot]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:#edf3f2;border-radius:12px;padding:3px;margin:10px 0}
+ & [data-slot] button{color:#415756!important;background:none!important;border:0!important;font-size:14px!important;padding:6px 3px!important;min-height:38px;box-shadow:none!important}
+ & [data-slot] button[aria-pressed=true]{color:#00685b!important;background:white!important;box-shadow:0 1px 4px #193d391a!important}
+ & .mfTools{grid-template-columns:.86fr 1.05fr 1fr;gap:6px;margin-top:12px}
+ & .mfTools :is(label,button){background:#edf6f4!important;border:none!important;color:#086258!important;font-size:13px!important;line-height:1.2!important;text-align:center;padding:7px!important}
+ & [data-pin-name]{background:#fff;color:#162e32;width:100%;border:1px solid #aecac6;padding:9px;border-radius:10px;font:16px system-ui}
+ & [data-favorite]{padding:6px 0;border-top:1px solid #e1ecea}
+ & [data-add]{font-size:14px!important;background:none!important;border:none!important;padding-left:0!important}
+ & .mealFast [data-food-list]{max-height:min(45dvh,340px)}
+ & .mealFast [data-quick-foods] button{background:#f3f7f6!important}
+ & [data-quick-row]{margin:0!important;padding:6px 0!important;gap:1px!important}
+ & [data-quick-row] strong{font-size:15px!important;font-weight:610!important}
+ & [data-quick-row] .meal-row button{min-height:36px!important;padding:4px!important;background:none!important}
+ & [data-quick-row] .meal-pair label{display:flex;align-items:center;gap:5px;font:500 13px/1.2 system-ui;color:#425956}
+ & [data-quick-row] .meal-pair input{width:70px!important;flex:1;margin:0!important;min-width:56px;min-height:40px;height:40px;padding:6px!important;text-align:center;color:#163c36}
+ & [data-quick-row] [data-more]{min-height:31px!important;font-size:13px!important}
+ & [data-quick-row] [data-macros] label{display:block}
+ & [data-quick-row] [data-macros] input:not([type=checkbox]){width:100%!important}
+ & [data-quick-row] [data-macros] .meal-check{display:flex}
+ & .meal-confirm button:disabled{opacity:.5}
+}
+body #app #screenHost .mfSum>div{display:flex!important;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+body #app #screenHost .mfSum [data-meal-undo]{color:#00675c!important;background:#edf7f4!important;font-size:14px!important;min-height:42px!important;width:auto!important;padding:8px 12px!important;border:0!important}
+
+body #app #screenHost .ltsNutritionProduct>.mealFast{margin-top:12px!important}
+body #app #screenHost .ltsNutritionProduct .ltsCockpitHeading [data-meal-open]{color:#00675c!important;background:#deefeb!important;font-size:14px!important}
+body #app #screenHost .mfSum>div>b{font-size:22px!important;letter-spacing:-.5px}
+body dialog.mfEditor [data-quick-row] .meal-pair label:first-child[hidden]+label{grid-column:1/-1;justify-content:start}
+body dialog.mfEditor [data-quick-row] .meal-pair label:first-child[hidden]+label input{max-width:120px}

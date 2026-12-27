@@ -65,3 +65,28 @@ O teste de interface usa uma imagem artificial, reabre o formulário em
 modo manual e verifica a área de toque após a rolagem. O último cenário
 simula uma resposta perdida e recarrega o armazenamento isolado da aba
 para conferir a quantidade de refeições e o total.
+
+## Busca e atalhos
+
+A cada letra a consulta roda localmente sobre o histórico autorizado e a
+tabela TACO. A base pessoal contém apenas sugestões. Totais diários ou por
+refeição sem nomes de alimentos não viram itens por inferência. As unidades
+sem equivalência documentada em gramas continuam na medida original.
+O atalho de uma refeição e a escolha de um alimento só preenchem o rascunho.
+A confirmação usa um identificador estável. Desfazer registra uma reversão
+do mesmo usuário e dia. Nenhuma linha anterior é apagada.
+
+O LTS tem precedência na mesma data e refeição. Outros horários do MFP
+só entram quando os horários podem ser separados e os subtotais conferem
+com a energia e a proteína do dia. Se só existir um total diário ou houver
+conflito, a pessoa pode escolher o diário do dia e os dois não são somados.
+Uma escolha explícita prevalece.
+
+Para embalagens, a foto do código é lida no aparelho. Só a confirmação da
+consulta envia o código de barras ao Open Food Facts. Sem cobertura, use a
+busca local ou registre os valores da embalagem.
+
+Teste isolado de 390 px com Playwright a partir da raiz do repositório
+
+    node v2/meal-pilot/meal-fast-browser.mjs
+    node --test v2/meal-pilot/*.test.mjs v2/meal-overlap.test.mjs

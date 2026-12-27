@@ -18,7 +18,10 @@ export function resizePortion(item,grams){
   if(!(g>0&&g<=10000))return null;
   let original;
   try{original=validateItem(item);}catch{return null;}
+  if(!original.grams)return null;
   const out={food:original.food,grams:g};
+  if(original.unitLabel)out.unitLabel=original.unitLabel;
+  if(original.barcode)out.barcode=original.barcode;
   for(const key of fields){
     if(original[key]==null)continue;
     const value=round(original[key]*g/original.grams,key==='unitCount'?100:10);
@@ -33,6 +36,7 @@ export function resizePortion(item,grams){
 function servings(items){
   const byFood=new Map();
   for(const item of items){
+    if(item.unitOnly)continue;
     const key=foodKey(item.food),prior=byFood.get(key);
     if(!prior){byFood.set(key,{...item});continue;}
     prior.grams+=item.grams;

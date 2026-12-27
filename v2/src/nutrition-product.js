@@ -1,6 +1,8 @@
 import {renderNutritionVerdict} from './nutrition-verdict.js';
 import {diaryReadings} from './week-model.js';
 import {mealJournal,mealActionButton} from './native-meal.js';
+import {mealDays} from './native-meal-model.js';
+import {quickMarkup} from '../meal-pilot/meal-fast.js';
 import {diaryHydration} from './diary-hydration.js';
 import {state,esc,fmtNum,fmtDate,num,norm} from './core.js';
 import {homeCockpitModel,nutritionPanel,waterPanel} from './home-cockpit.js';
@@ -127,7 +129,7 @@ export function renderProductNutrition(){
   const diary=renderArchiveDiary(archive,goals);
   // A total from an import is not a meal entry. Never infer items from it.
   const noMeals=state.domainStatus.mealEntries==='ready'&&
-    !(state.data.mealEntries||[]).some(row=>row.entry_date===week.today&&row.kind==='meal');
+    !mealDays(state.data.mealEntries).get(week.today)?.meals.length;
   // Enter through Timeline or the source links with the selected diary open.
   // Subsequent updates retain the disclosure state through the shared shell.
   const openDiary=Boolean(state.ui.nutritionDate&&!globalThis.document?.querySelector?.('.ltsNutritionProduct'));
@@ -145,8 +147,9 @@ export function renderProductNutrition(){
     week.metrics.energy.incomplete||week.metrics.protein.incomplete?'Os totais de hoje ainda estão incompletos.':
     'Registre a primeira refeição de hoje.';
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
-  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store)}</header>
-  ${intake}${mealJournal(store,week.today,points,true,true)}
+  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Foto ou código')}</header>
+  ${quickMarkup()}
+  ${noMeals?intake:''}${mealJournal(store,week.today,points,true,true)}${noMeals?'':intake}
   ${noMeals?'<p class="nvNoMeals">'+esc(emptyText)+'</p>':''}
   <div class="nvDetails">
     ${panels}

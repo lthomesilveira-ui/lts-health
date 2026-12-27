@@ -1,0 +1,203 @@
+// Standalone mobile regression. Serve only local files and an in-memory SDK.
+// No live account, database, device storage or food-service requests.
+import assert from 'node:assert/strict';
+import {mkdir,readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium,webkit} from 'playwright';
+import {reviewService} from '../synthetic-review-service.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const base='http://127.0.0.1:17549/v2/';
+const timezoneId='America/Sao_Paulo';
+const localDate=new Intl.DateTimeFormat('en-CA',{timeZone:timezoneId,year:'numeric',month:'2-digit',day:'2-digit'});
+const today=localDate.format(new Date());
+const yesterday=new Date(Date.parse(today+'T12:00:00Z')-86400000).toISOString().slice(0,10);
+const owner='synthetic-review-user';
+const breakfast={
+  user_id:owner,kind:'meal',entry_id:'a53c4ae2-9796-4f42-8578-08f1a70b40b2',
+  entry_date:yesterday,created_at:yesterday+'T10:30:00.000Z',photo_used:false,
+  meal_slot:'breakfast',shortcut_name:'Meu café',reverses:null,
+  items:[
+    {food:'Ovo cozido',grams:100,unitCount:2,kcal:146,protein:13,carbs:1,fat:10,fiber:0},
+    {food:'Pão francês',grams:50,unitCount:1,kcal:150,protein:4,carbs:29.3,fat:1.6,fiber:1.2}
+  ]
+};
+
+function installDiary(owner,today){
+  const sdk=window.supabase.createClient(),from=sdk.from;
+  const db=window.__reviewDb;
+  const rows=db.health_meal_diary=JSON.parse(sessionStorage.getItem('qa-diary')||'null')||db.health_meal_diary;
+  const writes=window.__reviewWrites=JSON.parse(sessionStorage.getItem('qa-writes')||'[]');
+  sdk.from=table=>{
+    const query=from(table);
+    if(table==='health_meal_diary')query.upsert=(row,options)=>{
+      if(row.user_id!==owner||row.entry_date!==today||!row.entry_id||!options?.ignoreDuplicates||
+         !['meal','undo'].includes(row.kind)||JSON.stringify(row).match(/blob:|data:image/i))
+        throw Error('Unexpected write');
+      if(row.kind==='undo'&&!rows.some(r=>r.entry_id===row.reverses&&r.entry_date===today&&r.kind==='meal'))
+        throw Error('Cannot undo a different meal');
+      writes.push({id:row.entry_id,kind:row.kind});
+      if(!rows.some(r=>r.entry_id===row.entry_id))rows.push({...row,created_at:new Date().toISOString()});
+      sessionStorage.setItem('qa-diary',JSON.stringify(rows));
+      sessionStorage.setItem('qa-writes',JSON.stringify(writes));
+      return {abortSignal:async()=>({error:null})};
+    };
+    return query;
+  };
+  window.supabase.createClient=()=>sdk;
+}
+const sdk=reviewService({health_meal_diary:[breakfast],health_meal_suggestions:[{user_id:owner,payload:{foods:[],combos:[]}}]})+
+  ';('+installDiary.toString()+')('+JSON.stringify(owner)+','+JSON.stringify(today)+');';
+const engine=process.env.LTS_MEAL_BROWSER==='webkit'?webkit:chromium;
+const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined});
+const dir=process.env.LTS_TEST_CAPTURE,errors=[];
+let page;
+try{
+  if(dir)await mkdir(dir,{recursive:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,timezoneId,serviceWorkers:'block'});
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(req.method()!=='GET'){errors.push('Unexpected write');return route.abort();}
+    if(url.pathname.endsWith('/supabase.js'))return route.fulfill({body:sdk,contentType:'application/javascript'});
+    if(!url.href.startsWith(base))return route.abort();
+    const file=path.resolve(root,url.pathname.slice(4)||'index.html');
+    if(!file.startsWith(root)||!await readFile(file).then(()=>true,()=>false))return route.abort();
+    return route.fulfill({path:file});
+  });
+  page=await context.newPage();
+  page.on('pageerror',err=>errors.push(err.message));
+  page.setDefaultTimeout(8000);
+  let captureTime=0;
+  const capture=async title=>{
+    if(!dir)return;
+    const start=performance.now();
+    await page.screenshot({path:path.join(dir,'refeicao-'+title+'-390.png'),scale:'css'});
+    captureTime+=performance.now()-start;
+  };
+  const snapshot=()=>page.evaluate(()=>({rows:window.__reviewDb.health_meal_diary,writes:window.__reviewWrites,
+    denied:window.__reviewDenied}));
+  const surface=page.locator('.ltsNutritionProduct');
+  const search=page.locator('[data-fast-search]:visible').first();
+  const breakfastButton=page.locator('[data-quick-combo]:visible').filter({hasText:/Meu café/i}).first();
+  const dialog=page.locator('dialog.ltsMealPilot');
+  const query=dialog.locator('[data-food-query]');
+  const cart=dialog.locator('[data-items]');
+  const confirm=dialog.locator('button[type=submit]');
+  const undo=page.locator('[data-meal-undo]:visible').first();
+  const inlineChoice=surface.locator('[data-food-pick]:visible').first();
+  const dialogChoice=dialog.locator('[data-food-pick]:visible').first();
+  const kcal=page.locator('[data-meal-kcal]').first();
+  const waitTotal=async n=>page.waitForFunction(total=>Number(document.querySelector('[data-meal-kcal]')?.dataset.mealKcal)===total,n);
+  const measuredStart=()=>performance.now()-captureTime;
+  const elapsed=start=>Math.round(measuredStart()-start);
+  const pause=async()=>page.waitForTimeout(450); // Budget for choosing a result, not a readiness check.
+  const assertFits=async locator=>assert.ok(await locator.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'390 px overflow');
+  const checkCart=async n=>{
+    assert.equal(await cart.locator('[name=grams]').count(),n);
+    assert.equal(await cart.locator('[name=unitCount]').count(),n);
+    assert.ok(await cart.locator('[name=grams]').evaluateAll(list=>list.every(el=>Number(el.value.replace(',','.'))>0)));
+  };
+  await page.goto(base+'#nutricao');
+  await search.waitFor();await breakfastButton.waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  await assertFits(surface);
+  assert.ok(await search.evaluate(el=>el.getBoundingClientRect().bottom<innerHeight));
+  await capture('nutricao');
+
+  // Two taps to confirm a saved combo, no write at selection.
+  const comboStart=measuredStart();
+  await breakfastButton.tap();
+  await dialog.waitFor();
+  await checkCart(2);
+  assert.equal((await snapshot()).writes.length,0);
+  assert.equal(await cart.locator('[name=unitCount]').first().inputValue(),'2');
+  await capture('combo');await pause();
+  await confirm.tap();await dialog.waitFor({state:'detached'});
+  await waitTotal(296);
+  const comboMs=elapsed(comboStart);
+  const saved=await snapshot();
+  assert.equal(saved.rows.length,2);assert.equal(saved.writes.length,1);
+  assert.equal(saved.rows[1].meal_slot,'breakfast');
+  assert.deepEqual(saved.rows[1].items.map(row=>row.food),breakfast.items.map(row=>row.food));
+  await undo.waitFor();
+  await capture('desfazer');
+  await undo.tap();
+  await kcal.waitFor({state:'detached'});
+  const reversed=await snapshot();
+  assert.equal(reversed.rows.length,3);
+  assert.deepEqual(reversed.writes.map(w=>w.kind),['meal','undo']);
+  assert.equal(reversed.rows[2].reverses,saved.rows[1].entry_id);
+  assert.deepEqual(reversed.rows[0],breakfast);
+  await capture('desfeita');
+
+  // The cloud diary is never used. A reload checks that the compensating
+  // entry still cancels only the new meal, preserving yesterday's shortcut.
+  await page.reload();await breakfastButton.waitFor();
+  assert.equal(await kcal.count(),0);
+  const start=measuredStart();
+  await search.tap();
+  assert.ok(await search.evaluate(e=>document.activeElement===e),'Food search receives focus immediately');
+  assert.equal(await dialog.count(),0,'Nutrition starts the search inline');
+  const resultTimes=[];
+  let count=0;
+  for(const [word,match] of [['arroz',/arroz/i],['feijao',/feij[aã]o/i],['frango',/frango/i]]){
+    const input=count?query:search;
+    const choice=count?dialogChoice:inlineChoice;
+    if(!await input.evaluate(e=>document.activeElement===e))await input.tap();
+    const samples=[];
+    for(const ch of word){
+      await input.pressSequentially(ch,{delay:100});
+      const current=await input.evaluate(e=>({value:e.value,count:document.getElementById(e.getAttribute('aria-controls')).children.length,open:e.getAttribute('aria-expanded')}));
+      assert.equal(current.open,'true');assert.ok(current.count>0);samples.push(current.value);
+    }
+    assert.deepEqual(samples,Array.from(word,(_,i)=>word.slice(0,i+1)));
+    const typed=performance.now();
+    await choice.waitFor();
+    const result=await choice.innerText();
+    resultTimes.push(Math.round(performance.now()-typed));
+    assert.match(result,match);assert.match(result,/kcal/i);assert.match(result,/prot|\bP\b/i);
+    if(!count){
+      assert.equal(await dialog.count(),0);
+      await capture('busca');
+    }
+    await pause();
+    await choice.tap();await dialog.waitFor();await checkCart(++count);
+    if(count===1){
+      assert.equal(await dialog.locator('[data-slot] [data-slot-pick]').count(),4);
+      await dialog.locator('[data-slot] [data-slot-pick="lunch"]').tap();
+    }
+    assert.equal(await query.inputValue(),'','Search is ready for the next item');
+  }
+  const plateMs=elapsed(start);
+  assert.equal((await snapshot()).writes.length,2);
+  const grams=cart.locator('[name=grams]').first();
+  await grams.fill('150');await grams.blur();
+  const pin=dialog.locator('[data-pin]');
+  if(!await pin.isChecked())await pin.check();
+  const name=dialog.locator('[data-pin-name]:visible,[name=shortcut_name]:visible').first();
+  if(await name.count())await name.fill('Meu almoço');
+  await cart.locator('section').first().evaluate(e=>e.scrollIntoView({block:'start'}));
+  await assertFits(dialog);await assertFits(dialog.locator('.meal-scroll'));
+  await capture('prato');
+  await confirm.tap();await dialog.waitFor({state:'detached'});
+  const lunch=await snapshot(),entry=lunch.rows.at(-1);
+  assert.equal(lunch.writes.length,3);assert.equal(lunch.rows.length,4);
+  assert.equal(entry.meal_slot,'lunch');assert.ok(entry.shortcut_name);
+  assert.equal(entry.items.length,3);assert.equal(entry.items[0].grams,150);
+  const total=Math.round(entry.items.reduce((sum,row)=>sum+row.kcal,0)*10)/10;
+  await waitTotal(total);
+  const lunchMs=elapsed(start);
+  assert.ok(lunchMs<30000,'Lunch including portion edit should take under 30s');
+  await capture('registrada');
+  await page.reload();await waitTotal(total);
+  assert.equal((await snapshot()).writes.length,3);
+  assert.deepEqual((await snapshot()).denied,[]);assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({browser:engine.name(),viewport:'390x844',comboTwoTapsMs:comboMs,
+    searchToThreeItemsMs:plateMs,searchToConfirmedLunchMs:lunchMs,resultProbeMs:resultTimes,
+    fixture:'100ms per character, 450ms per food, no camera, live network or keyboard latency, screenshots excluded'}));
+} catch(error){
+  if(dir&&page)await page.screenshot({path:path.join(dir,'refeicao-falha-390.png'),scale:'css'}).catch(()=>{});
+  if(errors.length)console.error(errors);
+  throw error;
+} finally{await browser.close();}

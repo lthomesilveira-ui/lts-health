@@ -36,7 +36,8 @@ function addFiber(totals,rows){
 }
 export function validateItem(row){
  const food=String(row.food||"").trim(),grams=number(row.grams,10000);
- if(!food||food.length>140||grams==null||grams<=0)throw Error("Informe alimento e porção.");
+ const unitOnly=row.unitOnly===true&&absent(row.grams)&&number(row.unitCount,10000)>0&&typeof row.unitLabel==='string'&&row.unitLabel.trim().length>0;
+ if(!food||food.length>140||(!unitOnly&&!(grams>0)))throw Error("Informe alimento e porção.");
  const macros=Object.fromEntries(nutrients.map(k=>[k,number(row[k],k==="kcal"?20000:10000)]));
  // Missing is not zero. Explicit zero is accepted.
  if(nutrients.some(k=>macros[k]==null))throw Error("Revise calorias e os três macros antes de salvar.");
@@ -49,6 +50,9 @@ export function validateItem(row){
   portion.unitCount=number(row.unitCount,10000);
   if(!(portion.unitCount>0))throw Error("Confira o número de unidades.");
  }
+ if(portion.unitCount&&typeof row.unitLabel==='string'&&row.unitLabel.trim())portion.unitLabel=row.unitLabel.trim().slice(0,38);
+ if(unitOnly)portion.unitOnly=true;
+ if(typeof row.barcode==='string'&&/^\d{8,14}$/.test(row.barcode))portion.barcode=row.barcode;
  const referenceId=catalog.some(x=>x.id===row.referenceId)?row.referenceId:null;
  return {food,grams,...portion,...macros,referenceId,uncertainty:{portion:!!row.uncertainty?.portion,oil:!!row.uncertainty?.oil,sauce:!!row.uncertainty?.sauce},method:"user-reviewed-estimate"};
 }

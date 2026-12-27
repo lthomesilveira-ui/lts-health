@@ -173,6 +173,7 @@ async function oneMeal(page,photo,capture){
     await input('grams').fill('150');
     assert.equal(await input('kcal').inputValue(),'192');
   }else{
+    if(!await input('food').count())await dialog.locator('[data-add]').tap();
     await input('food').fill('Refeição sintética');
     await input('grams').fill('90');
   }

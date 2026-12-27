@@ -9,7 +9,7 @@ import {userFacingError} from './user-facing-errors.js';
 import {bodyIntervalModel} from './body-interval-model.js';
 import {downloadReferencePeriodSummary} from './home-reference-experience.js';
 import {state,routes,fixtureMode,signIn,signOut,restoreSession,subscribeAuth,uploadFile,setGlobalPeriod} from './core.js';
-import {mealAction,closeMeal} from './native-meal.js';
+import {mealAction,closeMeal,syncMealSearch} from './native-meal.js';
 import {ensureRouteData,refreshData,renderWithDiaries} from './diary-history.js';
 import {loadInitialData,isRouteReady,downloadStructuredBackup} from './data-layer.js';
 import {renderBioHub} from './bio-screen.js';
@@ -275,7 +275,12 @@ function render(){
   // Depth controls can render the destination before a pending route render.
   // Preserve that live workspace, including a keyboard-selected tab's focus.
   const context=routeChanged&&host.dataset.productLayoutRoute!==state.route?{openDisclosures:[],focus:null}:captureRenderContext(host);
-  try{host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayoutRoute=state.route;}
+  const query=!routeChanged&&state.route==='nutricao'&&host.querySelector('[data-fast-search]');
+  const draft=query?{text:query.value,focus:query===document.activeElement,pos:query.selectionStart}:null;
+  try{
+    host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayoutRoute=state.route;
+    if(state.route==='nutricao'&&!fixtureMode)syncMealSearch(host,draft);
+  }
   catch(error){console.error(error);host.innerHTML='<div class="errorState"><b>Não foi possível abrir esta área.</b><span>Os outros dados continuam disponíveis. Tente atualizar ou abra outra aba.</span></div>';}
   if(state.route==='dados'&&dataInstallHelp)host.append(dataInstallHelp);
   if(selectedFile?.files?.length)$('uploadFile')?.replaceWith(selectedFile);
@@ -395,7 +400,7 @@ function bindStaticEvents(){
       inventoryToggle.setAttribute('aria-expanded',String(state.ui.inventoryVisible));
       return;
     }
-    const mealButton=event.target.closest('[data-meal-open],[data-meal-choice]');
+    const mealButton=event.target.closest('[data-meal-open],[data-meal-choice],[data-meal-undo]');
     if(mealButton&&!fixtureMode){
       event.preventDefault();
       await mealAction(mealButton,async()=>{

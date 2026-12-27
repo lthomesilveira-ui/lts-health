@@ -6,6 +6,7 @@ import {renderProductHomeReference} from './home-reference.js';
 import {renderProductComposition} from './composition-layout-v2.js';
 import {renderProductLabs} from './labs-layout-v2.js';
 import {renderRecoveryDepth} from './recovery-layout-v2.js';
+import {syncMealSearch} from './native-meal.js';
 import {renderProductNutrition} from './nutrition-product.js';
 
 if(!fixtureMode){
@@ -48,8 +49,11 @@ if(!fixtureMode){
     const context=alreadyOwned?capture(host):{top:0,id:null,disclosures:[]};
     applying=true;
     try{
+      const input=key==='nutricao'&&host.querySelector('[data-fast-search]');
+      const draft=input?{text:input.value,focus:input===document.activeElement,pos:input.selectionStart}:null;
       host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayout='v2';host.dataset.productLayoutRoute=key;syncRouteChrome(key);
       lastData=next;lastRoute=key;restore(host,context);
+      if(key==='nutricao')syncMealSearch(host,draft);
       if(scroll==='top'){
         host.scrollTo({top:0,left:0,behavior:'auto'});
         host.querySelector('h1[tabindex]')?.focus({preventScroll:true});

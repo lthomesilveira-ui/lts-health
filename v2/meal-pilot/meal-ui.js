@@ -3,6 +3,9 @@ import {photoCopy} from './meal-api.js';
 import {catalog,estimate,fiberEstimate,mealDraft,nutrients,reference} from './meal-model.js';
 import {suggestFromPhoto} from './meal-vision.js';
 
+import {quickMarkup,populateQuick,localSlot,slots} from './meal-fast.js';
+import {mountBarcode} from './meal-barcode.js';
+
 const labels={kcal:'Calorias (kcal)',protein:'Proteína (g)',carbs:'Carboidratos (g)',fat:'Gorduras (g)',fiber:'Fibra (g)'};
 const fields=[...nutrients,'fiber'];
 const decimal=value=>value.trim().replace(',','.');
@@ -94,18 +97,22 @@ function fitToScreen(dialog){
 }
 
 // Only a separately authorized analysis can send rendered pixels.
-export function openMealPilot({onConfirm,history=[],vision=null}){
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false}){
  const recent=portionHistory(history);
  const dialog=document.createElement('dialog');
- dialog.className='ltsMealPilot';
+ dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
  dialog.setAttribute('aria-label','Registrar refeição');
  dialog.innerHTML=`<style>${styles}</style><form autocomplete="off">
   <header><h2>Registrar refeição</h2><button type="button" data-close aria-label="Fechar">×</button></header>
   <div class="meal-scroll">
-   <div class="meal-pair">
+   ${fastIndex?quickMarkup(true)+`<div data-slot role="group" aria-label="Refeição">${Object.entries(slots).map(([key,label])=>'<button type="button" data-slot-pick="'+key+'">'+(key==='breakfast'?'Café':label)+'</button>').join('')}</div>
+   <div data-cart></div>`:''}
+   <div class="meal-pair mfTools">
     <label class="meal-file">Tirar foto<input type="file" accept="image/*" capture="environment" data-photo="camera"></label>
     <label class="meal-file">Escolher foto<input type="file" accept="image/*" data-photo="gallery"></label>
+    ${fastIndex?'<button data-code-toggle type="button" aria-expanded="false">Código de barras</button>':''}
    </div>
+   <div data-code-panel hidden></div>
    <p data-origin>Foto opcional. Nada é enviado ao escolher a foto.</p>
    <div data-preview></div><button hidden type="button" data-remove-photo>Remover foto</button>
    <div data-vision hidden>
@@ -123,8 +130,12 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
    <div data-suggestions aria-live="polite"></div>
    <div data-usuals hidden><p>Suas porções habituais</p><div data-recent></div></div>
    <div data-items></div>
-   <button type="button" data-add>+ Alimento</button>
+   <div data-favorite hidden><label class="meal-check"><input type="checkbox" data-pin>Salvar como favorita</label>
+   <input hidden data-pin-name maxlength="64" aria-label="Nome da refeição favorita" placeholder="Nome, ex. Meu café"></div>
+   <button type="button" data-add>${fastIndex?'Preencher à mão':'+ Alimento'}</button>
    <details><summary>Como as estimativas são calculadas?</summary>
+    <p>Na busca, as porções do seu diário e do MyFitnessPal aparecem com a origem. Se só houver uma medida caseira, ajuste nessa unidade.</p>
+    <p>Tabela Brasileira de Composição de Alimentos (TACO), NEPA/UNICAMP, 4ª ed., Campinas, 2011. Medidas caseiras aproximadas da POF/IBGE, 2008–2009.</p>
     <p>As sugestões usam suas porções confirmadas mais recentes, até nove por alimento. Nada é aprendido com rascunhos.</p>
     <p>As calorias e os nutrientes variam com a porção em gramas. Ajuste os campos pelo rótulo ou inclua o óleo e o molho como outros alimentos.</p>
     <a target="_blank" rel="noopener noreferrer" href="${reference}">Tabela TACO da Unicamp, 4ª edição</a></details>
@@ -136,6 +147,15 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
  const find=selector=>dialog.querySelector(selector);
  const form=find('form'),container=find('[data-items]'),status=find('[data-status]'),preview=find('[data-preview]');
  const suggestions=find('[data-suggestions]'),save=find('[type=submit]'),add=find('[data-add]');
+ const pin=find('[data-pin]'),title=find('[data-pin-name]'),favorite=find('[data-favorite]');
+ let slot=localSlot(),disposeCode=null,replacing=null;
+ function chooseSlot(value){
+  if(!Object.hasOwn(slots,value))return;
+  slot=value;
+  title.placeholder='Nome, ex. '+slots[slot];
+  for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.setAttribute('aria-pressed',String(b.dataset.slotPick===slot));
+ }
+ pin.onchange=()=>{title.hidden=!pin.checked;if(pin.checked)title.focus();};
  let url=null,photoUsed=false,busy=false,submitted=null,analysis=null,checking=null;
  const panel=find('[data-vision]'),check=find('[data-check]'),permission=find('[data-permission]');
  const analyze=find('[data-analyze]'),key=find('[data-key]'),usuals=find('[data-usuals]');
@@ -155,7 +175,7 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
  }
  function readRow(row){
   const field=name=>row.querySelector('[name='+name+']');
-  return {referenceId:row.querySelector('select').value,food:field('food').value,grams:decimal(field('grams').value),
+  return {...row.meta,referenceId:row.querySelector('select').value,food:field('food').value,grams:decimal(field('grams').value),
    ...Object.fromEntries([...fields,'unitCount'].map(k=>[k,decimal(field(k).value)])),
    uncertainty:Object.fromEntries(['portion','oil','sauce'].map(k=>[k,field(k).checked]))};
  }
@@ -164,6 +184,7 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
  function totals(){
   const target=find('[data-totals]');
   try{
+   if(!container.children.length&&fastIndex){target.textContent='Escolha um alimento ou uma refeição.';target.removeAttribute('data-projection');return;}
    const t=mealDraft(readRows(),{photoUsed}).totals;
    const amount=document.createElement('b'),details=document.createElement('span');
    amount.textContent=format(Math.round(t.kcal))+' kcal';
@@ -178,6 +199,9 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
  function renumber(){
   [...container.children].forEach((row,index)=>row.querySelector('strong').textContent=row.hasAttribute('data-compact')?row.querySelector('[name=food]').value:'Alimento '+(index+1));
   add.disabled=container.children.length>=40;
+  favorite.hidden=!fastIndex||!container.children.length;
+  form.toggleAttribute('data-filled',!!container.children.length);
+  if(!busy&&!analysis&&!submitted)save.disabled=!container.children.length;
   totals();
  }
  function numberField(name,label){
@@ -225,15 +249,21 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
   }
   function setItem(item,mode){
    base=item;select.value=item.id||'current';
-   input('food').readOnly=mode==='ia'||mode==='history';
-   const compact=mode==='ia'||mode==='history';
-   input('food').value=item.food;grams.value=item.grams;units.value=item.unitCount??'';
+   const compact=['ia','history','quick'].includes(mode);
+   input('food').readOnly=compact;
+   row.meta={unitOnly:!!item.unitOnly,unitLabel:item.unitLabel,barcode:item.barcode};
+   input('food').value=item.food;grams.value=item.grams??'';units.value=item.unitCount??'';
+   grams.required=!item.unitOnly;grams.parentElement.hidden=!!item.unitOnly;
+   units.required=!!item.unitOnly;units.parentElement.firstChild.textContent=item.unitLabel||'Unidades';
+   units.parentElement.hidden=mode==='quick'&&!item.unitCount;
+   row.toggleAttribute('data-quick-row',mode==='quick');
+   for(const k of ['portion','oil','sauce'])input(k).checked=mode==='quick'?!!item.uncertainty?.[k]:true;
    fill(item);recalculate.hidden=!item.id;
    row.toggleAttribute('data-compact',compact);
    el('[data-name]').hidden=compact;
    renumber();
    more.hidden=!compact;source.hidden=compact;showNumbers(!compact);
-   swap.hidden=false;confidence.hidden=false;
+   swap.hidden=false;confidence.hidden=mode==='quick';
    confidence.textContent=mode==='ia'?'Confiança '+item.confidence+' · Porção estimada':
      mode==='history'?'Da sua lista · Confira a porção':mode==='local'?'Sugestão por cor · Confiança baixa':'Porção da tabela';
    const known=mode==='ia'&&recent.find(x=>foodKey(x.food)===foodKey(item.food));
@@ -246,6 +276,14 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
   }
   row.setItem=setItem;
   swap.onclick=()=>{
+   if(fastIndex&&row.hasAttribute('data-quick-row')){
+    replacing=row;
+    const q=find('[data-food-query]');
+    q.placeholder='Trocar '+input('food').value;
+    find('.meal-scroll').scrollTop=0;q.focus();
+    find('[data-cancel-swap]').hidden=false;
+    return;
+   }
    source.hidden=false;select.focus();
    try{select.showPicker?.();}catch{}
   };
@@ -259,6 +297,9 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
    if(select.value.startsWith('recent-'))return setItem(recent[Number(select.value.slice(7))],'history');
    if(select.value)return fromTable('catalog');
    row.removeAttribute('data-compact');el('[data-name]').hidden=false;renumber();
+   row.meta={};grams.required=true;grams.parentElement.hidden=false;
+   units.required=false;units.parentElement.hidden=false;units.parentElement.firstChild.textContent='Unidades';
+   row.removeAttribute('data-quick-row');
    base=null;input('food').readOnly=false;fill(null);grams.value=units.value=input('food').value='';
    more.hidden=swap.hidden=usual.hidden=confidence.hidden=recalculate.hidden=true;
    showNumbers(true);input('food').focus();totals();
@@ -266,6 +307,10 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
   recalculate.onclick=()=>fromTable('catalog');
   function anchor(){
    const current=readRow(row);
+   if(current.unitOnly){
+    try{base=mealDraft([current]).items[0];}catch{}
+    return;
+   }
    base=resizePortion(current,current.grams);
   }
   for(const name of fields)input(name).addEventListener('input',anchor);
@@ -279,7 +324,11 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
   units.oninput=()=>{
    const n=Number(decimal(units.value));
    if(!base?.unitCount){anchor();return;}
-   if(!n)return;
+   if(!n){if(base.unitOnly)fill(null);return;}
+   if(base.unitOnly){
+     fill(Object.fromEntries(fields.map(k=>[k,base[k]==null?'':Math.round(base[k]*n/base.unitCount*100)/100])));
+     return;
+   }
    const item=resizePortion(base,base.grams*n/base.unitCount);
    grams.value=item?.grams??'';fill(item);
   };
@@ -292,7 +341,8 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
   };
   row.querySelector('[data-delete]').onclick=()=>{
    row.remove();
-   if(!container.children.length)addRow();
+   if(replacing===row)cancelSwap();
+   if(!container.children.length&&!fastIndex)addRow();
    renumber();
   };
   row.addEventListener('input',()=>{status.textContent='';updateMore();totals();});
@@ -402,7 +452,7 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
  // The application may dismiss on sign-out even during an outstanding write.
  function close(){
   if(!dialog.isConnected)return;
-  detach();releasePhoto();dialog.close();dialog.remove();
+  disposeCode?.();detach();releasePhoto();dialog.close();dialog.remove();
  }
  find('[data-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy)close();});
@@ -416,7 +466,7 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
   if(busy||analysis||event.submitter!==save)return;
   if(url&&!photoUsed){status.textContent='Aguarde a foto abrir ou remova a foto.';return;}
   try{
-   submitted??={entry_id:crypto.randomUUID(),...mealDraft(readRows(),{photoUsed})};
+   submitted??={entry_id:crypto.randomUUID(),slot,shortcut:pin.checked?(title.value.trim()||slots[slot]):null,...mealDraft(readRows(),{photoUsed})};
    busy=true;
    for(const el of form.elements)el.disabled=true;
    status.textContent='Salvando…';
@@ -432,6 +482,53 @@ export function openMealPilot({onConfirm,history=[],vision=null}){
    }else status.textContent=error.message;
   }
  });
- addRow();document.body.append(dialog);dialog.showModal();
+ function cancelSwap(){
+  replacing=null;find('[data-cancel-swap]').hidden=true;
+  find('[data-food-query]').placeholder='Buscar outro alimento';
+ }
+ if(fastIndex){
+  const cart=find('[data-cart]'),scroller=find('.meal-scroll'),search=find('.mealFast'),q=find('[data-food-query]');
+  const code=find('[data-code-panel]'),toggle=find('[data-code-toggle]');
+  const cancel=document.createElement('button');
+  cancel.type='button';cancel.textContent='Cancelar troca';cancel.hidden=true;cancel.dataset.cancelSwap='';
+  cancel.onclick=cancelSwap;
+  search.after(cancel);
+  cart.append(container,favorite);
+  chooseSlot(slot);
+  for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.onclick=()=>chooseSlot(b.dataset.slotPick);
+  function showCode(show){
+    code.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
+    if(show){
+      disposeCode=mountBarcode(code,item=>{showCode(false);pick({item});});
+      code.scrollIntoView({block:'nearest'});
+    }else{disposeCode?.();disposeCode=null;}
+  }
+  toggle.onclick=()=>showCode(code.hidden);
+  function pick({item,combo,manual}){
+   if(busy||analysis||submitted)return;
+   if(combo){
+     if(container.children.length||combo.items.length>40)return;
+     chooseSlot(combo.slot);
+     for(const i of combo.items)include(i,'quick');
+   }else if(item){
+     if(replacing?.isConnected)replacing.setItem(item,'quick');
+     else include(item,'quick');
+   }else if(manual&&!add.disabled){
+     const row=addRow();
+     row.querySelector('[name=food]').value=manual;
+     row.scrollIntoView({block:'start'});return;
+   }
+   cancelSwap();
+   scroller.scrollTop=0;
+  }
+  populateQuick(search,fastIndex,pick);
+  loadedIndex?.then(index=>{if(index&&dialog.isConnected&&!submitted)populateQuick(search,index,pick);});
+  if(initial)pick(initial);
+  renumber();
+  if(!initial)q.placeholder='Buscar alimento, ex. arroz';
+  if(capture){search.before(find('.mfTools'),code,find('[data-origin]'),preview,find('[data-remove-photo]'),panel,suggestions);}
+ }else addRow();
+ document.body.append(dialog);dialog.showModal();
+ if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});
  return {dialog,close};
 }
