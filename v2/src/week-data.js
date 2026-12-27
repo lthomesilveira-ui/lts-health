@@ -2,6 +2,7 @@ import {documentedNutritionPlanProjection} from './documented-nutrition-plan.js'
 import {mealFields,mealDays} from './native-meal-model.js';
 import {fixtureMode,sb,state} from './core.js';
 import {waterScope} from './native-water-model.js';
+import {reviewMfpDiary} from './mfp-diary-review.js';
 import {calendar,localDay,metrics,shift} from './week-model.js';
 
 const projection={
@@ -13,7 +14,7 @@ const projection={
   workouts:['health_workouts','workout_date','source_record_id,workout_date,workout_type,location,is_canonical,record_status,created_at,source,calories_kcal,heart_rate_avg,heart_rate_max,raw_exercises,measurement_issue_reported:source_payload->measurement_issue_reported,polar_measurement_issue_reported:source_payload->polar->measurement_issue_reported,polar_reliability:source_payload->>polar_reliability,energy_kind:source_payload->>energy_kind'],
   exercises:['health_workout_exercises','workout_date','source_record_id,workout_source_record_id,workout_date,order_index,exercise,machine,muscle_group,source,notes,source_text,primary_group:source_payload->>primary_muscle_group,secondary_groups:source_payload->secondary_muscle_groups,variation:source_payload->>variation,variant:source_payload->>variant'],
   sets:['health_workout_sets','workout_date','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,set_index,phase,weight,weight_unit,weight_is_approximate:source_payload->weight_approximate,reps_numeric,reps_raw,failure,near_failure,technique,notes,source,source_text,side:source_payload->>side,both_sides:source_payload->both_sides,reps_convention:source_payload->>reps_convention,load_convention:source_payload->>load_convention,rir:source_payload->rir,rir_min:source_payload->rir_min,rir_max:source_payload->rir_max,rest_seconds:source_payload->rest_seconds,rest_pause_seconds:source_payload->rest_pause_seconds'],
-  nutrition:['health_daily_nutrition','nutrition_date','source_record_id,nutrition_date,source,calories_kcal,protein_g,water_ml,created_at,known_partial:source_payload->partial_day'],
+  nutrition:['health_daily_nutrition','nutrition_date','source_record_id,nutrition_date,source,source_file,confidence,calories_kcal,protein_g,water_ml,created_at,known_partial:source_payload->partial_day'],
   body:['health_body_composition','measured_at','source_record_id,measured_at,weight_kg,bmr_kcal,skeletal_muscle_mass_kg,fat_mass_kg,body_fat_pct,source,device:source_payload->>device,conditions:source_payload->measurement_conditions'],
   labs:['health_lab_results','collection_date','source_record_id,collection_date,biomarker,result_raw,result_numeric,unit,reference_range,laboratory'],
   evidence:['health_workout_source_evidence','workout_date','source_record_id,workout_source_record_id,workout_date,source_family,evidence_kind,evidence_status,field_names,source_name']
@@ -46,6 +47,8 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
   state.week=store;
   const task={signature,redraw,done:null};active=task;
   const current=()=>state.week===store&&(!state.session||state.session.user?.id===owner);
+  let review;
+  const diaryMetrics=['energy','protein','water'];
   async function read(key,allDates=false,mealDaysToRead=null){
     const type=metrics[key]?.[1];
     const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review']:projection[key];
@@ -77,7 +80,14 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
           if(data.length<1000)break;
         }
       }
-      store.data[key]=rows;store.status[key]='ready';store.readAt[key]=new Date().toISOString();
+      // Replies arrive independently. Reconcile only this refresh, never
+      // the previous account/window or a failed metric's cached rows.
+      if(key==='nutrition'){
+        review=reviewMfpDiary(rows,today);
+        for(const k of diaryMetrics)if(store.status[k]==='ready')store.data[k]=review.metrics(store.data[k]);
+        store.data[key]=review.nutrition;
+      }else store.data[key]=review&&diaryMetrics.includes(key)?review.metrics(rows):rows;
+      store.status[key]='ready';store.readAt[key]=new Date().toISOString();
     }catch(err){if(current()){console.warn('weekly_read_failed',key,err?.code||err?.name);if(allDates)store.historyFailed=true;else store.status[key]='error';}}
     finally{clearTimeout(timer);if(current())task.redraw?.();}
   }

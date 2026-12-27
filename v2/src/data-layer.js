@@ -3,6 +3,8 @@ import {sb,state,fixtureMode,fixtureError,fixtureData} from './core.js';
 import {stableAppleMetricTypes,isAppleSource,isAppleActivitySummarySource,isMyFitnessPalViaApple} from './source-status.js';
 import {visibleWorkoutEvidence,decorateWorkoutProvenance} from './workout-evidence.js';
 import {nutritionWithAutoExport} from './health-auto-export-data.js';
+import {reviewMfpDiary} from './mfp-diary-review.js';
+import {localDay} from './week-model.js';
 import {trainingPlanProjection,treatmentStatusProjection} from './documented-training-plan.js';
 import {bodyOriginalDocumentColumns} from './body-original-link.js';
 import {labOriginalColumns,labOriginalDocumentColumns,attachLabOriginals} from './lab-original-link.js';
@@ -156,23 +158,31 @@ export function refreshFailureMessage(error,hadPrevious=false){
   return hadPrevious?`${base} Dados anteriores mantidos.`:base;
 }
 
+// The status object is replaced on refresh/sign-out. Keep the resolver
+// scoped to that request set, independently of which source loads first.
+const diaryReviews=new WeakMap();
 async function loadKey(key,force=false){
   if(fixtureMode)return;
   if(!force&&state.domainStatus[key]==='ready')return;
   if(state.domainStatus[key]==='loading')return;
-  const owner=state.session?.user?.id;
+  const owner=state.session?.user?.id,status=state.domainStatus;
   const hadPrevious=Object.hasOwn(state.data,key);
   state.domainStatus[key]='loading';
   try{
-    const rows=await loadRows(key),visibleRows=visibleRowsForDomain(key,rows);
-    if(state.session?.user?.id!==owner)return;
+    let rows=await loadRows(key);
+    if(state.session?.user?.id!==owner||state.domainStatus!==status)return;
     // Keep the daily candidates for the common week reader. The archive
     // retains its original per-source filters and the backup is unchanged.
-    if(key==='nutrition')state.data.weekNutrition=rows;
-    state.data[key]=visibleRows;
+    if(key==='nutrition'){
+      const review=reviewMfpDiary(rows,localDay());
+      diaryReviews.set(status,review);
+      rows=state.data.weekNutrition=review.nutrition;
+      if(status.sourceMetrics==='ready')state.data.sourceMetrics=review.metrics(state.data.sourceMetrics);
+    }else if(key==='sourceMetrics'&&diaryReviews.has(status))rows=diaryReviews.get(status).metrics(rows);
+    state.data[key]=visibleRowsForDomain(key,rows);
     delete state.errors[key];state.domainStatus[key]='ready';
   }catch(error){
-    if(state.session?.user?.id!==owner)return;
+    if(state.session?.user?.id!==owner||state.domainStatus!==status)return;
     console.warn('domain_read_failed',key,error?.code||error?.name);
     if(!hadPrevious)state.data[key]=[];
     state.errors[key]=refreshFailureMessage(error,hadPrevious);
