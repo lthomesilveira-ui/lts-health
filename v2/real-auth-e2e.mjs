@@ -665,9 +665,38 @@ try{
   verificationStage='nutrition-history-day';
   const nutritionDates=page.locator('#nutritionDateProduct');
   const diaryOptions=await nutritionDates.locator('option').evaluateAll(es=>es.map(e=>e.value));
-  if(diaryOptions.length>1){await nutritionDates.selectOption(diaryOptions.at(-1));if(await nutritionDates.inputValue()!==diaryOptions.at(-1))throw new Error('Nutrition day selector did not open the historical diary');}
-  await assertMinimumReadableType('.ltsNutritionDiaryMetrics span,.ltsNutritionDiaryMetrics small',10.5,'mobile Nutrition day detail');
-  await assertStableMobileShell('mobile Nutrition day detail');
+  // The archive keeps publishers separate. A day can have imported meals
+  // while its only daily total belongs to a different diary. Exercise both
+  // shapes when present, retaining the oldest-day navigation check.
+  const diaryCases=await page.evaluate(async options=>{
+    const {state}=await import('./src/core.js');
+    const {nutritionArchiveModel}=await import('./src/nutrition-archive.js');
+    const {source}=nutritionArchiveModel(state.data,state.domainStatus,state.ui);
+    const totals=new Set(source.rows.map(row=>row.date));
+    const mealCounts=new Map();
+    for(const row of source.meals)mealCounts.set(row.meal_date,(mealCounts.get(row.meal_date)||0)+1);
+    const oldestFirst=options.slice().reverse();
+    const cases=new Set([oldestFirst.find(d=>totals.has(d)),
+      oldestFirst.find(d=>!totals.has(d)&&mealCounts.has(d)),oldestFirst[0]]);
+    return [...cases].filter(Boolean).map(date=>({date,total:totals.has(date),meals:mealCounts.get(date)||0}));
+  },diaryOptions);
+  if(!diaryCases.length)throw new Error('No selectable nutrition history');
+  for(const day of diaryCases){
+    if(await nutritionDates.inputValue()!==day.date)await nutritionDates.selectOption(day.date);
+    if(await nutritionDates.inputValue()!==day.date||await page.locator('#nutritionArchiveDate').inputValue()!==day.date)
+      throw new Error('Nutrition day selector did not open the historical diary');
+    const selected=page.locator('#nutritionArchiveDiary');
+    if(await selected.locator('.ltsNutritionMeals article').count()!==day.meals)
+      throw new Error('Selected diary meal count does not match the selected source');
+    if(day.total){
+      await assertMinimumReadableType('#nutritionArchiveDiary .ltsNutritionDiaryMetrics span,#nutritionArchiveDiary .ltsNutritionDiaryMetrics small',10.5,'mobile Nutrition day detail');
+    }else if(!day.meals||await selected.locator('.ltsNutritionDiaryMetrics').count()||
+             !await selected.getByText('Não há um único total disponível para este dia.',{exact:false}).isVisible()){
+      throw new Error('Meal-only date must disclose the missing total without combining diaries');
+    }
+    if(day.meals)await assertMinimumReadableType('#nutritionArchiveDiary .ltsNutritionMeals p',10.5,'mobile Nutrition meal detail');
+    await assertStableMobileShell('mobile Nutrition day detail');
+  }
   await page.screenshot({path:`${evidenceDir}/mobile-nutrition-day.png`});
 
   await waitForRoute('analise');
