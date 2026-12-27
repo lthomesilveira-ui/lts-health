@@ -113,7 +113,7 @@ export async function mealAction(button,refresh,redraw){
     const history=state.route==='nutricao'?state.data.mealEntries:
       state.week?.owner===owner?state.week.data.mealEntries:[];
     const cache=suggestions(owner);
-    modal=openMealPilot({history:liveMeals(history||[]),initial:button.mealPick,capture:button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
+    modal=openMealPilot({history:liveMeals(history||[]),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
       loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?quickIndex(history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
       const reviewed=mealDraft(draft.items,{photoUsed:draft.photoUsed});
       await save(owner,{entry_id:draft.entry_id,entry_date:date,kind:'meal',meal_slot:draft.slot,shortcut_name:draft.shortcut||null,items:reviewed.items,photo_used:reviewed.photoUsed},refresh);

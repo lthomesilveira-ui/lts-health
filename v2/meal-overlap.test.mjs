@@ -132,3 +132,27 @@ test('A semana só pede os segmentos para datas aplicáveis, e falha na leitura 
   assert.equal(point(state.week.data,'energy',state.week.status).value,400);
   clearWeek();
 });
+
+test('Relatório frio consulta só datas coincidentes, sem carregar ou sobrescrever o arquivo',async()=>{
+  const {ensureRouteData,renderWithDiaries}=await import('./src/diary-history.js');
+  const {state}=await import('./src/core.js');
+  state.session={user:{id:'synthetic'}};state.route='analise';
+  state.domainStatus={...status,regimens:'ready',waterReferences:'ready',goals:'ready'};
+  delete state.domainStatus.meals;
+  const {meals,...data}=sample();
+  data.mealEntries.push({...entry('old'),entry_date:shift(date,-5)});
+  state.data=data;
+  calls.length=0;fail=false;
+  await ensureRouteData('analise');
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].meal_date,[date]);
+  assert.deepEqual(calls[0].source,['MyFitnessPal','MyFitnessPal export']);
+  assert.doesNotMatch(calls[0].fields,/user_id|source_payload|notes|\*/);
+  assert.equal(renderWithDiaries(()=>diaryReadings(state.data,state.domainStatus,'7',today).metrics.energy.points.at(-1).value),900);
+  assert.equal(state.data.meals,undefined);
+  assert.equal(state.domainStatus.meals,undefined);
+  fail=true;await ensureRouteData('analise');
+  assert.equal(renderWithDiaries(()=>diaryReadings(state.data,state.domainStatus,'7',today).metrics.energy.points.at(-1).value),400);
+  calls.length=0;data.mealEntries=[...data.mealEntries,undo];
+  await ensureRouteData('analise');assert.equal(calls.length,0);
+});

@@ -149,6 +149,7 @@ try{
     for(const ch of word){
       await input.pressSequentially(ch,{delay:100});
       const current=await input.evaluate(e=>({value:e.value,count:document.getElementById(e.getAttribute('aria-controls')).children.length,open:e.getAttribute('aria-expanded')}));
+      if(current.value==='arr')await capture('letras');
       assert.equal(current.open,'true');assert.ok(current.count>0);samples.push(current.value);
     }
     assert.deepEqual(samples,Array.from(word,(_,i)=>word.slice(0,i+1)));
@@ -191,6 +192,31 @@ try{
   assert.ok(lunchMs<30000,'Lunch including portion edit should take under 30s');
   await capture('registrada');
   await page.reload();await waitTotal(total);
+  assert.equal((await snapshot()).writes.length,3);
+  // The package lookup is deliberately stubbed. No live product or health
+  // data leaves this isolated page, including on a missing native scanner.
+  let lookups=0;
+  await page.route('https://world.openfoodfacts.org/**',route=>{
+    const request=route.request(),url=new URL(request.url());
+    assert.equal(request.method(),'GET');assert.equal(request.postData(),null);
+    assert.ok(url.pathname.endsWith('/4006381333931.json'));lookups++;
+    return route.fulfill({json:{status:1,product:{code:'4006381333931',product_name_pt:'Produto de teste',
+      serving_size:'1 porção (50 g)',nutriments:{'energy-kcal_100g':350,proteins_100g:20,carbohydrates_100g:45,fat_100g:10}}}});
+  });
+  await surface.locator('[data-meal-capture]').tap();
+  await dialog.locator('[data-code-toggle]').tap();
+  await dialog.locator('[data-barcode-input]').fill('4006381333931');assert.equal(lookups,0);
+  await dialog.locator('[data-barcode-search]').tap();
+  await dialog.locator('[data-barcode-pick]').waitFor();
+  await capture('codigo');
+  await dialog.locator('[data-barcode-pick]').tap();
+  await checkCart(1);assert.equal(lookups,1);
+  assert.match(await dialog.locator('[data-totals]').innerText(),/175 kcal/);
+  await dialog.locator('[data-close]').tap();
+  await page.goto(base+'#hoje');await page.locator('.dayIntake [data-meal-open]:enabled').first().tap();
+  await query.fill('feijao');await dialogChoice.waitFor();
+  assert.match(await dialogChoice.innerText(),/feijão/i);
+  await dialog.locator('[data-close]').tap();
   assert.equal((await snapshot()).writes.length,3);
   assert.deepEqual((await snapshot()).denied,[]);assert.deepEqual(errors,[]);
   console.log(JSON.stringify({browser:engine.name(),viewport:'390x844',comboTwoTapsMs:comboMs,
