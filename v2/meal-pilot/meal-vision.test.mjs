@@ -10,7 +10,7 @@ globalThis.document = {
     assert.equal(tag, 'canvas');
     canvas = {getContext: () => ({
       drawImage(...args) {
-        assert.deepEqual(args, [preview, 30, 0, 120, 120, 0, 0, 120, 120]);
+        assert.deepEqual(args, [preview, 0, 0, 180, 120, 0, 0, 120, 120]);
       },
       getImageData() {
         if (blocked) throw new Error('Unavailable');

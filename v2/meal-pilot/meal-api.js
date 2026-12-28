@@ -1,11 +1,42 @@
-// This transport has no diary writes, no local persistence and no automatic retry.
+// No retries, storage or diary writes. Only allowlisted reasons reach the UI.
+const reasons=new Set(['unauthorized','auth_unavailable','not_configured','consent_required',
+  'invalid_image','too_large','provider_key','provider_quota','provider_model','provider_timeout',
+  'provider_error','rate_limited','invalid_estimate','cancelled']);
+const problem=code=>Object.assign(new Error('meal_photo_'+code),{code});
+const offline=()=>globalThis.navigator?.onLine===false;
+
+async function failureCode(error,signal){
+  if(signal.aborted||error?.name==='TimeoutError')return 'timeout';
+  if(offline())return 'offline';
+  const res=error?.context;
+  if(!res)return 'unavailable';
+  try{
+    const reason=(await res.json())?.error;
+    if(reasons.has(reason))return reason;
+  }catch{/* A gateway may return HTML instead of JSON. */}
+  return ({401:'session',403:'unauthorized',408:'timeout',413:'too_large',
+    429:'rate_limited',504:'timeout'})[res.status]||'unavailable';
+}
+
 export function mealVision(client,owner,currentOwner) {
   if(!owner||!client?.functions?.invoke)return null;
   async function request(body,signal){
-    if(signal.aborted||owner!==currentOwner())throw Error('session');
-    const {data,error}=await client.functions.invoke('health-meal-vision',{body,signal});
-    if(error||!data||signal.aborted||owner!==currentOwner())throw Error('vision');
-    return data;
+    if(signal.aborted||owner!==currentOwner())throw problem('session');
+    if(offline())throw problem('offline');
+    let result;
+    try{
+      result=await client.functions.invoke('health-meal-vision',{body,signal});
+    }catch(error){throw problem(await failureCode(error,signal));}
+    if(owner!==currentOwner())throw problem('session');
+    if(signal.aborted)throw problem('timeout');
+    if(result?.error)throw problem(await failureCode(result.error,signal));
+    const data=result?.data;
+    if(body.action==='status'){
+      if(typeof data?.configured!=='boolean')throw problem('invalid_response');
+      return {configured:data.configured,secretName:data.secretName};
+    }
+    if(!Array.isArray(data?.items)||data.items.length>12)throw problem('invalid_response');
+    return {items:data.items};
   }
   return {
     status:signal=>request({action:'status'},signal),
@@ -14,16 +45,24 @@ export function mealVision(client,owner,currentOwner) {
 }
 
 export function photoCopy(img){
-  // Only rendered pixels, never the original file, GPS, filename or diary.
+  // Redraw locally to omit EXIF, location and name. Try smaller encodings
+  // before sending, never retry a potentially billable operation.
+  const w=img?.naturalWidth,h=img?.naturalHeight;
+  if(!w||!h)throw problem('image');
   const canvas=document.createElement('canvas');
-  const scale=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight));
-  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-  const ctx=canvas.getContext('2d',{alpha:false});
-  ctx.fillStyle='white';
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(img,0,0,canvas.width,canvas.height);
-  const data=canvas.toDataURL('image/jpeg',.82);
-  if(!data.startsWith('data:image/jpeg;base64,')||data.length>1333300)throw Error('image');
-  return data;
+  try{
+    for(const [side,quality] of [[1024,.82],[896,.76],[768,.7]]){
+      const scale=Math.min(1,side/Math.max(w,h));
+      canvas.width=Math.max(1,Math.round(w*scale));
+      canvas.height=Math.max(1,Math.round(h*scale));
+      const ctx=canvas.getContext('2d',{alpha:false});
+      if(!ctx)throw problem('image');
+      ctx.fillStyle='white';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/jpeg',quality);
+      if(data.startsWith('data:image/jpeg;base64,')&&data.length<=1333300)return data;
+    }
+    throw problem('image');
+  }finally{canvas.width=canvas.height=0;}
 }

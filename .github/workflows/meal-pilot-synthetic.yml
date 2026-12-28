@@ -20,6 +20,7 @@ jobs:
           node v2/production-integration-contract.mjs
           node v2/meal-pilot/meal-model.test.mjs
           node v2/meal-pilot/meal-vision.test.mjs
+          node --test v2/meal-pilot/meal-api.test.mjs v2/meal-pilot/br-foods.test.mjs supabase/functions/health-meal-vision/handler.test.mjs
           node v2/native-meal-test.mjs
           node v2/native-water-history-test.mjs
           node v2/native-water-test.mjs
@@ -35,3 +36,13 @@ jobs:
           node v2/meal-pilot/meal-ui.test.mjs
           LTS_MEAL_BROWSER=webkit node v2/meal-pilot/meal-ui.test.mjs
           LTS_MEAL_BROWSER=webkit node v2/native-diary-local.mjs /tmp/local-build
+      - name: Meal photo, failure recovery and manual entry (synthetic WebKit)
+        if: ${{ !cancelled() }}
+        run: LTS_MEAL_BROWSER=webkit LTS_TEST_CAPTURE=artifacts/meal-photo node v2/meal-pilot/meal-photo-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: meal-photo-synthetic
+          path: artifacts/meal-photo/*.png
+          retention-days: 5
+          if-no-files-found: warn

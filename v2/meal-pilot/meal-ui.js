@@ -8,9 +8,45 @@ import {mountBarcode} from './meal-barcode.js';
 
 const labels={kcal:'Calorias (kcal)',protein:'Proteína (g)',carbs:'Carboidratos (g)',fat:'Gorduras (g)',fiber:'Fibra (g)'};
 const fields=[...nutrients,'fiber'];
+const photoLabels={3:'Arroz branco',1:'Arroz integral',561:'Feijão carioca',328:'Carne de panela (acém)',410:'Frango grelhado',64:'Abóbora cabotiá',109:'Cenoura',147:'Quiabo cru',116:'Couve refogada',149:'Repolho cru',77:'Alface',157:'Tomate'};
 const decimal=value=>value.trim().replace(',','.');
 const format=value=>value.toLocaleString('pt-BR',{maximumFractionDigits:1});
 const summary=t=>`${format(t.kcal)} kcal · P ${format(t.protein)} g · C ${format(t.carbs)} g · G ${format(t.fat)} g`+(Number.isFinite(t.fiber)?` · Fibra ${format(t.fiber)} g`:" · Fibra —");
+
+// Use only our own explanations. Never display raw provider errors, tokens or
+// the file name. Availability checks send no image, unlike an analysis.
+const photoMessages={
+ not_configured:'IA desativada. Falta a chave da OpenAI nesta conta.',
+ provider_key:'A OpenAI recusou a chave desta conta. Confira a chave antes de tentar de novo.',
+ provider_quota:'A conta da OpenAI está sem crédito ou atingiu o limite de gasto.',
+ rate_limited:'A OpenAI atingiu o limite de solicitações. Aguarde um pouco.',
+ session:'A sessão expirou. Entre de novo para usar a IA.',
+ unauthorized:'A sessão não foi reconhecida. Entre de novo para usar a IA.',
+ auth_unavailable:'Não foi possível verificar sua sessão. Tente de novo em instantes.',
+ consent_required:'Para enviar a foto, autorize a análise no botão abaixo.',
+ image:'Não foi possível preparar a foto. Tente uma imagem menor em JPEG ou PNG.',
+ invalid_image:'A imagem não pôde ser lida. Escolha outra foto em JPEG ou PNG.',
+ too_large:'A imagem é muito grande. Escolha uma foto menor.',
+ invalid_estimate:'A IA devolveu porções ou nutrientes incompletos. Nada foi adicionado.',
+ invalid_response:'A resposta da IA não pôde ser lida. Nada foi adicionado.',
+ provider_error:'A OpenAI não conseguiu analisar a foto. Tente de novo em instantes.',
+ provider_model:'O modelo de visão não está disponível para esta conta.',
+ provider_timeout:'A OpenAI demorou demais para responder. Nada foi adicionado.',
+ unavailable:'A análise não foi concluída. O serviço de fotos está indisponível.',
+ cancelled:'A análise foi interrompida. Nada foi adicionado.',
+ offline:'Sem conexão com a internet. Confira a rede e tente de novo.',
+ timeout:'O tempo da análise acabou. Nada foi adicionado.'
+};
+// A timed-out transport may ignore abort or deliver a result later. Unblock
+// the draft at the deadline and let only the active request populate it.
+async function photoRequest(controller,ms,send){
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{reject({code:'timeout'});controller.abort();},ms);
+ });
+ try{return await Promise.race([send(controller.signal),deadline]);}
+ finally{clearTimeout(timer);}
+}
 
 const styles=`
 .ltsMealPilot [hidden]{display:none!important}
@@ -34,6 +70,13 @@ body dialog.ltsMealPilot [data-compact] [data-more]{background:transparent!impor
 .ltsMealPilot [data-compact] [data-confidence]{font-weight:500}
 .ltsMealPilot [data-analyze]{width:100%}
 .ltsMealPilot [data-check]:empty{display:none}
+body dialog.ltsMealPilot [data-check]{font-weight:550;color:var(--hs-ink,#253e41)!important;font-size:14px;line-height:1.45}
+.ltsMealPilot [data-photo-actions]{display:flex;flex-wrap:wrap;gap:6px}
+.ltsMealPilot [data-photo-actions] button{font-size:14px;flex:1;padding:7px 6px}
+body dialog.ltsMealPilot [data-photo-actions] [data-photo-manual]{background:var(--hs-accent,#006d61)!important;color:#fff!important;border-color:transparent!important}
+.ltsMealPilot [data-photo-row]{display:flex;gap:12px;align-items:center}
+.ltsMealPilot [data-preview]{flex:1}
+body dialog.ltsMealPilot [data-photo-row] [data-remove-photo]{font-size:13px;min-height:44px;background:none!important;border:none;padding:4px}
 .ltsMealPilot [data-compact] .meal-row button{padding:6px;font-size:13px}
 .ltsMealPilot [data-compact] .meal-row{gap:3px}
 .ltsMealPilot [data-compact] .meal-pair input{margin-top:2px}
@@ -64,6 +107,10 @@ dialog.ltsMealPilot{position:fixed;inset:auto;margin:0;border:0;padding:0;box-si
 .ltsMealPilot [data-preview] img{display:block;width:100%;height:104px;object-fit:contain;background:#f3f7fa;border-radius:12px;margin:10px 0}
 .ltsMealPilot [data-suggest]{display:grid;text-align:left;width:100%;gap:4px;margin-bottom:8px}
 .ltsMealPilot [data-suggest] span{font-size:13px;font-weight:500}
+.ltsMealPilot .mealMatches{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ltsMealPilot .mealMatches button[data-suggest]{display:inline-flex;align-items:center;min-height:44px;width:auto;margin:0;padding:8px 10px;font-size:14px;font-weight:550}
+.ltsMealPilot .mealMatches button[data-suggest]:disabled{opacity:1;background:#007368;color:#fff}
+.ltsMealPilot [data-review-photo]{width:100%;margin:4px 0 12px}
 .ltsMealPilot section{border-top:1px solid #d7e3ed;padding:10px 0;margin:8px 0;display:grid;gap:6px}
 .ltsMealPilot section label{font-size:14px;font-weight:550;display:block}
 .ltsMealPilot section input:not([type=checkbox]),.ltsMealPilot select{margin-top:4px;border:1px solid #a5bacc;width:100%;max-width:100%;height:44px;background:#fff;color:#122f4c;border-radius:8px;padding:8px;font:400 16px system-ui}
@@ -114,17 +161,20 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    </div>
    <div data-code-panel hidden></div>
    <p data-origin>Foto opcional. Nada é enviado ao escolher a foto.</p>
-   <div data-preview></div><button hidden type="button" data-remove-photo>Remover foto</button>
+   <div data-photo-row><div data-preview></div><button hidden type="button" data-remove-photo>Remover foto</button></div>
    <div data-vision hidden>
-    <p data-check role="status"></p>
+    <p data-check role="status" aria-atomic="true"></p>
     <div data-permission hidden>
      <p>Ao analisar, uma cópia reduzida vai pelo Supabase à OpenAI. Custo estimado de US$ 0,004 por foto.</p>
      <button type="button" data-analyze>Analisar com IA</button>
     </div>
+    <div data-photo-actions hidden>
+     <button type="button" data-photo-manual>${fastIndex?'Buscar alimentos':'Preencher à mão'}</button>
+     <button type="button" data-photo-retry data-recheck>Verificar conexão</button>
+    </div>
     <details data-setup><summary>IA, privacidade e custo</summary>
      <p>A análise é opcional. A OpenAI recebe só a imagem reduzida, sem localização ou histórico. Evite rostos e documentos. O LTS não salva a foto. A OpenAI pode reter dados de segurança por até 30 dias.</p>
      <p data-key hidden>Para usar a IA, cadastre uma <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">chave da OpenAI</a> nos <a href="https://supabase.com/dashboard/project/plztdqyuqcjohiimudnr/functions/secrets" target="_blank" rel="noopener noreferrer">segredos do projeto</a> com o nome abaixo. Nunca cole a chave no diário. Uma análise custa cerca de US$ 0,004, conforme o prato.<code></code></p>
-     <button type="button" data-recheck>Verificar conexão</button>
     </details>
    </div>
    <div data-suggestions aria-live="polite"></div>
@@ -158,16 +208,62 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.setAttribute('aria-pressed',String(b.dataset.slotPick===slot));
  }
  pin.onchange=()=>{title.hidden=!pin.checked;if(pin.checked)title.focus();};
- let url=null,photoUsed=false,busy=false,submitted=null,analysis=null,checking=null;
+ let url=null,photoUsed=false,busy=false,submitted=null,analysis=null,checking=null,decodeTimer;
  const panel=find('[data-vision]'),check=find('[data-check]'),permission=find('[data-permission]');
  const analyze=find('[data-analyze]'),key=find('[data-key]'),usuals=find('[data-usuals]');
+ const photoActions=find('[data-photo-actions]'),retry=find('[data-photo-retry]'),setup=find('[data-setup]');
+ function photoFirst(){
+  // Both "+ Refeição" and "Foto ou código" must put the review rows below
+  // their status. Otherwise a successful analysis can scroll past the items.
+  const search=find('.mealFast');
+  if(search&&search.previousElementSibling!==suggestions)
+   search.before(find('.mfTools'),find('[data-code-panel]'),find('[data-origin]'),find('[data-photo-row]'),panel,suggestions);
+ }
+ function photoMessage(message,action=''){
+  panel.hidden=false;
+  check.textContent=message;
+  photoActions.hidden=!action;
+  retry.hidden=action!=='check'&&action!=='choose';
+  retry.textContent=action==='choose'?'Escolher outra foto':'Verificar conexão';
+  retry.onclick=action==='choose'?()=>find('[data-photo=gallery]').click():checkAI;
+ }
+ function showPhotoError(err,stage){
+  const code=err?.code;
+  const checkingStatus=stage==='status';
+  const message=checkingStatus&&code==='timeout'?'A verificação da IA demorou demais.':
+    checkingStatus&&['invalid_response','unavailable'].includes(code)?'Não foi possível verificar se a IA está ativa.':
+    photoMessages[code]||(checkingStatus?'Não foi possível conectar à IA.':'A análise não foi concluída. Confira a conexão.');
+  const choose=['image','invalid_image','too_large'].includes(code);
+  const recheck=checkingStatus||['session','unauthorized','auth_unavailable','not_configured','provider_key','provider_model','provider_quota'].includes(code);
+  permission.hidden=choose||recheck;
+  analyze.textContent='Tentar de novo com IA';
+  photoMessage(message+(checkingStatus?' A foto ficou no aparelho.':''),choose?'choose':recheck?'check':'manual');
+ }
+ find('[data-photo-manual]').onclick=()=>{
+  if(busy||submitted||analysis)return;
+  const query=find('[data-food-query]');
+  if(query){
+   if(replacing)cancelSwap();
+   // Keep the live search, existing quantities and meal slot together even
+   // when the editor was opened from the photo-first shortcut.
+   find('[data-slot]').after(find('.mealFast'),find('[data-cancel-swap]'),find('[data-cart]'));
+   query.focus({preventScroll:true});
+   query.scrollIntoView({block:'start'});
+   return;
+  }
+  const row=[...container.children].find(empty)||(!add.disabled&&addRow());
+  if(row){row.querySelector('[name=food]').focus();row.scrollIntoView({block:'start'});}
+  else status.textContent='Limite de 40 alimentos por refeição.';
+ };
  function releasePhoto(){
+  clearTimeout(decodeTimer);
   checking?.abort();checking=null;
   analysis?.abort();analysis=null;
-  panel.hidden=permission.hidden=key.hidden=true;
+  panel.hidden=permission.hidden=key.hidden=photoActions.hidden=true;
+  find('[data-origin]').hidden=false;
   check.textContent='';key.querySelector('code').textContent='';
-  if(!busy&&!submitted){save.disabled=false;find('[data-items]').inert=false;usuals.inert=false;suggestions.inert=false;add.disabled=container.children.length>=40;}
-  analyze.disabled=false;find('[data-setup]').hidden=false;
+  if(!busy&&!submitted){save.disabled=!container.children.length;container.inert=usuals.inert=suggestions.inert=false;add.disabled=container.children.length>=40;}
+  analyze.disabled=false;analyze.textContent='Analisar com IA';setup.hidden=setup.open=false;
   if(url)URL.revokeObjectURL(url);
   url=null;photoUsed=false;
   preview.replaceChildren();suggestions.replaceChildren();
@@ -250,8 +346,9 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    for(const k of fields)input(k).value=item?.[k]??'';
   }
   function setItem(item,mode){
+   row.resetPhotoChip?.();row.resetPhotoChip=null;
    base=item;select.value=item.id||'current';
-   const compact=['ia','history','quick'].includes(mode);
+   const compact=['ia','history','quick','local-choice'].includes(mode);
    input('food').readOnly=compact;
    row.meta={unitOnly:!!item.unitOnly,unitLabel:item.unitLabel,barcode:item.barcode};
    input('food').value=item.food;grams.value=item.grams??'';units.value=item.unitCount??'';
@@ -267,7 +364,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    more.hidden=!compact;source.hidden=compact;showNumbers(!compact);
    swap.hidden=false;confidence.hidden=mode==='quick';
    confidence.textContent=mode==='ia'?'Confiança '+item.confidence+' · Porção estimada':
-     mode==='history'?'Da sua lista · Confira a porção':mode==='local'?'Sugestão por cor · Confiança baixa':'Porção da tabela';
+     mode==='history'?'Da sua lista · Confira a porção':mode==='local'?'Sugestão por cor · Confiança baixa':mode==='local-choice'?'Porção inicial da tabela. Ajuste a quantidade.':'Porção da tabela';
    const known=mode==='ia'&&recent.find(x=>foodKey(x.food)===foodKey(item.food));
    usual.hidden=!known;
    if(known){
@@ -342,6 +439,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    if(row.hasAttribute('data-compact'))showNumbers(true);
   };
   row.querySelector('[data-delete]').onclick=()=>{
+   row.resetPhotoChip?.();
    row.remove();
    if(replacing===row)cancelSwap();
    if(!container.children.length&&!fastIndex)addRow();
@@ -366,59 +464,98 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   find('[data-recent]').append(chip);
  }
  async function checkAI(){
-  if(!vision||!photoUsed||analysis||busy||submitted)return;
+  if(!photoUsed||analysis||busy||submitted)return;
+  if(!vision){
+   setup.hidden=true;
+   photoMessage('Não foi possível acessar a IA. A foto ficou no aparelho.','manual');
+   return;
+  }
   checking?.abort();
   const req=checking=new AbortController();
-  panel.hidden=false;permission.hidden=key.hidden=true;
-  check.textContent='Verificando se a IA está ativa…';
-  const timer=setTimeout(()=>req.abort(),9000);
+  permission.hidden=key.hidden=true;
+  analyze.textContent='Analisar com IA';
+  photoMessage('Verificando se a IA está ativa…');
   try{
-   const info=await vision.status(req.signal);
+   const info=await photoRequest(req,9000,signal=>vision.status(signal));
    if(req!==checking)return;
-   permission.hidden=info.configured!==true;
-   if(!permission.hidden&&!suggestions.querySelector('button'))suggestions.replaceChildren();
-   if(permission.hidden&&/^LTS_MEAL_OPENAI_[a-f0-9]{32}$/.test(info.secretName)){
+   if(typeof info?.configured!=='boolean')throw Error();
+   if(info.configured){
+    permission.hidden=false;
+    photoMessage('');
+    return;
+   }
+   if(/^LTS_MEAL_OPENAI_[a-f0-9]{32}$/.test(info.secretName)){
     key.hidden=false;key.querySelector('code').textContent=info.secretName;
    }
-   check.textContent=permission.hidden?'IA desativada. Você pode registrar sem custo.':'';
-  }catch{if(req===checking)check.textContent='IA indisponível. Continue sem enviar a foto.';}
-  finally{clearTimeout(timer);if(req===checking)checking=null;}
+   showPhotoError({code:'not_configured'},'status');
+  }catch(error){if(req===checking)showPhotoError(error,'status');}
+  finally{if(req===checking)checking=null;}
  }
- find('[data-recheck]').onclick=checkAI;
  analyze.onclick=async()=>{
   if(!photoUsed||!vision||analysis||checking||busy||submitted||permission.hidden)return;
+  photoFirst();
   const req=analysis=new AbortController();
-  const timer=setTimeout(()=>req.abort(),45000);
   analyze.disabled=save.disabled=add.disabled=container.inert=usuals.inert=suggestions.inert=true;
-  check.textContent='Identificando alimentos…';status.textContent='';
+  photoMessage('Identificando alimentos…');status.textContent='';
   try{
-   const {items}=await vision.analyze(photoCopy(preview.querySelector('img')),req.signal);
+   let image;
+   try{image=photoCopy(preview.querySelector('img'));}
+   catch{throw {code:'image'};}
+   const response=await photoRequest(req,45000,signal=>vision.analyze(image,signal));
    if(req!==analysis)return;
-   if(!Array.isArray(items)||items.some(x=>!Number.isFinite(x?.fiber)||!['alta','média','baixa'].includes(x.confidence)))throw Error();
-   if(!items.length){check.textContent='Não identifiquei alimentos. Tente outra foto ou preencha abaixo.';return;}
-   mealDraft(items);
+   const items=response?.items;
+   if(!Array.isArray(items)||items.some(x=>!Number.isFinite(x?.fiber)||!['alta','média','baixa'].includes(x.confidence)))throw {code:'invalid_response'};
+   if(!items.length){
+    permission.hidden=true;
+    photoMessage('Não identifiquei alimentos. Tente uma foto com o prato inteiro e boa luz.','choose');
+    return;
+   }
+   try{mealDraft(items);}catch{throw {code:'invalid_estimate'};}
    const existing=[...container.children].filter(r=>!empty(r));
    if(container.children.length+Math.max(0,items.length-(container.children.length-existing.length))>40){check.textContent='Não cabem todos os itens. Revise a lista antes de continuar.';return;}
    suggestions.replaceChildren();permission.hidden=true;
-   find('[data-setup]').hidden=true;
+   setup.hidden=true;
    check.textContent='Confira as porções, o óleo e o molho.'+(existing.length?' Mantive os itens que você preencheu. Confira se há repetidos.':'');
    add.disabled=false;
    for(const item of items)include(item,'ia');
-   check.scrollIntoView({block:'start'});
-  }catch{if(req===analysis)check.textContent='A análise não foi concluída. Confira a conexão ou preencha à mão.';}
+  }catch(error){if(req===analysis)showPhotoError(error,'analysis');}
   finally{
-   clearTimeout(timer);
    if(req===analysis){
     analysis=null;analyze.disabled=save.disabled=container.inert=usuals.inert=suggestions.inert=false;
     renumber();
+    check.scrollIntoView({block:'start'});
    }
   }
  };
  function showSuggestions(img){
   const candidates=suggestFromPhoto(img);
+  if(!candidates.length)return;
   const note=document.createElement('p');
-  note.textContent=(candidates.length?'Sugestões por cor e textura. Confira o alimento e ajuste a porção de referência. ':'Sem sugestão local. ')+
-   'A foto não mede o peso, o óleo nem o molho.';
+  if(candidates[0].group){
+   // Alternatives, never predictions of the preparation or of a serving.
+   const menu=document.createElement('div'),review=document.createElement('button');
+   menu.className='mealMatches';review.type='button';review.dataset.reviewPhoto='';
+   review.textContent='Revisar porções';review.hidden=true;
+   review.onclick=()=>container.scrollIntoView({block:'start'});
+   note.textContent='O que tem no prato? As cores ajudam a filtrar opções. Toque só nos alimentos presentes e ajuste os 100 g iniciais.';
+   suggestions.append(note,menu,review);
+   for(const item of candidates){
+    const b=document.createElement('button'),label=photoLabels[item.id.slice(5)]||item.name;
+    b.type='button';b.dataset.suggest=item.id;b.textContent='+ '+label;
+    b.onclick=()=>{
+      const row=include({...item,food:item.name,fiber:fiberEstimate(item.id,item.grams)},'local-choice');
+      if(!row)return;
+      b.disabled=true;b.textContent='✓ '+label;review.hidden=false;
+      row.resetPhotoChip=()=>{
+        b.disabled=false;b.textContent='+ '+label;
+        review.hidden=!menu.querySelector('button:disabled');
+      };
+    };
+    menu.append(b);
+   }
+   return;
+  }
+  note.textContent='Sugestões sem IA, só pela aparência. Confira cada item. A foto não mede o peso, o óleo nem o molho.';
   suggestions.append(note);
   for(const item of candidates){
    const button=document.createElement('button'),values=document.createElement('span');
@@ -435,17 +572,41 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    suggestions.append(button);
   }
  }
+ function invalidPhoto(message){
+  releasePhoto();
+  setup.hidden=find('[data-origin]').hidden=true;
+  photoMessage(message,'choose');
+  panel.scrollIntoView({block:'nearest'});
+ }
  for(const input of dialog.querySelectorAll('[data-photo]'))input.addEventListener('change',()=>{
   const file=input.files?.[0];
-  if(!file)return;
+  if(!file||busy||submitted)return;
   releasePhoto();
-  if(!file.type.startsWith('image/')||file.type==='image/svg+xml'||file.size>20*1024*1024){
-   status.textContent='Selecione uma foto de até 20 MB.';return;
-  }
-  const source=URL.createObjectURL(file),img=document.createElement('img');
+  photoFirst();
+  find('.meal-scroll').scrollTop=0;
+  if(file.size>20*1024*1024)return invalidPhoto('A foto tem mais de 20 MB. Escolha uma menor.');
+  // Some mobile pickers omit the MIME type. The actual image still has to
+  // decode before it can be rendered on canvas or considered for analysis.
+  const likelyImage=file.type.startsWith('image/')||(!file.type&&/\.(?:jpe?g|png|webp|heic|heif|avif)$/i.test(file.name));
+  if(!file.size||!likelyImage||file.type==='image/svg+xml')return invalidPhoto('Escolha uma foto válida em JPEG ou PNG.');
+  let source;
+  try{source=URL.createObjectURL(file);}catch{return invalidPhoto('Não foi possível abrir a foto. Tente uma imagem em JPEG ou PNG.');}
+  const img=document.createElement('img');
   url=source;img.alt='Foto da refeição para conferência';
-  img.onload=()=>{if(url===source){photoUsed=true;status.textContent='';showSuggestions(img);checkAI();}};
-  img.onerror=()=>{if(url===source){releasePhoto();status.textContent='Não foi possível abrir a foto. Você pode continuar sem ela.';}};
+  find('[data-origin]').hidden=true;
+  photoMessage('Abrindo a foto…');
+  decodeTimer=setTimeout(()=>{if(url===source&&!photoUsed)invalidPhoto('Demorou demais para abrir a foto. Tente uma imagem menor.');},15000);
+  img.onload=()=>{
+   if(url!==source)return;
+   clearTimeout(decodeTimer);
+   if(!img.naturalWidth||!img.naturalHeight)return invalidPhoto('A imagem não abriu. Tente uma foto em JPEG ou PNG.');
+   photoUsed=true;status.textContent='';
+   // A local suggestion failure must not prevent the independent IA check.
+   void checkAI();
+   try{showSuggestions(img);}catch{suggestions.replaceChildren();}
+   panel.scrollIntoView({block:'nearest'});
+  };
+  img.onerror=()=>{if(url===source)invalidPhoto('Não foi possível abrir a foto neste aparelho. Tente uma imagem em JPEG ou PNG.');};
   preview.append(img);find('[data-remove-photo]').hidden=false;img.src=source;
  });
  find('[data-remove-photo]').onclick=releasePhoto;
@@ -529,7 +690,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(initial)pick(initial);
   renumber();
   if(!initial)q.placeholder='Buscar alimento, ex. arroz';
-  if(capture){search.before(find('.mfTools'),code,find('[data-origin]'),preview,find('[data-remove-photo]'),panel,suggestions);}
+  if(capture)photoFirst();
  }else addRow();
  document.body.append(dialog);dialog.showModal();
  if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});

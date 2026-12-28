@@ -16,8 +16,20 @@ function setup(){
   if(name!=='health-meal-vision')return other(name,args);
   const {body}=args;
   window.aiCalls.push(body);
+  // Match Supabase's FunctionsHttpError.context without contacting a provider.
+  const failure=(code,status)=>({data:null,error:{
+    name:'FunctionsHttpError',message:'private-test-detail',
+    context:new Response(JSON.stringify({error:code,message:'private-test-detail'}),
+      {status,headers:{'content-type':'application/json'}})
+  }});
+  if(body.action==='status'&&window.mode==='expired')return failure('unauthorized',401);
   if(body.action==='status')return {data:{configured:window.mode!=='off',secretName:'LTS_MEAL_OPENAI_'+'1'.repeat(32)}};
   if(body.action!=='analyze'||!body.consent||window.mode==='off')throw Error('Unexpected transfer');
+  const codes={provider_key:502,provider_quota:429,provider_timeout:504,
+    provider_model:502,invalid_image:400,rate_limited:429};
+  if(Object.hasOwn(codes,window.mode))return failure(window.mode,codes[window.mode]);
+  if(window.mode==='invalid')return {data:{items:[{food:'Incompleto'}]}};
+  if(window.mode==='invalid_estimate')return {data:{items:[{food:'Incompleto',grams:-4,confidence:'baixa',fiber:1}]}};
   if(window.mode==='empty')return {data:{items:[]}};
   if(window.mode==='failure')return {error:{message:'bad gateway'}};
   await new Promise(r=>setTimeout(r,150));
@@ -69,19 +81,120 @@ try{
   return c.toDataURL().split(',')[1];
  });
  const pic={name:'example-never-upload.png',mimeType:'image/png',buffer:Buffer.from(img,'base64')};
- const open=async mode=>{
-  await page.evaluate(mode=>window.mode=mode,mode);
-  await page.locator('[data-meal-open]:enabled').first().tap();
+ const mode=value=>page.evaluate(m=>{window.mode=m;},value);
+ const open=async value=>{
+  await mode(value);
+  await page.locator('.dayIntake [data-meal-open]:enabled').first().tap();
+  await dialog.waitFor();
  };
  const dialog=page.locator('dialog.ltsMealPilot'),analyze=dialog.locator('[data-analyze]');
  const photo=()=>dialog.locator('[data-photo=camera]').setInputFiles(pic);
- const close=()=>dialog.locator('[data-close]').tap();
+ const close=async()=>{
+  await dialog.locator('[data-close]').tap();
+  await dialog.waitFor({state:'detached'});
+ };
  const writes=()=>page.evaluate(()=>window.__reviewWrites.length);
- const select=dialog.locator('section').first(),field=k=>select.locator('[name='+k+']');
+ const select=dialog.locator('[data-items] section').first(),field=k=>select.locator('[name='+k+']');
+ const check=dialog.locator('[data-check]'),manual=dialog.locator('[data-photo-manual]');
+ const query=dialog.locator('[data-food-query]');
+ const calls=()=>page.evaluate(()=>window.aiCalls.map(c=>c.action));
+ const expectIssue=async pattern=>{
+   await check.filter({hasText:pattern}).waitFor();
+   await manual.waitFor();
+   assert.doesNotMatch(await check.innerText(),/private-test-detail|never-upload|data:image|LTS_MEAL_OPENAI/i);
+   assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+     el.querySelector('.meal-scroll').scrollWidth<=el.clientWidth+1));
+   assert.equal(await writes(),0);
+ };
+ const manualSearch=async term=>{
+   await manual.tap();
+   assert.ok(await query.evaluate(el=>el===document.activeElement),'Fallback focuses the existing search');
+   await query.fill(term);
+   const first=dialog.locator('[data-food-pick]:visible').first();
+   await first.waitFor();
+   return first;
+ };
+ // An unconfigured account must receive a reason, no Analyze action and a
+ // working way to finish the same meal. A status retry never sends pixels.
  await open('off');await photo();
- await dialog.getByText(/IA desativada/).waitFor();
+ await expectIssue(/IA desativada.*chave/i);
  assert.equal(await analyze.isVisible(),false);
  assert.deepEqual(await page.evaluate(()=>window.aiCalls),[{action:'status'}]);
+ await dialog.locator('[data-slot-pick=lunch]').tap();
+ await capture('foto-sem-chave');
+ const rice=await manualSearch('arroz branco');
+ assert.match(await rice.innerText(),/arroz branco/i);
+ await rice.tap();await field('grams').fill('145');await field('grams').blur();
+ await mode('provider_quota');
+ await dialog.locator('[data-photo-retry]').tap();
+ await analyze.waitFor();
+ assert.deepEqual(await calls(),['status','status']);
+ await analyze.tap();await expectIssue(/sem crédito|limite de gasto/i);
+ assert.deepEqual(await calls(),['status','status','analyze']);
+ const beans=await manualSearch('feijao carioca');
+ assert.match(await beans.innerText(),/feijão carioca/i);
+ await capture('foto-busca-manual');
+ await beans.tap();
+ assert.equal(await dialog.locator('[data-items] section').count(),2);
+ assert.match(await field('food').inputValue(),/arroz branco/i);
+ assert.equal(await field('grams').inputValue(),'145');
+ assert.equal(await dialog.locator('[data-slot-pick=lunch]').getAttribute('aria-pressed'),'true');
+ assert.equal(await dialog.locator('[data-preview] img').count(),1);
+ assert.ok(await dialog.locator('button[type=submit]').isEnabled());
+ assert.equal(await writes(),0);
+ await capture('foto-rascunho');
+ await close();
+ // Invalid local bytes never reach the availability check or the model.
+ const beforeInvalid=await calls();
+ await open('ok');
+ await dialog.locator('[data-photo=gallery]').setInputFiles({
+   name:'never-upload.jpg',mimeType:'image/jpeg',buffer:Buffer.from('not a photograph')
+ });
+ await expectIssue(/abrir a foto|imagem não abriu/i);
+ assert.deepEqual(await calls(),beforeInvalid);
+ await close();
+ const beforeExpired=await calls();
+ await open('expired');await photo();await expectIssue(/sessão/i);
+ assert.deepEqual(await calls(),[...beforeExpired,'status']);
+ assert.equal(await analyze.isVisible(),false);
+ await close();
+ for(const [value,message] of [
+   ['provider_key',/recusou a chave/i],['provider_timeout',/demorou demais/i],
+   ['provider_model',/modelo de visão/i],['rate_limited',/limite de solicitações/i],
+   ['invalid_image',/imagem não pôde ser lida/i],['invalid',/resposta da IA/i],
+   ['invalid_estimate',/porções ou nutrientes/i]
+ ]){
+   const before=await calls();
+   await open(value);await photo();await analyze.tap();
+   await expectIssue(message);
+   assert.deepEqual(await calls(),[...before,'status','analyze'],'one analysis per consent');
+   assert.equal(await dialog.locator('[data-items] section').count(),0);
+   await close();
+ }
+ // Mixed local choices require one selection per food. No automatic rows or requests.
+ const mixed=await page.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=c.height=120;
+   const ctx=c.getContext('2d'),data=ctx.createImageData(120,120);
+   const swatches=[[209,201,190],[153,107,86],[211,139,49],[99,130,63],[199,76,60]];
+   for(let y=0;y<120;y++)for(let x=0;x<120;x++){
+     const color=swatches[Math.floor(x/24)],delta=((x*23+y*13)%57)-28;
+     data.data.set([...color.map((v,i)=>v+delta+((x+y*i*4)%11)),255],4*(y*120+x));
+   }
+   ctx.putImageData(data,0,0);return c.toDataURL().split(',')[1];
+ });
+ await open('off');
+ await dialog.locator('[data-photo=gallery]').setInputFiles({name:'swatches.png',mimeType:'image/png',buffer:Buffer.from(mixed,'base64')});
+ await expectIssue(/IA desativada/);
+ assert.equal(await dialog.locator('[data-items] section').count(),0);
+ await dialog.locator('[data-suggest=taco-3]').tap();
+ await dialog.locator('[data-suggest=taco-328]').tap();
+ await dialog.locator('[data-review-photo]').tap();
+ assert.equal(await dialog.locator('[data-items] section').count(),2);
+ await select.locator('[data-delete]').tap();
+ assert.ok(await dialog.locator('[data-suggest=taco-3]').isEnabled());
+ assert.equal(await writes(),0);await close();
+ const previousCalls=(await calls()).length;
+ await open('off');await photo();await expectIssue(/IA desativada/);
  await close();
  await open('empty');await photo();await analyze.tap();
  await dialog.getByText(/Não identifiquei/).waitFor();await close();assert.equal(await writes(),0);
@@ -98,7 +211,7 @@ try{
   const img=new Image();img.src=body.image;await img.decode();
   return [window.aiCalls.length,Object.keys(body).sort(),img.naturalWidth,img.naturalHeight,body.image.startsWith('data:image/jpeg;base64,')];
  });
- assert.deepEqual(sent,[7,['action','consent','image'],1024,768,true]);
+ assert.deepEqual(sent,[previousCalls+7,['action','consent','image'],1024,768,true]);
  await field('unitCount').fill('');await field('unitCount').fill('3');
  assert.equal(await field('grams').inputValue(),'150');
  assert.equal(await field('kcal').inputValue(),'219');
@@ -109,7 +222,7 @@ try{
  await dialog.locator('[data-check]').evaluate(e=>{e.focus();e.scrollIntoView({block:'start'});document.activeElement.blur();});
  await capture('refeicao');
  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.querySelector('.meal-scroll').scrollWidth<=el.clientWidth+1));
- const last=dialog.locator('section').last();
+ const last=dialog.locator('[data-items] section').last();
  await last.locator('[data-swap]').tap();
  await last.locator('select').selectOption('');
  assert.equal(await last.locator('[name=kcal]').inputValue(),'');
@@ -134,6 +247,6 @@ try{
  assert.equal(await field('grams').inputValue(),'150');
  await close();assert.equal(await writes(),0);
  assert.deepEqual(errors,[]);
- console.log('390px / '+engine.name()+': opt-in, disabled, no food, failure, 1024px JPEG, 3 estimates, units, grams, replace, delete, add, fiber, confirm once, reload and reuse passed with no external request.');
+ console.log('390px / '+engine.name()+': disabled, unreadable image, session, key, quota, timeout, model, rate limit, invalid results, manual search retaining lunch and 145 g, zero writes before consent, 1024px JPEG, 3 estimates, units, grams, replace, delete, add, fiber, confirm once, reload and reuse passed with no external request.');
 }finally{await browser.close();}
 

@@ -26,7 +26,7 @@ test('Uma ocorrência por alimento com energia e macros disponíveis',()=>{
   assert.equal(byId(410).fiber,0);
 });
 
-test('Os cinco alimentos locais mantêm os mesmos nomes e nutrientes na busca',()=>{
+test('Os alimentos do menu de fotos mantêm os mesmos nomes e nutrientes na busca',()=>{
   for(const {id,name,...macros} of catalog){
     const item=byId(Number(id.split('-')[1]));
     assert.equal(item.food,name);

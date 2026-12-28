@@ -13,12 +13,25 @@ Escolher uma foto permite a leitura local por cor e textura. A imagem
 é descartada ao fechar o formulário ou remover a foto. A consulta de
 disponibilidade envia apenas a ação de consulta ao Supabase.
 
-O catálogo inicial cobre cinco referências da tabela TACO da Unicamp.
-Alimentos de aspecto semelhante podem ser confundidos. A porção inicial
-de 100 g é a base da tabela. A foto não mede quantidades e não revela
-óleo ou molho com segurança. Cada sugestão local exige um toque para entrar no
-rascunho. É possível ajustar alimento, porção, calorias e nutrientes ou
-registrar outros alimentos manualmente.
+Para pratos mistos, o aparelho usa cor e textura em toda a imagem para
+filtrar opções da tabela TACO. As opções podem incluir alimentos parecidos,
+por exemplo feijão ou carne. Nenhum alimento é adicionado por essa leitura.
+Cada seleção usa 100 g como ponto de partida. Toque em **Revisar porções**
+para corrigir as quantidades antes de confirmar. Confira se o preparo e o
+corte correspondem à opção e ajuste óleo e molho. Fotos de dois pratos
+não duplicam as opções. Use uma foto por prato para a análise externa.
+
+Se a foto não abrir ou a IA não estiver disponível, o aviso explica o motivo.
+**Buscar alimentos** permite continuar na mesma refeição sem apagar o rascunho.
+Verificar a conexão só consulta a disponibilidade. Apenas um novo toque
+em **Analisar com IA** pode solicitar uma análise cobrada.
+
+O servidor registra códigos técnicos fixos sob `meal.vision.` para distinguir
+chave ausente, crédito insuficiente, autorização recusada, fila, resposta
+inválida, imagem ilegível e tempo esgotado. Não registre conteúdo de pedidos,
+respostas, identificadores de pessoas, nomes de arquivos nem imagens.
+A verificação autenticada de publicação consulta apenas `status` e verifica
+o formato da resposta sem emitir o estado da conta no GitHub.
 
 ## Análise opcional pela OpenAI
 

@@ -9,6 +9,16 @@ export const catalog=[
  {id:"taco-561",name:"Feijão carioca cozido",kcal:76,protein:4.8,carbs:13.6,fat:0.5,fiber:8.5},
  {id:"taco-408",name:"Peito de frango sem pele cozido",kcal:163,protein:31.5,carbs:0,fat:3.2,fiber:0},
  {id:"taco-410",name:"Peito de frango sem pele grelhado",kcal:159,protein:32,carbs:0,fat:2.5,fiber:0},
+ // The photo menu must match br-foods.js per edible 100 g. When only a
+ // raw entry is available, say so and do not infer oil or cooking yield.
+ {id:"taco-328",name:"Acém sem gordura cozido",kcal:215,protein:27.3,carbs:0,fat:10.9},
+ {id:"taco-64",name:"Abóbora cabotiá cozida",kcal:48,protein:1.4,carbs:10.8,fat:0.7,fiber:2.5},
+ {id:"taco-109",name:"Cenoura cozida",kcal:30,protein:0.8,carbs:6.7,fat:0.2,fiber:2.6},
+ {id:"taco-147",name:"Quiabo cru",kcal:30,protein:1.9,carbs:6.4,fat:0.3,fiber:4.6},
+ {id:"taco-116",name:"Couve manteiga refogada",kcal:90,protein:1.7,carbs:8.7,fat:6.6,fiber:5.7},
+ {id:"taco-149",name:"Repolho branco cru",kcal:17,protein:0.9,carbs:3.9,fat:0.1,fiber:1.9},
+ {id:"taco-77",name:"Alface americana crua",kcal:9,protein:0.6,carbs:1.7,fat:0.1,fiber:1},
+ {id:"taco-157",name:"Tomate cru com semente",kcal:15,protein:1.1,carbs:3.1,fat:0.2,fiber:1.2},
 ];
 export const reference="https://nepa.unicamp.br/wp-content/uploads/sites/27/2023/10/taco_4_edicao_ampliada_e_revisada.pdf";
 export const nutrients=["kcal","protein","carbs","fat"];
