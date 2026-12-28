@@ -135,13 +135,22 @@ try{
     await page.locator('#analysisPeriod').selectOption('90');
     await page.waitForFunction(previous=>!previous.isConnected&&document.querySelector('#analysisPeriod')?.value==='90',periodBefore);
     assert.equal(await page.locator('[data-review-view="consultation"]').getAttribute('aria-pressed'),'true','period change preserves the current task');
-    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderUsefulReports}=await import('./src/reports-screen.js');
+    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderRecoveryDepth}=await import('./src/recovery-layout-v2.js');
       // Exercise the failed-read fixture in the same open view as the user
       // selected above. Injecting HTML directly bypasses restoreRenderContext.
       const host=document.querySelector('#screenHost');
       const expanded=host.querySelector('[data-disclosure="report-reading-depth"]').open;
-      host.innerHTML=renderUsefulReports();
+      host.innerHTML=renderRecoveryDepth();
       host.querySelector('[data-disclosure="report-reading-depth"]').open=expanded;
+    });
+    // After the synthetic source errors change, the route's compatibility
+    // controller refreshes the full report. Wait for the same live root.
+    await page.waitForFunction(()=>{
+      const root=document.querySelector('.ltsRecoveryV2 #reportIntegratedReview');
+      if(!root||root!==window.__reviewRoot){
+        window.__reviewRoot=root;window.__reviewSince=performance.now();return false;
+      }
+      return performance.now()-window.__reviewSince>550;
     });
     const reviewHeading=page.locator('#reportIntegratedReview').getByRole('heading',{name:'Entender a evolução'});
     await reviewHeading.scrollIntoViewIfNeeded();

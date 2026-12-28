@@ -42,6 +42,12 @@ try{
     assert.equal(await answers.count(),5);
     assert.ok(await answers.evaluateAll(nodes=>nodes.every(n=>n.innerText.trim()&&!n.parentElement.open&&n.getBoundingClientRect().height>0)),'five readable answers without expanding them');
     assert.ok(await board.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.ltsEvolutionChart').getBoundingClientRect().top),'answers come before the chart');
+    // Navigation restores the top of the screen across the first two frames.
+    // Scroll to the chart only after the five answers and fonts have settled.
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      for(let i=0;i<4;i++)await new Promise(done=>requestAnimationFrame(done));
+    });
     await page.locator('.ltsEvolutionChart').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   }
   const chartGeometry=await page.locator('.ltsEvolutionChart').evaluate(el=>{const r=el.getBoundingClientRect(),nav=document.querySelector('#mobileNav'),n=nav?.getBoundingClientRect(),bottom=n&&n.height>0?n.top:innerHeight;return{top:r.top,bottom:r.bottom,height:r.height,visible:Math.max(0,Math.min(r.bottom,bottom)-Math.max(0,r.top)),viewport:innerHeight};});geometry.push({width,...chartGeometry});writeFileSync(`${directory}/geometry.json`,JSON.stringify(geometry,null,2));assert.ok(chartGeometry.top<500&&chartGeometry.visible/chartGeometry.height>=.65,'at least65% of the recent chart is visible above navigation when viewing the chart');

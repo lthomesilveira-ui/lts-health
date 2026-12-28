@@ -7,7 +7,7 @@ async function revealReading(page,key,afterCancellation=false){
   if(!await details.evaluate(node=>node.open)){
     // Target the label, away from the side of the inner scrollport. On WebKit
     // the receipt may still be scrolling into view after its focus event.
-    const position={x:afterCancellation?94:38,y:25};
+    const position={x:key==='files'?38:afterCancellation?132:92,y:25};
     await page.waitForFunction(k=>{
       const node=document.querySelector('details[data-disclosure="'+k+'"] > summary');
       if(!node||node!==window.__uploadQA.readyFileRow){
@@ -54,6 +54,7 @@ async function revealReading(page,key,afterCancellation=false){
       return mode==='leave'&&archiveEvents.some(([t])=>t==='pointercancel')&&!archiveEvents.some(([t])=>t==='click');
     })){
       assert.equal(await details.evaluate(n=>n.open),false,'cancelled gesture leaves disclosure closed');
+      await page.waitForTimeout(700);
       return revealReading(page,key,true);
     }
     try{
@@ -238,6 +239,12 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
        return [cancelled,dragged,stationary,folder.open];
      });
      assert.deepEqual(result,[false,false,true,false],'a retargeted tap opens the archive exactly once');
+   }
+   if(mode==='leave'){
+     // The file panel was just tapped after returning. Centering a second
+     // disclosure over the same touch point inside WebKit's double-tap
+     // window can cancel the next gesture. Keep both actions independent.
+     await page.waitForTimeout(700);
    }
    await revealReading(page,'history-files');
    const history=page.locator('#dataHistoryInventory');
