@@ -393,7 +393,7 @@ function bindStaticEvents(){
   // receipt loses focus. Recover only the same stationary, uncancelled press.
   let inventoryPress=null;
   document.addEventListener('pointerdown',event=>{
-    const button=event.target.closest('#inventoryToggle');
+    const button=event.target.closest('#inventoryToggle, [data-disclosure="history-files"] > summary');
     inventoryPress=button&&event.isPrimary&&event.button===0
       ?{button,x:event.clientX,y:event.clientY,time:event.timeStamp}:null;
   },true);
@@ -409,6 +409,12 @@ function bindStaticEvents(){
     const press=inventoryPress;inventoryPress=null;
     const retargeted=event.target===$('screenHost')&&press?.button.isConnected&&event.timeStamp-press.time<800&&
       Math.hypot(event.clientX-press.x,event.clientY-press.y)<=8;
+    if(retargeted&&press.button.matches('summary')){
+      // Keep native details keyboard behavior and recover only a lost tap on
+      // the new outer archive row after the upload receipt loses focus.
+      press.button.click();
+      return;
+    }
     const inventoryToggle=retargeted?press.button:event.target.closest('#inventoryToggle');
     if(inventoryToggle){
       const rows=$('inventoryRows');if(!rows)return;

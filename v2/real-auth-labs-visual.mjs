@@ -40,7 +40,8 @@ async function assertLabs(selected){
       hero:Boolean(document.querySelector('.ltsLabsHero')),
       chart:Boolean(document.querySelector('.ltsLabsChart')),
       markers:document.querySelectorAll('[data-lab-marker]').length,
-      trust:Boolean(document.querySelector('.ltsLabsTrust')),
+      trust:document.querySelectorAll('.ltsLabsV2 details[data-reading-about]').length===1&&
+        document.querySelector('.ltsLabsV2 details[data-reading-about] > summary')?.textContent.trim()==='Sobre estes dados',
       overflow:document.documentElement.scrollWidth-window.innerWidth,
       routeActionVisible:Boolean(action&&!action.classList.contains('hidden')&&getComputedStyle(action).display!=='none')
     };
@@ -65,10 +66,10 @@ try{
   await assertLabs(false);
   await page.screenshot({path:`${evidenceDir}/desktop-labs.png`,fullPage:true});
 
-  const marker=page.locator('[data-lab-marker]').nth(1);
-  if(await marker.count()){
+  const marker=page.locator('#productLabMarkerSelect');
+  if(await marker.locator('option').count()>1){
     verificationStage='marker-selection';
-    await marker.click();
+    await marker.selectOption({index:1});
     await page.waitForTimeout(250);
     await assertLabs(true);
     await page.locator('[data-lab-dismiss]').click();

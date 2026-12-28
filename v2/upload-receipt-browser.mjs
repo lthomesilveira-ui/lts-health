@@ -6,7 +6,8 @@ async function revealReading(page,key){
   const summary=details.locator(':scope > summary');
   if(!await details.evaluate(node=>node.open)){
     await summary.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-    await summary.click();
+    await summary.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(true)))));
+    if(await page.evaluate(()=>navigator.maxTouchPoints>0))await summary.tap();else await summary.click();
     await page.waitForFunction(k=>document.querySelector('details[data-disclosure="'+k+'"]')?.open,key,{timeout:5000});
   }
 }

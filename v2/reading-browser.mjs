@@ -8,7 +8,7 @@ import {makeDashboardFixture} from '../preview/compact-evidence/tests/health-das
 const today='2026-12-28',root=fileURLToPath(new URL('./',import.meta.url)),base='http://localhost:17971/v2/';
 const out='artifacts/reading';fs.mkdirSync(out,{recursive:true});
 const {db,date}=makeDashboardFixture(today);
-db.health_daily_nutrition=db.health_daily_nutrition.filter(r=>r.source==='Synthetic A food'&&r.nutrition_date<today&&r.nutrition_date>=date(80)).map((r,i)=>({...r,source:'MyFitnessPal',calories_kcal:2011+i%6*84,protein_g:107+i%4*12,water_ml:1500+200*(i%5)}));
+db.health_daily_nutrition=db.health_daily_nutrition.filter(r=>r.source==='Synthetic A food'&&r.nutrition_date<today&&r.nutrition_date>=date(80)).map((r,i)=>({...r,source:'MyFitnessPal',calories_kcal:2011+i%6*84,protein_g:107+i%4*12,water_ml:null}));
 db.health_source_daily_metrics=db.health_source_daily_metrics.filter(r=>r.source_name==='Synthetic A watch'&&r.metric_date<today&&r.metric_date>=date(80)).map(r=>({...r,source_name:'Relógio'}));
 db.health_body_composition.forEach(r=>Object.assign(r,{source:'Bioimpedância',device_name:'Balança'}));
 db.health_workouts.forEach(r=>Object.assign(r,{workout_type:'Musculação',location:'Academia Central',source:'Diário'}));
@@ -60,7 +60,7 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
    if(!placed||[358,615].some(x=>r.text.split(String(x)+' kcal').length!==2))issues.push('daily action or duplicate subtotals');
  }
  if(name==='hoje'&&/últimos 7 dias|últimas 4 semanas|confiança baixa/i.test(r.text))issues.push(name+' time');
- if(name==='analise'&&(r.totals!==4||!r.text.includes('Ver detalhes do período')))issues.push('period summary');
+ if(name==='analise'&&(r.totals!==4||!r.text.includes('Ver detalhes do período')||!r.text.includes('2.000')))issues.push('period summary');
  if(name==='saude'&&(!r.labs||r.groups.reduce((x,y)=>x+y,0)!==r.labs))issues.push('labs');
  if(name==='dados'&&/https?:|source_record_id/.test(r.text))issues.push('technical inventory');
  await page.screenshot({path:out+'/'+name+'.png',animations:'disabled'});

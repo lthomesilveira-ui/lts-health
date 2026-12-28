@@ -99,6 +99,8 @@ try{
     assert.match(await card.innerText(),/histórico já importado continua guardado/);
     assert.doesNotMatch(await card.innerText(),/Histórico disponível|Água recebida até/,'a failed check must not claim confirmed current status');
     assert.equal(await page.evaluate(()=>window.__qaCalls.some(c=>c.table==='health_water_diary'&&c.projection.includes('volume_ml'))),true,'Sources checks actual diary volumes separately from connection status');
+    assert.equal(await page.locator('[data-water-priority]').isVisible(),false,'Water does not displace the source headline.');
+    await page.locator('[data-disclosure="source-history"] > summary').click();
     await page.locator('[data-water-priority="missing"]').waitFor();
     const calls=await page.evaluate(()=>window.__qaCalls.filter(call=>call.name));
     assert.ok(calls.some(call=>call.name==='health-auto-export-connection'&&call.action==='status'));

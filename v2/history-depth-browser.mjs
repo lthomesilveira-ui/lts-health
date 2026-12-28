@@ -169,7 +169,9 @@ try{
   const pointDetail=page.locator('.ltsCompositionV2>[data-depth-composition-record]');
   assert.match(await pointDetail.innerText(),/10\/01\/2024/,'the contextual detail action follows the explicitly selected point');
   await pointDetail.click();await page.waitForSelector('[data-composition-view="detail"]');
-  assert.match(await page.locator('.ltsHistoryContext').innerText(),/10\/01\/2024 · Teste/,'detail keeps the selected point date and source');
+  assert.match(await page.locator('.ltsHistoryContext').innerText(),/10\/01\/2024/);
+  await revealReading(page,'measurement-source');
+  assert.equal(await page.locator('[data-disclosure="measurement-source"] b').first().innerText(),'Teste','detail keeps the selected point source');
   await page.locator('[data-depth-composition-back]').last().click();
   assert.equal(await page.locator('#productCompositionPoint').inputValue(),'9','return keeps the selected chart point');
   await page.locator('#productCompositionPoint').focus();await page.locator('#productCompositionPoint').press('ArrowDown');
@@ -197,7 +199,9 @@ try{
   assert.equal(await selectedDetail.getAttribute('data-depth-composition-record'),'b-1','the contextual detail action follows the selected source');
   assert.match(await selectedDetail.innerText(),/02\/01\/2024/,'the contextual detail action names the selected measurement date');
   await selectedDetail.click();await page.waitForSelector('[data-composition-view="detail"]');
-  assert.match(await page.locator('.ltsHistoryContext').innerText(),/02\/01\/2024 · Modelo sintético de teste/,'detail keeps the selected source and date');
+  assert.match(await page.locator('.ltsHistoryContext').innerText(),/02\/01\/2024/);
+  await revealReading(page,'measurement-source');
+  assert.equal(await page.locator('[data-disclosure="measurement-source"] b').first().innerText(),'Modelo sintético de teste','detail keeps the selected source');
   await page.locator('[data-depth-composition-back]').last().click();
   assert.equal(await page.locator('#productCompositionSource option:checked').innerText(),'Modelo sintético de teste','return keeps the selected source');
   await revealReading(page,'measurement-change');

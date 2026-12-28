@@ -52,6 +52,11 @@ try{
   assert.deepEqual(firstItems,['water','protein','training']);
   const report=page.getByRole('heading',{name:'Visão geral',exact:true}).locator('..').getByRole('button',{name:'Relatórios de saúde'});
   assert.equal(await report.isVisible(),true);
+  await page.evaluate(()=>document.fonts.ready);
+  await page.waitForFunction(()=>{
+   const top=s=>document.querySelector(s)?.getBoundingClientRect().top;
+   return top('.healthReadingGrid')<top('.healthCockpitPriorities')&&Math.abs(top('[data-dashboard-card="water"]')-top('[data-dashboard-card="protein"]'))<2;
+  },null,{timeout:6000});
   const positions=await page.locator('[data-health-dashboard]').evaluate(root=>{
    const top=selector=>root.querySelector(selector).getBoundingClientRect().top;
    return {readings:top('.healthReadingGrid'),alerts:top('.healthCockpitPriorities'),protein:top('[data-dashboard-card="protein"]'),water:top('[data-dashboard-card="water"]')};
@@ -110,6 +115,7 @@ try{
        assert.ok(await page.locator('[data-source-verdict]').isVisible());
        await open('accounts');await open('files');
      }
+     if(route==='timeline')await open('timeline-about');
      if(route==='tratamentos')await open('protocol-catalog');
     }
     assert.ok(await page.locator(lead).first().isVisible(),route+' lead is visible');
