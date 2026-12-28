@@ -6,7 +6,11 @@ async function inspectIntegratedDashboard(page,{expectedBuild,onPhase=()=>{},onC
  onPhase('initial');
  await page.evaluate(async()=>{
   const {state,fmtNum}=await import('./src/core.js'),{isRouteReady}=await import('./src/data-layer.js'),{healthDashboardModel}=await import('./src/health-dashboard-model.js');
-  window.__dashboardAuditState={state,fmtNum,isRouteReady,healthDashboardModel};
+  // The legacy renderer temporarily projects the native journal and then restores raw imports.
+  // Verify its actual input, including native-only days, without changing browser state.
+  const {withMeals}=await import('./src/native-meal-model.js');
+  const journalDashboard=(data,status,ui)=>healthDashboardModel(status.mealEntries==='ready'?withMeals(data):data,status,ui);
+  window.__dashboardAuditState={state,fmtNum,isRouteReady,healthDashboardModel:journalDashboard};
  });
  const buildMatched=await page.locator('meta[name="lts-build"]').getAttribute('content')===expectedBuild;
  onCheck({dashboardBuildMatched:buildMatched});assert.ok(buildMatched);
@@ -56,7 +60,7 @@ async function inspectIntegratedDashboard(page,{expectedBuild,onPhase=()=>{},onC
  await check();
  const truth=await page.evaluate(async()=>{
   const {state,sb}=await import('./src/core.js'),{healthDashboardModel}=await import('./src/health-dashboard-model.js');
-  const d=healthDashboardModel(state.data,state.domainStatus,state.ui),s=d.metricsByKey.water.source;
+  const d=window.__dashboardAuditState.healthDashboardModel(state.data,state.domainStatus,state.ui),s=d.metricsByKey.water.source;
   if(!s)return null;
   const normalize=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const rows=[];

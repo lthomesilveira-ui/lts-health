@@ -38,7 +38,9 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
  // then poll the actual state and DOM synchronously.
  await page.evaluate(async()=>{
   const {state,fmtNum}=await import('./src/core.js'),{isRouteReady}=await import('./src/data-layer.js'),{healthDashboardModel}=await import('./src/health-dashboard-model.js');
-  window.__ownerBrowserAudit={state,fmtNum,isRouteReady,healthDashboardModel};
+  const {withMeals}=await import('./src/native-meal-model.js');
+  const journalDashboard=(data,status,ui)=>healthDashboardModel(status.mealEntries==='ready'?withMeals(data):data,status,ui);
+  window.__ownerBrowserAudit={state,fmtNum,isRouteReady,healthDashboardModel:journalDashboard};
  });
  const visit=async route=>{
   const nav=mobile?'#mobileNav':'#primaryNav',direct=page.locator(`${nav} [data-route="${route}"]`);

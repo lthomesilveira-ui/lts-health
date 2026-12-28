@@ -170,7 +170,9 @@ async function assertMinimumReadableType(selector,minimum,label){
   if(result.minimum<minimum)throw new Error(`${label}: supporting type is too small (${result.minimum}px)`);
 }
 async function auditReferenceHome(label,expectedBuild){
- if(await page.locator('[data-health-dashboard]').count()){await auditIntegratedDashboard(page,{expectedBuild});return;}
+ if(await page.locator('[data-health-dashboard]').count()){const stage=verificationStage;
+   await auditIntegratedDashboard(page,{expectedBuild,onPhase:phase=>{verificationStage=stage+'-'+phase;}});
+   verificationStage=stage;return;}
  const result=await page.evaluate(()=>{
   const top=s=>document.querySelector(s)?.getBoundingClientRect().top??99999;
   const visible=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0;};
@@ -335,6 +337,32 @@ try{
       await mobilePage.locator(selector).first().waitFor({timeout:60000});
       if(route==='hoje'||route==='nutricao'){
         await mobilePage.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
+        await mobilePage.waitForFunction(()=>document.querySelector('[data-meal-add]:enabled'));
+        const grouped=await mobilePage.evaluate(async route=>{
+          const {state}=await import('./src/core.js');
+          const data=route==='hoje'?state.week.data:state.data;
+          const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+          const diary=document.querySelector('[data-meal-diary]');
+          const slots=['breakfast','lunch','dinner','snack'];
+          const groups=[...diary.querySelectorAll('[data-meal-block]')];
+          if(!slots.every((slot,i)=>groups[i]?.dataset.mealBlock===slot&&groups[i]?.querySelector('[data-meal-add="'+slot+'"]:enabled')))return false;
+          // Independent readback, including every confirmed item. Overlaps are tested in the disposable journal.
+          const entries=(data.mealEntries||[]).filter(r=>r.entry_date===today);
+          const undone=new Set(entries.filter(r=>r.kind==='undo').map(r=>r.reverses));
+          const native=entries.filter(r=>r.kind==='meal'&&!undone.has(r.entry_id));
+          if(!native.length||native.some(r=>!slots.includes(r.meal_slot))||entries.some(r=>r.kind==='use_imported')||
+            (data.nutrition||[]).some(r=>r.nutrition_date===today)||(data.meals||[]).some(r=>r.meal_date===today))return true;
+          const kcal=rows=>rows.flatMap(r=>r.items).reduce((sum,item)=>sum+Number(item.kcal),0);
+          return slots.every((slot,i)=>{
+            const rows=native.filter(r=>r.meal_slot===slot);
+            const group=groups[i];
+            if(rows.length!==group.querySelectorAll('[data-meal-row]').length)return false;
+            const total=group.querySelector('[data-subtotal]');
+            return rows.length?total&&Math.abs(Number(total.dataset.subtotal)-kcal(rows))<0.01:!total;
+          })&&Math.abs(Number(diary.querySelector('[data-meal-kcal]')?.dataset.mealKcal)-kcal(native))<0.01;
+        },route);
+        if(!grouped)throw Error('Journal grouping failed');
+        console.log('Authenticated WebKit 390: meal controls and diary consistency passed on '+slug+'.');
         if(route==='hoje'){
           await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
           await mobilePage.locator('details[data-daily-insight] > summary small.ixContext').waitFor({timeout:60000});
@@ -511,6 +539,25 @@ try{
   if(trainingDetail.exercises!==integrity.latestExpectedExercises||trainingDetail.sets!==integrity.latestExpectedSets){
     throw new Error(`latest real workout linkage mismatch after opening Exercises: ui=${trainingDetail.exercises}/${trainingDetail.sets} data=${integrity.latestExpectedExercises}/${integrity.latestExpectedSets}`);
   }
+  const consistent=await page.evaluate(async()=>{
+    const {state}=await import('./src/core.js');
+    const {recordedWeight}=await import('./src/training-working-sets.js');
+    const {formatReps}=await import('./src/training-session.js');
+    const view=document.querySelector('.ltsTrainingV2');
+    const id=view.dataset.workoutId;
+    const session=state.data.workouts.find(w=>w.source_record_id===id);
+    if(!session)return false;
+    if(session.location&&!view.querySelector('.sessionInfo')?.textContent.includes(session.location))return false;
+    if(!id.startsWith('manual-structured:'))return true;
+    const drops=state.data.sets.filter(s=>s.workout_source_record_id===id&&s.phase==='drop');
+    const shown=[...view.querySelectorAll('[data-edit-drop]')];
+    return drops.length===shown.length&&drops.every(s=>{
+      const button=shown.find(b=>b.dataset.editDrop===s.source_record_id);
+      return button&&button.dataset.editSession===id&&button.innerText.trim()==='Drop '+(recordedWeight(s)||'—')+' × '+(formatReps(s.reps_raw??s.reps_numeric)||'—');
+    });
+  });
+  if(!consistent)throw Error('Session detail differs from the loaded record');
+  console.log('Authenticated workout location and drop readback verified.');
   await auditExerciseGeometry('desktop Training');
   await page.screenshot({path:`${evidenceDir}/desktop-training-exercises.png`,fullPage:true});
   const firstExerciseHistory=page.locator('.ltsRefExerciseCard [data-depth-exercise]').first();
@@ -671,7 +718,8 @@ try{
   const diaryCases=await page.evaluate(async options=>{
     const {state}=await import('./src/core.js');
     const {nutritionArchiveModel}=await import('./src/nutrition-archive.js');
-    const {source}=nutritionArchiveModel(state.data,state.domainStatus,state.ui);
+    const {withMeals}=await import('./src/native-meal-model.js');
+    const {source}=nutritionArchiveModel(state.domainStatus.mealEntries==='ready'?withMeals(state.data):state.data,state.domainStatus,state.ui);
     const totals=new Set(source.rows.map(row=>row.date));
     const mealCounts=new Map();
     for(const row of source.meals)mealCounts.set(row.meal_date,(mealCounts.get(row.meal_date)||0)+1);
