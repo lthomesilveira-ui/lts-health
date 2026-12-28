@@ -1,3 +1,4 @@
+import {shift} from './week-model.js';
 import {currentChecklist} from './protocol-register.js';
 import {state,esc,fmtDate,norm,unique,countLabel} from './core.js';
 import {screenTitle as title} from './product-shell.js';
@@ -25,13 +26,10 @@ function register(item,model,manual=false){
 function itemSummary(item,model){
   const {name,dates}=item,known=dates.next||dates.last;
   const related=model.events.filter(row=>row.medication===name&&row.event_type==='application').sort((a,b)=>a.event_date.localeCompare(b.event_date));
-  const origins=unique([...model.regimens.filter(row=>row.medication===name).map(row=>row.source),...related.map(row=>row.source)]);
   return `<article class="protocolSummaryCard">
     <details data-disclosure="protocol-item-${esc(item.key)}"><summary${known?'':' data-protocol-dates="unknown"'}><div><h3>${esc(name)}</h3>${known?timing(dates,true):''}</div></summary>
       ${!item.expected&&!item.done&&item.eligible&&model.ready?`<div class="ptManual"><small>Só se já ocorreu hoje, ${fmtDate(model.today)}.</small>${register(item,model,true)}</div>`:''}
-      ${dates.kind==='estimate'?`<p>Estimativa pelo intervalo documentado de ${countLabel(dates.days,'dia','dias')}.</p>`:dates.last&&!dates.next?`<p>${esc(dates.reason)}</p>`:''}
       ${related.length?`<p>Último registro · ${esc(medicationContext(related.at(-1)))}</p><p>${countLabel(related.length,'registro')} desde ${fmtDate(related[0].event_date)}</p>`:''}
-      ${origins.length?`<p>${esc(origins.join(' · '))}</p>`:''}
     </details>
   </article>`;
 }
@@ -40,24 +38,27 @@ function lead(model){
   const list=items.filter(item=>item.done||item.expected);
   const pending=list.filter(item=>!item.done);
   const next=items.map(item=>item.dates.next).filter(date=>date>today).sort()[0];
-  const upcoming=next?items.filter(item=>item.dates.next===next):[];
+  const imminent=next&&next<=shift(today,6);
+  const upcoming=imminent?items.filter(item=>item.dates.next===next):[];
   const forecasts=['scheduled','estimate'].map(kind=>{
     const group=upcoming.filter(item=>item.dates.kind===kind);
     if(!group.length)return '';
     return `<small data-upcoming-kind="${kind}">Data ${kind==='scheduled'?'agendada':'estimada'} · ${fmtDate(next)}</small>${group.map(item=>`<span>${esc(item.name)}</span>`).join('')}`;
   }).join('');
-  const canAdd=items.some(item=>item.eligible)&&model.ready;
-  const message=!model.ready?'A lista de hoje está incompleta.':pending.length?'Confira os registros de hoje.':
-    list.length?'Os itens de hoje têm registro.':items.length?'Sem previsão para hoje.':'Nenhum protocolo registrado.';
+  const message=!model.ready?'Atualize a lista para conferir os registros.':
+    pending.length?'Confira os registros de hoje.':
+    list.length?'Os itens de hoje estão registrados.':
+    !items.length?'Nenhum protocolo registrado.':
+    model.issues||items.some(item=>item.dates.past)?'Confira as datas dos protocolos.':
+    imminent?'Veja a próxima aplicação.':'Nenhuma aplicação agendada nos próximos 7 dias.';
   return `<section class="clNext ptToday" data-protocol-verdict>
     <h2>${message}</h2>
-    <header>Hoje · ${fmtDate(today)}</header>
+    ${list.length?`<header>Hoje · ${fmtDate(today)}</header>`:''}
     ${list.length?`<ul class="ptItems">${list.map(item=>`<li><div><b>${esc(item.name)}</b>
       ${item.expected?`<small>${timingLabel(item.expected)}</small>`:''}</div>${register(item,model)}</li>`).join('')}</ul>`:''}
     ${pending.some(item=>item.eligible)&&model.ready?'<p>Registre somente o que já ocorreu.</p>':''}
     ${!model.ready||pending.some(item=>!item.eligible)?refresh:''}
     ${forecasts?`<aside>${forecasts}</aside>`:''}
-    ${!list.length&&items.length&&model.ready?`<button type="button" data-report-section="protocol-list" class="ptBrowse">${canAdd?'Ver itens e registrar hoje':'Ver protocolos'}</button>`:''}
     ${!items.length&&model.ready?'<button type="button" data-route="dados" class="ptBrowse">Ver dados e fontes</button>':''}
     <p role="status" aria-live="polite">${model.busy?'Salvando registro…':esc(model.message)}</p>
   </section>`;
@@ -71,7 +72,7 @@ function adherence(model){
     <summary><span><b>${heading}</b><small>${fmtDate(a.start).slice(0,5)} a ${fmtDate(a.end)}</small>
       ${a.total?`<small>${a.covered} de ${a.total} ${a.scheduled?(a.total===1?'agendamento':'agendamentos'):(a.total===1?'item':'itens')} com registro</small>`:'<small>Sem agenda suficiente para calcular</small>'}
       </span>${a.percent===null?'':`<strong>${a.percent}%</strong>`}</summary>
-    <p>Últimos 7 dias encerrados. ${description} Uma lacuna no diário não comprova que a aplicação foi omitida.</p>
+    <p data-reading-note>Últimos 7 dias encerrados. ${description} Uma lacuna no diário não comprova que a aplicação foi omitida.</p>
     ${a.rows.map(row=>`<p><b>${esc(row.name)}</b>${row.date?' · '+fmtDate(row.date):''} · ${row.done?'Registrado':'Sem registro'}</p>`).join('')}
     ${model.issues?'<p>Itens com registros conflitantes ou horários distintos ficaram fora da conta.</p>':''}
   </details>`;
@@ -101,15 +102,15 @@ export function renderTreatmentHub(){
   return `<section class="clProtocols">${title('Protocolos')}
     ${lead(model)}
     ${model.ready&&items.length?adherence(model):''}
-    ${items.length?`<section class="clList" id="protocol-list">
-      <h2>Seus protocolos</h2>
+    ${items.length?`<details class="readingDepth" data-disclosure="protocol-catalog"><summary>${model.ready&&items.some(item=>item.eligible&&!item.done&&!item.expected)?'Ver protocolos e registrar hoje':'Ver protocolos'}</summary>
+      <section class="clList" id="protocol-list">
       ${items.length>5||q?`<input id="treatmentQuery" type="search" aria-label="Buscar protocolo ou origem" placeholder="Buscar protocolo ou origem" value="${esc(state.ui.treatmentQuery||'')}">`:''}
       <div class="protocolSummaryGrid">
         ${dated.join('')}
         ${undated.length?`<div role="group" data-protocol-undated aria-labelledby="undatedLabel"><p id="undatedLabel">Sem aplicação registrada</p>${undated.join('')}</div>`:''}
         ${filtered.length?'':empty('Nenhum registro corresponde à busca.')}
       </div>
-    </section>`:''}
+    </section></details>`:''}
     <div class="clHistory">
     <details data-disclosure="protocol-applications"><summary>Aplicações e agendamentos</summary>
     <section class="card sectionGap" data-latest-applications><div class="cardHead"><div><h2>Últimas aplicações</h2>${mostRecent?`<time datetime="${mostRecent}">${fmtDate(mostRecent)}</time>`:''}</div></div>${lastApplications.map(row=>`<p><b>${esc(row.medication)}</b> · ${esc(medicationContext(row))}</p>${timing(dates.get(row.medication))}`).join('')||empty('Nenhuma aplicação registrada até hoje.')}</section>
@@ -119,7 +120,8 @@ export function renderTreatmentHub(){
     <section class="card sectionGap"><div class="timelineGroups">${[...groups.entries()].map(([month,rows])=>`<section class="timelineDay"><div class="timelineDate"><b>${esc(monthLabel(month))}</b><span>${countLabel(rows.length,'registro')}</span></div><div class="card timelineDayCard">${rows.map(row=>`<div class="timelineItem rich"><span>${fmtDate(row.event_date)}</span><div><b>${esc(row.medication)}</b><em>${esc(medicationContext(row))}</em><small>${esc(row.source||'Origem não informada')}</small></div></div>`).join('')}</div></section>`).join('')||empty('Nenhum evento histórico corresponde à busca.')}</div></section>
     </details>
     ${care?`<details data-disclosure="protocol-care"><summary>Acompanhamento da consulta</summary>${care}</details>`:''}
-    <details data-disclosure="protocol-about"><summary>Sobre estes dados</summary>
+    <details data-reading-about data-disclosure="protocol-about"><summary>Sobre estes dados</summary>
+      ${unique([...regimens,...events].map(r=>r.source).filter(Boolean)).map(source=>`<p>${esc(source)}</p>`).join('')}
       ${renderCurrentTreatmentStatus(state.data,state.domainStatus)}
       <p>Cadastro de contexto não significa uso atual. Datas estimadas usam os intervalos documentados e não orientam mudanças no tratamento.</p></details>
     </div></section>`;

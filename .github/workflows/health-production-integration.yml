@@ -31,6 +31,7 @@ jobs:
           node v2/production-write-boundary-test.mjs
           node v2/workout-composer-test.mjs
           node v2/session-edit-test.mjs
+          node --test v2/reading-progress-test.mjs
           node --test v2/meal-blocks.test.mjs v2/meal-overlap.test.mjs v2/mfp-diary-review.test.mjs
           node v2/upload-transport-test.mjs
           node v2/production-connection-boundary-test.mjs
@@ -136,3 +137,21 @@ jobs:
           PGUSER: postgres
           PGDATABASE: postgres
         run: psql -X -f supabase/tests/reviewed-workout-entry.sql
+  reading-mobile:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.56.1
+      - run: node v2/reading-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reading-mobile-synthetic
+          path: artifacts/reading/
+          retention-days: 7

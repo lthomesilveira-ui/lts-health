@@ -24,6 +24,8 @@ export async function checkWeeklyAgreement(page){
   },null,{timeout:30000});
   await page.evaluate(()=>location.hash='nutricao');
   await page.waitForSelector('[data-nutrition-week]',{timeout:60000});
+  const trends=page.locator('[data-disclosure="nutrition-trends"]');
+  if(!await trends.evaluate(el=>el.open))await trends.locator(':scope > summary').click();
   const nutrition=await page.evaluate(()=>{
     const {series}=window.__closedWeek;
     const text=document.querySelector('[data-nutrition-week]').textContent;
@@ -39,7 +41,7 @@ export async function checkWeeklyAgreement(page){
     const report=document.querySelector('#calendarReport');
     const dates=report.querySelector('.ltsReportHeading h2').getAttribute('aria-label');
     const actual=['energy','protein'].map(k=>report.querySelector('[data-report-kpi="'+k+'"] b').textContent);
-    actual.push(report.querySelector('[data-report-signal="water"] b').textContent);
+    actual.push(report.querySelector('[data-report-kpi="water"] b').textContent);
     return dates.replace(/^(\d{2}\/\d{2})\/\d{4}/,'$1')===range&&
       actual.every((s,i)=>series[i]==='Sem registro'?['—','Sem média'].includes(s):series[i].split(' ')[0]===s.split(' ')[0]);
   });
@@ -78,7 +80,7 @@ export async function checkVerdicts(page,build){
   await ready('bio','[data-composition-view="overview"] .ltsPageHeader p');
   if(!await page.evaluate(()=>{
     const root=document.querySelector('[data-composition-view="overview"]');
-    const text=root.querySelector('[data-bio-conditions]')?.innerText;
+    const text=root.querySelector('[data-bio-conditions]')?.textContent;
     const suggestion=root.querySelector('[data-next-measurement] time');
     const from=suggestion?.parentElement.parentElement.innerText.match(/bioimpedância de (\d{2})\/(\d{2})\/(\d{4})/);
     return from&&Date.parse(suggestion.dateTime)-Date.parse([from[3],from[2],from[1]].join('-'))===28*86400000&&
@@ -92,6 +94,8 @@ export async function checkVerdicts(page,build){
     return !!overview.querySelector('time')&&!marker&&document.querySelector('#productLabMarkerSelect')?.value===''&&!!document.querySelector('[data-lab-catalogue]')&&count>0&&count<=3;
   }))throw Error('Latest collection and comparable changes did not precede the marker.');
   await ready('tratamentos','[data-protocol-verdict]');
+  const catalog=page.locator('[data-disclosure="protocol-catalog"]');
+  if(await catalog.count()&&!await catalog.evaluate(el=>el.open))await catalog.locator(':scope > summary').click();
   const applications=page.locator('[data-disclosure="protocol-applications"]');
   if(!await applications.evaluate(el=>el.open))await applications.locator(':scope > summary').click();
   await page.locator('[data-latest-applications]').waitFor();
@@ -115,11 +119,11 @@ export async function checkVerdicts(page,build){
     const summary=document.querySelector('.dsCoverage');
     const water=summary?.querySelector('[data-water-priority]');
     const sources=[...document.querySelectorAll('.dsCoverage [data-source-key]')];
-    return water?.querySelector('button')&&sources.length===5&&new Set(sources.map(el=>el.dataset.sourceKey)).size===5&&
-      sources.every(el=>water.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING&&
+    return !water?.getClientRects().length&&sources.length>=5&&new Set(sources.map(el=>el.dataset.sourceKey)).size===sources.length&&
+      sources.every(el=>
         el.querySelector('details > summary i[aria-label]')&&el.querySelector('details > summary small')?.innerText&&
         (!['late','waiting','unknown'].includes(el.dataset.freshness)||el.querySelectorAll(':scope > button').length===1));
-  }))throw Error('Water priority, source recency or follow-up actions missing.');
+  }))throw Error('Source recency or follow-up actions missing, or water headline still visible.');
   const navigation=await page.evaluate(()=>{
     const keys=id=>[...document.querySelectorAll(id+' [data-route]')].map(b=>b.dataset.route);
     return keys('#mobileNav').join(',')==='hoje,nutricao,treinos,evolucao,mais'&&

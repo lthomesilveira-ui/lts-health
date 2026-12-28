@@ -56,8 +56,9 @@ test('A prior intake and an unconfirmed historical protocol never become the pla
   const home=renderWeek(),nutrition=renderProductNutrition();
   assert.ok(home.indexOf('data-today-verdict')<home.indexOf('data-reference-origin'));
   assert.match(home,/name="protein_g" value="138,5"/);
-  assert.match(text(home),/Faltam cerca de 39 g de proteína hoje/);
-  assert.match(text(home),/100 de 139 g Faltam ~39 g/);
+  assert.match(text(home),/Faltam cerca de 39 g de proteína/);
+  assert.match(text(home),/100 de 139 g/);
+  assert.doesNotMatch(text(home),/Faltam ~39 g/);
   assert.match(text(home),/Semana anterior · 171 g por dia/);
   assert.match(text(nutrition),/Referência 139 g/);
   assert.ok(home.includes(protein.origin)&&nutrition.includes(protein.origin));
@@ -72,7 +73,7 @@ test('A personal goal takes precedence, even if water still comes from the plan'
     assert.equal(protein.delta,-25);
     assert.equal(protein.preview,false);
     assert.match(protein.origin,/Meta pessoal desde/);
-    assert.match(text(renderWeek()),/100 de 125 g Faltam 25 g/);
+    assert.match(text(renderWeek()),/Faltam 25 g de proteína.*100 de 125 g/);
     const week=nutritionAdvice(data,status,today).week;
     assert.equal(week.water.target,water_ml??2400);
     assert.equal(week.water.preview,water_ml===null);
@@ -93,7 +94,7 @@ test('A later change never produces retroactive adherence or a second current de
   const protein=compare(data,status);
   assert.equal(protein.target,135);
   assert.equal(protein.delta,null);
-  assert.match(text(renderWeek()),/100 de 135 g Faltam 35 g/);
+  assert.match(text(renderWeek()),/Faltam 35 g de proteína.*100 de 135 g/);
   const panel=renderProductNutrition().split('data-week-intake="protein"')[1].split('</li>')[0];
   assert.match(text(panel),/Meta atual 135 g/);
   assert.match(panel,/<details [^>]*>[^]*Referência média 125 g/);

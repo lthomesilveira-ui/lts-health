@@ -1,4 +1,10 @@
 import {auditObservedNutritionContrast} from './real-auth-dashboard-checks.mjs';
+
+async function revealReading(page,key){
+  const details=page.locator('details[data-disclosure="'+key+'"]');
+  await details.locator(':scope > summary').waitFor();
+  if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
+}
 // Independent catalogue oracle. Keep the raw rows grouped by source name
 // until this point, then total the aliases without using application code.
 export function expectedLabCatalogue(rawCounts){
@@ -57,7 +63,9 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
   check(googleUnauthenticated.status()===401,'Google connection accepts unauthenticated access');
   const googleInvalidCallback=await page.request.get(`${supabaseUrl}/functions/v1/health-google-callback?state=invalid`);
   check(googleInvalidCallback.status()===(google.status.configured?400:409),'Google callback accepted an invalid or unconfigured authorization');
-  await goto('dados','[data-google-health][aria-busy="false"]');
+  await goto('dados','[data-source-verdict]');
+  await revealReading(page,'accounts');
+  await page.waitForSelector('[data-google-health][aria-busy="false"]');
   const googleCard=page.locator('[data-google-health]');
   const googleLabel=google.status.last_error==='authorization_expired'?'Autorização expirada':google.status.connected?'Conta autorizada':google.status.configured?'Conta não conectada':'Integração indisponível';
   check(await googleCard.locator('.pill').textContent()===googleLabel,'Google connection label differs from the independent authenticated status');
@@ -115,13 +123,14 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
 
   await goto('bio','.ltsCompositionV2 .ltsCompositionHero');
   await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').click();
+  await revealReading(page,'measurement-history');
   const bodyIds=[];
   for(let i=0;i<500;i++){bodyIds.push(...await page.locator('.ltsCompositionHistoryList [data-depth-composition-record]').evaluateAll(es=>es.map(e=>e.dataset.depthCompositionRecord)));const next=page.locator('[data-depth-page="productCompositionPage"]').last();if(await next.isDisabled())break;await next.click();}
   check(same(bodyIds,truth.bodyIds),'composition history coverage differs from independent database read');
   if(bodyIds.length){await page.locator('.ltsCompositionHistoryList [data-depth-composition-record]').last().click();await page.waitForSelector('[data-composition-view="detail"]');check((await page.locator('.ltsRecordDetails').count())>=2,'measurement and segmental context missing');await noOverflow();await assertStableMobileShell('mobile measurement detail');await page.screenshot({path:`${evidenceDir}/mobile-measurement-detail.png`});await page.setViewportSize({width:1440,height:1000});await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-measurement-detail.png`});await page.locator('[data-depth-composition-back]').last().click();}
   await goto('treinos','.ltsTrainingV2');await page.locator('[data-depth-training-view="history"]').first().click();await page.evaluate(()=>document.querySelector('#screenHost').scrollTo(0,0));await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-training-full-history.png`});
   await goto('saude','.ltsLabsV2 [data-lab-catalogue]');if(truth.largestMarker)await page.locator('#productLabMarkerSelect').selectOption(truth.largestMarker);await page.evaluate(()=>document.querySelector('#screenHost').scrollTo(0,0));await noOverflow();await page.screenshot({path:`${evidenceDir}/desktop-labs-full-history.png`});
-  await goto('analise','.ltsUsefulReports');
+  await goto('analise','.ltsUsefulReports');await revealReading(page,'report-reading-depth');
   const insightBeforePeriod=await page.locator('#reportEvidenceInsights').elementHandle();
   await page.locator('#analysisPeriod').selectOption('all');
   await page.waitForFunction(element=>!element.isConnected,insightBeforePeriod);
@@ -147,7 +156,7 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
   if(await loadLink.count()){
     await loadLink.click();await page.waitForSelector('.ltsExerciseHistory');
     check(await page.locator('.ltsTrainingV2').getAttribute('data-training-view')==='exercise','load insight did not open exercise evidence');
-    await goto('analise','.ltsUsefulReports');
+    await goto('analise','.ltsUsefulReports');await revealReading(page,'report-reading-depth');
   }
   await page.locator('[data-report-section="reportComposition"]').click();
   const reportKeys=await page.locator('#reportLabMarker option').evaluateAll(es=>es.map(e=>e.value));

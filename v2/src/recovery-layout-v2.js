@@ -27,14 +27,14 @@ function signalRows(series){
 }
 
 export function renderRecoveryDepth(){
-  const base=fixtureMode?renderAnalysisHub():renderUsefulReports();
   const period=state.ui.analysisPeriod||'365';
   const bounds=fixtureMode?periodBounds(period,referenceDayFor(state.data)):reportBounds(period).current;
-  if(state.domainStatus?.sourceMetrics==='error')return `<div class="ltsRecoveryV2">${base}<details class="uxDisclosure sectionGap" data-disclosure="recovery-evidence"><summary><span><b>Recuperação por aparelho</b><small>Registros de cada aparelho, apresentados separadamente</small></span><i>Explorar</i></summary><div class="disclosureBody card"><div class="errorState"><b>Sinais complementares indisponíveis agora.</b><span>Tente novamente em Atualizar. Os registros das outras áreas continuam disponíveis.</span></div></div></details></div>`;
+  const attach=detail=>`<div class="ltsRecoveryV2">${fixtureMode?renderAnalysisHub()+detail:renderUsefulReports(detail)}</div>`;
+  if(state.domainStatus?.sourceMetrics==='error')return attach(`<details class="uxDisclosure sectionGap" data-disclosure="recovery-evidence"><summary><span><b>Recuperação por aparelho</b></span><i>Explorar</i></summary><div class="disclosureBody card"><div class="errorState"><b>Sinais complementares indisponíveis agora.</b><span>Tente novamente em Atualizar. Os registros das outras áreas continuam disponíveis.</span></div></div></details>`);
   const series=complementarySignalSeries(state.data.sourceMetrics||[],bounds);
   const origins=new Set(series.map(item=>`${item.family}\u0000${item.identity}`));
   const reviewDays=series.reduce((sum,item)=>sum+Number(item.reviewDays||0),0);
-  return `<div class="ltsRecoveryV2">${base}
+  return attach(`
     <details class="uxDisclosure sectionGap" data-disclosure="recovery-evidence">
       <summary><span><b>Recuperação por aparelho</b><small>${countLabel(series.length,'série registrada','séries registradas')} · ${countLabel(origins.size,'origem','origens')} · ${esc(periodLabel(period))}</small></span><i>Explorar</i></summary>
       <div class="disclosureBody card">
@@ -43,5 +43,5 @@ export function renderRecoveryDepth(){
         <p class="footerNote">Primeiro e último valores são observações preservadas, não interpretação de melhora ou piora. Séries de dispositivos, origens ou unidades diferentes não são combinadas nem comparadas automaticamente.</p>
       </div>
     </details>
-  </div>`;
+  `);
 }

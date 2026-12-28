@@ -357,7 +357,7 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     console.log('MyFitnessPal synthetic overlap: 150 or 400 kcal and matching protein after switching sources and reloading, never summed; one native meal.');
     stage='water';await waterFailures(page);
     console.log('Synthetic +250 once per tap with nutrition, imported water and both unavailable: partial readings, delayed lock, correction, undo and reload passed.');
-    for(const [route,selector] of [['nutricao','.nutritionIntake'],['analise','#reportHydration']]){
+    for(const [route,selector] of [['nutricao','[data-reading-about] .nvNotes'],['analise','#reportHydration']]){
       stage='water-'+route;
       await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(selector=>{
@@ -375,7 +375,7 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     assert.equal(await page.locator('.wkWaterHead strong').innerText(),'Conciliar');
     await chooser.tap();
     await page.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent==='700 mL'&&!!document.querySelector('[data-water-action=add]:enabled'));
-    for(const [route,selector] of [['nutricao','.nutritionIntake dd'],['analise','#reportHydration .ltsReportValue']]){
+    for(const [route,selector] of [['nutricao','[data-reading-about] .nvNotes dd'],['analise','#reportHydration .ltsReportValue']]){
       stage='water-choice-'+route;
       await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes('700 mL'),selector);

@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+
+async function revealReading(page,key){
+  const details=page.locator('details[data-disclosure="'+key+'"]');
+  await details.locator(':scope > summary').waitFor();
+  if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
+}
 import {mkdirSync} from 'node:fs';
 import {chromium} from 'playwright';
 
@@ -102,7 +108,7 @@ try{
       assert.ok(await recovery.isVisible(),'Recovery remains reachable through the mobile More menu');
       await recovery.click();
     }else await page.locator('#primaryNav [data-route="analise"]').click();
-    await page.waitForSelector('.ltsUsefulReports');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await page.waitForSelector('#reportEvidenceInsights');
+    await page.waitForSelector('.ltsUsefulReports');await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await page.waitForSelector('#reportEvidenceInsights');
     assert.equal(await page.locator('#analysisPeriod').inputValue(),'90','evidence details retain the Home calendar window');
     assert.equal(await page.locator('#reportNutritionSource').inputValue(),JSON.stringify(['nutrition','synthetic food a','canonical']));
     const protein=page.locator('#reportEvidenceInsights .ltsInsightTable').first().locator('tbody tr').first();
@@ -137,14 +143,14 @@ try{
     assert.ok(await page.evaluate(()=>{const title=window.__insightExerciseCapture.title,r=title.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&Boolean(hit&&(hit===title||title.contains(hit)));}),'exact exercise title is inside the captured viewport');
     await page.screenshot({path:`${dir}/synthetic-${label}-exercise-history.png`,fullPage:false});
     assert.equal(await page.evaluate(exerciseCaptureUnchanged),true,'exercise identity and DOM survive scrolling and screenshot');
-    await page.evaluate(()=>{location.hash='#analise';});await page.waitForSelector('.ltsUsefulReports');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await page.waitForSelector('#reportEvidenceInsights');
+    await page.evaluate(()=>{location.hash='#analise';});await page.waitForSelector('.ltsUsefulReports');await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await page.waitForSelector('#reportEvidenceInsights');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.data.sets=state.data.sets.map(row=>({...row,failure:null}));const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
-    await page.locator('[data-report-section="reportEvidenceInsights"]').click();
+    await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();
     assert.equal(await page.locator('[data-report-exercise]').count(),0,'incomplete effort cannot create a strict comparison');
     assert.match(await page.locator('#reportEvidenceInsights').innerText(),/Não há duas sessões com condições registradas equivalentes/);
     assert.equal(await page.evaluate(async()=>{const {state}=await import('./src/core.js');return state.data.sets.length;}),20,'incomplete evidence remains in the source history');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sets='error';const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
-    await page.locator('[data-report-section="reportEvidenceInsights"]').click();
+    await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();
     assert.equal(await page.locator('[data-report-exercise]').count(),0,'failed sets hide stale load comparisons');
     assert.match(await page.locator('#reportEvidenceInsights').innerText(),/comparação de cargas fica bloqueada/);
     assert.deepEqual(await page.evaluate(()=>window.__qaMutations),[],'synthetic navigation and inspection perform no writes');

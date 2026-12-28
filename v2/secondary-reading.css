@@ -1,0 +1,49 @@
+/* Relatórios, Dados e Protocolos · resumo e acesso à consulta */
+#app #screenHost #calendarReport [data-period-summary]{
+  min-width:0;padding:20px 18px 8px;margin-bottom:14px;
+  background:var(--hs-paper);border-radius:var(--hs-round);box-shadow:var(--hs-shadow)
+}
+#app #screenHost :is(#calendarReport [data-period-summary]>h2,.dsCoverage h2#dsTitle){
+  margin:0 0 13px;padding:0;letter-spacing:-.033em;color:var(--hs-ink);
+  font:660 clamp(20px,5.4vw,24px)/1.24 var(--hs-font);text-wrap:pretty
+}
+#app #screenHost #calendarReport [data-period-summary] .ltsReportKpis{
+  grid-template-columns:repeat(2,minmax(0,1fr));padding:0
+}
+#app #screenHost #calendarReport [data-period-summary] .ltsReportKpi{
+  min-width:0;padding:14px 0;border-left:0;border-top:1px solid var(--hs-line)
+}
+#app #screenHost #calendarReport [data-period-summary] .ltsReportKpi p b{
+  font-size:clamp(26px,7.8vw,34px);font-variant-numeric:tabular-nums
+}
+#app #screenHost #calendarReport [data-period-summary] .ltsReportKpi>span{
+  font-size:14px;font-weight:560;color:var(--hs-muted)
+}
+#app #screenHost #calendarReport [data-period-summary] .ltsReportKpi small{font-size:13px}
+@media (min-width:700px){
+  #app #screenHost #calendarReport [data-period-summary] .ltsReportKpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#app #screenHost details.readingDepth:not([data-reading-about]){
+  display:block;min-width:0;max-width:100%;background:none;border:none;
+  border-bottom:1px solid var(--hs-line);border-radius:0;padding:0;margin:0;box-shadow:none
+}
+#app #screenHost details.readingDepth:not([data-reading-about])>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;color:var(--hs-accent);font:600 15px/1.32 var(--hs-font);
+  padding:14px 4px;min-height:50px;list-style:none
+}
+#app #screenHost details.readingDepth>summary::-webkit-details-marker{display:none}
+#app #screenHost details.readingDepth:not([data-reading-about])>summary::after{
+  flex:0 0 8px;content:'';background:none;height:8px;margin:0 5px 4px 0;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+}
+#app #screenHost details.readingDepth[open]:not([data-reading-about])>summary::after{transform:rotate(225deg)}
+#app #screenHost details.readingDepth[open]:not([data-reading-about]){padding-bottom:14px}
+#app #screenHost #calendarReport .ltsReportOverview+.ltsCalendarFullDetails{margin-top:14px}
+#app #screenHost .dsOverview{grid-template-columns:minmax(0,1fr);gap:12px}
+#app #screenHost .dsOverview .dsShortcuts{padding-top:4px!important;padding-bottom:4px!important}
+#app #screenHost .sourceArchive{margin:8px auto 0;max-width:100%;min-width:0}
+#app #screenHost .sourceArchive .dsFiles .reviewInboxHero{display:block;padding:0;border:none}
+#app #screenHost .sourceArchive .dsFiles .reviewInboxHero>.pill{display:none}
+#app #screenHost .sourceArchive .dsFiles .reviewInboxHero h2{font:620 18px/1.25 var(--hs-font);margin:5px 0}
+#app #screenHost .clProtocols [data-protocol-verdict] [data-upcoming-kind]{display:block;margin:8px 0 4px}

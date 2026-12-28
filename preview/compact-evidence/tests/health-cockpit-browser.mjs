@@ -91,6 +91,27 @@ try{
    for(const [route,selector,lead,detail] of areas){
     await page.goto(base+'#'+route);
     await page.waitForFunction(consumerRouteSettled,{route,selector});
+    if(origin.pathname==='/v2/'){
+     const open=async key=>{
+      const folder=page.locator('details[data-disclosure="'+key+'"]').first();
+      if(await folder.count()&&!await folder.evaluate(el=>el.open))await folder.locator(':scope > summary').click();
+     };
+     if(route==='nutricao'){
+       assert.ok(await page.locator('[data-nutrition-verdict]').isVisible());
+       assert.equal(await page.locator('[data-meal-block]').count(),4);
+       assert.equal(await page.locator('.nutritionIntake').isVisible(),false);
+       await open('nutrition-trends');
+     }
+     if(route==='analise'){
+       assert.equal(await page.locator('[data-period-summary] [data-report-kpi]').count(),4);
+       await open('report-reading-depth');
+     }
+     if(route==='dados'){
+       assert.ok(await page.locator('[data-source-verdict]').isVisible());
+       await open('accounts');await open('files');
+     }
+     if(route==='tratamentos')await open('protocol-catalog');
+    }
     assert.ok(await page.locator(lead).first().isVisible(),route+' lead is visible');
     if(route==='nutricao'&&origin.pathname==='/v2/'){
      await page.locator('[data-disclosure="nutrition-archive"]>summary').click();

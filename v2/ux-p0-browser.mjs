@@ -69,11 +69,13 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     const weekToggle=page.locator('[data-disclosure="day-week"]>summary');
     assert.ok(await weekToggle.isVisible());
     assert.ok(!await page.locator('.wkClosed').isVisible());
-    assert.equal(await weekToggle.locator('[data-week-range]').innerText(),'15/12 a 21/12/2026');
+    assert.equal(await page.locator('[data-week-range]').isVisible(),false);
+    assert.doesNotMatch(await home.innerText(),/Últimos 7 dias encerrados|últimas 4 semanas|Último peso há|confiança baixa/i);
     await weekToggle.click();
     await page.locator('.wkClosed').waitFor();
+    assert.equal(await page.locator('[data-week-range]').innerText(),'15/12 a 21/12/2026');
     assert.equal(await page.locator('[data-training-dates]').innerText(),'15/12 a 21/12/2026');
-    assert.match(await page.locator('[data-current-weight]').innerText(),/Último peso há 9 dias/i);
+    assert.match(await page.locator('[data-current-weight]').innerText(),/Registrar peso/i);
     assert.equal(await page.locator('[data-recovery-insight],.wkWaterWeekly,[data-disclosure="wk-recovery"]').count(),0);
     assert.equal(await page.locator('.wkHome > .wkLink:not([data-week-pane="session"])').count(),0);
     const navKeys=selector=>page.locator(selector+' [data-route]').evaluateAll(els=>els.map(el=>el.dataset.route));
@@ -125,7 +127,8 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('#bodyEntryForm').waitFor();
     await page.locator('#closeEntry').click();
     await page.goto(base+'#bio');
-    await page.locator('[data-bio-conditions]').first().waitFor();
+    await page.locator('[data-bio-conditions]').first().waitFor({state:'attached'});
+    assert.equal(await page.locator('[data-bio-conditions]').first().isVisible(),false);
     assert.equal(await page.locator('.compositionMetricDelta').count(),3);
     await checkOpeningText(page,'.ltsCompositionV2 .ltsPageHeader p');
     assert.match(await page.locator('[data-next-measurement]').innerText(),/10\/01\/2027/);
@@ -151,7 +154,9 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await checkNoFraction();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     assert.match(await energy.textContent(),/1.100 de 2.000 kcal.*Faltam 900 kcal/);
-    assert.match(await protein.textContent(),/85 de 131 g.*Faltam ~46 g/);
+    assert.match(await protein.textContent(),/85 de 131 g/);
+    assert.match(await home.locator('[data-today-verdict]').innerText(),/Faltam cerca de 46 g de proteína/);
+    assert.equal(((await home.innerText()).match(/46 g/g)||[]).length,1);
     assert.match(await page.locator('.wkWaterHead').textContent(),/— Sem registro.*Meta de 2.400 mL/);
     assert.equal(await page.locator('.wkWaterHead [data-empty-diary]').count(),1);
     assert.match(await page.locator('.wkWaterHead').textContent(),/Sem registro/);
@@ -161,6 +166,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.locator('#quickWaterPanel [data-quick-day]').count(),7);
     assert.equal(await page.locator('#quickWaterPanel [data-quick-milestone]').count(),4);
     await page.locator('#quickWaterPanel [data-quick-close]').click();
+    await page.locator('[data-disclosure="day-goal"] > summary').click();
     await page.locator('[data-phase="gain"]').click();
     await page.locator('[data-edit-phase]').click();
     await page.locator('#pgDialog [name="skeletal_muscle_mass_kg0"]').fill('34,5');
@@ -168,6 +174,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('#pgDialog [type=submit]').click();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     await page.reload();
+    await page.locator('[data-disclosure="day-goal"] > summary').click();
     await page.locator('[data-edit-phase]').click();
     assert.equal(await page.locator('#pgDialog [name="skeletal_muscle_mass_kg0"]').inputValue(),'34,5');
     await page.locator('#pgDialog [data-clear]').click();
@@ -194,6 +201,8 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.match(await energy.textContent(),/Meta atingida/);
     assert.match(await protein.textContent(),/85 de 79 g.*\+7 g acima da meta/);
     assert.match(await page.locator('.wkWaterHead').textContent(),/Sem registro.*Meta de 2.600 mL/);
+    assert.doesNotMatch(await home.innerText(),/Últimos 7 dias encerrados/);
+    await weekToggle.click();
     assert.match(await home.innerText(),/Últimos 7 dias encerrados/);
     const week=Object.fromEntries(await Promise.all(['energy','protein','water'].map(async k=>[k,await page.locator('.wkClosed [data-week-id='+k+'] strong').textContent()])));
     assert.deepEqual(week,{energy:'2.000 kcal',protein:'130 g',water:'1.400 mL'});
@@ -201,8 +210,11 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('[data-nutrition-week]').waitFor();
     await checkNoFraction();
     assert.doesNotMatch(await page.locator('#screenHost').textContent(),/vigência (atual )?não (foi )?confirmada|sem meta neste dia/i);
-    for(const [k,v] of Object.entries(week))assert.ok((await page.locator('[data-week-intake='+k+']').innerText()).includes(v));
+    assert.ok(!await page.locator('[data-week-intake=protein]').isVisible());
     await snapshot('nutrition');
+    await page.locator('[data-disclosure="nutrition-trends"] > summary').click();
+    for(const [k,v] of Object.entries(week))assert.ok((await page.locator('[data-week-intake='+k+']').innerText()).includes(v));
+    await snapshot('nutrition-trends');
     await page.locator('[data-nutrition-window][data-period="30"]').click();
     await page.locator('[data-nutrition-window][data-period="30"][aria-pressed="true"]').waitFor();
     await page.goto(base+'#analise');
@@ -210,7 +222,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await snapshot('report');
     await checkNoFraction();
     for(const k of ['energy','protein'])assert.equal(await page.locator('[data-report-kpi='+k+'] b').first().innerText(),week[k].split(' ')[0]);
-    assert.match(await page.locator('[data-report-signal=water]').first().innerText(),/1.400/);
+    assert.match(await page.locator('[data-report-kpi=water]').first().innerText(),/1.400/);
     await page.goto(base+'#hoje');
     await page.locator('.wkGap').first().waitFor();
     await checkWeeklyAgreement(page);

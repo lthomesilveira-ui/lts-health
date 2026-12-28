@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+
+async function revealReading(page,key){
+  const details=page.locator('details[data-disclosure="'+key+'"]');
+  await details.locator(':scope > summary').waitFor();
+  if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
+}
 import {mkdirSync} from 'node:fs';
 mkdirSync('artifacts/production-integration',{recursive:true});
 import {chromium} from 'playwright';
@@ -196,12 +202,14 @@ for(const width of [320,393,1440]){
   if(route==='bio'){
    assert.deepEqual(await page.evaluate(()=>window.__healthQA.photoReads),[],'composition does not preload private photos');
    const bodyDetail=page.locator('.ltsCompositionV2[data-composition-view="detail"]');
+   await revealReading(page,'measurement-history');
    await page.locator('.ltsCompositionHistoryRow[data-depth-composition-record="synthetic-body-2"]').click();
    await bodyDetail.waitFor();
    const originalControls=bodyDetail.locator('[data-body-original]');
    assert.deepEqual(await originalControls.allTextContents().then(x=>x.map(v=>v.trim().split(' ↗')[0])),['Abrir laudo da medição (PDF)','Abrir comparativo (PDF)']);
    assert.equal(await bodyDetail.evaluate(el=>el.getBoundingClientRect().width<=document.documentElement.clientWidth+1),true);
    await bodyDetail.locator('header [data-depth-composition-back]').click();
+   await revealReading(page,'measurement-history');
    await page.locator('.ltsCompositionHistoryRow[data-depth-composition-record="synthetic-body-20"]').click();
    await bodyDetail.waitFor();
    assert.equal(await bodyDetail.locator('[data-body-original]').count(),0,'no links for a different measurement');
@@ -276,6 +284,7 @@ for(const width of [320,393,1440]){
  assert.equal(await page.locator('#refreshBtn').isVisible(),true,'Sources exposes refresh at '+width);
  await page.locator('#refreshBtn').click();
  await page.waitForFunction(()=>document.querySelector('[data-connections]')?.textContent.includes('03/04/2001, 04:15:00'));
+ await revealReading(page,'accounts');
  assert.ok((await page.locator('[data-health-auto-export]').innerText()).includes('03/04/2001, 05:20:00'));
  const googleCard=page.locator('[data-google-health]');
  const googleConnect=googleCard.getByRole('button',{name:'Conectar Google Health',exact:true});
@@ -352,6 +361,7 @@ for(const width of [320,393,1440]){
   location.hash='dados';
  });
  await page.waitForFunction(()=>document.querySelector('[data-connections]')?.textContent.includes('04/04/2001, 04:15:00'));
+ await revealReading(page,'accounts');
  assert.ok((await page.locator('[data-health-auto-export]').innerText()).includes('04/04/2001, 05:20:00'),'returning to Sources refreshes its receipt status');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'source dates fit '+width);
  assert.deepEqual(await page.evaluate(()=>window.__healthQA.writes),[],'status refresh and historical reading cannot mutate records or renew authorisation');
@@ -368,7 +378,8 @@ for(const width of [320,393,1440]){
   await refreshData('nutricao');
  });
  await navigate('nutricao');
- await page.locator('[data-disclosure="nutrition-water-history"]>summary').click();
+ await revealReading(page,'nutrition-about');
+ await revealReading(page,'nutrition-water-history');
  const waterHistory=page.getByRole('region',{name:'Histórico de água por origem',exact:true});
  assert.ok((await waterHistory.innerText()).includes('O registro de água mais recente recebido do iPhone é de 11/02/2030.'));
  const historyToggle=waterHistory.getByText('Comparar registros de 2 dias');

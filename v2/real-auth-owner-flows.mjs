@@ -42,6 +42,11 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
   const journalDashboard=(data,status,ui)=>healthDashboardModel(status.mealEntries==='ready'?withMeals(data):data,status,ui);
   window.__ownerBrowserAudit={state,fmtNum,isRouteReady,healthDashboardModel:journalDashboard};
  });
+ const revealReading=async key=>{
+  const details=page.locator('details[data-disclosure="'+key+'"]');
+  await details.locator(':scope > summary').waitFor();
+  if(!await details.evaluate(node=>node.open))await activate(details.locator(':scope > summary'));
+ };
  const visit=async route=>{
   const nav=mobile?'#mobileNav':'#primaryNav',direct=page.locator(`${nav} [data-route="${route}"]`);
   if(await direct.count())await activate(direct);
@@ -146,6 +151,7 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
   },
   water:async()=>{
    await visit('nutricao');
+   await revealReading('nutrition-trends');
    await activate(page.locator('.ltsHomePeriod [data-period="90"]'));
    await page.waitForFunction(()=>{const {state}=window.__ownerBrowserAudit;return state.ui.nutritionPeriod==='90'&&document.querySelector('.ltsHomePeriod [data-period="90"]')?.getAttribute('aria-pressed')==='true';});
    const periodDetails=page.locator('[data-disclosure="nutrition-period"]');
@@ -166,6 +172,7 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
   },
   receipts:async()=>{
    await visit('dados');
+   await revealReading('accounts');
    await page.waitForSelector('[data-google-health][aria-busy="false"]');
    const response=page.waitForResponse(response=>response.url().endsWith('/functions/v1/health-auto-export-connection')&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='status');
    await activate(page.locator('[data-hae-check]'));const received=await response;

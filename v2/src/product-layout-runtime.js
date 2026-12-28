@@ -1,3 +1,4 @@
+import {collectReadingNotes,revealSection} from './reading.js';
 import {renderWithDiaries} from './diary-history.js';
 import {state,fixtureMode,setGlobalPeriod} from './core.js';
 import {isRouteReady} from './data-layer.js';
@@ -52,12 +53,13 @@ if(!fixtureMode){
       const input=key==='nutricao'&&host.querySelector('[data-fast-search]');
       const draft=input?{text:input.value,focus:input===document.activeElement,pos:input.selectionStart}:null;
       host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayout='v2';host.dataset.productLayoutRoute=key;syncRouteChrome(key);
+      collectReadingNotes(host,key);
       lastData=next;lastRoute=key;restore(host,context);
       if(key==='nutricao')syncMealSearch(host,draft);
       if(scroll==='top'){
         host.scrollTo({top:0,left:0,behavior:'auto'});
         host.querySelector('h1[tabindex]')?.focus({preventScroll:true});
-      }else if(scroll!=='preserve')host.querySelector(scroll)?.scrollIntoView({block:'start',behavior:'auto'});
+      }else if(scroll!=='preserve')revealSection(host.querySelector(scroll))?.scrollIntoView({block:'start',behavior:'auto'});
       return true;
     }catch(error){console.error('product-layout-v2 render failed',error?.name||'Error');return false;}
     finally{applying=false;}
@@ -114,7 +116,7 @@ if(!fixtureMode){
     });
     document.addEventListener('click',event=>{
       const target=event.target instanceof Element?event.target:null;if(!target)return;
-      const jump=target.closest('[data-ux-scroll]');if(jump&&['productCompositionHistory','productCompositionTrend','productLabsTrend','productLabsHistory','productLabsCollection','productLabsMarkers'].includes(jump.dataset.uxScroll)){const el=document.getElementById(jump.dataset.uxScroll);if(el){const folder=el.closest('details.lrCollection');if(folder)folder.open=true;el.scrollIntoView({block:'start'});const heading=jump.dataset.uxScroll==='productLabsMarkers'?el.querySelector('input'):el.querySelector('h2');if(heading){if(heading.matches('h2'))heading.tabIndex=-1;heading.focus({preventScroll:true});}}return;}
+      const jump=target.closest('[data-ux-scroll]');if(jump&&['productCompositionHistory','productCompositionTrend','productLabsTrend','productLabsHistory','productLabsCollection','productLabsMarkers'].includes(jump.dataset.uxScroll)){const el=document.getElementById(jump.dataset.uxScroll);if(el){if(jump.matches('summary')&&jump.parentElement.open)return;event.preventDefault();revealSection(el);el.scrollIntoView({block:'start'});const heading=jump.dataset.uxScroll==='productLabsMarkers'?el.querySelector('input'):el.querySelector('h2');if(heading){if(heading.matches('h2'))heading.tabIndex=-1;heading.focus({preventScroll:true});}}return;}
       const metric=target.closest('[data-composition-metric]');
       if(metric&&route()==='bio'){state.ui.productCompositionMetric=metric.dataset.compositionMetric;state.ui.productCompositionPoint=null;redraw();return;}
       if(route()==='saude'&&target.closest('[data-lab-dismiss]')){selectMarker('');return;}

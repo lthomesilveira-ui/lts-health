@@ -123,7 +123,7 @@ function previousWeek(week,rows){
   return '<details class="nvPrior" data-nutrition-comparison data-disclosure="nutrition-previous-week">'+
     '<summary>Comparar com a semana anterior</summary><p>De '+fmtDate(previous.start)+' a '+fmtDate(previous.end)+
     ' em comparação com os dias acima.</p>'+pairs.join('')+
-    '<p>Só entram médias com ao menos cinco dias registrados, nos mesmos dias da semana e nas mesmas fontes.</p></details>';
+    '</details>';
 }
 
 const glyphs={
@@ -133,7 +133,6 @@ const glyphs={
 };
 function verdictRow(row,compared){
   const {key,label,value,unit,count,target,delta}=row;
-  const coverage=count+'/7 dias'+(row.partial?' · parcial':'');
   // Missing diary entries are not zero intake, including on the empty track.
   const empty=count===0&&value==null&&row.message==='Sem registro';
   const gap=delta==null||delta===0?'':(Math.abs(delta)<.5?'&lt;1 '+unit:amount(Math.abs(delta),unit));
@@ -145,35 +144,39 @@ function verdictRow(row,compared){
     <summary>A meta mudou</summary><p>Nos dias registrados · ${amount(Math.abs(value-row.historical),unit)} ${value<row.historical?'abaixo':value>row.historical?'acima':'de diferença'} · Referência média ${amount(row.historical,unit)}</p>
   </details>`;
   const proportion=empty?0:delta!=null&&target>0&&value!=null?Math.min(100,Math.max(0,value/target*100)):null;
-  return `<li data-week-intake="${key}"><div class="nvLabel"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[key]}</svg>${label}</span><small>${coverage}</small></div>
+  return `<li data-week-intake="${key}"><div class="nvLabel"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[key]}</svg>${label}</span></div>
     <div class="nvReading">${result}<div class="nvBalance"${empty?' data-nv-empty':''}>${balance}${goal?`<small>${esc(goal)}</small>`:''}</div></div>
     ${proportion==null?'':`<div class="nvTrack" aria-hidden="true"><span style="width:${proportion.toFixed(2)}%"></span></div>`}${history}</li>`;
+}
+
+export function weekNotes(week,goals,status,plan){
+  const {rows,refs}=nutritionVerdict(week,goals,status,plan);
+  const coverage=rows.map(row=>row.label+' '+row.count+'/7'+(row.partial?' (leitura incompleta)':'')).join(' · ');
+  const sources=[...new Set(Object.values(refs.sources||{}).map(s=>s.origin).filter(Boolean))];
+  const water=week.metrics.water,point=water.today;
+  const todayWater=point.ambiguous?'A conferir':point.value!=null?amount(point.value,'mL')+(water.incomplete?' · parcial':''):'';
+  return `<div class="nutritionIntake nvNotes">
+    ${todayWater?`<dl><dt>Água hoje · ${fmtDate(week.today)}</dt><dd>${todayWater}</dd></dl>`:''}
+    ${sources.length?`<p data-reference-origin>${esc(sources.join(' · '))}</p>`:''}
+    ${coverage?`<p>Últimos sete dias encerrados · ${coverage}</p>`:''}
+    <p>As médias usam os dias com registro. A comparação entre semanas exige ao menos cinco dias em comum, nas mesmas fontes.</p>
+  </div>`;
 }
 
 export function renderNutritionVerdict(week,goals,status,plan,controls=''){
   const result=nutritionVerdict(week,goals,status,plan);
   const {rows,preview,compared,current}=result;
   const {sentence}=diagnosis(week,result);
-  const origins=rows.filter(r=>r.delta!=null);
-  const source=new Set(origins.map(r=>r.origin)).size===1?origins[0].origin:
-    origins.map(r=>r.label+' · '+r.origin).join('. ');
-  const sourceLabel=preview&&origins.every(r=>r.preview)?'Plano a confirmar':'Referências';
-  const exact=rows.filter(r=>r.delta!=null&&[r.value,r.target,r.delta].some(v=>!Number.isInteger(v)))
-    .map(r=>`<p>${r.label} · média ${amount(r.value,r.unit,1)} · referência ${amount(r.target,r.unit,1)}${r.delta?' · '+amount(Math.abs(r.delta),r.unit,1)+(r.delta<0?' abaixo':' acima'):''}</p>`).join('');
   const dates=fmtDate(week.bounds.start)+' a '+fmtDate(week.bounds.end);
   const currentNote=!compared&&current?fields.filter(([,,field])=>num(current[field])>0)
     .map(([key,,field,unit])=>amount(current[field],unit)+(key==='protein'?' de proteína':key==='water'?' de água':'')).join(' · '):'';
-  // Keep today's native diary separate from the closed-day averages.
-  const water=week.metrics.water,point=water.today;
-  const todayWater=point.ambiguous?'A conferir':point.value!=null?amount(point.value,'mL')+(water.incomplete?' · parcial':''):'';
-  return `<section class="nutritionIntake nutritionVerdict" aria-label="Médias de consumo" data-nutrition-week>
-    <h2 data-nutrition-verdict>${esc(sentence)}</h2>
+  return `<section class="nutritionIntake nutritionVerdict" aria-label="Médias de consumo">
+    <h2 data-week-verdict>${esc(sentence)}</h2>
     ${controls}
     <p class="nvDates"><span>7 dias encerrados</span><span>${dates}</span></p>
-    ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${source?`<details data-disclosure="nutrition-week-context"><summary${preview?' aria-label="Prévia do plano · ver referências"':''}>${sourceLabel}</summary><p data-reference-origin>${esc(source)}. Médias por dia com registro.</p>${exact}</details>`:''}</div>`:''}
-    ${rows.length?`<ul>${rows.map(row=>verdictRow(row,compared)).join('')}</ul></div>`:''}
+    ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${preview?'<small>Plano a confirmar</small>':''}</div>
+    <ul>${rows.map(row=>verdictRow(row,compared)).join('')}</ul></div>`:''}
     ${previousWeek(week,rows)}
     ${currentNote?`<p data-intake-targets>Referências desde ${fmtDate(current.effective_from)} · ${currentNote}</p>`:''}
-    ${todayWater?`<dl><dt>Água hoje · ${fmtDate(week.today)}</dt><dd>${todayWater}</dd></dl>`:''}
   </section>`;
 }

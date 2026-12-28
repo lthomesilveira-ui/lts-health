@@ -121,7 +121,7 @@ test('long selected methods remain in a labeled post-plot disclosure, not before
   assert.ok(html.indexOf('class="ltsDepthAxis"')<html.indexOf('class="ltsLabSeriesDetails"'));
   assert.match(html,/Série · laboratório e unidade/);
   assert.doesNotMatch(html.match(/<div class="ltsLabsMarkerRail">([\s\S]*?)<\/div>/)?.[1]??"",/data-lab-marker="marcador visual sintetico"/,"selected marker is not repeated in the shortcut rail");assert.match(html,/id="productLabMarkerSelect"/);
-  assert.match(html,/10\/01\/2025 → 20\/05\/2025: \+0,60 u\/L/);assert.match(html,/Diferença numérica entre coletas; não é uma avaliação clínica/);
+  assert.match(html,/10\/01\/2025 → 20\/05\/2025: \+0,60 u\/L/);assert.match(html,html.includes('data-reading-note')?/<small data-reading-note>Diferença numérica entre coletas, sem avaliação clínica\.<\/small>/:/Diferença numérica entre coletas; não é uma avaliação clínica/);
   const delta=html.match(/<div class="ltsHistoryContext ltsLabDelta">([\s\S]*?)<\/div>/)[1];
   assert.doesNotMatch(delta,/melhorou|piorou|melhora clínica|piora clínica|diagnóstico confirmado/i,'the documentary clinical-language guard remains unchanged');
   const rows=pair({unit:'%',reference_range:'42 a 60 %'});state.data.labs=rows;assert.match(renderProductLabs(),/\+0,60 p\.p\./);

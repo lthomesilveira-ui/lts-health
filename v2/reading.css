@@ -1,0 +1,25 @@
+/* A single, keyboard-accessible entry for source and calculation notes. */
+#app #screenHost details[data-reading-about]{
+  box-sizing:border-box;grid-column:1/-1;min-width:0;width:100%;max-width:100%;
+  margin:16px 0 24px;padding:0 3px;border:0;border-top:1px solid #d4e1e0;
+  background:transparent;box-shadow:none;border-radius:0;color:#425d60;
+  font:450 14px/1.48 system-ui;text-align:left;overflow-wrap:anywhere;
+}
+#app #screenHost [data-reading-about]>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 1px;
+  font:600 14px/1.4 system-ui;color:#275756;min-height:46px;cursor:pointer;list-style:none;
+}
+#app #screenHost [data-reading-about]>summary::-webkit-details-marker{display:none}
+#app #screenHost [data-reading-about]>summary::after{
+  content:'';width:7px;height:7px;transform:rotate(45deg);margin:0 6px 4px 0;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;background:none;
+}
+#app #screenHost [data-reading-about][open]>summary::after{transform:rotate(225deg)}
+#app #screenHost [data-reading-about]>details{border:0;padding:0;background:transparent;box-shadow:none;margin:0}
+#app #screenHost [data-reading-about]>details>summary{min-height:44px;padding:11px 0;cursor:pointer;color:#00695d}
+#app #screenHost [data-reading-about]:is([open]) :where(p,li,small){
+  font-size:14px;line-height:1.5;color:#455f62;white-space:normal;overflow-wrap:anywhere;
+}
+#app #screenHost [data-reading-about] :is(button,select,input){max-width:100%}
+#app #screenHost details[data-reading-about] :focus-visible{outline:2px solid #00695d;outline-offset:2px}
+@media print{[data-reading-about]{display:none!important}}

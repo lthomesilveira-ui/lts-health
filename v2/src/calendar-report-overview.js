@@ -78,11 +78,11 @@ function signals(model){
   if(!keys.length)return '';
   return `<section class="ltsReportSignals" aria-label="Outros registros do período">${keys.map(key=>{const m=model.metricsByKey[key];return `<div data-report-signal="${key}"><span>${names[key]}</span><b>${usable(m)?number(m.value,key==='sleep'?1:0)+' <small>'+esc(m.unit)+'</small>':m?.coverageUnavailable?'Carregando':'Sem média'}</b><small>${coverage(m)}</small>${(key==='sleep'||m.sourceSelectionMode==='explicit')&&m.source?`<small>${esc(source(m))}</small>`:''}</div>`;}).join('')}</section>`;
 }
-export function renderCalendarOverview(model,{print=false,selected='energy'}={}){
+export function renderCalendarOverview(model,{print=false,selected='energy',showSummary=true}={}){
   const t=model.training,showTraining=t?.status!=='error';
   const trainingKpi=showTraining?`<div class="ltsReportKpi" data-report-kpi="training"><span>Treinos</span><p><b>${t?.available&&t.sessions?number(t.sessions):'—'}</b>${t?.available&&t.sessions?`<small>${t.sessions===1?'sessão':'sessões'}</small>`:''}</p><small>${t?.partial?'Detalhes parciais':t?.available?t.sessions?'No período':'Sem registro':'Carregando'}</small></div>`:'';
   const kpis=kpi(model.metricsByKey.energy)+kpi(model.metricsByKey.protein)+trainingKpi;
-  const overview=kpis?`<div class="ltsReportKpis">${kpis}</div>`:'';
+  const overview=showSummary&&kpis?`<div class="ltsReportKpis">${kpis}</div>`:'';
   const chart=nutrition(model,{print,selected}),more=(showTraining?training(model):'')+insights(model);
   if(print)return `<div class="ltsReportOverview">${overview}<div class="ltsReportOverviewGrid">${chart}<div class="ltsReportTrainingColumn">${more}</div></div>${signals(model)}</div>`;
   return `<div class="ltsReportOverview">

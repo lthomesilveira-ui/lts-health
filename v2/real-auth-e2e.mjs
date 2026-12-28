@@ -47,8 +47,8 @@ const routeReadySelectors=Object.freeze({
   nutricao:'.ltsNutritionProduct',
   saude:'.ltsLabsV2',
   analise:'.ltsRecoveryV2',
-  tratamentos:'.protocolSummaryGrid',
-  dados:'[data-review-inbox]',
+  tratamentos:'[data-protocol-verdict]',
+  dados:'[data-freshness]',
   evolucao:'.ltsEvolutionOverview,.evolutionChangeTable'
 });
 
@@ -65,6 +65,7 @@ async function checkWeeklySurface(target,label){
     await target.locator('[data-week-period]').selectOption('30');
     await target.locator('.wkDays').waitFor();
     await target.locator('[data-week-back]').click();
+    await showWeek();
     await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
     verificationStage='weekly-session';
     const session=target.locator('[data-week-pane="session"]').first();
@@ -75,6 +76,7 @@ async function checkWeeklySurface(target,label){
       console.log('One tap opened the published workout sheet; first comparison in view, pair or reason for every exercise.');
     }
     await target.locator('[data-week-back]').click();
+    await showWeek();
     await target.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
     verificationStage='weekly-refresh';
     await target.locator('[data-home-refresh]').click();
@@ -310,14 +312,18 @@ try{
     const mobilePage=await context.newPage();
     const started=Date.now();
     await mobilePage.goto(appUrl+'#hoje',{waitUntil:'domcontentloaded'});
-    await mobilePage.getByRole('heading',{name:'Últimos 7 dias encerrados'}).waitFor();
-    await mobilePage.waitForFunction(()=>['energy','protein','closed'].every(key=>/\d/.test(document.querySelector('.wkCard[data-week-id="'+key+'"] strong')?.textContent||''))&&document.querySelector('.wkCard[data-week-id="water"] small')?.textContent.includes('com dados'));
-    console.log('Cold authenticated WebKit weekly cards ready in '+(Date.now()-started)+' ms');
-    await mobilePage.waitForFunction(()=>/kg/.test(document.querySelector('[data-current-weight] strong')?.textContent||'')&&
-      /\d{2}\/\d{2}\/\d{4}/.test(document.querySelector('[data-current-weight] small')?.textContent||'')&&
-      [...document.querySelectorAll('.wkClosed .wkCard small')].filter(el=>/\d\/7/.test(el.textContent)).length===5);
+    await mobilePage.locator('[data-today-verdict]').waitFor();
+    await mobilePage.waitForFunction(()=>!document.querySelector('.wkSync')&&
+      document.querySelectorAll('.wkGap').length===3&&document.querySelector('[data-meal-add]:enabled'));
+    const daily=await mobilePage.locator('.wkHome').evaluate(root=>{
+      const history=root.querySelector('[data-disclosure="day-week"]');
+      return history&&!history.open&&!!root.querySelector('[data-current-weight]')&&
+        !/últimos 7 dias encerrados|4 semanas|confiança baixa|[0-9]\/7 dias/i.test(root.innerText)&&
+        root.querySelectorAll('[data-meal-add]').length===4;
+    });
+    if(!daily)throw Error('Today must open with the current diary and a closed history.');
     await checkTodayFrame(mobilePage,expectedBuild);
-    console.log('Authenticated WebKit iPhone 13: exact deployed build, all five Today readings above the fold.');
+    console.log('Authenticated WebKit iPhone 13: daily readings and four meal actions verified. History initially closed.');
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
     verificationStage='weekly-agreement';
     await checkWeeklyAgreement(mobilePage);
@@ -327,7 +333,7 @@ try{
     // Evidence remains in the existing encrypted, read-only flow. Never
     // log a health value and never touch a goal or a diary action here.
     for(const [route,selector,slug] of [
-      ['hoje','[data-today-verdict]','hoje'],['nutricao','[data-nutrition-week] [data-nutrition-verdict]','nutricao'],
+      ['hoje','[data-today-verdict]','hoje'],['nutricao','[data-nutrition-verdict]','nutricao'],
       ['treinos','[data-coach-next]','treinos'],['evolucao','[data-progress-summary]','progresso']
     ]){
       verificationStage='progress-mobile-'+slug;
@@ -359,18 +365,18 @@ try{
             if(rows.length!==group.querySelectorAll('[data-meal-row]').length)return false;
             const total=group.querySelector('[data-subtotal]');
             return rows.length?total&&Math.abs(Number(total.dataset.subtotal)-kcal(rows))<0.01:!total;
-          })&&Math.abs(Number(diary.querySelector('[data-meal-kcal]')?.dataset.mealKcal)-kcal(native))<0.01;
+          })&&Math.abs(Number(diary.dataset.mealKcal??diary.querySelector('[data-meal-kcal]')?.dataset.mealKcal)-kcal(native))<0.01;
         },route);
         if(!grouped)throw Error('Journal grouping failed');
         console.log('Authenticated WebKit 390: meal controls and diary consistency passed on '+slug+'.');
         if(route==='hoje'){
           await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
-          await mobilePage.locator('details[data-daily-insight] > summary small.ixContext').waitFor({timeout:60000});
+          if(await mobilePage.locator('[data-daily-insight]:visible').count())throw Error('Daily screen shows a historical insight.');
         }
       }
       if(route==='evolucao'){
         await mobilePage.locator('[data-insight-section]').waitFor({timeout:60000});
-        await mobilePage.waitForFunction(()=>document.querySelectorAll('[data-insight-section] [data-primary-insights] > details[data-insight]').length>=3,null,{timeout:60000});
+        await mobilePage.locator('section[data-insight-invitations]').waitFor({timeout:60000});
       }
       await mobilePage.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);window.scrollTo(0,0);});
       await mobilePage.waitForTimeout(420);
@@ -389,14 +395,9 @@ try{
           r.bottom>host.getBoundingClientRect().top+1||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||
           !/Água\s*\+250\s*mL/.test(b.innerText)||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return false;
         if(route==='hoje'){
-          const teaser=host.querySelector('details[data-daily-insight] > summary'),box=teaser?.getBoundingClientRect();
-          const context=teaser?.querySelector('small.ixContext'),line=context?.getBoundingClientRect();
-          if(!line||teaser.parentElement.open||!line.width||!line.height||line.top<box.top-1||line.bottom>box.bottom+1||
-            line.left<box.left-1||line.right>box.right+1||context.scrollWidth>context.clientWidth+1||context.scrollHeight>context.clientHeight+1||
-            !/^confiança (baixa|moderada|alta) · \d{2}\/\d{2}(?:\/\d{4})? a \d{2}\/\d{2}\/\d{4}$/i.test(context.innerText.trim().replace(/\s+/g,' ')))return false;
-          return !!teaser?.innerText.trim()&&box.width>0&&box.height>0&&box.top>=0&&box.bottom<=bottom+1&&
-            box.left>=0&&box.right<=innerWidth+1&&teaser.scrollWidth<=teaser.clientWidth+1&&teaser.scrollHeight<=teaser.clientHeight+1&&
-            teaser.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+          const history=host.querySelector('[data-disclosure="day-week"]');
+          return !!history&&!history.open&&!!node.innerText.trim()&&node.getBoundingClientRect().bottom<=bottom+1&&
+            !/Últimos 7 dias encerrados|4 semanas|confiança baixa/i.test(host.innerText);
         }
         return true;
       },{route,selector});
@@ -412,7 +413,7 @@ try{
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
           const host=document.querySelector('#screenHost'),bottom=document.querySelector('#mobileNav').getBoundingClientRect().top;
           const cards=[...el.querySelectorAll('[data-primary-insights] > details[data-insight]')];
-          if(innerWidth!==390||host.scrollWidth>host.clientWidth+1||cards.length<3||cards.length>5)return false;
+          if(innerWidth!==390||host.scrollWidth>host.clientWidth+1||cards.length>3||cards.some(c=>/confiança baixa/i.test(c.innerText)||['low','baixa'].includes(c.dataset.confidence)))return false;
           return cards.every((card,i)=>{
             const summary=card.querySelector(':scope > summary'),box=summary?.getBoundingClientRect();
             if(card.open||!summary?.innerText.trim()||!box.width||!box.height||box.left<0||box.right>innerWidth+1||
@@ -452,7 +453,7 @@ try{
         await mobilePage.locator('[data-quick-close]').tap();
       }
     }
-    for(const [route,selector] of Object.entries({saude:'.lrOverview',tratamentos:'[data-protocol-verdict]',analise:'[data-weekly-story]',dados:'[data-freshness]'})){
+    for(const [route,selector] of Object.entries({saude:'.lrOverview',tratamentos:'[data-protocol-verdict]',analise:'[data-period-summary]',dados:'[data-freshness]'})){
       verificationStage='phase2-390-'+route;
       await mobilePage.locator('#mobileNav [data-route="mais"]').tap();
       await mobilePage.locator('#moreSheet [data-route="'+route+'"]').tap();
@@ -467,14 +468,14 @@ try{
           return !!head&&groups.length===4&&groups.reduce((n,b)=>n+Number(b.textContent),0)===Number(head.dataset.labTotal)&&
             !one('[data-depth-period="productLabPeriod"][data-value="30"],[data-depth-period="productLabPeriod"][data-value="90"]')&&!!one('[data-collection-reminder]');
         }
-        if(route==='analise')return all('[data-story-line]').length===5&&!!one('[data-story-share]')&&!!one('[data-calendar-print="story"]');
+        if(route==='analise')return all('.ltsReportKpis [data-report-kpi]').length===4&&one('[data-disclosure="report-reading-depth"]')?.open===false&&all('[data-story-line]').length===5&&!!one('[data-story-share]')&&!!one('[data-calendar-print="story"]');
         if(route==='tratamentos')return !one('a[href^="tel:"],a[href*="wa.me"]')&&!!one('[data-protocol-adherence]');
         return !!one('[data-review-inbox]')&&all('[data-freshness]').length>1;
       },route);
       if(!ok)throw Error('Phase 2 phone check failed for '+route);
       await mobilePage.screenshot({path:evidenceDir+'/fase2-390-'+route+'.png',scale:'css'});
     }
-    console.log('WebKit 390: closed daily insight shows confidence and dates, Progress shows four invitations without expansion, unclipped summaries and 44 px water actions verified.');
+    console.log('WebKit 390: current diary leads, history closed, Progress shows four invitations without expansion, unclipped summaries and 44 px water actions verified.');
     console.log('Phase 2 authenticated WebKit 390: Labs, Protocols, Reports and Sources. Private captures ready for sealing.');
     console.log('Phase 1 authenticated WebKit 390: Hoje, water panel, Nutrition, Training and five Progress answers before the chart. Private captures ready for sealing.');
   }finally{await mobileBrowser.close();}
@@ -577,7 +578,7 @@ try{
     metrics:document.querySelectorAll('.ltsCompositionMetrics .ltsCompositionMetric').length,
     tabs:document.querySelectorAll('[data-composition-metric]').length,
     chart:Boolean(document.querySelector('.ltsCompositionChart')),
-    trust:Boolean(document.querySelector('.ltsCompositionTrust'))
+    trust:Boolean(document.querySelector('.ltsCompositionV2 [data-reading-about]'))
   }));
   if(compositionState.title!=='Medições'||compositionState.metrics!==3||compositionState.tabs<3||!compositionState.chart||!compositionState.trust)throw new Error(`structural Composition missing: ${JSON.stringify(compositionState)}`);
   await page.locator('[data-composition-metric="weight_kg"]').click();
@@ -587,6 +588,7 @@ try{
 
   await waitForRoute('tratamentos');
   if(await page.locator('.timelineItem').count()<1)throw new Error('real protocol history missing');
+  await page.locator('[data-disclosure="protocol-catalog"] > summary').click();
   await assertLightReadableCards('.protocolSummaryCard','desktop Protocols');
   await verifyDocumentedPlanFlows(page,waitForRoute);
   await verifyLaboratoryOriginalFlow(page,waitForRoute);
@@ -595,6 +597,8 @@ try{
   if(await page.locator('.qualityRow').count()<1)throw new Error('real quality history missing');
   const resolvedCount=await page.locator('.qualityRow').filter({hasText:'resolvido'}).count();
   if(resolvedCount<1)throw new Error('resolved real quality item missing');
+  const files=page.locator('[data-disclosure="history-files"]');
+  if(!await files.evaluate(el=>el.open))await files.locator(':scope > summary').click();
   const inbox=page.locator('[data-review-inbox]');
   const inboxHeadline=await inbox.locator('h2').innerText();
   if(integrity.uploadActionCount===0&&inboxHeadline!=='Nenhum arquivo precisa ser reenviado')throw new Error('real Data Inbox action state is contradictory');
@@ -604,6 +608,7 @@ try{
   await inbox.locator('details[data-disclosure="data-record-status"] > summary').click();
   const inboxCounts=await inbox.locator('.reviewStat strong').allTextContents();
   if(Number(inboxCounts[0])!==integrity.uploadActionCount||Number(inboxCounts[1])!==integrity.internalQualityCount)throw new Error('real Data Inbox disclosed counts differ from independent read');
+  await page.locator('[data-disclosure="accounts"] > summary').click();
   await assertLightReadableCards('.reviewInbox,.reviewStat,.sourceStatus','desktop Data');
 
   await waitForRoute('nutricao');
@@ -750,6 +755,8 @@ try{
   await waitForRoute('analise');
   // Verify the published, authenticated interval report without emitting health values.
   verificationStage='body-interval-report';
+  const depth=page.locator('[data-disclosure="report-reading-depth"]');
+  if(!await depth.evaluate(el=>el.open))await depth.locator(':scope > summary').click();
   await page.locator('#reviewTab-interval').click();
   const intervalReport=page.locator('[data-body-interval]');
   await intervalReport.getByRole('heading',{name:'O que os dados indicam'}).waitFor({timeout:30000});
@@ -786,6 +793,7 @@ try{
   await assertNoHorizontalOverflow();await assertStableMobileShell('mobile report reduced viewport');
   await page.screenshot({path:`${evidenceDir}/mobile-calendar-overview-393x650.png`});
   await page.setViewportSize(reportViewport);
+  if(!await depth.evaluate(el=>el.open))await depth.locator(':scope > summary').click();
   await page.locator('#calendarReport .ltsCalendarFullDetails > summary').click();
   await page.waitForSelector('#calendarReport [data-calendar-metric="fiber"]',{timeout:30000});
   const calendarNutrientsMatch=await page.evaluate(async()=>{

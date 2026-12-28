@@ -257,10 +257,12 @@ try{
   await page.evaluate(()=>{document.querySelector('#screenHost').scrollTo(0,0);window.scrollTo(0,0);});
   assert.ok(await page.evaluate(()=>{
     const host=document.querySelector('#screenHost');
-    const verdict=host.querySelector('[data-nutrition-week] [data-nutrition-verdict]');
+    const verdict=host.querySelector('[data-nutrition-verdict]');
     const nav=document.querySelector('#mobileNav');
-    return host.scrollWidth<=host.clientWidth+1&&verdict.getBoundingClientRect().top<nav.getBoundingClientRect().top;
-  }),'Weekly verdict fits above navigation with multiple meals');
+    const trends=host.querySelector('details[data-disclosure=nutrition-trends]');
+    return !!trends&&!trends.open&&host.scrollWidth<=host.clientWidth+1&&
+      verdict.getBoundingClientRect().height>0&&verdict.getBoundingClientRect().bottom<nav.getBoundingClientRect().top;
+  }),'Daily action fits above navigation and weekly trends start closed');
   await focusDiary();await capture('blocos-nutricao');
   await blocks.locator('[data-meal-add=dinner]').tap();
   await dialog.locator('[data-quick-combo]').filter({hasText:/Meu café/i}).first().tap();

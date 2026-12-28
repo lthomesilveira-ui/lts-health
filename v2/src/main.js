@@ -1,3 +1,4 @@
+import {collectReadingNotes,revealSection} from './reading.js';
 import {setupQuickWater,syncQuickWater,clearQuickWater} from './quick-water.js';
 import {handleGoalAction,closeGoalEditor} from './progress-goal.js';
 import {renderEvolutionOverview} from './evolution-overview.js';
@@ -135,6 +136,7 @@ function settleRouteScroll(route){
     const heading=document.getElementById('health-auto-export-title');
     if(!heading)return;
     state.ui.sourceFocus=null;
+    revealSection(heading);
     heading.closest('[data-health-auto-export]').scrollIntoView({block:'start',behavior:'auto'});
     heading.focus({preventScroll:true});
   }));
@@ -145,6 +147,7 @@ function setRoute(route,{replace=true}={}){
   if(!routes.has(route))route='hoje';
   if(!fixtureMode&&route==='nutricao')state.ui.nutritionPeriod='7';
   if(route!=='dados')state.ui.sourceFocus=null;
+  if(route!=='analise')state.ui.focusReport=false;
   if(route!=='bio')closeProgressPhotos();
   if(route!==state.route)closeSessionEditor();
   state.route=route;
@@ -242,6 +245,7 @@ function render(){
     else if(host.querySelector('#confirmReferences'))referenceDraft=null;
     const pending=host.querySelector('#confirmReferences button:disabled');
     host.innerHTML=renderWeek();
+    collectReadingNotes(host,'hoje');
     const form=host.querySelector('#confirmReferences');
     if(referenceDraft&&(referenceDraft.owner!==state.session?.user?.id||form&&referenceDraft.day!==form.dataset.day))referenceDraft=null;
     if(form&&referenceDraft)form.closest('details').open=true;
@@ -286,14 +290,24 @@ function render(){
   catch(error){console.error(error);host.innerHTML='<div class="errorState"><b>Não foi possível abrir esta área.</b><span>Os outros dados continuam disponíveis. Tente atualizar ou abra outra aba.</span></div>';}
   if(state.route==='dados'&&dataInstallHelp)host.append(dataInstallHelp);
   if(selectedFile?.files?.length)$('uploadFile')?.replaceWith(selectedFile);
-  applyControlState();mountEvidencePanels();restoreRenderContext(host,context);
+  applyControlState();mountEvidencePanels();collectReadingNotes(host,state.route);restoreRenderContext(host,context);
   const feedback=state.ui.uploadFeedback;
   if(feedback?.focusResult){
     feedback.focusResult=false;
     const message=state.route==='dados'?$('uploadMsg'):null;
-    if(message){message.focus({preventScroll:true});message.scrollIntoView({block:'nearest'});}
+    if(message){revealSection(message);message.focus({preventScroll:true});message.scrollIntoView({block:'nearest'});}
   }
   if(routeChanged)settleRouteScroll(state.route);
+  if(state.route==='analise'&&state.ui.focusReport){
+    const review=host.querySelector('#reportIntegratedReview');
+    if(review){
+      state.ui.focusReport=false;revealSection(review);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!review.isConnected)return;
+        review.scrollIntoView({block:'start'});review.tabIndex=-1;review.focus({preventScroll:true});
+      }));
+    }
+  }
   syncNav();renderedRoute=state.route;
 }
 
@@ -513,8 +527,8 @@ function bindStaticEvents(){
     if(event.target.closest('[data-reference-export]')){downloadReferencePeriodSummary();return;}
     if(event.target.closest('[data-home-refresh]:not(#refreshBtn)')){refresh();return;}
     const homeInsight=event.target.closest('[data-home-insight-details]');
-    if(homeInsight){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reportLoadPage=1;const start=homeInsight.dataset.bodyStart,end=homeInsight.dataset.bodyEnd;if(start&&end&&start<end){state.ui.bodyIntervalStart=start;state.ui.bodyIntervalEnd=end;state.ui.reviewView='interval';}else{state.ui.reviewView='overview';}setRoute('analise',{replace:false});return;}
-    if(event.target.closest('[data-home-consultation]')){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reviewView='consultation';setRoute('analise',{replace:false});return;}
+    if(homeInsight){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reportLoadPage=1;const start=homeInsight.dataset.bodyStart,end=homeInsight.dataset.bodyEnd;if(start&&end&&start<end){state.ui.bodyIntervalStart=start;state.ui.bodyIntervalEnd=end;state.ui.reviewView='interval';}else{state.ui.reviewView='overview';}state.ui.focusReport=true;setRoute('analise',{replace:false});return;}
+    if(event.target.closest('[data-home-consultation]')){setGlobalPeriod(state.ui.homePeriod||'90');state.ui.reviewView='consultation';state.ui.focusReport=true;setRoute('analise',{replace:false});return;}
     if(event.target.closest('[data-home-goals]')){const details=document.querySelector('.ltsGoalSettings');if(details){details.open=true;details.scrollIntoView({block:'start',behavior:'auto'});details.querySelector('input')?.focus({preventScroll:true});}return;}
     const homeWorkout=event.target.closest('[data-home-workout]');
     if(homeWorkout){
@@ -550,7 +564,7 @@ function bindStaticEvents(){
       return;
     }
     const sourceButton=event.target.closest('[data-source-upload]');
-    if(sourceButton){if(state.ui.uploadFeedback?.busy)return;state.ui.uploadSource=sourceButton.dataset.sourceUpload;const select=$('uploadType');if(select)select.value=state.ui.uploadSource;$('uploadFile')?.focus();return;}
+    if(sourceButton){if(state.ui.uploadFeedback?.busy)return;state.ui.uploadSource=sourceButton.dataset.sourceUpload;const select=$('uploadType');if(select)select.value=state.ui.uploadSource;revealSection($('uploadFile'))?.focus();return;}
     const timelineMore=event.target.closest('[data-timeline-more]');if(timelineMore){state.ui.timelineLimit=Number(state.ui.timelineLimit||50)+50;scheduleRender();return;}
     const timelineJump=event.target.closest('[data-timeline-jump]');if(timelineJump){openTimelineTarget(timelineJump);return;}
     const entryButton=event.target.closest('[data-entry]');if(entryButton?.dataset.entry){openEntry(entryButton.dataset.entry,entryButton.dataset.workoutPlanId);return;}

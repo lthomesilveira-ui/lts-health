@@ -68,30 +68,26 @@ export function renderCollectionSummary(summary,selected){
     monitor.length?'Alguns resultados voltaram à faixa do laudo.':'Os resultados com faixa disponível estão dentro dela.';
   const coverage=classified?outside.length+' de '+classified+' fora da faixa':'Sem faixa para classificar';
   const labels={attention:'Atenção',monitor:'Acompanhar',within:'Tranquilo',unknown:'Conferir no laudo'};
-  const notes={attention:'Leve à consulta os resultados fora da faixa que merecem uma conversa primeiro.',
-    monitor:'Resultados fora da faixa ou que voltaram a ela. Reveja a evolução na consulta.',
-    within:'Dentro da faixa indicada nesta coleta. O médico considera também seus sintomas e histórico.',
-    unknown:'Faltou uma faixa ou um valor único para fazer a comparação. Confira o laudo original.'};
   const stats=Object.keys(labels).map(k=>{
     const rows=groups[k];
     if(k==='unknown'&&!rows.length)return '';
     return `<details class="lrTier" data-tier="${k}" data-disclosure="lab-${k}"><summary><i></i>${labels[k]}<b>${rows.length}</b></summary>
-     <p>${rows.length?notes[k]:'Nenhum resultado neste grupo.'}</p>${rows.map(m=>row(m)).join('')}</details>`;
+     ${rows.length?'':'<p>Nenhum resultado neste grupo.</p>'}${rows.map(m=>row(m)).join('')}</details>`;
   }).join('');
   return `<section class="ltsLabVerdict lrOverview" aria-labelledby="labVerdictTitle" data-lab-total="${total}" data-lab-classified="${classified}" data-lab-outside="${outside.length}">
     <h2 id="labVerdictTitle">${esc(advice)}</h2>
     <div class="lrDate">Última coleta <time datetime="${date}">${fmtDate(date)}</time></div>
-    <strong class="lrCount">${coverage}</strong>
-    ${!selected?`<p class="lrBasis">${classified?'Só entram no cálculo os resultados com valor e faixa do laudo.':'Confira o laudo original.'}</p>
+    <strong class="lrCount">${countLabel(total,'marcador','marcadores')} na coleta</strong>
+    ${!selected?`<p class="lrBasis">Atenção pede conversa com o médico. Acompanhar pede revisão na próxima coleta. Tranquilo indica valor na faixa.${unknown.length?' Sem faixa ou valor único, confira o laudo.':''}</p>
     <div class="lrTiers">${stats}</div>
     ${largest.length?`<h3>Mudanças para discutir</h3>
        <p class="lrWindow">${fmtDate(previousDate)} → ${fmtDate(date)}</p>
        <div class="ltsLabVerdictChanges">${largest.map(m=>row(m,true)).join('')}</div>`:
        `<p>${!previousDate?'Sem coleta anterior no período.':'Sem mudanças que possam ser comparadas nas duas últimas coletas.'}</p>`}
     ${reminder(date)}
-    <details data-disclosure="lab-verdict" class="lrHow"><summary>Como organizamos os resultados</summary>
+    <div data-reading-note><b>Como organizamos os resultados</b><p>${esc(coverage)}.</p>
       <p>${countLabel(total,'marcador','marcadores')} na coleta${unknown.length?' · '+unknown.length+' sem classificação':''}. Cada marcador conta uma vez. O cálculo usa os ${classified} com faixa e valor identificados.</p>
       <p>A lista organiza a conversa com o médico. A ordem considera a faixa do laudo, o hemograma, exames de acompanhamento e mudanças de faixa. O médico avalia a importância para você.</p>
       <p>Mostramos até três mudanças entre as duas últimas coletas. Só comparamos o mesmo exame, laboratório, método, unidade e faixa. Uma variação isolada não determina um diagnóstico.</p>
-    </details>`:''}</section>`;
+    </div>`:''}</section>`;
 }

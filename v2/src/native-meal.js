@@ -51,9 +51,9 @@ export function syncMealSearch(host,draft){
 
 const number=value=>fmtNum(value,0,0);
 const macros=t=>number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura'+(Number.isFinite(t.fiber)?' · '+number(t.fiber)+' g de fibra':'');
-export function blockMacros(t){
+export function blockMacros(t,compact=false){
   if(!t)return '';
-  return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].map(([key,label])=>
+  return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].slice(compact?1:0).map(([key,label])=>
     '<span>'+label+' <strong>'+(Number.isFinite(t[key])?number(t[key])+' g':'—')+'</strong></span>').join('')+'</div>';
 }
 const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
@@ -63,43 +63,54 @@ export function mealActionButton(store,label='+ Refeição'){
   const disabled=writing||store.status.mealEntries!=='ready'?'disabled':'';
   return `<button type="button" data-meal-open ${label==='Foto ou código'?'data-meal-capture':''} ${disabled}>${esc(label)}</button>`;
 }
-export function mealJournal(store,date=localDay(),points={},allowAdd=true,separateAction=false){
+export function mealJournal(store,date=localDay(),points={},allowAdd=true,separateAction=false,shownAbove=false){
   const model=mealBlocks(store,date,points),{blocks,day,totals,excludedNative}=model;
   const rows=day?.meals||[],total=day?.totals,status=store.status.mealEntries;
   const disabled=writing||status!=='ready'?'disabled':'';
   const hasImport=points.energy?.imported||points.protein?.imported||points.energy?.overlap||points.protein?.overlap;
   const imported=points.energy?.imported;
   const merged=points.energy?.mealMerged;
-  const choices=total&&merged?`<p>Vale o registro do LTS para a mesma refeição.${points.energy.mealSlots.length?' Do MyFitnessPal entram apenas '+esc(points.energy.mealSlots.join(', '))+'.':''}</p>`:total&&(hasImport||day.choice)&&points.energy?`
-    <p>${day.choice==='use_imported'?'Total importado selecionado.':day.choice?'Total do Health selecionado.':'O total parcial usa só o Health.'} Escolha uma fonte para o dia. Os valores não se somam.</p>
-    <div class="mealChoices"><button data-meal-choice="use_native" data-date="${date}" aria-pressed="${day.choice!=='use_imported'}" ${disabled}>Health · ${number(total.kcal)} kcal</button>
-    <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${day.choice==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value!=null?' · '+number(imported.value)+' kcal':' indisponível'}</button></div>`:'';
+  const chosen=day?.choice||'use_native';
+  const choices=total&&!merged&&(hasImport||day.choice)&&points.energy?`
+    <p>${day.choice?'Total selecionado':'Escolha qual registro usar hoje.'}</p>
+    <div class="mealChoices"><button data-meal-choice="use_native" data-date="${date}" aria-pressed="${chosen==='use_native'}" ${disabled}>LTS${chosen==='use_native'?'':' · '+number(total.kcal)+' kcal'}</button>
+    <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${chosen==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value==null?' indisponível':chosen==='use_imported'?'':' · '+number(imported.value)+' kcal'}</button></div>`:'';
   const line=row=>row.imported
-    ?`<small data-meal-import>MyFitnessPal${row.slot?'':' · '+esc(row.label)}</small>`
+    ?row.slot?'':'<small data-meal-import>'+esc(row.label)+'</small>'
     :`<details data-meal-row data-disclosure="meal-${esc(row.id)}">
-      <summary><span>${esc(row.items.map(x=>x.food).join(', '))}</span><span>${number(row.totals.kcal)} kcal</span></summary>
+      <summary><span>${esc(row.items.map(x=>x.food).join(', '))}</span></summary>
       ${row.items.map(x=>`<p><b>${esc(x.food)} · ${esc(amountText(x))} · ${number(x.kcal)} kcal</b><small>${macros(x)}</small><small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small></p>`).join('')}
       <small>${esc(clock(row.created))} · Confirmado${row.photoUsed?' com foto':''}</small></details>`;
-  const group=({label,slot,rows,totals})=>`<section class="mbGroup" data-meal-block="${slot||'unknown'}" aria-label="${esc(label)}">
-    <div class="mbHeader">
-      <h3>${esc(label)}</h3>
-      ${totals?.kcal!=null?`<b data-subtotal="${totals.kcal}">${number(totals.kcal)} kcal</b>`:'<span class="mbEmpty">—</span>'}
-      ${allowAdd&&slot?`<button type="button" data-meal-add="${slot}" aria-label="Adicionar alimento em ${esc(label)}" ${disabled}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`:''}
-    </div>
-    ${totals?blockMacros(totals):''}
-    ${rows.map(line).join('')}
-  </section>`;
+  // A sole meal equals the full day. Its breakdown remains one tap away
+  // while both the day total and every meal subtotal keep a stable identity.
+  const single=blocks.filter(block=>block.totals).length===1;
+  const group=({label,slot,rows,totals})=>{
+    const subtotal=totals?.kcal!=null?`<b data-subtotal="${totals.kcal}">${number(totals.kcal)} kcal</b>`:'<span class="mbEmpty">—</span>';
+    const add=allowAdd&&slot?`<button type="button" data-meal-add="${slot}" aria-label="Adicionar alimento em ${esc(label)}" ${disabled}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`:'';
+    const fold=single&&totals?.kcal!=null;
+    return `<section class="mbGroup" data-meal-block="${slot||'unknown'}" aria-label="${esc(label)}">
+      ${fold?`<div class="mbSingle">
+        <details data-disclosure="meal-subtotal-${esc(date)}-${slot||'other'}">
+          <summary><span>${esc(label)}</span><small>Subtotal</small></summary>
+          <div class="mbAmounts">${subtotal}${blockMacros(totals)}</div>
+        </details>${add}</div>`:
+        `<div class="mbHeader"><h3>${esc(label)}</h3>${subtotal}${add}</div>${blockMacros(totals)}`}
+      ${rows.map(line).join('')}
+    </section>`;
+  };
   const undo=allowAdd&&rows.length?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' último':''}</button>`:'';
-  return `<section class="nativeDiary mbDiary" data-meal-diary>
-    <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):''}</div>
+  const compact=shownAbove&&totals?.kcal!=null&&!model.mismatch&&model.aggregate.kcal!=null;
+  const control=excludedNative.length?'':undo;
+  return `<section class="nativeDiary mbDiary" data-meal-diary${compact?' data-meal-kcal="'+totals.kcal+'"':''}>
+    <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):compact?control:''}</div>
     ${message&&messageOwner===state.session?.user?.id?`<p role="status">${esc(message)}</p>`:''}
     ${status==='error'?'<p>Diário indisponível. Atualize antes de registrar.</p>':''}
-    ${totals?`<div class="mealSum mfSum"><div><b data-meal-kcal="${totals.kcal??''}">${totals.kcal==null?'Total indisponível':number(totals.kcal)+' kcal'}${model.partial?' · parcial':''}</b>${excludedNative.length?'':undo}</div>
+    ${compact?(totals.carbs!=null||totals.fat!=null?blockMacros(totals,true):''):totals?`<div class="mealSum mfSum"><div><b data-meal-kcal="${totals.kcal??''}">${totals.kcal==null?'Total indisponível':number(totals.kcal)+' kcal'}${model.partial?' · parcial':''}</b>${control}</div>
       ${blockMacros(totals)}</div>`:''}
     ${choices}
-    ${model.mismatch?'<p>Os subtotais do diário diferem dos valores sincronizados. Confira as fontes no histórico.</p>':''}
-    ${model.unallocated?'<p>O total importado não informa a divisão por refeição.</p>':''}
-    ${day?.invalid?'<p>Há um registro incompleto. Confira o diário.</p>':''}
+    ${model.mismatch?'<p>Confira a diferença no histórico alimentar.</p>':''}
+    ${model.unallocated?'<p>Sem divisão por refeição.</p>':''}
+    ${day?.invalid?'<p>Confira o lançamento incompleto.</p>':''}
     ${blocks.map(group).join('')}
     ${excludedNative.length?`<details class="mbInactive"><summary>LTS · fora do total selecionado</summary>
       ${[...new Set(excludedNative.map(r=>r.slot))].map(slot=>'<b>'+esc(slots[slot]||'Sem categoria')+'</b>'+excludedNative.filter(r=>r.slot===slot).map(line).join('')).join('')}${undo}</details>`:''}

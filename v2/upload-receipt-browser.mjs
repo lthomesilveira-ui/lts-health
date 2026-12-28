@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+
+async function revealReading(page,key){
+  const details=page.locator('details[data-disclosure="'+key+'"]');
+  await details.locator(':scope > summary').waitFor();
+  if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
+}
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 import {FIXED_TODAY,makeDashboardFixture} from '../preview/compact-evidence/tests/health-dashboard-render-test.mjs';
@@ -74,7 +80,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    external.push(url.origin);return route.abort();
   });
   await page.clock.setFixedTime(new Date(FIXED_TODAY+'T15:00:00Z'));
-  await page.goto(base+'#dados');await page.locator('#uploadForm').waitFor();
+  await page.goto(base+'#dados');await revealReading(page,'files');await page.locator('#uploadForm').waitFor();
   await page.locator('#uploadType').selectOption('fleury');
   const filename='arquivo-sintetico-com-nome-longo-para-conferir-o-recebimento.pdf';
   await page.locator('#uploadFile').setInputFiles({name:filename,mimeType:'application/pdf',buffer:Buffer.from('Invented upload: no health record or real PDF')});
@@ -126,7 +132,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    await page.waitForFunction(async()=>{const {state}=await import('./src/core.js');return state.ui.uploadFeedback?.busy===false});
    if(mode==='leave'){
     assert.equal(await page.evaluate(()=>location.hash),'#hoje','completion must not steal the current route');
-    await page.locator('.studyFooter [data-route="dados"]').click();await page.locator('#uploadForm').waitFor();
+    await page.locator('.studyFooter [data-route="dados"]').click();await revealReading(page,'files');await page.locator('#uploadForm').waitFor();
    }
    await page.waitForFunction(()=>document.querySelector('#uploadForm')?.getAttribute('aria-busy')==='false');
    const text=await page.locator('#uploadMsg').innerText();
@@ -156,6 +162,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];assert.ok(1.05/(luminance+.05)>=4.5,'normal text contrast against the light card');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    if(['review','refresh-failure','metadata-failure'].includes(mode))await page.screenshot({path:output+'/upload-'+name+'-'+mode+'-'+width+'.png'});
+   await revealReading(page,'history-files');
    const history=page.locator('#dataHistoryInventory');
    assert.equal(await history.locator('#inventoryRows').isVisible(),false,'inventory is secondary to the receipt');
    // This disclosure is below both the receipt and the backup action.

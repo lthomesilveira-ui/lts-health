@@ -283,6 +283,7 @@ try{
       if(width<=840){await page.locator('#mobileNav [data-route="nutricao"]').click();}else await page.locator('#primaryNav [data-route="nutricao"]').click();
       await page.waitForSelector('.ltsNutritionProduct');
       assert.equal(await page.locator('[data-nutrition-window][data-period="7"]').getAttribute('aria-pressed'),'true','Nutrition opens on seven completed days independently of Home');
+      await openDetails(page,'[data-disclosure="nutrition-trends"]');
       await page.locator('[data-nutrition-window][data-period="30"]').click();
       await page.waitForSelector('[data-nutrition-window][data-period="30"][aria-pressed="true"]');
       await returnHome(page,width);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'90');

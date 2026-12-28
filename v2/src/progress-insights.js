@@ -1,5 +1,5 @@
 import {esc,fmtDate,fmtNum,state} from './core.js';
-import {diaryReadings} from './week-model.js';
+import {diaryReadings,shift,training as sessionSummary} from './week-model.js';
 import {nutritionAdvice} from './nutrition-verdict.js';
 import {nutritionPlanComparison} from './nutrition-plan-comparison.js';
 import {trainingAdvice} from './coach-view.js';
@@ -18,8 +18,51 @@ const lastTime=days=>days===0?'hoje':days===1?'ontem':'há '+days+' dias';
 const dates=(a,b)=>short(a)+' a '+short(b);
 function answer(id,title,line,context,notes,cta){
   return `<details class="pgAnswer" data-answer="${id}" data-disclosure="answer-${id}">
-    <summary><span class="pgQuestion">${esc(title)}</span><b>${esc(line)}</b><small>${esc(context)}</small></summary>
+    <summary><span class="pgQuestion">${esc(title)}</span><b>${esc(line)}</b>${context?'<small>'+esc(context)+'</small>':''}</summary>
     <div>${notes.filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('')}${cta}</div></details>`;
+}
+function audit(title,notes){
+  return `<div data-reading-note><b>${esc(title)}</b>${notes.filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('')}</div>`;
+}
+// One calendar for the rolling and month-to-date summaries. A closed day
+// is eligible only when the main diary accepts it, including source choices.
+export function closedPeriods(data,status,today){
+  const {metrics,bounds:{end}}=diaryReadings(data,status,'30',today);
+  const monthStart=today.slice(0,8)+'01';
+  const labels={energy:'Calorias',protein:'Proteína',water:'Água',sleep:'Sono',active:'Gasto ativo',total:'Gasto total'};
+  const display=(key,value)=>{
+    if(key!=='sleep')return n(value)+' '+(key==='water'?'mL':key==='protein'?'g':'kcal');
+    const minutes=Math.round(value*60);
+    return Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');
+  };
+  // A month may coincide exactly with seven or twenty-eight full days.
+  const windows=[[shift(today,-7),'7 dias'],[shift(today,-28),'4 semanas']];
+  if(monthStart<=end){
+    const match=windows.find(([start])=>start===monthStart);
+    if(match)match[1]+=' · mês até ontem';
+    else windows.push([monthStart,'Mês até ontem']);
+  }
+  const coverage=[];
+  const panels=windows.map(([start,title])=>{
+    const span=dates(start,end),activity=status.workouts==='ready'&&Array.isArray(data.workouts)
+      ?sessionSummary({data:{workouts:data.workouts},status:{workouts:'ready'}},{start,end}).sessions.length:null;
+    const counts=[];
+    const facts=Object.entries(labels).map(([key,label])=>{
+      const m=metrics[key];
+      const used=m.used.filter(day=>day.date>=start&&day.date<=end);
+      if(!used.length||m.incomplete||m.status!=='ready')return '';
+      counts.push(label+' '+used.length);
+      return '<div><dt>'+label+'</dt><dd>'+display(key,used.reduce((a,p)=>a+p.value,0)/used.length)+'</dd></div>';
+    }).filter(Boolean);
+    if(counts.length)coverage.push(span+' · '+counts.join(' · '));
+    if(activity)facts.push('<div><dt>Treinos</dt><dd>'+n(activity)+'</dd></div>');
+    return `<div class="pgPeriod"><h3>${title}<small>${span}</small></h3>
+      ${facts.length?'<dl>'+facts.join('')+'</dl>':'<p>Sem registros disponíveis.</p>'}</div>`;
+  }).join('');
+  return `<details class="pgArchive" data-disclosure="closed-periods"><summary>Semana e mês</summary>
+    <p>Médias diárias e total de treinos</p>${panels}
+    </details>
+    ${audit('Dias usados nas médias',['Usamos só dias encerrados com registro válido. Treinos contam sessões. As outras medidas são médias diárias.',...coverage])}`;
 }
 function foodInfo(data,status,today,week){
   const {energy:e,protein:p}=week;
@@ -73,13 +116,12 @@ export function progressSummary(today){
   const ok=['workouts','sets','exercises'].every(k=>status[k]==='ready');
   const coach=ok?trainingAdvice(data,status,today):null;
   const food=foodInfo(data,status,today,week);
-  const {protein,water}=week,span=dates(week.start,week.end);
+  const {water}=week;
   const {balance:b,volume:v,next}=coach||{},groups=groupInfo(coach);
   const current=body.next&&body.next>=today;
   const measurement=body.next?'Repita a medição '+(current?'em '+short(body.next):'agora')+'.':'Faça a primeira medição.';
   const logs=b?.weekSessions;
   const objective=goal?'Seu objetivo':'Escolha seu objetivo';
-  const nutritionContext=food.good?n(protein.value/protein.target*100)+'% do plano em proteína':'';
   const weekCount=logs?logs+(logs===1?' treino':' treinos'):'';
   const shortPlan=b?.weeklyGap>0&&b?.weeklyPlan;
   const frequency=shortPlan?logs+' de '+shortPlan+' treinos':weekCount;
@@ -94,11 +136,11 @@ export function progressSummary(today){
   const observe=body.date&&body.date<week.start?'A semana veio depois da medição. ':'';
   const effect=food.shortfall?'Tente aproximar a proteína da meta e acompanhe o músculo na próxima medição.':
     'Na próxima medição, confira se a gordura e o músculo seguiram na direção do seu objetivo.';
-  const alert=v?.alert|| (food.shortfall&&frequency?'Você fez '+frequency+' e atingiu '+nutritionContext+' — planeje as refeições.':
+  const alert=v?.alert|| (food.shortfall&&frequency?'Planeje uma fonte de proteína nas refeições dos dias de treino.':
     shortPlan?'Planeje outra sessão, pois você fez '+frequency+'.':
     water.count===0&&!water.partial?'Registre água nas refeições para acompanhar o dia.':
     body.next&&!current?'Já é hora de repetir a medição.':
-    gap?'Dê atenção a '+gap.name.toLocaleLowerCase('pt-BR')+' na próxima sessão.':
+    gap?'Reveja a distribuição das séries antes de aumentar a carga.':
     !ok?'Atualize os treinos antes de avaliar a semana.':measurement);
   const notice=[v?.interpretation,shortPlan?'O plano prevê '+shortPlan+' treinos por semana.':'',
     water.count===0&&!water.partial?'Sem volumes de água anotados nos sete dias.':'',
@@ -109,15 +151,20 @@ export function progressSummary(today){
     ok?'Registre as cargas para montar a próxima sessão.':'Atualize as fichas para montar a próxima sessão.';
   const caution=v?.alert?'Mantenha as cargas registradas enquanto o sono estiver caindo.':
     food.shortfall?'Planeje a refeição junto com o treino. A diferença de proteína não muda a carga sugerida.':'';
-  const notes=next?[...next.rows.map(r=>r.name+' · '+r.target+' com o mesmo equipamento usado em '+short(r.date)+'.'),caution,
+  const notes=next?[...next.rows.slice(1).map(r=>r.name+' · '+r.target+' com o mesmo equipamento usado em '+short(r.date)+'.'),caution,
     'Sugestão pelo intervalo entre treinos e pelas séries da semana. Aumentos exigem repetição do exercício nas mesmas condições.']:[];
   const target=goal?link('Editar objetivo','data-edit-phase'):link('Escolher objetivo','data-edit-phase');
   return `<section class="pgSummary" data-progress-summary><div class="ixJump"><h2>Está funcionando?</h2><button type="button" data-report-section="insights">Insights ↓</button></div>
-    ${answer('body','Estou melhorando?',body.headline,bodyContext,bioNotes,measure+target)}
-    ${answer('food','Minha alimentação está em linha?',food.line,span+' · '+protein.count+' de 7 dias',[...food.notes,observe+effect],meal)}
-    ${answer('attention','O que merece atenção?',alert,span+' · '+(v?.alert?'sono e treino':shortPlan?'ritmo da semana':'diário'),notice,v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}
-    ${answer('balance','Que grupo ficou para trás?',groups.line,span+' · séries registradas',groups.notes,groups.groups.length?training:logWorkout)}
-    ${answer('next','Qual é o próximo treino?',nextLine,reasonText||'Sugestão pelo histórico',notes,choice?training:logWorkout)}
+    <small class="pgWeek" data-evolution-week>7 dias encerrados · ${short(week.start)} a ${fmtDate(week.end)}</small>
+    ${answer('body','Estou melhorando?',body.headline,bodyContext,[measurement],measure+target)}
+    ${answer('food','Minha alimentação está em linha?',food.line,'',[effect],meal)}
+    ${answer('attention','O que merece atenção?',alert,'',[],v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}
+    ${answer('balance','Que grupo ficou para trás?',groups.line,'',[],groups.groups.length?training:logWorkout)}
+    ${answer('next','Qual é o próximo treino?',nextLine,choice?'Sugestão':'',notes.slice(0,-1),choice?training:logWorkout)}
     <div class="pgObjective"><small>${esc(objective)}</small>${phasePicker()}</div>
-  </section>`;
+  </section>
+  ${closedPeriods(data,status,today)}
+  ${audit('Medições',bioNotes.filter(x=>x!==measurement))}
+  ${audit('Alimentação',food.notes)}
+  ${audit('Sono e treino',[...notice,...groups.notes,reasonText,notes.at(-1)])}`;
 }

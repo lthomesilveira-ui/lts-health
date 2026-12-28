@@ -60,6 +60,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
     await page.locator('#calendar-selection').selectOption('last');await stable(page,'analise');
     assert.match(await page.locator('.ltsReportPeriodState').innerText(),/Semana de calendário/);
    }
+   if(origin.pathname==='/v2/')await page.locator('[data-disclosure="report-reading-depth"] > summary').click();
    await page.locator('#calendarReport .ltsCalendarFullDetails > summary').click();await stable(page,'analise');
    const week=page.locator('[data-calendar-metric="protein"]');assert.match(await week.innerText(),/0\/7 dias encerrados/);assert.match(await week.innerText(),/Há registros em outra origem/);assert.match((await week.locator('#calendar-source-protein option').allTextContents()).join(' '),/Origin A.*7\/7/s);
    await quality(page,'#calendarReport');await week.locator('.ltsCalendarMetricValue').evaluate(element=>element.scrollIntoView({block:'center'}));await page.screenshot({path:`${directory}/${engine}-${width}-explicit-empty.png`});

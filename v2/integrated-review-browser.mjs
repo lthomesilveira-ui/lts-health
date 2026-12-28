@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+
+async function revealReading(page,key){
+  const details=page.locator('details[data-disclosure="'+key+'"]');
+  await details.locator(':scope > summary').waitFor();
+  if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
+}
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 import {reviewService} from './synthetic-review-service.mjs';
@@ -68,7 +74,7 @@ try{
     await page.waitForTimeout(350);
     await page.locator('[data-dashboard-period]').selectOption('90');
     await page.locator('[data-dashboard-period]').focus();await page.setViewportSize({width:width<=840?900:393,height});await page.waitForTimeout(200);assert.equal(await page.locator('[data-dashboard-period]').evaluate(el=>el===document.activeElement),true);await page.setViewportSize({width,height});
-    await navigate(page,width,'analise');await page.waitForSelector('#reportIntegratedReview');
+    await navigate(page,width,'analise');await revealReading(page,'report-reading-depth');await page.waitForSelector('#reportIntegratedReview');
     assert.equal(await page.locator('.ltsReportWorkspace[open]').count(),0,'history workspaces are progressive by default');
     assert.equal(await page.locator('#analysisPeriod').inputValue(),'90');
     assert.match(await page.locator('#reviewPanel>.ltsReviewContrasts').innerText(),/Exames para discutir na consulta/);
@@ -123,6 +129,7 @@ try{
     await page.locator('#analysisPeriod').selectOption('90');await page.waitForFunction(()=>document.querySelector('#analysisPeriod')?.value==='90');
     assert.equal(await page.locator('[data-review-view="consultation"]').getAttribute('aria-pressed'),'true','period change preserves the current task');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
+    await revealReading(page,'report-reading-depth');
     assert.match(await page.locator('#reportIntegratedReview').innerText(),/Entender a evolução/);assert.doesNotMatch(await page.locator('#reviewPanel>.ltsReviewContrasts').innerText(),/1\.200 mL/);assert.match(await page.locator('[data-reading-kind="training"] .ltsReadingFacts').innerText(),/Séries principais.*—/s,'failed sets reader cannot become zero');await noOverflow(page);
     await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');for(const key of ['body','nutrition','sourceMetrics','metrics','workouts','labs'])state.domainStatus[key]='error';const {renderProductHomeReference}=await import('./src/home-reference.js');document.querySelector('#screenHost').innerHTML=renderProductHomeReference();});

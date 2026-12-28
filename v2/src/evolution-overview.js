@@ -6,7 +6,6 @@ import {evolutionBodyModel,renderEvolutionBodyChart} from './evolution-body-char
 import {state,esc,fmtDate,fmtNum,num} from './core.js';
 import {validDay,rowKey,errorCard} from './history-tools.js';
 import {bodySourceLabel,localHealthDay} from './health-context.js';
-import {trainingWeekText} from './training-plan-view.js';
 
 const metrics={weight_kg:['Peso','kg'],body_fat_pct:['Gordura corporal','%'],skeletal_muscle_mass_kg:['Músculo estimado','kg'],fat_mass_kg:['Gordura estimada','kg']};
 export function descriptiveBodyPoints(rows,key,today=localHealthDay()){
@@ -21,7 +20,6 @@ export function renderEvolutionOverview(){
  const last=weights.at(-1),age=weightAge(last?.date,today);
  const verdict=last?age.label+' · '+fmtDate(last.date)+(weights.at(-2)?.date===last.date?' · mais de um registro':'')
    :bodyFailed?'Peso indisponível nesta leitura.':'Ainda não há peso registrado.';
- const week=trainingWeekText(state.data,state.domainStatus,today);
  const chart=evolutionBodyModel(body,metric,{period:state.ui.evolutionOverviewPeriod,selected:state.ui.evolutionOverviewPoint});
  const short={weight_kg:'Peso',body_fat_pct:'Gordura %',skeletal_muscle_mass_kg:'Músculo',fat_mass_kg:'Gordura kg'};
  return `<section class="ltsEvolutionOverview ltsCompositionV2 bodyVisual">
@@ -38,13 +36,12 @@ export function renderEvolutionOverview(){
    </div>
  </section>
  <div class="ltsEvolutionAccess">
-
-   <button data-route="saude"><b>Exames</b><span>${labFailed?(state.domainStatus.labs==='error'?'Leitura indisponível':'Carregando exames…'):labs.length===1?'1 resultado no histórico':labs.length?labs.length+' resultados no histórico':'Sem exames'}</span></button>
-   <button data-route="analise"><b>Relatórios</b><span>Comparar semanas e meses</span></button>
+   <button data-route="analise"><b>Relatórios</b><span>Ver período</span></button>
+   <button data-route="saude"><b>Exames</b><span>${labFailed?(state.domainStatus.labs==='error'?'Leitura indisponível':'Carregando exames…'):labs.length?'Ver última coleta':'Sem exames'}</span></button>
+  
  </div>
  <section class="ltsSection ltsExerciseAccess"><h2>Treinos</h2>
- ${week?`<p data-evolution-week>${esc(week)}</p>`:''}
  ${trainingFailed?errorCard('As sessões ou séries não carregaram por completo.'):''}
  <button class="ltsDepthLink" data-evolution-training>Ver todos os registros ›</button>
- </section><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹ Voltar</button></section>`;
+ </section><details data-reading-about data-disclosure="progress-about"><summary>Sobre estes dados</summary></details><button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹ Voltar</button></section>`;
 }

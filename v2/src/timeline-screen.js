@@ -131,7 +131,7 @@ function sourceMetricEvents(rows=[]){
     const preview=ordered.map(sourceMetricDetail);
     const source=group.aliases.length>1?`${group.source} ${[...group.aliases].sort().indexOf(group.key)+1}`:group.source;
     return{date:group.date,domain:group.domain,title:group.title,sub:preview.join(' · '),
-      note:'Registros desta origem aguardam conferência. Permanecem separados das outras versões e não são somados nos cruzamentos entre áreas.',source};
+      review:true,reviewNote:'Permanecem separados das outras versões e não são somados nos cruzamentos entre áreas.',source};
   });
 }
 function labCollectionIdentity(row,index){
@@ -156,7 +156,7 @@ function events(){
     const rows=state.data.body||[],ambiguous=ambiguousDateSet(rows,'measured_at');
     for(const b of rows){
       const review=ambiguous.has(day(b.measured_at));
-      out.push({date:b.measured_at,domain:'Composição corporal',title:review?'Composição em revisão':bodyEventTitle(b),sub:review?'Mais de um registro nesta data, com valores preservados sem escolha automática.':bodyEventSub(b),source:sourceDisplay(b.source),route:'bio',kind:'body',ref:b.measured_at});
+      out.push({date:b.measured_at,domain:'Composição corporal',title:review?'Composição em revisão':bodyEventTitle(b),review,sub:review?'':bodyEventSub(b),source:sourceDisplay(b.source),route:'bio',kind:'body',ref:b.measured_at});
     }
   }
   if(!failed('labs')){
@@ -186,7 +186,7 @@ function events(){
       const total=num(n.calories_kcal),protein=num(n.protein_g);
       out.push({date,domain:'Alimentação',
         title:review?'Alimentação em revisão':total==null||total<0?'Alimentação registrada':`${fmtNum(total,0)} kcal registradas`,
-        sub:review?'Mais de um total diário nesta data, com valores preservados sem escolha automática.':protein!=null&&protein>=0?`${fmtNum(protein,0)} g de proteína`:'',
+        review,sub:review?'':protein!=null&&protein>=0?`${fmtNum(protein,0)} g de proteína`:'',
         summary:!review&&total>0?`${fmtNum(total,0)} kcal${n.known_partial?' (parcial)':''}`:'',
         source,route:'nutricao',kind:'nutrition',ref:n.source_record_id||'',sourceKey:String(n.source||'').trim()?sourceKey:''});
     }
@@ -205,7 +205,7 @@ function events(){
   return out.filter(e=>e.date).sort((a,b)=>b.date.localeCompare(a.date)||a.domain.localeCompare(b.domain,'pt-BR'));
 }
 function item(e){
-  const body=`<span>${esc(domainLabel(e.domain))}</span><div><b>${esc(e.title)}</b>${e.sub?`<small>${esc(e.sub)}</small>`:''}${e.source?`<em>${esc(e.source)}</em>`:''}${e.note?`<details><summary>Sobre estes dados</summary><p>${esc(e.note)}</p></details>`:''}</div>`;
+  const body=`<span>${esc(domainLabel(e.domain))}</span><div><b>${esc(e.title)}</b>${e.sub?`<small>${esc(e.sub)}</small>`:''}${e.source?`<em>${esc(e.source)}</em>`:''}</div>`;
   return e.route?`<button type="button" class="timelineItem rich timelineLink" data-timeline-jump data-timeline-route="${esc(e.route)}" data-timeline-kind="${esc(e.kind||'')}" data-timeline-ref="${esc(e.ref||'')}" data-timeline-date="${esc(e.date)}" data-timeline-source="${esc(e.sourceKey||'')}">${body}</button>`:`<div class="timelineItem rich">${body}</div>`;
 }
 function crossDomainDays(rows){
@@ -295,6 +295,7 @@ export function renderTimelineHub(){
   const historicalControls=period==='all'?`<select id="timelineYear" aria-label="Ano da Timeline">${years.map(y=>`<option value="${esc(y)}">${esc(y)}</option>`).join('')}</select><select id="timelineMonth" aria-label="Mês da Timeline"><option value="all">Todos os meses</option>${months.map(m=>`<option value="${esc(m)}">${esc(monthLabel(m))}</option>`).join('')}</select>${month!=='all'?`<select id="timelineDate" aria-label="Dia da Timeline"><option value="">Todos os dias</option>${dates.map(d=>`<option value="${esc(d)}">${esc(fmtDate(d))}</option>`).join('')}</select>`:''}`:'';
   const scopeLabel=selectedDate?` em ${fmtDate(selectedDate)}`:period==='all'&&state.ui.timelineYear?` em ${esc(month!=='all'?`${monthLabel(month)} de ${state.ui.timelineYear}`:state.ui.timelineYear)}`:cut?` de ${fmtDate(cut)} a ${fmtDate(today)}`:'';
   const verdict=matching.length?`${countLabel(grouped.size,'dia','dias')} com registros${missing.length?' nas áreas carregadas':''}.`:'Nenhum registro para os filtros atuais.';
+  const reviewNote=matching.find(row=>row.reviewNote)?.reviewNote;
   const coverage=filtered.length<matching.length?`de ${matching.length} registros`:matching.length===1?'registro':'registros';
   return `<header class="screenTitle domainHeader timelineHeader">
       <button type="button" data-route-back aria-label="Voltar">‹</button>
@@ -305,8 +306,12 @@ export function renderTimelineHub(){
     <div class="timelineSummary"><b>${filtered.length||''}</b><span>${matching.length?coverage:'Sem registros'}${scopeLabel}</span></div>
     <div class="timelineGroups sectionGap">${days.join('')||empty(missing.length?'Nenhum dos registros carregados corresponde aos filtros.':'Nenhum registro corresponde aos filtros.')}</div>
     ${matching.length>filtered.length?`<div class="loadMore"><button type="button" data-timeline-more>Mostrar mais ${countLabel(Math.min(50,matching.length-filtered.length),'registro','registros')}</button></div>`:''}
+    <details class="readingDepth" data-reading-about data-disclosure="timeline-about"><summary>Sobre estes dados</summary>
+      ${reviewNote?`<p>Registros em conferência. ${esc(reviewNote)}</p>`:''}
+      ${matching.some(e=>e.review&&!e.reviewNote)?'<p>Quando há versões conflitantes, nenhuma é escolhida automaticamente.</p>':''}
+      <p>Cada dia reúne as áreas com registros. A coincidência das datas não demonstra causa.</p>
     ${matching.length?`<details class="card sectionGap timelineAreaTotals" data-disclosure="timeline-area-totals"><summary>Quantidade de registros por área</summary>${domainSummary(matching,missing)}</details>`:''}
+    </details>
     ${contextDays.length?`<details class="card sectionGap timelineContext" data-disclosure="timeline-cross"><summary>Visão cruzada por dia</summary>
-      <p>Toque em um registro para abrir o detalhe. A coincidência das datas não demonstra causa.</p>
       <div class="timelineContextGrid">${contextDays.map(crossDomainCard).join('')}</div></details>`:''}`;
 }

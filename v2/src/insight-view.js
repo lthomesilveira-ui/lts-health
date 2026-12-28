@@ -32,11 +32,11 @@ export function insightOfDay(store,today){
   </details>`;
 }
 function article(i){
-  return `<details class="ixArticle" data-insight="${i.id}" data-disclosure="insight-${i.id}">
+  return `<details class="ixArticle" data-insight="${i.id}" data-confidence="${esc(i.confidence)}" data-disclosure="insight-${i.id}">
     <summary><span class="ixKicker">${esc(i.title)}${arrow}</span>
-      <b>${esc(i.headline)}</b><span class="ixTip">${esc(i.action)}</span>
-      ${info(i)}</summary>
-    ${evidence(i)}
+      <b>${esc(i.headline)}</b><small class="ixContext">${esc(i.period)}</small></summary>
+    <span class="ixTip">${esc(i.action)}</span>
+    <button type="button" data-route="${i.id==='volume'?'treinos':i.id==='sleep'?'dados':i.id==='balance'?'bio':'nutricao'}">Ver registros ›</button>
   </details>`;
 }
 function invitations(data,status,today){
@@ -65,18 +65,21 @@ function invitations(data,status,today){
   ];
   return `<section data-insight-invitations aria-labelledby="ixInvitations">
     <h3 id="ixInvitations">O que vale registrar</h3>
-    ${items.map(([what,fact,tip,attr,cta])=>`<div class="ixInvitation">
+    ${items.map(([what,,,attr,cta],index)=>`<div class="ixInvitation">
       <b>${what}</b><button type="button" ${attr}>${cta} ›</button>
-      ${fact?'<small>'+esc(fact)+'</small>':''}<p>${tip}</p>
+      <p>${['Para comparar com os treinos.','Para acompanhar a recuperação.','Para conferir o gasto estimado.','Para acompanhar a massa magra.'][index]}</p>
     </div>`).join('')}
+    <div data-reading-note><b>O que vale registrar</b>
+      ${items.map(([what,fact,tip])=>'<p>'+esc([what,fact,tip].filter(Boolean).join(' · '))+'</p>').join('')}
+    </div>
   </section>`;
 }
 function linked({link,insight:i},idx){
   return `<details data-linked-result class="ixArticle" data-disclosure="ix-pair-${idx}">
     <summary><span class="ixKicker">${esc(i?.title||'Vínculo a revisar')}${arrow}</span>
-      <b>${esc(i?.headline||'Confira o protocolo e escolha novamente o marcador.')}</b>
-      ${i?'<span class="ixTip">'+esc(i.action)+'</span>'+info(i):''}</summary>
-    ${i?evidence(i):''}
+    </summary>
+    <b>${esc(i?.headline||'Confira o protocolo e escolha novamente o marcador.')}</b>
+    ${i?'<p>'+esc(i.action)+'</p><div data-reading-note><b>'+esc(i.title)+'</b>'+info(i)+evidence(i)+'</div>':''}
     <button type="button" data-unlink-marker="${esc(JSON.stringify(link))}">Remover ligação deste aparelho</button>
     <small role="status"></small></details>`;
 }
@@ -84,18 +87,24 @@ export function progressInsights(today){
   const {data,domainStatus:status}=state;
   const ctx=contextFor(data,status,today,state.session?.user?.id);
   const items=[...foodInsights(data,status,today),...trainingInsights(data,status,today)];
-  // Historical gap pairs can be much older than the current period.
-  const visible=items.filter(x=>!x.empty&&x.id!=='gaps').sort(score).slice(0,5);
+  const strong=i=>!i.empty&&['Alta','Moderada'].includes(i.confidence)&&
+    !/ainda n[aã]o|sem base|n[aã]o d[aá] para/i.test(i.headline);
+  // The five answers already give this week's protein average. Don't
+  // headline a second copy of it as a seasonal or density comparison.
+  const visible=items.filter(i=>strong(i)&&i.id!=='gaps'&&
+    !(i.id==='season'&&i.headline.includes('nesta semana'))&&
+    !(i.id==='density'&&i.headline.includes('ficou em'))).sort(score).slice(0,3);
   const more=items.filter(i=>!visible.includes(i)).sort(score);
   return `<section class="ixPanel" data-insight-section id="insights" aria-labelledby="ixTitle">
     <h2 id="ixTitle">Insights</h2>
-    ${ctx.items.map(linked).join('')}
     <div data-primary-insights>${visible.map(article).join('')}</div>
-    ${!visible.length?'<p>Ainda faltam dias com registros em comum. Comece pelas refeições e pelos treinos.</p>':''}
-    ${more.map(i=>i.empty?`<details class="ixLink" data-disclosure="ix-empty-${i.id}"><summary>${esc(i.title)}</summary>
-      <p>${esc(i.headline)} ${esc(i.action)}</p>${evidence(i)}<button type="button" data-route="${i.id==='volume'?'treinos':i.id==='sleep'?'dados':i.id==='balance'?'bio':'nutricao'}">Ver registros ›</button></details>`:
-      `<details class="ixLink" data-disclosure="ix-extra-${i.id}"><summary>${i.id==='gaps'?'O que acontece após uma pausa?':esc(i.title)}</summary>
-      <b>${esc(i.headline)}</b>${info(i)}${evidence(i)}<p>${esc(i.action)}</p></details>`).join('')}
+    ${more.length?`<details class="ixLink" data-disclosure="insight-archive">
+      <summary>Outras comparações</summary>
+      ${more.map(i=>`<div class="pgPastInsight"><b>${esc(i.title)}</b><p>${esc(i.headline)}</p>
+       <p>${esc(i.action)}</p><button type="button" data-route="${i.id==='volume'?'treinos':i.id==='sleep'?'dados':i.id==='balance'?'bio':'nutricao'}">Ver registros ›</button></div>`).join('')}
+    </details>`:''}
+    ${ctx.items.map(linked).join('')}
     ${linkEditor(ctx)}${invitations(data,status,today)}
+    <div data-reading-note><b>Insights</b>${[...visible,...more].map(i=>'<h4>'+esc(i.title)+'</h4>'+info(i)+evidence(i)).join('')}</div>
   </section>`;
 }

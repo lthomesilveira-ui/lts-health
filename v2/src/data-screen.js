@@ -33,7 +33,7 @@ export function sourceFreshness(source,today){
   if(source.status==='processing')return {light:'waiting',text:'Processando'};
   if(source.status==='received')return {light:'waiting',text:'Arquivo recebido'};
   if(source.status==='candidate')return {light:'waiting',text:'Em conferência'};
-  if(source.status==='missing')return {light:'neutral',text:'Sem registro'};
+  if(source.status==='missing')return {light:lab?'neutral':'waiting',text:'Sem registro'};
   if(source.status!=='ready'||age===null)return {light:'unknown',text:'Não verificado'};
   if(lab)return {light:'neutral',text:fmtDate(date)};
   const [recent,limit]=source.key==='polar_flow'?[7,14]:[1,7];
@@ -107,7 +107,7 @@ function waterPriority(today){
     missing:['Sem registro de água hoje.','Registrar água']
   }[kind];
   return `<div class="dsWater" data-water-priority="${kind}">
-    <h2 id="dsTitle">${message}</h2>
+    <h3>${message}</h3>
     <div><span>${kind==='missing'?(date?'Último registro em '+fmtDate(date):'Sem histórico confirmado'):kind==='conflict'?'Confira o diário de hoje.':kind==='unknown'?'Confira as fontes novamente.':fmtDate(today)}</span>
       <button type="button" class="dsFreshAction" ${kind==='unknown'?'data-home-refresh':kind==='iphone'?'data-report-section="health-auto-export-title"':'data-route="hoje"'}>${action}</button>
     </div>
@@ -115,15 +115,24 @@ function waterPriority(today){
 }
 function sourceSummary(){
   const sources=sourceState(),today=localDay();
+  const states=sources.map(source=>sourceFreshness(source,today));
+  // Exames não têm uma frequência presumida. Falha de leitura ou uma
+  // origem diária ausente precisa de atenção, mesmo sem uma data disponível.
+  const need=states.filter(s=>['waiting','unknown','late'].includes(s.light)).length;
+  const headline=need===1?'1 fonte precisa de atenção.':need?need+' fontes precisam de atenção.':'As fontes acompanhadas estão em dia.';
   return `<section class="dsCoverage" aria-labelledby="dsTitle">
-    ${waterPriority(today)}
-    <h3>Último registro por fonte</h3>
+    <h2 id="dsTitle" data-source-verdict="${need}">${headline}</h2>
     ${sources.map(source=>statusCard(source,today)).join('')}
-    <details class="dsCriteria" data-disclosure="freshness-rules"><summary>Sobre estes dados</summary>
-      <p>Verde indica registro de hoje ou ontem. Amarelo indica até sete dias sem registro ou arquivo em conferência. Vermelho indica um intervalo maior ou arquivo para revisar.</p>
-      <p>No Polar, usamos sete e quatorze dias porque os treinos podem ser espaçados. Os exames ficam em cinza, sem prazo presumido. A data é a do registro, não a da sincronização.</p>
-    </details>
   </section>`;
+}
+function sourceAbout(sourceMetrics,workoutEvidence,issues){
+  return `<details class="dsCriteria" data-reading-about data-disclosure="freshness-rules"><summary>Sobre estes dados</summary>
+    <p>Verde indica registro de hoje ou ontem. Amarelo indica poucos dias de atraso, uma fonte sem registro ou um arquivo em conferência. Vermelho indica um intervalo maior ou arquivo para revisar.</p>
+    <p>No Polar, usamos sete e quatorze dias porque os treinos podem ser espaçados. Os exames ficam em cinza, sem prazo presumido. A data é a do registro, não a da sincronização.</p>
+    <p>Contamos uma vez cada fonte que pede conferência, inclusive fontes diárias sem registro ou com falha de leitura.</p>
+    <details class="reviewDetails provenancePanel" data-disclosure="origins"><summary>Detalhes por origem</summary><div class="reviewDetailsBody">${provenanceOverview(sourceMetrics,workoutEvidence)}</div></details>
+    <details class="reviewDetails" data-disclosure="quality"><summary>Qualidade e limitações</summary><div class="reviewDetailsBody">${qualitySections(issues)}</div></details>
+  </details>`;
 }
 
 const areaDefs=[
@@ -356,37 +365,39 @@ export function renderDataHub(){
         <button type="button" class="allHistoryAction" data-route="timeline" data-all-records aria-label="Ver todos os registros na Timeline">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v5h5M4 8a9 9 0 1 1-.6 7M12 7v5l3 2"/></svg>Ver todos os registros
         </button>
-        <button type="button" data-report-section="dsAccounts">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .6l3.6-3.7a5 5 0 0 0-7-7L11 5.5M14 11a5 5 0 0 0-7-.6l-3.6 3.7a5 5 0 0 0 7 7l2.6-2.6"/></svg>Gerenciar conexões
-        </button>
-        <button type="button" data-report-section="uploadForm">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>Adicionar arquivo
-        </button>
       </div>
-      <div class="dsFiles">${reviewInbox(uploads,previews,issues,sourceMetrics)}</div>
     </div>
   </div>
+  <div class="sourceArchive">
+  <details class="readingDepth" data-disclosure="accounts"><summary>Gerenciar conexões</summary>
   <div id="dsAccounts">
     ${renderConnections()}
     ${renderGoogleHealthConnection()}
   </div>
-    ${latestMetricDates(sourceMetrics)}
 
-    ${waterSourceBridge()}
-
+  </details>
+  <details class="readingDepth" data-disclosure="files"${busy||feedback?.focusResult?' open':''}><summary>Adicionar arquivo ou criar backup</summary>
     <section class="grid cols2 sectionGap dataActions">
       <div class="card uploadCard"><div class="cardHead"><div><b>Adicionar arquivo</b><small>O original fica em uma área privada. O que puder ser lido com segurança entra no histórico; o restante fica guardado sem inventar informação.</small></div></div><form id="uploadForm" class="uploadForm" aria-busy="${busy}"><label>Origem<select id="uploadType"${disabled}>${Object.entries(sourceLabels).filter(([key])=>key!=='lab').map(([key,label])=>`<option value="${key}"${(state.ui.uploadSource||feedback?.source)===key?' selected':''}>${label}</option>`).join('')}</select></label><label>Arquivo<input id="uploadFile" type="file" required${disabled}></label><button type="submit"${disabled}>${busy?'Enviando…':'Enviar arquivo'}</button><div class="uploadFeedback">${feedback?.filename?`<span class="uploadFeedbackFile">${esc(feedback.filename)}</span>`:''}<p id="uploadMsg" class="footerNote" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">${esc(feedback?.message||'')}</p></div></form></div>
       <div class="card"><div class="cardHead"><div><b>Backup dos dados</b><small>Baixe uma cópia dos registros disponíveis na sua conta. O backup não inclui os arquivos originais nem as informações de acesso.</small></div></div><button type="button" id="backupExportBtn">Criar backup</button><p id="backupExportMsg" class="footerNote" aria-live="polite"></p><p class="footerNote">Se alguma área não carregar, o backup não será criado.</p></div>
     </section>
 
+  </details>
+  <details class="readingDepth" data-disclosure="history-files"><summary>Arquivos e inventário</summary>
+    <div class="dsFiles">${reviewInbox(uploads,previews,issues,sourceMetrics)}</div>
     <section class="card sectionGap" id="dataHistoryInventory">
       <button type="button" id="inventoryToggle" aria-controls="inventoryRows" aria-expanded="${state.ui.inventoryVisible===true}">O que já está no seu histórico</button>
       <div class="sourceGrid" id="inventoryRows"${state.ui.inventoryVisible===true?'':' hidden'}>${areaDefs.map(([label,key])=>areaCard(label,key)).join('')}</div>
     </section>
 
-    <details class="card sectionGap reviewDetails provenancePanel"><summary><span><b>Detalhes por origem</b><small>Abra se quiser entender de qual dispositivo ou aplicativo vieram os registros.</small></span><span>Ver detalhes</span></summary><div class="reviewDetailsBody">${provenanceOverview(sourceMetrics,workoutEvidence)}</div></details>
-
     <section class="card sectionGap" id="dsFileHistory"><div class="cardHead"><div><b>Histórico de arquivos</b><small>Veja o que foi recebido e filtre por situação ou origem.</small></div></div>${failed('uploads')?'<div class="errorState"><b>Não foi possível verificar os arquivos agora.</b><span>Atualize para tentar novamente.</span></div>':`${uploadFilters(uploads)}<div class="uploadAuditList">${uploadRows(filtered,previews)}</div>`}</section>
 
-    <details class="card sectionGap reviewDetails"><summary><span><b>Qualidade e limitações</b><small>Observações sobre os registros e o que já foi resolvido.</small></span><span>Ver detalhes</span></summary><div class="reviewDetailsBody">${qualitySections(issues)}</div></details>`;
+  </details>
+  <details class="readingDepth" data-disclosure="source-history"><summary>Histórico das fontes</summary>
+    ${latestMetricDates(sourceMetrics)}
+    ${waterPriority(localDay())}
+    ${waterSourceBridge()}
+  </details>
+  ${sourceAbout(sourceMetrics,workoutEvidence,issues)}
+  </div>`;
 }

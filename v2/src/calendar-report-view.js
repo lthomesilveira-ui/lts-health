@@ -41,7 +41,7 @@ const comparisonReasons={source_changed:'A origem varia entre os dias. Consulte 
 
 function metricComparison(metric){
   const c=metric.comparison;
-  if(!c?.comparable)return `<div class="ltsCalendarComparison"><b>Sem comparação suficiente</b><p>${esc(comparisonReasons[c?.reason]||'Faltam dias equivalentes da mesma origem para comparar com segurança.')}</p></div>`;
+  if(!c?.comparable)return `<div class="ltsCalendarComparison"><p>${esc(comparisonReasons[c?.reason]||'Faltam dias equivalentes da mesma origem para comparar com segurança.')}</p></div>`;
   const current=c.currentBounds,previous=c.previousBounds,expected=current?.closedDays??current?.days??metric.expectedDays;
   return `<div class="ltsCalendarComparison"><b>${changed(c.delta,metric.unit)} na média comparável</b><p>${amount(c.previous,metric.unit)} → ${amount(c.current,metric.unit)}</p><small>Anterior: ${range(previous)} · ${dayCoverage(c.previousDays,previous?.closedDays??previous?.days??expected)}<br>Selecionado: ${range(current)} · ${dayCoverage(c.currentDays,expected)}</small></div>`;
 }
@@ -54,7 +54,7 @@ function metricEvidence(metric,{print=false}={}){
     return `<li data-calendar-day="${esc(point.date)}"><span>${date(point.date)}</span><b>${values}</b><small>${status}${point.dailySource?' · '+esc(displaySource(point.dailySource)):''}</small></li>`;
   }).join('');
   const notices=[stepsEvidenceNotice(metric),metric.readNote,metric.requestedSourceMissing?'A origem escolhida está indisponível; nenhuma outra foi usada no lugar.':null,metric.availability==='partial'?'Parte dos registros está incompleta ou não carregou.':null,metric.source?.status==='held'?'Esta origem tem limitações e permanece separada das demais.':metric.source?.status==='candidate'?'Esta origem é um registro adicional; um valor recebido não confirma diário completo.':null,metric.ambiguousDays?`${metric.ambiguousDays} dia(s) com mais de um valor ficaram fora da média.`:null,metric.knownPartial?'Dias identificados como incompletos ficaram fora da média.':null,metric.unresolvedOverlap?'Possíveis registros de mais de um aparelho no mesmo dia não são somados; a comparação fica suspensa.':null,metric.note];
-  return disclosure(print,metric.key,'Sobre os dados de '+label(metric).toLowerCase(),`${picker}${numeric(metric.value)!=null?`<p>Média antes de arredondar: ${exactAmount(metric.value,unit)}.</p>`:''}<p>Origem: ${esc(source(metric))}. Último registro recebido desta origem: ${date(metric.lastReceivedDate||metric.lastObservedDate||metric.lastDate)}.</p>${notices.filter(Boolean).map(paragraph).join('')}<p>Ausência de registro não é zero. A média usa apenas dias encerrados com um único valor utilizável. A comparação exige a mesma origem e unidade, valores nos mesmos dias de cada período, pelo menos 5 dias e 70% de cobertura em cada trecho comparado.</p>${c?.currentBounds?`<p>Trechos usados para comparação: ${range(c.currentBounds)} e ${range(c.previousBounds)}. As médias comparáveis podem usar um trecho menor que o período completo do cartão.</p>`:''}<ul class="ltsCalendarDays">${metric.coverageUnavailable?'<li>Os dias deste período não puderam ser verificados nesta atualização. Tente atualizar os dados.</li>':rows||'<li>Sem dias registrados nesta origem e período.</li>'}</ul>${renderStepsEvidence(metric)}`);
+  return disclosure(print,metric.key,(print?'Sobre os dados de ':'Registros diários de ')+label(metric).toLowerCase(),`${picker}<p>Origem: ${esc(source(metric))}. Último registro recebido desta origem: ${date(metric.lastReceivedDate||metric.lastObservedDate||metric.lastDate)}.</p>${notices.filter(Boolean).map(paragraph).join('')}${c?.currentBounds?`<p>Trechos usados para comparação: ${range(c.currentBounds)} e ${range(c.previousBounds)}. As médias comparáveis podem usar um trecho menor que o período completo do cartão.</p>`:''}<ul class="ltsCalendarDays">${metric.coverageUnavailable?'<li>Os dias deste período não puderam ser verificados nesta atualização. Tente atualizar os dados.</li>':rows||'<li>Sem dias registrados nesta origem e período.</li>'}</ul>${renderStepsEvidence(metric)}`);
 }
 function metricChart(metric,calendar){
   if(metricUnavailable(metric))return '<p class="ltsCalendarChartEmpty">Gráfico indisponível nesta atualização.</p>';
@@ -155,14 +155,59 @@ function highlightsPanel(model){
 }
 function reportContent(model,{print=false,detailOnly=false}={}){
   const calendar=model.calendar;
-  return `${detailOnly?'<button type="button" id="calendar-export" data-calendar-print="full">PDF · dados completos</button>':`<header class="ltsCalendarHeading"><div><p class="ltsCalendarEyebrow">${print?'LTS HEALTH · ':''}RELATÓRIO ${calendar.mode==='month'?'MENSAL':'SEMANAL'}</p><h2>${calendar.rolling?calendar.name:calendar.mode==='month'?'Como foi meu mês':'Semana de calendário'}</h2><p class="ltsCalendarPeriod">${range(calendar.bounds)} <span class="ltsCalendarBadge">${calendar.partial?'Em andamento · parcial':'Período encerrado'}</span></p>${calendar.selectionNotice?note(calendar.selectionNotice):''}${calendar.partial?note(`Calendário completo: ${range(calendar.nominalBounds)}. O relatório usa apenas datas até ${date(calendar.today)}.`):note(calendar.rolling?calendar.name:calendar.mode==='week'?'Semana de calendário · segunda a domingo.':'Mês do calendário.')}</div>${print?'':'<button type="button" id="calendar-export" data-calendar-print>Imprimir / salvar PDF</button>'}</header>${print?'':controls(calendar)}`}<section class="ltsCalendarSummary" aria-label="Resumo do período"><h3>O período em resumo</h3><ul>${list(model.summary?.items).map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>${highlightsPanel(model)}${note(calendar.rolling?calendar.name:calendar.mode==='week'?'Semana de calendário · segunda a domingo.':'Mês do calendário.')}${note(calendar.comparisonNote)}<div class="ltsCalendarMetrics">${list(model.metrics).map(metric=>metricCard(metric,calendar,print)).join('')}</div>${print?comparisonTable(model):''}${todayPanel(model)}${trainingPanel(model,print)}${labsPanel(model,print)}${contextPanel(model,print)}${print?`<section class="ltsCalendarAllEvidence"><h2>Dias, origens e limites dos indicadores</h2>${list(model.metrics).map(metric=>metricEvidence(metric,{print:true})).join('')}</section>`:''}${disclosure(print,'limits','Como ler este relatório',`${list(model.notes).map(paragraph).join('')}<p>Período encerrado não significa histórico completo. Os resultados descrevem os registros disponíveis, sem diagnóstico, prescrição ou relação de causa e efeito. Ausência de registro não confirma ausência da atividade.</p><p>O PDF contém apenas este relatório semanal ou mensal; as outras janelas de análise ficam no aplicativo.</p>`)}${print?`<footer class="ltsCalendarPrintFooter">LTS Health · Relatório ${calendar.mode==='month'?'mensal':'semanal'} · ${range(calendar.bounds)} · Preparado em ${date(calendar.today)}. Arquivo criado localmente; compartilhe apenas com quem escolher.</footer>`:detailOnly?'<p class="ltsCalendarExportHelp">PDF com todos os dias e origens. Na impressão, escolha Salvar como PDF. Nada é enviado automaticamente.</p>':'<p class="ltsCalendarExportHelp">Na impressão, escolha Salvar como PDF, quando disponível. No iPhone, use as opções de impressão e compartilhamento do sistema para salvar ou enviar. Nada é enviado automaticamente.</p><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p>'}`;
+  return `${detailOnly?'<button type="button" id="calendar-export" data-calendar-print="full">PDF · dados completos</button>':`<header class="ltsCalendarHeading"><div><p class="ltsCalendarEyebrow">${print?'LTS HEALTH · ':''}RELATÓRIO ${calendar.mode==='month'?'MENSAL':'SEMANAL'}</p><h2>${calendar.rolling?calendar.name:calendar.mode==='month'?'Como foi meu mês':'Semana de calendário'}</h2><p class="ltsCalendarPeriod">${range(calendar.bounds)} <span class="ltsCalendarBadge">${calendar.partial?'Em andamento · parcial':'Período encerrado'}</span></p>${calendar.selectionNotice?note(calendar.selectionNotice):''}${calendar.partial?note(`Calendário completo: ${range(calendar.nominalBounds)}. O relatório usa apenas datas até ${date(calendar.today)}.`):note(calendar.rolling?calendar.name:calendar.mode==='week'?'Semana de calendário · segunda a domingo.':'Mês do calendário.')}</div>${print?'':'<button type="button" id="calendar-export" data-calendar-print>Imprimir / salvar PDF</button>'}</header>${print?'':controls(calendar)}`}${detailOnly?'':`<section class="ltsCalendarSummary" aria-label="Resumo do período"><h3>O período em resumo</h3><ul>${list(model.summary?.items).map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>`}${highlightsPanel(model)}${note(calendar.rolling?calendar.name:calendar.mode==='week'?'Semana de calendário · segunda a domingo.':'Mês do calendário.')}<div class="ltsCalendarMetrics">${list(model.metrics).map(metric=>metricCard(metric,calendar,print)).join('')}</div>${print?comparisonTable(model):''}${todayPanel(model)}${trainingPanel(model,print)}${labsPanel(model,print)}${contextPanel(model,print)}${print?`<section class="ltsCalendarAllEvidence"><h2>Dias, origens e limites dos indicadores</h2>${list(model.metrics).map(metric=>metricEvidence(metric,{print:true})).join('')}</section>`:''}${print?disclosure(print,'limits','Como ler este relatório',`${list(model.notes).map(paragraph).join('')}<p>Período encerrado não significa histórico completo. Os resultados descrevem os registros disponíveis, sem diagnóstico, prescrição ou relação de causa e efeito. Ausência de registro não confirma ausência da atividade.</p><p>O PDF contém apenas este relatório semanal ou mensal; as outras janelas de análise ficam no aplicativo.</p>`):''}${print?`<footer class="ltsCalendarPrintFooter">LTS Health · Relatório ${calendar.mode==='month'?'mensal':'semanal'} · ${range(calendar.bounds)} · Preparado em ${date(calendar.today)}. Arquivo criado localmente; compartilhe apenas com quem escolher.</footer>`:detailOnly?'<p class="ltsCalendarExportHelp">PDF com todos os dias e origens. Na impressão, escolha Salvar como PDF. Nada é enviado automaticamente.</p>':'<p class="ltsCalendarExportHelp">Na impressão, escolha Salvar como PDF, quando disponível. No iPhone, use as opções de impressão e compartilhamento do sistema para salvar ou enviar. Nada é enviado automaticamente.</p><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p>'}`;
 }
 
-export function renderCalendarReport(data=state.data,status=state.domainStatus,ui=state.ui,today){
+// The face of the report follows the selected calendar. Only its explainer
+// contains coverage and sources; sharing a closed week remains a separate action.
+function periodSummary(model){
+  const {training,calendar,metricsByKey}=model;
+  const keys=['energy','protein','water'];
+  const labels={energy:'Calorias',protein:'Proteína',water:'Água'};
+  const readings=keys.map(k=>metricsByKey[k]);
+  const use=m=>m&&!metricUnavailable(m)&&numeric(m.value)!=null;
+  const comparable=[metricsByKey.protein,metricsByKey.energy,metricsByKey.water].find(m=>
+    use(m)&&m.comparison?.comparable&&numeric(m.comparison.delta)!=null&&
+    m.comparison.currentBounds?.end===calendar.bounds.closedEnd);
+  const sessions=training?.available&&training.sessions>0?training.sessions:null;
+  let verdict;
+  if(comparable){
+    const change=Math.round(Math.abs(comparable.comparison.delta));
+    const direction=comparable.comparison.delta>0?'subiu':'caiu';
+    const subject={protein:'A média de proteína',energy:'O consumo médio de calorias',water:'O consumo médio de água'}[comparable.key];
+    const previous=calendar.mode==='month'?'ao mês anterior':'à semana anterior';
+    verdict=subject+(change?' '+direction:' ficou estável')+' em relação '+previous+'.';
+  }else if(!calendar.bounds.closedDays)verdict='Escolha um período com dias encerrados.';
+  else if(!readings.some(use)&&!sessions)verdict='Escolha outro período para ver os registros.';
+  else if(!use(metricsByKey.protein))verdict='Confira as refeições para acompanhar a proteína.';
+  else if(!use(metricsByKey.water))verdict='Registre a água junto das refeições.';
+  else if(!sessions)verdict='Confira os treinos registrados neste período.';
+  else verdict='Veja como a alimentação variou entre os dias de treino.';
+  const tile=(key,label,n,unit)=>`<div class="ltsReportKpi" data-report-kpi="${key}"><span>${label}</span><p><b>${n==null?'—':amount(n,'',0)}</b>${n==null?'':`<small>${esc(unit)}</small>`}</p></div>`;
+  const body=readings.map((m,i)=>tile(keys[i],labels[keys[i]],use(m)?m.value:null,(m?.unit||'')+'/dia')).join('')+
+    tile('training','Treinos',sessions,sessions===1?'sessão':'sessões');
+  const html=`<section data-period-summary><h2>${esc(verdict)}</h2><div class="ltsReportKpis">${body}</div></section>`;
+  const notes=readings.map((m,i)=>`<p><b>${labels[keys[i]]}</b> · ${m?esc(metricCoverage(m)):'Sem registro'}${m?.source?' · '+esc(source(m)):''}</p>`).join('');
+  const about=`<details data-reading-about data-disclosure="report-method"><summary>Sobre estes dados</summary>
+    <p>Mostramos médias dos dias encerrados com registro e contamos os treinos do período. O traço indica que não há valor disponível.</p>
+    ${notes}${list(model.notes).map(paragraph).join('')}</details>`;
+  return {html,about};
+}
+export function renderCalendarReport(data=state.data,status=state.domainStatus,ui=state.ui,today,explore=''){
   const model=calendarReport(data,status,ui,today),c=model.calendar;
-  const story=renderWeeklyStory(weeklyStory(data,status,c.today,model));
-  const heading=`<header class="ltsCalendarHeading ltsReportHeading"><div class="ltsStoryHistory"><span>Explorar período</span><button type="button" id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir / salvar PDF do resumo do período"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>PDF</button></div>${controls(c)}</header>`;
-  return `<section class="ltsCalendarReport ltsCalendarCompact" id="calendarReport" aria-label="Relatório semanal e mensal">${story}${heading}${c.selectionNotice?note(c.selectionNotice):''}${renderCalendarOverview(model,{selected:ui.calendarReportChart})}<details class="ltsCalendarFullDetails" data-disclosure="calendar-full"><summary><span>Dados e origens<small>Dias, comparações, exames e contexto</small></span><span aria-hidden="true">＋</span></summary><div class="ltsCalendarDetailBody">${reportContent(model,{detailOnly:true})}</div></details><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p></section>`;
+  const story=renderWeeklyStory(weeklyStory(data,status,c.today,model)),summary=periodSummary(model);
+  const heading=`<header class="ltsCalendarHeading ltsReportHeading"><div class="ltsStoryHistory"><span>Período</span><button type="button" id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir / salvar PDF do resumo do período"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>PDF</button></div>${controls(c)}</header>`;
+  return `<section class="ltsCalendarReport ltsCalendarCompact" id="calendarReport" aria-label="Relatório semanal e mensal">
+    ${heading}${summary.html}
+    <details class="readingDepth" data-disclosure="report-reading-depth"><summary>Ver detalhes do período</summary>
+      ${renderCalendarOverview(model,{selected:ui.calendarReportChart,showSummary:false})}
+      <details class="ltsCalendarFullDetails" data-disclosure="calendar-full"><summary><span>Dias, exames e comparações</span><span aria-hidden="true">＋</span></summary><div class="ltsCalendarDetailBody">${reportContent(model,{detailOnly:true})}</div></details>
+      <details class="readingDepth" data-disclosure="weekly-share"><summary>Compartilhar a última semana</summary>${story}</details>
+      ${explore}
+    </details>
+    ${summary.about}
+    <p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p>
+  </section>`;
 }
 export function renderCalendarReportPrint(model){
   return `<article class="ltsCalendarReport ltsCalendarPrintDocument" aria-label="Relatório para impressão">${reportContent(model,{print:true})}</article>`;
