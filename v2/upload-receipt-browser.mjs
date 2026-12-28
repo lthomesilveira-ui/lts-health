@@ -44,7 +44,12 @@ async function revealReading(page,key,afterCancellation=false){
       return {x,y};
     },position);
     if(touch)await page.touchscreen.tap(point.x,point.y);
-    else await page.mouse.click(point.x,point.y);
+    else if(key==='history-files'){
+      // After a receipt gets focus, verify the keyboard path too. The
+      // authenticated browser and Fleury tests cover opening it by mouse.
+      // Keep mouse activation for the inner inventory control below.
+      await summary.press('Enter');
+    }else await summary.click();
     // A native pointercancel when switching scroll layers is not a click.
     // Assert that it did nothing. Retry only that cancelled gesture, never
     // a delivered click, and keep the single-tap check for normal entry.
