@@ -309,7 +309,9 @@ try{
   const statusVerified=await page.evaluate(async({url,key})=>{
     const client=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});
     const {data,error}=await client.functions.invoke('health-meal-vision',{body:{action:'status',provider:'groq-free'},signal:AbortSignal.timeout(10000)});
-    return !error&&typeof data?.configured==='boolean'&&data.provider==='groq-free'&&typeof data.invalidKey==='boolean'&&
+    const owner=(await client.auth.getSession()).data?.session?.user?.id;
+    return !!owner&&!error&&typeof data?.configured==='boolean'&&data.provider==='groq-free'&&typeof data.invalidKey==='boolean'&&
+      data.secretName==='LTS_MEAL_GROQ_FREE_'+owner.toLowerCase().replaceAll('-','')&&!(data.configured&&data.invalidKey)&&
       /^LTS_MEAL_GROQ_FREE_[a-f0-9]{32}$/.test(data.secretName)&&Object.keys(data).length===4;
   },{url:supabaseUrl,key:supabaseKey});
   if(!statusVerified)throw Error('Meal photo availability did not return the expected status');
@@ -379,6 +381,36 @@ try{
           })&&Math.abs(Number(diary.dataset.mealKcal??diary.querySelector('[data-meal-kcal]')?.dataset.mealKcal)-kcal(native))<0.01;
         },route);
         if(!grouped)throw Error('Journal grouping failed');
+        if(route==='nutricao'){
+          // Verify setup from the live entry point without selecting an image.
+          // Only the two-field configuration request can reach the proxy.
+          verificationStage='groq-setup-read-only';
+          const guard=/\/functions\/v1\/health-meal-vision(?:[?#]|$)/;
+          const onlyStatus=async route=>{
+            const r=route.request();
+            if(r.method()==='OPTIONS')return route.fallback();
+            const value=r.postDataJSON();
+            return value?.action==='status'&&value.provider==='groq-free'&&Object.keys(value).length===2?
+              route.fallback():route.abort();
+          };
+          await mobilePage.route(guard,onlyStatus);
+          try{
+            const dialog=mobilePage.locator('dialog.ltsMealPilot');
+            await mobilePage.locator('[data-meal-capture]:enabled').first().tap();
+            await dialog.locator('[data-configure]').tap();
+            await mobilePage.waitForFunction(()=>{
+              const dlg=document.querySelector('dialog.ltsMealPilot');
+              if(!dlg||dlg.querySelector('[data-preview] img')||dlg.querySelector('[data-analyze]').getClientRects().length)return false;
+              const code=dlg.querySelector('[data-key] code')?.textContent;
+              return /^LTS_MEAL_GROQ_FREE_[a-f0-9]{32}$/.test(code)&&
+                (!!dlg.querySelector('[data-copy-name]').getClientRects().length||dlg.querySelector('[data-check]').textContent.includes('Chave encontrada'));
+            },null,{timeout:16000});
+            await dialog.locator('[data-close]').tap();
+            await dialog.waitFor({state:'detached'});
+            console.log('WebKit 390: published Groq Free setup verified without photo or diary submission.');
+          }finally{await mobilePage.unroute(guard,onlyStatus);}
+          verificationStage='progress-mobile-'+slug;
+        }
         console.log('Authenticated WebKit 390: meal controls and diary consistency passed on '+slug+'.');
         if(route==='hoje'){
           await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
