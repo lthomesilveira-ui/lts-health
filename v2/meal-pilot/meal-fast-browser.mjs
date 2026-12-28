@@ -253,7 +253,15 @@ try{
   await page.reload();await waitTotal(combined);await verifyGroups();
   await focusDiary();await capture('blocos-hoje');
   await page.goto(base+'#nutricao');await search.waitFor();await waitTotal(combined);
-  await verifyGroups();await focusDiary();await capture('blocos-nutricao');
+  await verifyGroups();
+  await page.evaluate(()=>{document.querySelector('#screenHost').scrollTo(0,0);window.scrollTo(0,0);});
+  assert.ok(await page.evaluate(()=>{
+    const host=document.querySelector('#screenHost');
+    const verdict=host.querySelector('[data-nutrition-week] [data-nutrition-verdict]');
+    const nav=document.querySelector('#mobileNav');
+    return host.scrollWidth<=host.clientWidth+1&&verdict.getBoundingClientRect().top<nav.getBoundingClientRect().top;
+  }),'Weekly verdict fits above navigation with multiple meals');
+  await focusDiary();await capture('blocos-nutricao');
   await blocks.locator('[data-meal-add=dinner]').tap();
   await dialog.locator('[data-quick-combo]').filter({hasText:/Meu café/i}).first().tap();
   assert.equal(await dialog.locator('[data-slot-pick=dinner]').getAttribute('aria-pressed'),'true');

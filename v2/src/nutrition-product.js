@@ -175,7 +175,8 @@ export function renderProductNutrition(){
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
   <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Foto ou código')}</header>
   ${quickMarkup()}
-  ${noMeals?intake:''}${mealJournal(store,week.today,points,true,true)}${noMeals?'':intake}
+  ${intake}
+  ${mealJournal(store,week.today,points,true,true)}
   ${noMeals?'<p class="nvNoMeals">'+esc(emptyText)+'</p>':''}
   <div class="nvDetails">
     ${panels}
