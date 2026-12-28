@@ -143,8 +143,10 @@ try{
       host.innerHTML=renderUsefulReports();
       host.querySelector('[data-disclosure="report-reading-depth"]').open=expanded;
     });
-    await page.locator('#reportIntegratedReview').getByRole('heading',{name:'Entender a evolução'}).waitFor();
-    assert.match(await page.locator('#reportIntegratedReview').innerText(),/Entender a evolução/);assert.doesNotMatch(await page.locator('#reviewPanel>.ltsReviewContrasts').innerText(),/1\.200 mL/);assert.match(await page.locator('[data-reading-kind="training"] .ltsReadingFacts').innerText(),/Séries principais.*—/s,'failed sets reader cannot become zero');await noOverflow(page);
+    const reviewHeading=page.locator('#reportIntegratedReview').getByRole('heading',{name:'Entender a evolução'});
+    await reviewHeading.scrollIntoViewIfNeeded();
+    await reviewHeading.waitFor({state:'visible'});
+    assert.equal(await reviewHeading.textContent(),'Entender a evolução');assert.doesNotMatch(await page.locator('#reviewPanel>.ltsReviewContrasts').innerText(),/1\.200 mL/);assert.match(await page.locator('[data-reading-kind="training"] .ltsReadingFacts').innerText(),/Séries principais.*—/s,'failed sets reader cannot become zero');await noOverflow(page);
     await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');for(const key of ['body','nutrition','sourceMetrics','metrics','workouts','labs'])state.domainStatus[key]='error';const {renderProductHomeReference}=await import('./src/home-reference.js');document.querySelector('#screenHost').innerHTML=renderProductHomeReference();});
     assert.match(await page.locator('[data-health-dashboard]').innerText(),/não carreg/);

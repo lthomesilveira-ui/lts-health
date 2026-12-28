@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 
-async function revealReading(page,key){
+async function revealReading(page,key,afterCancellation=false){
   const details=page.locator('details[data-disclosure="'+key+'"]');
   await details.locator(':scope > summary').waitFor();
   const summary=details.locator(':scope > summary');
   if(!await details.evaluate(node=>node.open)){
     // Target the label, away from the side of the inner scrollport. On WebKit
     // the receipt may still be scrolling into view after its focus event.
-    const position={x:38,y:25};
+    const position={x:afterCancellation?94:38,y:25};
     await page.waitForFunction(k=>{
       const node=document.querySelector('details[data-disclosure="'+k+'"] > summary');
       if(!node||node!==window.__uploadQA.readyFileRow){
@@ -29,9 +29,9 @@ async function revealReading(page,key){
         stable=hit&&key===last?stable+1:0;last=key;
       }
       if(stable<6)throw Error('File disclosure is not reachable');
-      window.__uploadQA.archiveEvents=[];
+      const events=window.__uploadQA.archiveEvents=[];
       for(const type of ['pointerdown','pointerup','pointercancel','click','toggle'])document.addEventListener(type,e=>{
-        window.__uploadQA.archiveEvents.push([type,e.target.id||e.target.tagName,el.isConnected,e.clientX,e.clientY,host.scrollTop]);
+        events.push([type,e.target.id||e.target.tagName,el.isConnected,e.clientX,e.clientY,host.scrollTop]);
       },{capture:true,once:true});
     },position);
     // Use the explicit hasTouch profile. Desktop WebKit can report zero
@@ -45,6 +45,17 @@ async function revealReading(page,key){
     },position);
     if(touch)await page.touchscreen.tap(point.x,point.y);
     else await page.mouse.click(point.x,point.y);
+    // A native pointercancel when switching scroll layers is not a click.
+    // Assert that it did nothing. Retry only that cancelled gesture, never
+    // a delivered click, and keep the single-tap check for normal entry.
+    if(touch)await page.waitForFunction(()=>window.__uploadQA.archiveEvents.some(([t])=>t==='pointercancel'||t==='click'),undefined,{timeout:5000});
+    if(touch&&!afterCancellation&&await page.evaluate(()=>{
+      const {mode,archiveEvents}=window.__uploadQA;
+      return mode==='leave'&&archiveEvents.some(([t])=>t==='pointercancel')&&!archiveEvents.some(([t])=>t==='click');
+    })){
+      assert.equal(await details.evaluate(n=>n.open),false,'cancelled gesture leaves disclosure closed');
+      return revealReading(page,key,true);
+    }
     try{
       await page.waitForFunction(k=>document.querySelector('details[data-disclosure="'+k+'"]')?.open,key,{timeout:5000});
     }catch(err){
