@@ -57,19 +57,21 @@ const engine=process.env.LTS_MEAL_BROWSER==='webkit'?webkit:chromium;
 const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined});
 const dir=process.env.LTS_TEST_CAPTURE;
 const errors=[];
+let page;
 try{
  if(dir)await mkdir(dir,{recursive:true});
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
  await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(req.method()!=='GET'){errors.push('Unexpected network write');return route.abort();}
+  if(u.protocol==='blob:'&&u.origin===new URL(base).origin)return route.continue();
   if(u.pathname.endsWith('/supabase.js'))return route.fulfill({body:sdk,contentType:'application/javascript'});
   if(!u.href.startsWith(base))return route.abort();
   const file=path.resolve(root,u.pathname.slice(4)||'index.html');
   if(!file.startsWith(root)||!await readFile(file).then(()=>true,()=>false))return route.abort();
   return route.fulfill({path:file});
  });
- const page=await context.newPage();
+ page=await context.newPage();
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
  const capture=async name=>{if(dir)await page.screenshot({path:path.join(dir,name+'-390.png'),scale:'css'});};
  await page.goto(base+'#hoje');
@@ -186,6 +188,7 @@ try{
  await dialog.locator('[data-photo=gallery]').setInputFiles({name:'swatches.png',mimeType:'image/png',buffer:Buffer.from(mixed,'base64')});
  await expectIssue(/IA desativada/);
  assert.equal(await dialog.locator('[data-items] section').count(),0);
+ await capture('foto-opcoes');
  await dialog.locator('[data-suggest=taco-3]').tap();
  await dialog.locator('[data-suggest=taco-328]').tap();
  await dialog.locator('[data-review-photo]').tap();
@@ -248,5 +251,16 @@ try{
  await close();assert.equal(await writes(),0);
  assert.deepEqual(errors,[]);
  console.log('390px / '+engine.name()+': disabled, unreadable image, session, key, quota, timeout, model, rate limit, invalid results, manual search retaining lunch and 145 g, zero writes before consent, 1024px JPEG, 3 estimates, units, grams, replace, delete, add, fiber, confirm once, reload and reuse passed with no external request.');
+}catch(error){
+ if(page){
+   if(dir)await page.screenshot({path:path.join(dir,'qa-failure-390.png'),scale:'css'}).catch(()=>{});
+   console.error('Isolated photo state:',await page.evaluate(()=>({
+     check:document.querySelector('dialog [data-check]')?.textContent,
+     actions:window.aiCalls?.map(c=>c.action),mode:window.mode,
+     count:document.querySelectorAll('dialog [data-items] section').length,
+     writes:window.__reviewWrites?.length
+   })).catch(()=>null),errors);
+ }
+ throw error;
 }finally{await browser.close();}
 
