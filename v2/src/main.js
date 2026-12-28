@@ -389,8 +389,9 @@ function openTimelineTarget(button){
 function bindStaticEvents(){
   bindSessionEditor({render:scheduleRender,onSaved:()=>{if(weeklyRoute())void refreshWeek(true);}});
   bindInsightLinks(state,localDay,render);
-  // WebKit can retarget a tap to the scroll host when the focused upload
-  // receipt loses focus. Recover only the same stationary, uncancelled press.
+  // After receipt focus, WebKit may deliver the click to a non-interactive
+  // wrapper inside the scroll host. Only recover stationary presses on the
+  // two read-only file disclosures. Never forward taps on another control.
   let inventoryPress=null;
   document.addEventListener('pointerdown',event=>{
     const button=event.target.closest('#inventoryToggle, [data-disclosure="history-files"] > summary');
@@ -407,8 +408,10 @@ function bindStaticEvents(){
     if(event.target.closest('[data-guide-water]')){document.querySelector('#quickWater [data-quick-add="250"]')?.click();return;}
     if(event.target.closest('[data-open-training-plan]')){state.ui.productTrainingView='summary';setRoute('treinos',{replace:false});return;}
     const press=inventoryPress;inventoryPress=null;
-    const retargeted=event.target===$('screenHost')&&press?.button.isConnected&&event.timeStamp-press.time<800&&
-      Math.hypot(event.clientX-press.x,event.clientY-press.y)<=8;
+    const retargeted=press?.button.isConnected&&event.timeStamp-press.time<800&&
+      Math.hypot(event.clientX-press.x,event.clientY-press.y)<=8&&
+      $('screenHost').contains(event.target)&&event.target.matches('div,section,details,main')&&
+      !event.target.closest('button,a,input,textarea,label,select,summary,[role="button"],[contenteditable]');
     if(retargeted&&press.button.matches('summary')){
       // Keep native details keyboard behavior and recover only a lost tap on
       // the new outer archive row after the upload receipt loses focus.

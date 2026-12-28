@@ -200,6 +200,24 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];assert.ok(1.05/(luminance+.05)>=4.5,'normal text contrast against the light card');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    if(['review','refresh-failure','metadata-failure'].includes(mode))await page.screenshot({path:output+'/upload-'+name+'-'+mode+'-'+width+'.png'});
+   if(mode==='review'){
+     const archive=page.locator('[data-disclosure="history-files"] > summary');
+     const result=await archive.evaluate(el=>{
+       const area=el.closest('.sourceArchive'),folder=el.parentElement;
+       const p={bubbles:true,clientX:50,clientY:15,isPrimary:true,pointerType:'touch'};
+       const press=()=>el.dispatchEvent(new PointerEvent('pointerdown',p));
+       const release=()=>area.dispatchEvent(new MouseEvent('click',p));
+       press();el.dispatchEvent(new PointerEvent('pointercancel',p));release();
+       const cancelled=folder.open;
+       press();el.dispatchEvent(new PointerEvent('pointermove',{...p,clientY:40}));release();
+       const dragged=folder.open;
+       press();release();
+       const stationary=folder.open;
+       el.click();
+       return [cancelled,dragged,stationary,folder.open];
+     });
+     assert.deepEqual(result,[false,false,true,false],'a retargeted tap opens the archive exactly once');
+   }
    await revealReading(page,'history-files');
    const history=page.locator('#dataHistoryInventory');
    assert.equal(await history.locator('#inventoryRows').isVisible(),false,'inventory is secondary to the receipt');

@@ -135,8 +135,14 @@ try{
     await page.locator('#analysisPeriod').selectOption('90');
     await page.waitForFunction(previous=>!previous.isConnected&&document.querySelector('#analysisPeriod')?.value==='90',periodBefore);
     assert.equal(await page.locator('[data-review-view="consultation"]').getAttribute('aria-pressed'),'true','period change preserves the current task');
-    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
-    await revealReading(page,'report-reading-depth');
+    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderUsefulReports}=await import('./src/reports-screen.js');
+      // Exercise the failed-read fixture in the same open view as the user
+      // selected above. Injecting HTML directly bypasses restoreRenderContext.
+      const host=document.querySelector('#screenHost');
+      const expanded=host.querySelector('[data-disclosure="report-reading-depth"]').open;
+      host.innerHTML=renderUsefulReports();
+      host.querySelector('[data-disclosure="report-reading-depth"]').open=expanded;
+    });
     await page.locator('#reportIntegratedReview').getByRole('heading',{name:'Entender a evolução'}).waitFor();
     assert.match(await page.locator('#reportIntegratedReview').innerText(),/Entender a evolução/);assert.doesNotMatch(await page.locator('#reviewPanel>.ltsReviewContrasts').innerText(),/1\.200 mL/);assert.match(await page.locator('[data-reading-kind="training"] .ltsReadingFacts').innerText(),/Séries principais.*—/s,'failed sets reader cannot become zero');await noOverflow(page);
     await page.locator(`${width>840?'.primaryNav':'.mobileNav'} [data-route="hoje"]`).click();await page.locator('[data-week-pane="legacy"]').click();await page.waitForSelector('[data-health-dashboard]');
