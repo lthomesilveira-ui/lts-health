@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 async function revealReading(page,key){
   const details=page.locator('details[data-disclosure="'+key+'"]');
   await details.locator(':scope > summary').waitFor();
+  // Incomplete sets and read failures trigger the compatibility refresh.
+  // Do not click an element from the interim renderer.
+  await page.waitForFunction(k=>{
+    const node=document.querySelector('details[data-disclosure="'+k+'"]');
+    if(!node||node!==window.__evidenceRoot){
+      window.__evidenceRoot=node;window.__evidenceSince=performance.now();return false;
+    }
+    return performance.now()-window.__evidenceSince>550;
+  },key);
   if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
 }
 import {mkdirSync} from 'node:fs';
@@ -144,12 +153,12 @@ try{
     await page.screenshot({path:`${dir}/synthetic-${label}-exercise-history.png`,fullPage:false});
     assert.equal(await page.evaluate(exerciseCaptureUnchanged),true,'exercise identity and DOM survive scrolling and screenshot');
     await page.evaluate(()=>{location.hash='#analise';});await page.waitForSelector('.ltsUsefulReports');await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await page.waitForSelector('#reportEvidenceInsights');
-    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.data.sets=state.data.sets.map(row=>({...row,failure:null}));const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
+    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.data.sets=state.data.sets.map(row=>({...row,failure:null}));const {renderRecoveryDepth}=await import('./src/recovery-layout-v2.js');document.querySelector('#screenHost').innerHTML=renderRecoveryDepth();});
     await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();
     assert.equal(await page.locator('[data-report-exercise]').count(),0,'incomplete effort cannot create a strict comparison');
     assert.match(await page.locator('#reportEvidenceInsights').innerText(),/Não há duas sessões com condições registradas equivalentes/);
     assert.equal(await page.evaluate(async()=>{const {state}=await import('./src/core.js');return state.data.sets.length;}),20,'incomplete evidence remains in the source history');
-    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sets='error';const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
+    await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sets='error';const {renderRecoveryDepth}=await import('./src/recovery-layout-v2.js');document.querySelector('#screenHost').innerHTML=renderRecoveryDepth();});
     await revealReading(page,'report-reading-depth');await page.locator('[data-report-section="reportEvidenceInsights"]').click();
     assert.equal(await page.locator('[data-report-exercise]').count(),0,'failed sets hide stale load comparisons');
     assert.match(await page.locator('#reportEvidenceInsights').innerText(),/comparação de cargas fica bloqueada/);

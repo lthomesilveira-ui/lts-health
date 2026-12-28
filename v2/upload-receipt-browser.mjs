@@ -54,6 +54,16 @@ async function revealReading(page,key,afterCancellation=false){
       return mode==='leave'&&archiveEvents.some(([t])=>t==='pointercancel')&&!archiveEvents.some(([t])=>t==='click');
     })){
       assert.equal(await details.evaluate(n=>n.open),false,'cancelled gesture leaves disclosure closed');
+      // A cancelled touch after navigating away must not perform any action.
+      // Close the finished upload panel, then start a fresh touch on the
+      // archive. Check the original file was not sent again below.
+      if(key==='history-files'){
+        const files=page.locator('[data-disclosure="files"]');
+        assert.equal(await files.evaluate(el=>el.open),true);
+        console.log('Native cancel on return, closing the file panel and re-testing the archive by touch.');
+        await files.locator(':scope > summary').press('Enter');
+        await page.waitForFunction(()=>!document.querySelector('[data-disclosure="files"]').open);
+      }
       await page.waitForTimeout(700);
       return revealReading(page,key,true);
     }
@@ -309,6 +319,11 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
     await page.locator('#dataHistoryInventory .sourceCard').first().screenshot({path:output+'/upload-inventory-'+name+'-'+width+'.png'});
    }
    // The previous receipt is cleared as soon as a different file is chosen.
+   if(!await page.locator('[data-disclosure="files"]').evaluate(n=>n.open)){
+     await page.locator('[data-disclosure="files"] > summary').press('Enter');
+     await page.locator('#uploadForm').waitFor();
+     assert.equal(await page.locator('#uploadMsg').innerText(),text);
+   }
    await page.locator('#uploadFile').setInputFiles({name:'arquivo-sintetico-seguinte.pdf',mimeType:'application/pdf',buffer:Buffer.from('Invented next file')});
    assert.equal(await page.locator('#uploadMsg').innerText(),'');
   }
