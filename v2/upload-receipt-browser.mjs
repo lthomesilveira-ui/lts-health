@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 async function revealReading(page,key){
   const details=page.locator('details[data-disclosure="'+key+'"]');
   await details.locator(':scope > summary').waitFor();
-  if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
+  const summary=details.locator(':scope > summary');
+  if(!await details.evaluate(node=>node.open)){
+    await summary.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await summary.click();
+    await page.waitForFunction(k=>document.querySelector('details[data-disclosure="'+k+'"]')?.open,key,{timeout:5000});
+  }
 }
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
@@ -167,7 +172,9 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
    assert.equal(await history.locator('#inventoryRows').isVisible(),false,'inventory is secondary to the receipt');
    // This disclosure is below both the receipt and the backup action.
    // Settle the inner scroller before sending a real touch on phone widths.
-   const summary=history.getByRole('button',{name:'O que já está no seu histórico'});
+   const summary=history.locator('button#inventoryToggle');
+   await summary.waitFor({state:'visible',timeout:5000});
+   assert.equal(await summary.textContent(),'O que já está no seu histórico');
    assert.equal(await summary.getAttribute('aria-expanded'),'false');
    assert.equal(await summary.getAttribute('aria-controls'),'inventoryRows');
    await summary.evaluate(el=>{

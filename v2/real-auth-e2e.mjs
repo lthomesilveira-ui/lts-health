@@ -46,7 +46,7 @@ const routeReadySelectors=Object.freeze({
   bio:'.ltsCompositionV2',
   nutricao:'.ltsNutritionProduct',
   saude:'.ltsLabsV2',
-  analise:'.ltsRecoveryV2',
+  analise:'[data-period-summary]',
   tratamentos:'[data-protocol-verdict]',
   dados:'[data-freshness]',
   evolucao:'.ltsEvolutionOverview,.evolutionChangeTable'
@@ -371,7 +371,12 @@ try{
         console.log('Authenticated WebKit 390: meal controls and diary consistency passed on '+slug+'.');
         if(route==='hoje'){
           await mobilePage.waitForFunction(()=>document.querySelectorAll('.wkGap').length===3&&!document.querySelector('.wkSync'));
-          if(await mobilePage.locator('[data-daily-insight]:visible').count())throw Error('Daily screen shows a historical insight.');
+          verificationStage='daily-history-closed';
+          await mobilePage.waitForFunction(()=>{
+            const history=document.querySelector('[data-disclosure="day-week"]');
+            return history&&!history.open&&[...document.querySelectorAll('[data-daily-insight]')].every(el=>
+              history.contains(el)&&!el.querySelector('summary')?.getClientRects().length);
+          },null,{timeout:5000});
         }
       }
       if(route==='evolucao'){

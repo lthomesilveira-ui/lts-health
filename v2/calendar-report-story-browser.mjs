@@ -53,6 +53,13 @@ try{
   });
   const card=page.locator('[data-weekly-story]'),body=card.locator('[data-story-line]');
   assert.equal(await body.count(),5);
+  const openStory=async()=>{
+    await page.locator('[data-disclosure="report-reading-depth"] > summary').click();
+    await page.locator('[data-disclosure="weekly-share"] > summary').click();
+  };
+  assert.equal(await card.isVisible(),false);
+  assert.equal(await page.locator('[data-period-summary] [data-report-kpi]').count(),4);
+  await openStory();
   assert.equal(await page.locator('#screenHost table:visible').count(),0);
   assert.ok(await page.locator('#screenHost table').count()>0);
   const lines=await body.allTextContents();
@@ -60,6 +67,7 @@ try{
   assert.match(lines[2],/126 g\/dia.*abaixo da meta de 140 g/);
   for(const [width,height] of [[320,740],[390,844],[393,650],[1440,920]]){
     await page.setViewportSize({width,height});
+    await card.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
     const layout=await card.evaluate(el=>({
       overflow:el.scrollWidth-el.clientWidth,actions:el.querySelector('.ltsStoryActions').getBoundingClientRect().bottom,
       targets:[...el.querySelectorAll('button,summary')].every(b=>b.getBoundingClientRect().height>=44)
@@ -87,6 +95,7 @@ try{
   await workspace.locator(':scope > summary').click();
   assert.equal(await page.locator('#screenHost table:visible').count(),0);
   await page.evaluate(()=>window.openMonth());
+  await openStory();
   assert.deepEqual(await body.allTextContents(),lines,'Calendar selection must not alter the weekly story.');
   await card.locator('[data-story-share]').click();
   const shared=await page.evaluate(()=>window.intercepted);

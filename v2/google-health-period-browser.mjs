@@ -48,6 +48,7 @@ for(const [engineName,engine] of [['chromium',chromium],['webkit',webkit]]){
   const page=await context.newPage();page.on('pageerror',e=>traffic.errors.push(e.message));
   try{
    await page.goto(base+'#dados');const card=page.locator('[data-google-health]');
+   await page.locator('[data-disclosure="accounts"] > summary').click();
    await card.getByText('Conta autorizada',{exact:true}).waitFor();
    const before=await page.evaluate(()=>JSON.stringify(window.__historyDb));
    assert.equal(await page.evaluate(()=>window.__googlePeriodCalls.some(call=>call.action==='read')),false);

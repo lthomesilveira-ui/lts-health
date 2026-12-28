@@ -52,6 +52,10 @@ try{
     const page=await browser.newPage({viewport,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await isolate(page);
     await page.goto(base+'#dados',{waitUntil:'domcontentloaded'});
+    const accounts=page.locator('[data-disclosure="accounts"]');
+    await accounts.waitFor();
+    assert.equal(await accounts.evaluate(el=>el.open),false);
+    await accounts.locator(':scope > summary').click();
     const card=page.locator('[data-health-auto-export]');await card.waitFor();
     await card.getByText('Ativação no iPhone pendente',{exact:true}).waitFor();
     await page.waitForFunction(()=>document.querySelector('#syncText')?.textContent==='Atualizado');

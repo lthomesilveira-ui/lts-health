@@ -19,6 +19,13 @@ export async function protectHealthRecords(context){
 
 export async function checkTodayFrame(page,expectedBuild){
   await page.waitForLoadState('load');
+  // WebKit can fire load before the asynchronous release stylesheet switches
+  // from print to all. Check the real layout as soon as the sheet is active.
+  await page.waitForFunction(()=>{
+    const sheet=document.querySelector('link[href*="release/health.css"]');
+    return !sheet||!!sheet.sheet&&sheet.media==='all';
+  },null,{timeout:12000});
+  await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(true)))));
   const result=await page.evaluate(async build=>{
     await document.fonts.ready;
     const selectors=['.wkWaterHead strong','[data-week-id=today-energy] strong','[data-week-id=today-protein] strong','[data-current-training] strong','[data-current-weight]'];

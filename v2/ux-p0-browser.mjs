@@ -114,8 +114,9 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.match(await page.locator('[data-weight-verdict]').innerText(),/Último peso há 9 dias/);
     assert.equal(await page.locator('[data-progress-summary] [data-answer]').count(),5);
     const option=page.locator('[data-evolution-point-select] option:checked');
-    assert.equal(await option.textContent(),'13/12/2026 · 80,0 kg');
-    assert.match(await option.getAttribute('aria-label'),/Device A/);
+    assert.equal(await option.textContent(),'13/12/2026');
+    assert.match(await page.locator('.ltsEvolutionReading strong').innerText(),/80,0\s*kg/);
+    assert.match(await option.getAttribute('aria-label'),/13\/12\/2026 · 80,0 kg.*Device A/);
     assert.match(await page.locator('[data-evolution-week]').textContent(),/7 dias encerrados · 15\/12 a 21\/12\/2026/);
     assert.ok(await page.locator('.weightEntry').evaluate(button=>{
       const range=document.createRange();range.selectNodeContents(button);

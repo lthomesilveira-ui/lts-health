@@ -129,8 +129,8 @@ export function populateQuick(root,index,onPick){
  const shortcuts=root.querySelector('[data-combos]'),quick=root.querySelector('[data-quick-foods]');
  const comboButton=(m,label)=>{
    const b=button('quick-combo',el=>onPick({combo:m},el));
-   b.append(make('b',label),make('small',m.kcal+' kcal · '+m.items.length+(m.items.length===1?' item':' itens')));
-   b.title=m.items.map(i=>i.food).join(', ');return b;
+   b.append(make('b',label),make('small',m.items.length+(m.items.length===1?' item':' itens')));
+   b.title=m.items.map(i=>i.food).join(', ')+' · '+m.kcal+' kcal';return b;
  };
  shortcuts.replaceChildren(...index.combos.map(c=>comboButton(c,c.title)));
  shortcuts.hidden=!index.combos.length;

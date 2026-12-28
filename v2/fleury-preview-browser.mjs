@@ -33,6 +33,7 @@ for(const [engine,name]of [[chromium,'chromium'],[webkit,'webkit']]){
     const origin=source.locator(':scope > details > summary');
     assert.equal(await origin.locator('small').innerText(),'03/02/2001');
     await origin.click();
+    await page.locator('[data-disclosure="history-files"] > summary').click();
     assert.ok(await source.locator('[data-source-upload="fleury"]').isVisible());
     assert.match(await source.innerText(),/com dados/);assert.match(await source.innerText(),/03\/02\/2001/);
     assert.match(await page.locator('.uploadAuditRow').innerText(),/laudo conferido/);
@@ -70,6 +71,7 @@ for(const [engine,name]of [[chromium,'chromium'],[webkit,'webkit']]){
       document.querySelector('#screenHost').innerHTML=renderDataHub();
     });
     await origin.click();
+    await page.locator('[data-disclosure="history-files"] > summary').click();
     assert.match(await source.innerText(),/aguardando leitura/);
     assert.ok(await source.locator('[data-report-section="dsFileHistory"]').isVisible());
     assert.match(await page.locator('.uploadAuditRow').innerText(),/aguardando leitura segura/);

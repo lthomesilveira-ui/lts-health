@@ -51,3 +51,5 @@
 @media (min-width: 580px) {
   #app #screenHost .pgPeriod dl {grid-template-columns: repeat(4,minmax(0,1fr))}
 }
+#app #screenHost .ltsCompositionChart[data-value-in-hero] .ltsPointReadout p[role="status"]{display:none}
+#app #screenHost .ltsCompositionChart[data-value-in-hero] .ltsPointReadout{grid-template-columns:1fr}

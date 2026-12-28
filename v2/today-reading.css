@@ -90,3 +90,14 @@ html body[data-product-route=hoje]:has(.dayIntake .wkWaterHead) #app #quickWater
 }
 html body #app #quickWater .qwDots i{display:none}
 html body #app #quickWater .qwDots b{font:600 13px/1.2 var(--hs-font)!important}
+html body #app #screenHost .ltsNutritionProduct>.dayFoodAction{
+  display:block;min-width:0;position:relative;isolation:isolate
+}
+html body #app #screenHost .ltsNutritionProduct>.dayFoodAction>h2[data-nutrition-verdict]{
+  display:block!important;position:static!important;color:#182e31!important;-webkit-text-fill-color:currentColor;
+  visibility:visible!important;opacity:1!important;overflow:visible!important;
+  line-height:1.28!important;height:auto!important;max-height:none!important;white-space:normal!important;
+  padding:0;background:none!important;transform:none!important
+}
+html body #app #quickWater [data-quick-open]>.qwDots i[data-day-kind]{display:none!important}
+#app #screenHost .dayWeek details[data-disclosure="day-week"]:not([open])>:not(summary){display:none!important}

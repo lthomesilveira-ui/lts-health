@@ -24,6 +24,7 @@ db.health_meal_diary=['breakfast','lunch'].map((slot,i)=>({
   items:[i?{food:'Frango com arroz e feijão',grams:410,kcal:615,protein:49,carbs:80,fat:11,fiber:6}:{food:'Omelete com pão',grams:165,kcal:358,protein:21,carbs:28,fat:18,fiber:2}]
 }));
 db.health_water_diary=[{entry_id:'day-water',entry_date:today,kind:'drink',volume_ml:950,scope:'live',user_id:'synthetic-review-user'}];
+for(let i=1;i<=14;i++)db.health_water_diary.push({entry_id:'water-'+i,entry_date:date(i),kind:'drink',volume_ml:1750+250*(i%3),scope:'live',user_id:'synthetic-review-user'});
 const sdk=reviewService(db),browser=await chromium.launch({args:['--disable-gpu']});
 const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
 await context.route('**/*',route=>{
@@ -51,6 +52,13 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
  });
  if(r.writes!==0||r.denied!==0||r.overflow>1||r.about!==1||r.route!=='#'+name||(r.text.match(/Sobre estes dados/g)||[]).length!==1)issues.push(name+' integrity or layout');
  if(['hoje','nutricao'].includes(name)&&(r.meals!==4||(r.text.match(/\b973\b/g)||[]).length!==1))issues.push(name+' diary');
+ if(name==='nutricao'){
+   const placed=await page.locator('[data-nutrition-verdict]').evaluate(el=>{
+     const s=getComputedStyle(el),b=el.getBoundingClientRect();
+     return b.height>12&&b.top>0&&b.bottom<document.querySelector('[data-fast-search]').getBoundingClientRect().top&&s.opacity==='1'&&s.visibility==='visible'&&el.contains(document.elementFromPoint(b.left+8,b.top+b.height/2));
+   });
+   if(!placed||[358,615].some(x=>r.text.split(String(x)+' kcal').length!==2))issues.push('daily action or duplicate subtotals');
+ }
  if(name==='hoje'&&/últimos 7 dias|últimas 4 semanas|confiança baixa/i.test(r.text))issues.push(name+' time');
  if(name==='analise'&&(r.totals!==4||!r.text.includes('Ver detalhes do período')))issues.push('period summary');
  if(name==='saude'&&(!r.labs||r.groups.reduce((x,y)=>x+y,0)!==r.labs))issues.push('labs');

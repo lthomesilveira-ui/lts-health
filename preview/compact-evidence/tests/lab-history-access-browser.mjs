@@ -78,9 +78,10 @@ try{
       assert.equal(await page.locator('.ltsLabsChart circle').count(),25,'only the selected comparable source/unit cohort is graphed');
       assert.equal(await page.locator('[data-lab-history-total]').getAttribute('data-lab-history-total'),'27','full marker history retains the other source and unit');
       await toTop(page);
+      if(origin.pathname==='/v2/')assert.ok(!await page.locator('#productLabsCollection').isVisible(),'collection starts closed');
       const positions=await page.evaluate(()=>{
         const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};};
-        return {hero:rect('.ltsLabsHero'),shortcut:rect('[data-ux-scroll="productLabsMarkers"]'),search:rect('#productLabQuery'),selector:rect('#productLabMarkerSelect'),chart:rect('#productLabsTrend'),history:rect('#productLabsHistory'),collection:rect('#productLabsCollection'),jump:rect('.ltsLabsJump'),viewport:{width:innerWidth,height:innerHeight},hostTop:document.querySelector('#screenHost').getBoundingClientRect().top};
+        return {hero:rect('.ltsLabsHero'),shortcut:rect('[data-ux-scroll="productLabsMarkers"]'),search:rect('#productLabQuery'),selector:rect('#productLabMarkerSelect'),chart:rect('#productLabsTrend'),history:rect('#productLabsHistory'),collection:rect(document.querySelector('[data-disclosure="lab-collections"]')?'[data-disclosure="lab-collections"]':'#productLabsCollection'),jump:rect('.ltsLabsJump'),viewport:{width:innerWidth,height:innerHeight},hostTop:document.querySelector('#screenHost').getBoundingClientRect().top};
       });
       assert.ok(positions.hero.top>=positions.hostTop&&positions.shortcut.top<height,'search is discoverable in the initial viewport');
       assert.ok(positions.jump.bottom<height,'chart/history shortcuts are visible without scrolling');

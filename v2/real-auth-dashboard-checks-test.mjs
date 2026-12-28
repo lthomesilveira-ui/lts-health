@@ -38,7 +38,7 @@ try{
   await auditIntegratedEvolution(page);
   assert.ok(await page.locator('[data-evolution-overview-metric]').evaluateAll(es=>es.every(e=>parseFloat(getComputedStyle(e).fontSize)>=10.5&&e.getBoundingClientRect().height>=44)),'current history metric controls are readable and touchable');
   await page.screenshot({path:`water-continuity-visual/current-evolution-${width}.png`});
-  await page.goto(base+'#analise');await page.locator('.ltsUsefulReports').waitFor();await page.locator('#analysisPeriod').selectOption('all');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await auditObservedNutritionContrast(page);
+  await page.goto(base+'#analise');await page.locator('.ltsUsefulReports').waitFor();await page.locator('[data-disclosure="report-reading-depth"]>summary').click();await page.locator('#analysisPeriod').selectOption('all');await page.locator('[data-report-section="reportEvidenceInsights"]').click();await auditObservedNutritionContrast(page);
   for(const route of ['hoje','nutricao','treinos','evolucao','analise','bio','saude','tratamentos','timeline','dados']){
    await page.goto(base+'#'+route);await page.waitForFunction(route=>document.body.dataset.productRoute===route&&!document.querySelector('.loadingState'),route);
    if(width<=840){

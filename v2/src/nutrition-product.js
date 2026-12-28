@@ -176,7 +176,7 @@ export function renderProductNutrition(){
   </details>`;
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
   <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Foto ou código')}</header>
-  <h2 data-nutrition-verdict>${esc(decision.text)}${preview?'<small>Plano a confirmar</small>':''}</h2>
+  <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}${preview?'<small>Plano a confirmar</small>':''}</h2></div>
   ${quickMarkup()}
   ${mealJournal(store,week.today,points,true,true)}
   <div class="nvDetails">

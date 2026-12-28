@@ -155,7 +155,7 @@ export function weekNotes(week,goals,status,plan){
   const sources=[...new Set(Object.values(refs.sources||{}).map(s=>s.origin).filter(Boolean))];
   const water=week.metrics.water,point=water.today;
   const todayWater=point.ambiguous?'A conferir':point.value!=null?amount(point.value,'mL')+(water.incomplete?' · parcial':''):'';
-  return `<div class="nutritionIntake nvNotes">
+  return `<div class="nvNotes">
     ${todayWater?`<dl><dt>Água hoje · ${fmtDate(week.today)}</dt><dd>${todayWater}</dd></dl>`:''}
     ${sources.length?`<p data-reference-origin>${esc(sources.join(' · '))}</p>`:''}
     ${coverage?`<p>Últimos sete dias encerrados · ${coverage}</p>`:''}
