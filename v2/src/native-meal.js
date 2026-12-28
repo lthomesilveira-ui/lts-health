@@ -1,5 +1,6 @@
 import {state,sb,esc,fmtNum,fmtDate} from './core.js';
 import {localDay} from './week-model.js';
+import {mealBlocks} from './meal-blocks-model.js';
 import {mealDays} from './native-meal-model.js';
 import {mealVision} from '../meal-pilot/meal-api.js';
 import {mealDraft} from '../meal-pilot/meal-model.js';
@@ -28,6 +29,11 @@ export function syncMealSearch(host,draft){
   const cache=suggestions(owner),q=root.querySelector('[data-fast-search]');
   const open=host.querySelector('[data-meal-open]');
   if(!open||open.disabled){q.disabled=true;q.placeholder='Diário indisponível';return;}
+  const target=root.querySelector('[data-fast-slot]');
+  if(target){
+    if(mealTarget?.owner===owner&&mealTarget.date===localDay())target.value=mealTarget.slot;
+    target.onchange=()=>{mealTarget={owner,date:localDay(),slot:target.value};};
+  }
   if(draft)q.value=draft.text;
   function connect(payload){
     if(!root.isConnected||state.session?.user?.id!==owner)return;
@@ -45,37 +51,58 @@ export function syncMealSearch(host,draft){
 
 const number=value=>fmtNum(value,0,0);
 const macros=t=>number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura'+(Number.isFinite(t.fiber)?' · '+number(t.fiber)+' g de fibra':'');
+export function blockMacros(t){
+  if(!t)return '';
+  return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].map(([key,label])=>
+    '<span>'+label+' <strong>'+(Number.isFinite(t[key])?number(t[key])+' g':'—')+'</strong></span>').join('')+'</div>';
+}
 const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
-let writing=false,modal=null,message='',messageOwner;
-export function closeMeal(){collection=null;modal?.close();modal=null;message='';}
+let writing=false,modal=null,message='',messageOwner,mealTarget=null;
+export function closeMeal(){collection=null;mealTarget=null;modal?.close();modal=null;message='';}
 export function mealActionButton(store,label='+ Refeição'){
   const disabled=writing||store.status.mealEntries!=='ready'?'disabled':'';
   return `<button type="button" data-meal-open ${label==='Foto ou código'?'data-meal-capture':''} ${disabled}>${esc(label)}</button>`;
 }
 export function mealJournal(store,date=localDay(),points={},allowAdd=true,separateAction=false){
-  const day=mealDays(store.data.mealEntries).get(date);
+  const model=mealBlocks(store,date,points),{blocks,day,totals,excludedNative}=model;
   const rows=day?.meals||[],total=day?.totals,status=store.status.mealEntries;
   const disabled=writing||status!=='ready'?'disabled':'';
   const hasImport=points.energy?.imported||points.protein?.imported||points.energy?.overlap||points.protein?.overlap;
   const imported=points.energy?.imported;
-  const selected=points.energy?.value??(day?.choice==='use_imported'?null:total?.kcal);
   const merged=points.energy?.mealMerged;
   const choices=total&&merged?`<p>Vale o registro do LTS para a mesma refeição.${points.energy.mealSlots.length?' Do MyFitnessPal entram apenas '+esc(points.energy.mealSlots.join(', '))+'.':''}</p>`:total&&(hasImport||day.choice)&&points.energy?`
     <p>${day.choice==='use_imported'?'Total importado selecionado.':day.choice?'Total do Health selecionado.':'O total parcial usa só o Health.'} Escolha uma fonte para o dia. Os valores não se somam.</p>
     <div class="mealChoices"><button data-meal-choice="use_native" data-date="${date}" aria-pressed="${day.choice!=='use_imported'}" ${disabled}>Health · ${number(total.kcal)} kcal</button>
     <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${day.choice==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value!=null?' · '+number(imported.value)+' kcal':' indisponível'}</button></div>`:'';
-  return `<section class="nativeDiary" data-meal-diary>
+  const line=row=>row.imported
+    ?`<small data-meal-import>MyFitnessPal${row.slot?'':' · '+esc(row.label)}</small>`
+    :`<details data-meal-row data-disclosure="meal-${esc(row.id)}">
+      <summary><span>${esc(row.items.map(x=>x.food).join(', '))}</span><span>${number(row.totals.kcal)} kcal</span></summary>
+      ${row.items.map(x=>`<p><b>${esc(x.food)} · ${esc(amountText(x))} · ${number(x.kcal)} kcal</b><small>${macros(x)}</small><small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small></p>`).join('')}
+      <small>${esc(clock(row.created))} · Confirmado${row.photoUsed?' com foto':''}</small></details>`;
+  const group=({label,slot,rows,totals})=>`<section class="mbGroup" data-meal-block="${slot||'unknown'}" aria-label="${esc(label)}">
+    <div class="mbHeader">
+      <h3>${esc(label)}</h3>
+      ${totals?.kcal!=null?`<b data-subtotal="${totals.kcal}">${number(totals.kcal)} kcal</b>`:'<span class="mbEmpty">—</span>'}
+      ${allowAdd&&slot?`<button type="button" data-meal-add="${slot}" aria-label="Adicionar alimento em ${esc(label)}" ${disabled}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`:''}
+    </div>
+    ${totals?blockMacros(totals):''}
+    ${rows.map(line).join('')}
+  </section>`;
+  const undo=allowAdd&&rows.length?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' último':''}</button>`:'';
+  return `<section class="nativeDiary mbDiary" data-meal-diary>
     <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):''}</div>
     ${message&&messageOwner===state.session?.user?.id?`<p role="status">${esc(message)}</p>`:''}
     ${status==='error'?'<p>Diário indisponível. Atualize antes de registrar.</p>':''}
-    ${day?.invalid?'<p>Registro incompleto. Total parcial.</p>':''}
-    ${total?`<div class="mealSum mfSum"><div><b data-meal-kcal="${selected??''}">${selected==null?'Total indisponível':number(selected)+(allowAdd?' kcal hoje':' kcal')}</b>
-      ${allowAdd?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' última':''}</button>`:''}</div>
-      <small>${day.choice==='use_imported'?'Total importado':macros(points.energy?.mealTotals||total)}</small></div>`:''}
+    ${totals?`<div class="mealSum mfSum"><div><b data-meal-kcal="${totals.kcal??''}">${totals.kcal==null?'Total indisponível':number(totals.kcal)+' kcal'}${model.partial?' · parcial':''}</b>${excludedNative.length?'':undo}</div>
+      ${blockMacros(totals)}</div>`:''}
     ${choices}
-    ${rows.map(row=>`<details data-meal-row data-disclosure="meal-${esc(row.id)}"><summary>${row.slot?slots[row.slot]+' · ':''}${esc(clock(row.created))} · ${esc(row.items.map(x=>x.food).join(', '))} · ${number(row.totals.kcal)} kcal</summary>
-      ${row.items.map(x=>`<p><b>${esc(x.food)} · ${esc(amountText(x))} · ${number(x.kcal)} kcal</b><small>${macros(x)}</small><small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small></p>`).join('')}
-      <small>Estimativa confirmada${row.photoUsed?' com foto':''}</small></details>`).join('')}
+    ${model.mismatch?'<p>Os subtotais do diário diferem dos valores sincronizados. Confira as fontes no histórico.</p>':''}
+    ${model.unallocated?'<p>O total importado não informa a divisão por refeição.</p>':''}
+    ${day?.invalid?'<p>Há um registro incompleto. Confira o diário.</p>':''}
+    ${blocks.map(group).join('')}
+    ${excludedNative.length?`<details class="mbInactive"><summary>LTS · fora do total selecionado</summary>
+      ${[...new Set(excludedNative.map(r=>r.slot))].map(slot=>'<b>'+esc(slots[slot]||'Sem categoria')+'</b>'+excludedNative.filter(r=>r.slot===slot).map(line).join('')).join('')}${undo}</details>`:''}
   </section>`;
 }
 
@@ -108,16 +135,18 @@ export async function mealAction(button,refresh,redraw){
   const owner=state.session?.user?.id;
   if(!owner||writing||button.disabled||modal?.dialog?.isConnected)return;
   message='';
-  if(button.hasAttribute('data-meal-open')){
+  if(button.hasAttribute('data-meal-open')||button.hasAttribute('data-meal-add')){
     const date=localDay();
     const history=state.route==='nutricao'?state.data.mealEntries:
       state.week?.owner===owner?state.week.data.mealEntries:[];
     const cache=suggestions(owner);
-    modal=openMealPilot({history:liveMeals(history||[]),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
+    const explicitlyChosen=state.route==='nutricao'&&mealTarget?.owner===owner&&mealTarget.date===date?mealTarget.slot:null;
+    const initialSlot=button.dataset.mealAdd||explicitlyChosen||null;
+    modal=openMealPilot({initialSlot,history:liveMeals(history||[]),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
       loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?quickIndex(history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
       const reviewed=mealDraft(draft.items,{photoUsed:draft.photoUsed});
       await save(owner,{entry_id:draft.entry_id,entry_date:date,kind:'meal',meal_slot:draft.slot,shortcut_name:draft.shortcut||null,items:reviewed.items,photo_used:reviewed.photoUsed},refresh);
-      if(state.session?.user?.id===owner)requestAnimationFrame(redraw);
+      if(state.session?.user?.id===owner){mealTarget=null;requestAnimationFrame(redraw);}
     }});
   }else if(button.dataset.mealUndo){
     const date=button.dataset.date,id=button.dataset.mealUndo;

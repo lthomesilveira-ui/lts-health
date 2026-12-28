@@ -30,6 +30,8 @@ jobs:
           node v2/privacy-contract-smoke.mjs
           node v2/production-write-boundary-test.mjs
           node v2/workout-composer-test.mjs
+          node v2/session-edit-test.mjs
+          node --test v2/meal-blocks.test.mjs v2/meal-overlap.test.mjs v2/mfp-diary-review.test.mjs
           node v2/upload-transport-test.mjs
           node v2/production-connection-boundary-test.mjs
           node v2/polar-contract-test.mjs
@@ -55,6 +57,10 @@ jobs:
           python3 -m http.server 4175 >/tmp/health-production.log 2>&1 &
           python3 -m http.server 4173 --directory v2 >/tmp/health-production-forms.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4175/v2/ >/dev/null && curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+      - name: Verify editable sessions and grouped meals with local synthetic journals
+        run: |
+          node v2/session-edit-browser.mjs
+          LTS_TEST_CAPTURE=artifacts/production-integration node v2/meal-pilot/meal-fast-browser.mjs
       - name: Verify bounded recovery from public asset failures
         run: node v2/startup-recovery-browser.mjs
       - name: Verify actual renderer through mocked authentication, mobile routes and repeated cancel

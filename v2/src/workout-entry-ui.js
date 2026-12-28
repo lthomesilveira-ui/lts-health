@@ -15,7 +15,7 @@ export function workoutComposerFields(){
   <button type="button" data-workout-mode="picker" aria-pressed="true">Escolher exercícios</button>
   <button type="button" data-workout-mode="text" aria-pressed="false">Escrever treino</button></div>
   <details data-polar-day class="workoutPolarDay" hidden><summary>Registros do Polar nesta data</summary><ul></ul></details>
-  <section data-composer-text hidden><label>Descreva seu treino<textarea name="training_text" maxlength="16000" rows="5" placeholder="Supino: 60 kg x 10, 70 kg x 8. Remada: 3 séries de 10 com 40 kg."></textarea></label>
+  <section data-composer-text hidden><label>Descreva seu treino<textarea name="training_text" maxlength="16000" rows="5" placeholder="Local: Academia Centro&#10;Supino: 60 kg × 8 com drop 40 kg mais 3 reps&#10;Remada: 3 séries de 10 com 40 kg"></textarea></label>
   <button type="button" class="ghostSmall" data-interpret-workout>Interpretar e revisar</button></section>
   <section data-composer-picker><label>Buscar exercício<input type="search" name="exercise_search" autocomplete="off" placeholder="Nome, máquina ou grupo muscular"></label>
   <div data-exercise-options class="workoutComposerChoices"></div></section>
@@ -47,6 +47,12 @@ function showChoices(form,term){
  out.innerHTML=draft.choices.map((item,i)=>`<button type="button" class="ghostSmall" data-pick-exercise="${i}">${esc(labelRow(item))}</button>`).join('');
  if(!draft.choices.length)out.textContent='Exercício novo? Digite o nome na ficha abaixo.';
 }
+const decimal=value=>String(value??'').replace('.',',');
+function fillSet(row,set){
+ for(const key of ['phase','weight_unit'])field(row,key).value=set[key];
+ for(const key of ['weight','reps'])field(row,key).value=decimal(set[key]);
+ field(row,'set_notes').value=set.notes||'';field(row,'failure').checked=set.failure===true;
+}
 function addExercise(form,record,hooks){
  const cards=[...form.querySelectorAll('.exerciseEntry')],list=form.querySelector('#exerciseEntries');
  let card=cards.find(blankCard);
@@ -56,11 +62,7 @@ function addExercise(form,record,hooks){
  if(rows.length){
   const sets=card.querySelector('.setEntryList');
   sets.innerHTML=rows.map((_,i)=>hooks.setRow(card.dataset.exerciseId,i+1)).join('');
-  [...sets.children].forEach((row,i)=>{
-   const set=rows[i];
-   for(const key of ['phase','weight','weight_unit','reps'])field(row,key).value=String(set[key]??'');
-   field(row,'set_notes').value=set.notes||'';field(row,'failure').checked=set.failure===true;
-  });
+  [...sets.children].forEach((row,i)=>fillSet(row,rows[i]));
  }
  return card;
 }
@@ -90,10 +92,11 @@ function dayMessage(form){
  out.textContent=n?(n===1?'Já existe um treino nesta data.':'Já existem '+n+' treinos nesta data.'):'';
 }
 function describeSet(set){
- const weight=clean(set.weight),reps=clean(set.reps);
+ const weight=decimal(clean(set.weight)),reps=decimal(clean(set.reps));
  let load='';
  if(weight)load=set.weight_unit==='plate_index'?'nível '+weight:[weight,units[set.weight_unit]].filter(Boolean).join(' ');
- return [phases[set.phase]||'Série',load,reps?reps+' rep.':'',set.failure?'até a falha':'',set.notes].filter(Boolean).join(' · ');
+ const main=set.phase==='drop'&&load&&reps?['Drop '+load+' × '+reps]:[phases[set.phase]||'Série',load,reps?reps+' rep.':''];
+ return [...main,set.failure?'até a falha':'',set.notes].filter(Boolean).join(' · ');
 }
 function draftSummary(form,payload){
  const d=drafts.get(form),rows=payload.exercises.filter(ex=>clean(ex.name)),raw=d.blocks.join('\n\n');
@@ -123,7 +126,7 @@ export function initWorkoutComposer(form,hooks){
   const b=e.target.closest('button');if(!b)return;
   if(b.matches('[data-workout-mode]')){setMode(form,b.dataset.workoutMode);return;}
   if(b.matches('[data-edit-workout]')){clearReview(form);field(form,'workout_type').focus();return;}
-  if(b.matches('[data-add-exercise],[data-remove-exercise],[data-add-set],[data-remove-set]')){clearReview(form);return;}
+  if(b.matches('[data-add-exercise],[data-remove-exercise],[data-add-set],[data-add-drop],[data-remove-set]')){clearReview(form);return;}
   if(b.matches('[data-pick-exercise]')){
    const item=d.choices[Number(b.dataset.pickExercise)];if(!item)return;
    const card=[...form.querySelectorAll('.exerciseEntry')].find(c=>field(c,'exercise_name').value===item.name&&field(c,'machine').value===item.machine&&field(c,'muscle_group').value===item.group);
@@ -137,12 +140,26 @@ export function initWorkoutComposer(form,hooks){
    if(parsed.error){message(form,'Escreva o treino antes de interpretar (até 16.000 caracteres).');return;}
    if(d.blocks.includes(parsed.raw)){message(form,'Esse relato já está na ficha.');setMode(form,'picker');input.value='';return;}
    if([...d.blocks,parsed.raw].join('\n\n').length>16000){message(form,'O relato completo pode ter até 16.000 caracteres.');return;}
+   const filled=[...form.querySelectorAll('.exerciseEntry')].filter(card=>!blankCard(card));
+   const first=parsed.exercises[0];
+   const appendDrop=first&&!first.name&&first.sets.every(set=>set.phase==='drop')&&filled.length;
+   if(appendDrop&&filled.length>1){message(form,'Escolha + Drop no exercício certo ou inclua o nome no texto.');return;}
+   if(appendDrop&&filled[0].querySelectorAll('.setEntry').length+first.sets.length>99){message(form,'Use até 99 séries por exercício.');return;}
+   if(parsed.exercises.length+filled.length-(appendDrop?1:0)>99){message(form,'Revise os exercícios antes de acrescentar este relato.');return;}
    clearReview(form);
    for(const [key,value] of Object.entries(parsed.metadata))if(field(form,key))field(form,key).value=value;
-   if(parsed.exercises.length+form.querySelectorAll('.exerciseEntry').length-([...form.querySelectorAll('.exerciseEntry')].some(blankCard)?1:0)>99){message(form,'Revise os exercícios antes de acrescentar este relato.');return;}
+   if(appendDrop){
+    const list=filled[0].querySelector('.setEntryList');
+    for(const set of first.sets){
+     list.insertAdjacentHTML('beforeend',hooks.setRow(filled[0].dataset.exerciseId,Number(list.lastElementChild.dataset.setId)+1));
+     fillSet(list.lastElementChild,set);
+    }
+    parsed.exercises.shift();
+   }
    for(const ex of parsed.exercises)addExercise(form,ex,hooks);
    d.blocks.push(parsed.raw);d.unknown.push(...parsed.unresolved);input.value='';setMode(form,'picker');dayMessage(form);hooks.markDirty();
-   message(form,parsed.exercises.length?parsed.exercises.length+' exercício(s) identificado(s). Confira cargas e repetições abaixo.'+(parsed.unresolved.length?' Os trechos pendentes aparecem na revisão.':''):'Relato preservado. Você pode incluir séries ou salvar apenas o texto.');
+   const summary=appendDrop?'Drop adicionado.':first&&!first.name?'Informe o nome do exercício do drop.':parsed.exercises.length?'Confira as cargas e repetições abaixo.':'Relato preservado. Você pode incluir séries ou salvar apenas o texto.';
+   message(form,summary+(parsed.unresolved.length?' Confira os trechos pendentes na revisão.':''));
    return;
   }
   if(b.matches('[data-review-workout]')){

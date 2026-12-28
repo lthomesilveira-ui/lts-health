@@ -10,6 +10,7 @@ import {labResultText} from './labs-layout-v2.js';
 import {state,esc,fmtDate,fmtNum} from './core.js';
 import {comparableLoad,localDay,metrics,periods,readings,readingsForRecovery,shift,training} from './week-model.js';
 import {trainingSessionSummary} from './training-session-summary.js';
+import {sessionPlace,dropAction} from './session-edit.js';
 import {hasReportedMeasurementIssue,isSetExtension,setStepLabel,formatReps} from './training-session.js';
 
 const short=d=>d?fmtDate(d).slice(0,5):'';
@@ -193,7 +194,7 @@ function sessionView(w,store){
   const s=trainingSessionSummary(w,store.data,store.status),c=s.counts;
   const extensions=s.acceptedSets.filter(isSetExtension),rp=extensions.filter(x=>x.phase==='rest_pause').length,drop=extensions.length-rp;
   const count=[c.exercises!=null?quantity(c.exercises,'exercício','exercícios'):'',c.primary!=null?quantity(c.primary,'série','séries'):'',rp?rp+' rest-pause':'',drop?drop+' drop':''].filter(Boolean).join(' · ');
-  let html=back()+title('Exercícios e séries',fmtDate(w.workout_date)+' · '+(w.location||w.workout_type||'Treino'))+'<p class="wkLead">'+esc(count)+'</p>';
+  let html=back()+title('Exercícios e séries',fmtDate(w.workout_date)+' · '+(w.workout_type||'Treino'))+sessionPlace(w)+'<p class="wkLead">'+esc(count)+'</p>';
   if(!s.available)html+='<p>'+empty(store.status.exercises==='error'||store.status.sets==='error'?'error':'loading')+'</p>';
   const disputed=hasReportedMeasurementIssue(w,store.data.evidence);
   const pending=store.historyLoading;
@@ -217,6 +218,8 @@ function sessionView(w,store){
     const sets=s.acceptedSets.filter(x=>x.exercise_source_record_id===ex.source_record_id);
     html+=`<article class="wkExercise"><h2>${esc(ex.exercise)}</h2><p>${esc([ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>${pending?'':workSetComparison(result)}${sets.map((x,i)=>{
       const reps=formatReps(x.reps_raw??x.reps_numeric),flags=setFlags(x);
+      const edit=dropAction(w,x,recordedWeight(x),reps);
+      if(edit)return `<div class="wkSet sessionDropRow">${edit}${flags.length?`<small>${flags.map(esc).join(' · ')}</small>`:''}</div>`;
       return `<div class="wkSet"><b>${esc(setStepLabel(sets,i))}</b><span>${esc(recordedWeight(x)||'Carga não registrada')}${reps!=null?' × '+esc(reps):''}</span><small>${flags.map(esc).join(' · ')}</small></div>`;
     }).join('')}${ex.source_text||sets.some(x=>x.source_text)?`<details><summary>Ver relato do exercício</summary><p>${esc(ex.source_text||sets.map(x=>x.source_text).filter(Boolean).join(' · '))}</p></details>`:''}</article>`;
   }

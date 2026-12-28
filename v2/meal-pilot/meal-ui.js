@@ -97,7 +97,7 @@ function fitToScreen(dialog){
 }
 
 // Only a separately authorized analysis can send rendered pixels.
-export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false}){
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null}){
  const recent=portionHistory(history);
  const dialog=document.createElement('dialog');
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
@@ -148,10 +148,12 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  const form=find('form'),container=find('[data-items]'),status=find('[data-status]'),preview=find('[data-preview]');
  const suggestions=find('[data-suggestions]'),save=find('[type=submit]'),add=find('[data-add]');
  const pin=find('[data-pin]'),title=find('[data-pin-name]'),favorite=find('[data-favorite]');
- let slot=localSlot(),disposeCode=null,replacing=null;
+ let explicitSlot=Object.hasOwn(slots,initialSlot);
+ let slot=explicitSlot?initialSlot:localSlot(),disposeCode=null,replacing=null;
  function chooseSlot(value){
   if(!Object.hasOwn(slots,value))return;
   slot=value;
+  find('header h2').textContent=slots[slot];
   title.placeholder='Nome, ex. '+slots[slot];
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.setAttribute('aria-pressed',String(b.dataset.slotPick===slot));
  }
@@ -493,9 +495,10 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   cancel.type='button';cancel.textContent='Cancelar troca';cancel.hidden=true;cancel.dataset.cancelSwap='';
   cancel.onclick=cancelSwap;
   search.after(cancel);
+  scroller.prepend(find('[data-slot]'));
   cart.append(container,favorite);
   chooseSlot(slot);
-  for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.onclick=()=>chooseSlot(b.dataset.slotPick);
+  for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.onclick=()=>{if(busy||submitted)return;explicitSlot=true;chooseSlot(b.dataset.slotPick);};
   function showCode(show){
     code.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
     if(show){
@@ -508,7 +511,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    if(busy||analysis||submitted)return;
    if(combo){
      if(container.children.length||combo.items.length>40)return;
-     chooseSlot(combo.slot);
+     if(!explicitSlot)chooseSlot(combo.slot);
      for(const i of combo.items)include(i,'quick');
    }else if(item){
      if(replacing?.isConnected)replacing.setItem(item,'quick');

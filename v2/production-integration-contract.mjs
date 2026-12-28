@@ -22,9 +22,11 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
+ ['workout-entry-ui.js','81f27b156e1c3fe7ee92f3bdff56fab91023292fc04332a8bb9d8431d00adbf9'],
+ ['workout-composer.js','72f757b7a128ed0ddb7a86c40f8800b720a4e8e0142c0c9633685ffb2f1a6701'],
  ['care-followup.js','1989ca854111bf2423ac22a34c062cc1f158d8f60c57a5551b6291f53ddaf76c'],
  ['writes.js','fbebd10bfd09db8bbe1aab99ef72f9de4f2cb89148694377cefd6df03280bde6'],
- ['entry.js','f1e9e3831e4157d2428e41a325b96962fe526a5807aac3aba314e91c5b3b6fd9'],
+ ['entry.js','ac4c7755d10b194391c7c7bcf8becc2ed580b8307747746908bcdd9ea50e566a'],
  ['training-session.js','6d79227f9f43520acf05be85517373c0dacd5124ec85c26133a1bd29f4bac062'],
  ['product-layout-v2.js','12beedea21797e919e5dc9b3e8309bac355e957efab96074dde8574b4f738035'],
  ['home-reference-experience.js','491283fdbf7d64d88b885886fa564f273812b3ae18746cf8149f3e55ed07c675'],
@@ -51,7 +53,7 @@ const reviewedProduction=new Map([
  ['calendar-report-model.js','56c2b126defbea10bdb2a273a2e5a3a6afb51dc47c0a4f9698d48f3f417ebcb4'],
  ['calendar-report-view.js','2dea97e843c7b14e958ae6331524cb6460ff445711607783928c8df453d17f60'],
  ['composition-layout-v2.js','c1fc6d9cd831fcaf5fdbdde17deecb60ad88204187dbff4a84dd0b832d92f169'],
- ['data-layer.js','d6302125a01e3170c6b154f53dd6bd20b59c370472e875252b40fab0e13bff8d'],
+ ['data-layer.js','ac98d3381930ff9efbbf5c78e656ddc91dad2311af066889d4673a6d56d4fba7'],
  ['data-screen.js','714d9ff2e8d205597108ad4cf597a405ab3ed966265703a42925fa4f1c9e13d7'],
  ['health-context.js','c706e269157fb47dcdbb757509113fc6fa9d7731e29f4fa59ab56b4eb7870118'],
  ['health-dashboard-model.js','3594cd27a5bc388ae35c1e0f5a5512fb9cc1badc627914b5810519a2dea4eb6b'],
@@ -59,13 +61,13 @@ const reviewedProduction=new Map([
  ['home-cockpit.js','1571c273342efe51c3e89954094dda84763ee78f7d99e986c8cdb07e5f02626f'],
  ['home-period-model.js','8f1277b3bd089329a37b37f4101b2e69bc0949494a9e95a16a944454b637e858'],
  ['integrated-review.js','0d58702d1bbe3ef1f327f76076ba13d5f71a7c8463075d8c61cedcea4369e101'],
- ['main.js','76d50cfdfae1b0c54aa652a675bffbf5e1552c04083ee41d3b4e2733deff925d'],
- ['nutrition-product.js','5c78f6bfddb3c6088a8e50c8599893d78c7440196c1764cc5a128a08b6bd538c'],
+ ['main.js','eacef523b8178ea5b10add215dace63b0087f66c24ae339f5e352d39c2fdd513'],
+ ['nutrition-product.js','d469b1129e01f2f0b82c8926b2e53f710c461bdf3781dfdaa892036cf6cb9f84'],
  ['product-layout-runtime.js','e5f581a7c8ab5dd13bdc419a551aff8cec55d2eac7bdbbd18a5ca875e62bb2b5'],
  ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],
  ['reports-screen.js','d78a07d039d53dc10946251f9aa411272e5a184c444a77ec0d80f7e9053fcaf5'],
  ['training-history.js','f1f824fdc3ec9166a60d3ce89d180bab6305c0f499b59893507ab7d3123b386f'],
- ['training-reference-v2.js','e401ecc847c7871bca7123cb856aeb9ba92d4e116ea259da041cf866a38c6b90'],
+ ['training-reference-v2.js','a314410fd0b085215591c9a48974e412fbd4d0c79d6d7047335b8872b8c15746'],
  ['training-screen.js','4ffe01fd0ff9ff20b7e213f3b206fa3615df483133fbed430e77fbcc75386a94'],
  ['water-source-review.js','15c7318f969b7be2397d1efcb0a621d0435861b9eeda440dca1dcbc76e778ebc']
 ]);

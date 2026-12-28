@@ -35,12 +35,12 @@ function bodyForm(){
   </form>`;
 }
 
-function setRow(exId,setId){
+function setRow(exId,setId,drop=false){
   return `<div class="setEntry" data-set-id="${setId}">
-    <select name="phase" aria-label="Tipo da série ${setId}"><option value="working">Série</option><option value="warmup">Aquecimento</option><option value="drop">Drop</option><option value="rest_pause">Rest-pause</option><option value="other">Outro</option></select>
-    <input name="weight" inputmode="decimal" placeholder="Carga" aria-label="Carga da série ${setId}">
-    <select name="weight_unit" aria-label="Unidade da carga da série ${setId}"><option value="kg">kg</option><option value="lb">lb</option><option value="plate_index">índice da placa</option><option value="unitless">sem unidade</option></select>
-    <input name="reps" inputmode="decimal" placeholder="Reps" aria-label="Repetições da série ${setId}">
+    <label>Tipo<select name="phase" aria-label="Tipo da série ${setId}"><option value="working">Série</option><option value="warmup">Aquecimento</option><option value="drop" ${drop?'selected':''}>Drop</option><option value="rest_pause">Rest-pause</option><option value="other">Outro</option></select></label>
+    <label>Carga<input name="weight" inputmode="decimal" placeholder="—" aria-label="Carga da série ${setId}"></label>
+    <label>Unidade<select name="weight_unit" aria-label="Unidade da carga da série ${setId}"><option value="kg">kg</option><option value="lb">lb</option><option value="plate_index">índice da placa</option><option value="unitless">sem unidade</option></select></label>
+    <label>Reps<input name="reps" inputmode="decimal" placeholder="—" aria-label="Repetições da série ${setId}"></label>
     <button type="button" class="iconBtn" data-remove-set aria-label="Remover série">×</button>
     <details class="workoutSetDetails"><summary>Detalhes da série</summary><label class="workoutChoice"><input type="checkbox" name="failure"> Até a falha</label><label>Observação da série<input name="set_notes" maxlength="600" placeholder="Opcional"></label></details>
   </div>`;
@@ -55,7 +55,7 @@ function exerciseCard(){
       <label>Grupo<input name="muscle_group" placeholder="Peito, costas..."></label>
       <label>Máquina / equipamento<input name="machine" placeholder="Opcional"></label>
     </div>
-    <div class="setEntryHead"><span>Séries registradas</span><button type="button" class="ghostSmall" data-add-set>+ Série</button></div>
+    <div class="setEntryHead"><span>Séries</span><button type="button" class="ghostSmall" data-add-set>+ Série</button><button type="button" class="ghostSmall" data-add-drop>+ Drop</button></div>
     <div class="setEntryList">${setRow(id,1)}</div>
     <div class="entryGrid cols2">
       <label>Esforço percebido (0 a 10)<input name="effort" type="number" min="0" max="10" step="1" placeholder="Opcional"></label>
@@ -72,7 +72,7 @@ function workoutForm(){
       <label>Data<input name="workout_date" type="date" value="${today()}" required></label>
       <label>Treino<input name="workout_type" required value="Treino de força" maxlength="150"></label>
       <label>Início<input type="time" name="start_clock"></label>
-      <label>Local<input name="location" placeholder="Opcional"></label>
+      <label>Local<input name="location" placeholder="Academia ou unidade"></label>
       <label>Duração (min)<input name="duration_minutes" inputmode="decimal"></label>
       <label>Calorias<input name="calories_kcal" inputmode="decimal"></label>
     </div>
@@ -260,8 +260,14 @@ export function setupEntryController({onSaved}={}){
     if(addExercise){ $('exerciseEntries').insertAdjacentHTML('beforeend',exerciseCard());markEntryDirty();return; }
     const removeExercise=e.target.closest('[data-remove-exercise]');
     if(removeExercise){ const cards=[...document.querySelectorAll('.exerciseEntry')];if(cards.length>1){removeExercise.closest('.exerciseEntry')?.remove();markEntryDirty();}return; }
-    const addSet=e.target.closest('[data-add-set]');
-    if(addSet){ const card=addSet.closest('.exerciseEntry'),list=card.querySelector('.setEntryList'),next=list.querySelectorAll('.setEntry').length+1;list.insertAdjacentHTML('beforeend',setRow(card.dataset.exerciseId,next));markEntryDirty();return; }
+    const addSet=e.target.closest('[data-add-set],[data-add-drop]');
+    if(addSet){
+      const card=addSet.closest('.exerciseEntry'),list=card.querySelector('.setEntryList'),drop=addSet.hasAttribute('data-add-drop');
+      const next=Number(list.lastElementChild?.dataset.setId||0)+1;
+      list.insertAdjacentHTML('beforeend',setRow(card.dataset.exerciseId,next,drop));
+      if(drop)list.lastElementChild.querySelector('[name="weight"]').focus();
+      markEntryDirty();return;
+    }
     const removeSet=e.target.closest('[data-remove-set]');
     if(removeSet){ const list=removeSet.closest('.setEntryList');if(list.querySelectorAll('.setEntry').length>1){removeSet.closest('.setEntry')?.remove();markEntryDirty();} }
   });

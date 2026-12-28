@@ -1,0 +1,71 @@
+/* The same two controls appear on the quick session and full workout sheet. */
+#app #screenHost .sessionInfo {
+  grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:0 13px;
+  color:var(--hs-muted);font-size:13px;min-width:0;
+}
+#app #screenHost .ltsWorkoutList [data-depth-workout] small {
+  display:block!important;font-size:13px!important;white-space:normal;line-height:1.35;
+  overflow-wrap:anywhere;color:var(--hs-muted)!important;
+}
+#app #screenHost button[data-edit-session]{
+  display:inline-flex;align-items:center;gap:6px;justify-content:flex-start;justify-self:start;
+  width:fit-content;max-width:100%;min-width:0;min-height:44px;height:auto;
+  border:0!important;box-shadow:none!important;background:none!important;
+  margin:0;padding:3px 0;text-align:left;white-space:normal;overflow-wrap:anywhere;
+  color:var(--hs-accent)!important;font:600 14px/1.3 var(--hs-font)!important;
+  text-transform:none;letter-spacing:-.01em;cursor:pointer;
+}
+#app #screenHost button[data-edit-session] svg {
+  flex:none;color:var(--hs-accent)!important;stroke:currentColor!important;
+}
+#app #screenHost .wkHome>.sessionPlace {margin-top:-8px;margin-bottom:4px}
+#app #screenHost .sessionDropRow {
+  grid-template-columns:minmax(0,1fr)!important;row-gap:0!important;padding-block:3px!important;
+}
+#app #screenHost .sessionDropRow>small {
+  grid-column:1/-1!important;font-size:12px;color:var(--hs-muted);
+}
+#app #screenHost button.sessionDrop {width:100%;justify-content:space-between}
+#sessionEditor {
+  padding:22px;margin:auto;border:0;border-radius:var(--hs-round);box-sizing:border-box;
+  width:min(415px,calc(100vw - 28px));max-height:90dvh;overflow:auto;
+  color:var(--hs-ink);background:white;font:500 15px/1.4 var(--hs-font);
+}
+#sessionEditor::backdrop {background:rgba(15,36,38,.42)}
+#sessionEditor h2 {margin:0;font-size:23px;line-height:1.15;letter-spacing:-.035em}
+#sessionEditor p {margin:6px 0 20px;font-size:14px;color:var(--hs-muted);overflow-wrap:anywhere}
+#sessionEditor .sessionFields {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.1fr);gap:8px;
+}
+#sessionEditor label {display:grid;gap:6px;min-width:0;font-size:13px;color:var(--hs-muted)}
+#sessionEditor :is(input,select){
+  min-width:0;box-sizing:border-box;width:100%;background:var(--hs-canvas);
+  border:1px solid var(--hs-line);border-radius:12px;padding:8px;min-height:46px;
+  font:550 16px/1.3 var(--hs-font);color:var(--hs-ink);
+}
+#sessionEditor :focus-visible {outline:2px solid var(--hs-accent);outline-offset:1px}
+#sessionEditor [role=alert]:not(:empty){display:block;margin-top:14px;color:#9b3831}
+#sessionEditor .sessionActions {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+#sessionEditor button{
+  color:var(--hs-accent);background:transparent;border:0;min-height:46px;padding:6px 12px;
+  border-radius:25px;font:600 15px/1.3 var(--hs-font);cursor:pointer;
+}
+#sessionEditor button[type=submit]{background:var(--hs-accent);color:white}
+#sessionEditor :disabled {opacity:.65}
+@media(max-width:355px){
+  #sessionEditor {padding:17px}
+  #sessionEditor .sessionFields {grid-template-columns:1fr 1fr}
+  #sessionEditor .sessionFields label:last-child {grid-column:1/-1}
+}
+#workoutEntryForm .setEntryHead span{margin-right:auto}
+#workoutEntryForm .setEntry{align-items:end}
+#workoutEntryForm .setEntry+.setEntry{border-top:1px solid var(--hs-line,#c6d4e3);padding-top:8px}
+#workoutEntryForm .setEntry label{font-weight:550}
+#workoutEntryForm .setEntry input,#workoutEntryForm .setEntry select{margin-top:3px}
+@media(max-width:720px){
+  #entryModal #workoutEntryForm .setEntry{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #workoutEntryForm .setEntry>label:first-child{grid-column:1/3}
+  #entryModal #workoutEntryForm .setEntry .iconBtn{grid-column:3;grid-row:1;justify-self:end}
+  #workoutEntryForm .setEntryHead{gap:6px}
+  #workoutEntryForm .setEntry input,#workoutEntryForm .setEntry select{padding-inline:6px}
+}

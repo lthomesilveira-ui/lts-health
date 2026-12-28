@@ -45,6 +45,38 @@ for(const note of ['até a falha','sem pausa até a falha','quase falha, mas dep
 p=parse('Treino leve sem detalhes');assert.equal(p.exercises.length,0);assert.equal(p.raw,'Treino leve sem detalhes');assert.deepEqual(p.unresolved,[p.raw]);
 p=parse('18 kg x 8');assert.equal(p.exercises.length,0);assert.equal(p.unresolved[0],p.raw);
 p=parse('Data: 31/02/2024\nDuração: indefinida');assert.equal(Object.keys(p.metadata).length,0);assert.equal(p.unresolved.length,2);
+for(const expression of [
+ 'drop 20kg mais 2,5 reps', 'drop de 20 kg + 2,5', 'Drop para 20 kg e mais 2,5 repetições',
+ 'dropset: 20 KG × 2.5', 'drop set com 20kg 2,5', 'drop-set 20 kg, +2,5 reps',
+ 'drop 20kg/2,5', 'drop 20x2,5', 'drop de 2,5 reps com 20 kg'
+]){
+ const original='Supino sintético: 30kg x 4 até falha com '+expression;
+ p=parse(original);
+ assert.equal(p.raw,original);
+ assert.deepEqual(p.unresolved,[],original);
+ assert.equal(p.exercises.length,1);
+ assert.deepEqual(p.exercises[0].sets,[
+   {phase:'working',weight:30,weight_unit:'kg',reps:4,failure:true,notes:'até falha'},
+   {phase:'drop',weight:20,weight_unit:'kg',reps:2.5,failure:null,notes:''}
+ ],original);
+}
+for(const location of ['Local: Centro A', 'Local do treino – Centro A','Academia: Centro A', 'Treino na Centro A']){
+ p=parse(location+'\nRemada sintética\n40kg x 6\ndrop 22,5 kg por 3 e drop para 15 kg x 4 sem falha');
+ assert.equal(p.metadata.location,'Centro A');
+ assert.deepEqual(p.exercises[0].sets.map(s=>[s.phase,s.weight,s.reps,s.failure]),[['working',40,6,null],['drop',22.5,3,null],['drop',15,4,null]]);
+ assert.deepEqual(p.unresolved,[]);
+}
+p=parse('Drop 12,5 lb mais 3,5 reps');
+assert.equal(p.exercises[0].name,'');
+assert.deepEqual(p.exercises[0].sets,[{phase:'drop',weight:12.5,weight_unit:'lb',reps:3.5,failure:null,notes:''}]);
+p=parse('Puxada 25 kg x 9 + drop nível 3 x 6 e remada 20 kg x 8');
+assert.equal(p.exercises.length,2);
+assert.deepEqual(p.exercises[0].sets[1],{phase:'drop',weight:3,weight_unit:'plate_index',reps:6,failure:null,notes:''});
+for(const expression of ['drop 10-12 kg mais 5 reps','drop 10kg x 5–7 reps','drop 10 kg']){
+ p=parse('Remada 24 kg x 8 com '+expression);
+ assert.equal(p.exercises[0].sets.length,1);
+ assert.deepEqual(p.unresolved,[p.raw]);
+}
 const catalog=workoutCatalog([{source_record_id:'A',workout_date:today,is_canonical:true},{source_record_id:'B',workout_date:today,is_canonical:false}],[{workout_source_record_id:'A',exercise:'Puxada neutra',machine:'Polia',muscle_group:'Costas'},{workout_source_record_id:'B',exercise:'Não pertinente'}]);
 assert.equal(searchWorkoutCatalog(catalog,'puxada polia')[0].group,'Costas');assert.equal(searchWorkoutCatalog(catalog,'pertinente').length,0);
 console.log('Workout entry: Portuguese sets, units, decimals, failure, rest-pause, multiple exercises, literal fallback and searchable owned catalog passed.');

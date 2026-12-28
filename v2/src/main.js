@@ -9,6 +9,7 @@ import {userFacingError} from './user-facing-errors.js';
 import {bodyIntervalModel} from './body-interval-model.js';
 import {downloadReferencePeriodSummary} from './home-reference-experience.js';
 import {state,routes,fixtureMode,signIn,signOut,restoreSession,subscribeAuth,uploadFile,setGlobalPeriod} from './core.js';
+import {bindSessionEditor,closeSessionEditor} from './session-edit.js';
 import {mealAction,closeMeal,syncMealSearch} from './native-meal.js';
 import {ensureRouteData,refreshData,renderWithDiaries} from './diary-history.js';
 import {loadInitialData,isRouteReady,downloadStructuredBackup} from './data-layer.js';
@@ -104,7 +105,7 @@ const dataInstallHelp=$('dataInstallHelp');
 
 function setSync(text){const el=$('syncText'),rail=$('railSyncText');if(el)el.textContent=text;if(rail)rail.textContent=text;}
 function completeStartup(){window.dispatchEvent(new Event('lts-health-ready'));}
-function showLogin(message=''){clearQuickWater();closeGoalEditor();closeMeal();clearWeek();returnContext=null;referenceDraft=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
+function showLogin(message=''){clearQuickWater();closeGoalEditor();closeMeal();closeSessionEditor();clearWeek();returnContext=null;referenceDraft=null;historyOwner=null;historyTask=null;$('screenHost').replaceChildren();closeProgressPhotos();$('login').classList.remove('hidden');$('app').classList.add('hidden');$('moreSheet').classList.add('hidden');$('entryModal').classList.add('hidden');$('loginMsg').textContent=message;completeStartup();}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');completeStartup();}
 
 function syncNav(){
@@ -145,6 +146,7 @@ function setRoute(route,{replace=true}={}){
   if(!fixtureMode&&route==='nutricao')state.ui.nutritionPeriod='7';
   if(route!=='dados')state.ui.sourceFocus=null;
   if(route!=='bio')closeProgressPhotos();
+  if(route!==state.route)closeSessionEditor();
   state.route=route;
   // pushState does not emit hashchange: apply route styling before rendering.
   if(!fixtureMode)document.body.dataset.productRoute=route;
@@ -371,6 +373,7 @@ function openTimelineTarget(button){
 }
 
 function bindStaticEvents(){
+  bindSessionEditor({render:scheduleRender,onSaved:()=>{if(weeklyRoute())void refreshWeek(true);}});
   bindInsightLinks(state,localDay,render);
   // WebKit can retarget a tap to the scroll host when the focused upload
   // receipt loses focus. Recover only the same stationary, uncancelled press.
@@ -400,7 +403,7 @@ function bindStaticEvents(){
       inventoryToggle.setAttribute('aria-expanded',String(state.ui.inventoryVisible));
       return;
     }
-    const mealButton=event.target.closest('[data-meal-open],[data-meal-choice],[data-meal-undo]');
+    const mealButton=event.target.closest('[data-meal-open],[data-meal-add],[data-meal-choice],[data-meal-undo]');
     if(mealButton&&!fixtureMode){
       event.preventDefault();
       await mealAction(mealButton,async()=>{

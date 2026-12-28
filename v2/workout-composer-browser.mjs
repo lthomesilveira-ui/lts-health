@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const root=new URL('./',import.meta.url);
-const shell=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/entry.css"><main><button id="open">Registrar treino</button></main><div id="entryModal" class="hidden" role="dialog"><div class="entryPanel"><button id="closeEntry">Fechar</button><h2 id="entryTitle"></h2><div id="entryHost"></div></div></div><style>*{box-sizing:border-box}.hidden{display:none!important}body{margin:0}#entryModal{position:fixed;inset:0;overflow:auto}</style><script type="module">
+const shell=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/entry.css"><link rel="stylesheet" href="/session-edit.css"><main><button id="open">Registrar treino</button></main><div id="entryModal" class="hidden" role="dialog"><div class="entryPanel"><button id="closeEntry">Fechar</button><h2 id="entryTitle"></h2><div id="entryHost"></div></div></div><style>*{box-sizing:border-box}.hidden{display:none!important}body{margin:0}#entryModal{position:fixed;inset:0;overflow:auto}</style><script type="module">
 window.qa={attempts:[],committed:new Map(),lose:false};
 window.supabase={createClient:()=>({rpc:async(name,args)=>{if(name!=='health_log_structured_workout')throw Error('unexpected RPC');const p=args.p_payload;qa.attempts.push(p);qa.committed.set(p.entry_id,p);if(qa.lose){qa.lose=false;return {error:{message:'synthetic transport failure'}};}return {data:{ok:true,source_record_id:'manual-structured:'+p.entry_id},error:null};}})};
 const {state}=await import('/src/core.js');state.session={user:{id:'synthetic'}};state.data={workouts:[{source_record_id:'owned-a',is_canonical:true,record_status:'validated',workout_date:'2024-03-15'}],exercises:[{workout_source_record_id:'owned-a',exercise:'Remada sintética',machine:'Equipamento de teste',muscle_group:'Costas'}]};
@@ -13,7 +13,7 @@ const {openEntry,setupEntryController}=await import('/src/entry.js');setupEntryC
 const server=http.createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/'){res.setHeader('content-type','text/html; charset=utf-8');res.end(shell);return;}
-  if(!/^\/(?:src\/[A-Za-z0-9-]+\.js|entry\.css)$/.test(path)){res.writeHead(404).end();return;}
+  if(!/^\/(?:src\/[A-Za-z0-9-]+\.js|entry\.css|session-edit\.css)$/.test(path)){res.writeHead(404).end();return;}
   try{res.setHeader('content-type',path.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('.'+path,root)));}
   catch{res.writeHead(404).end();}
 });
@@ -21,7 +21,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.LTS_QA_BROWSER_PATH?{executablePath:process.env.LTS_QA_BROWSER_PATH}:{})});
 try{
- for(const width of [320,393,1280]){
+ for(const width of [320,390,393,1280]){
   const page=await browser.newPage({viewport:{width,height:820},timezoneId:'America/Sao_Paulo'});
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await page.goto(origin);await page.locator('body[data-ready="true"]').waitFor();
@@ -71,8 +71,47 @@ try{
   assert.deepEqual([plateSet.weight,plateSet.weight_unit,plateSet.reps],[4,'plate_index',9]);
   assert.equal(effortSet.failure,undefined);
   assert.equal(effortSet.notes,'sem chegar à falha');
+  await open();
+  await page.getByLabel('Data',{exact:true}).fill('2024-03-18');
+  const interpret=async text=>{
+   await page.getByRole('button',{name:'Escrever treino'}).click();
+   await page.getByLabel('Descreva seu treino').fill(text);
+   await page.getByRole('button',{name:'Interpretar e revisar'}).click();
+  };
+  await interpret('Local: Centro de teste\nSupino sintético: 35kg x 4 até falha com drop 20kg mais 2,5 reps');
+  const dropRow=page.locator('.setEntry').nth(1);
+  const local=page.locator('#workoutEntryForm [name="location"]');
+  assert.equal(await local.inputValue(),'Centro de teste');
+  assert.equal(await dropRow.locator('[name="phase"]').inputValue(),'drop');
+  assert.equal(await dropRow.locator('[name="weight"]').inputValue(),'20');
+  assert.equal(await dropRow.locator('[name="reps"]').inputValue(),'2,5');
+  await page.getByRole('button',{name:'Revisar treino'}).click();
+  assert.match(await review.innerText(),/Centro de teste[\s\S]*Drop 20 kg × 2,5/);
+  await local.fill('Unidade norte de teste');
+  assert.equal(await review.isVisible(),false);
+  await dropRow.locator('[name="weight"]').fill('17,5');
+  await dropRow.locator('[name="reps"]').fill('3,5');
+  await interpret('drop 12kg + 4 reps');
+  await page.getByRole('button',{name:'+ Drop',exact:true}).click();
+  const manual=page.locator('.setEntry').nth(3);
+  assert.equal(await manual.locator('[name="phase"]').inputValue(),'drop');
+  await manual.locator('[name="weight"]').fill('10');
+  await manual.locator('[name="reps"]').fill('5');
+  await page.getByRole('button',{name:'Revisar treino'}).click();
+  assert.match(await review.innerText(),/Unidade norte de teste[\s\S]*Drop 17,5 kg × 3,5[\s\S]*Drop 12 kg × 4[\s\S]*Drop 10 kg × 5/);
+  await checkWidth();
+  await page.getByRole('button',{name:'Salvar treino'}).click();
+  await page.locator('#entryModal.hidden').waitFor({state:'attached'});
+  saved=await page.evaluate(()=>qa.attempts.at(-1));
+  assert.equal(saved.location,'Unidade norte de teste');
+  assert.equal(saved.exercises.length,1);
+  assert.equal(saved.exercises[0].sets[0].failure,true);
+  assert.deepEqual(saved.exercises[0].sets.map(s=>[s.phase,s.weight,s.weight_unit,s.reps]),[
+   ['working',35,'kg',4],['drop',17.5,'kg',3.5],['drop',12,'kg',4],['drop',10,'kg',5]
+  ]);
+  assert.equal(saved.exercises[0].sets[1].notes,null);
   await open();await page.getByLabel('Data',{exact:true}).fill('2024-03-17');await page.getByRole('button',{name:'Escrever treino'}).click();await page.getByLabel('Descreva seu treino').fill('Treino leve sem detalhes');await page.getByRole('button',{name:'Interpretar e revisar'}).click();await page.getByRole('button',{name:'Revisar treino'}).click();await page.getByRole('button',{name:'Salvar treino'}).click();await page.locator('#entryModal.hidden').waitFor({state:'attached'});
   saved=await page.evaluate(()=>qa.attempts.at(-1));assert.equal(saved.text_only,true);assert.deepEqual(saved.exercises,[]);await page.close();
  }
- console.log('Workout form in Chromium: picker, free text, review, duplicates, retries, raw-only fallback and widths 320/393/1280 passed with a synthetic transport.');
+ console.log('Workout form in Chromium: picker, editable location, parsed and manual drop sets, review, retries and raw-only fallback passed at widths 320/390/393/1280 with synthetic transport.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

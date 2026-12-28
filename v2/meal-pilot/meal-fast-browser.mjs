@@ -135,6 +135,10 @@ try{
   // entry still cancels only the new meal, preserving yesterday's shortcut.
   await page.reload();await breakfastButton.waitFor();
   assert.equal(await kcal.count(),0);
+  const slots=['breakfast','lunch','dinner','snack'];
+  const slotList=async()=>page.locator('[data-meal-block]').evaluateAll(es=>es.map(el=>el.dataset.mealBlock));
+  assert.deepEqual(await slotList(),slots);
+  await page.locator('[data-fast-slot]').selectOption('dinner');
   const start=measuredStart();
   await search.tap();
   assert.ok(await search.evaluate(e=>document.activeElement===e),'Food search receives focus immediately');
@@ -166,6 +170,7 @@ try{
     await choice.tap();await dialog.waitFor();await checkCart(++count);
     if(count===1){
       assert.equal(await dialog.locator('[data-slot] [data-slot-pick]').count(),4);
+      assert.equal(await dialog.locator('[data-slot-pick=dinner]').getAttribute('aria-pressed'),'true');
       await dialog.locator('[data-slot] [data-slot-pick="lunch"]').tap();
     }
     assert.equal(await query.inputValue(),'','Search is ready for the next item');
@@ -218,6 +223,42 @@ try{
   assert.match(await dialogChoice.innerText(),/feijão/i);
   await dialog.locator('[data-close]').tap();
   assert.equal((await snapshot()).writes.length,3);
+  const blocks=page.locator('[data-meal-diary]');
+  await blocks.locator('[data-meal-block=lunch] [data-meal-row]').first().waitFor();
+  assert.deepEqual(await slotList(),slots);
+  for(const slot of slots){
+    await blocks.locator('[data-meal-add='+slot+']').tap();
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('[data-slot-pick='+slot+']').getAttribute('aria-pressed'),'true');
+    await dialog.locator('[data-close]').tap();
+  }
+  await blocks.locator('[data-meal-add=breakfast]').tap();
+  await dialog.locator('[data-quick-combo]').filter({hasText:/Meu café/i}).first().tap();
+  await confirm.tap();await dialog.waitFor({state:'detached'});
+  const combined=Math.round((total+296)*10)/10;
+  await waitTotal(combined);
+  const verifyGroups=async()=>{
+    assert.deepEqual(await slotList(),slots);
+    for(const [slot,amount] of [['breakfast',296],['lunch',total]]){
+      const group=blocks.locator('[data-meal-block='+slot+']');
+      assert.equal(Number(await group.locator('[data-subtotal]').getAttribute('data-subtotal')),amount);
+      assert.equal(await group.locator('[data-meal-row]').count(),1);
+      assert.equal(await group.locator('.mbMacros strong').count(),3);
+    }
+    assert.equal(await blocks.locator('[data-meal-block=snack] [data-subtotal],[data-meal-block=dinner] [data-subtotal]').count(),0);
+    await assertFits(blocks);
+  };
+  await verifyGroups();
+  const focusDiary=async()=>blocks.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await page.reload();await waitTotal(combined);await verifyGroups();
+  await focusDiary();await capture('blocos-hoje');
+  await page.goto(base+'#nutricao');await search.waitFor();await waitTotal(combined);
+  await verifyGroups();await focusDiary();await capture('blocos-nutricao');
+  await blocks.locator('[data-meal-add=dinner]').tap();
+  await dialog.locator('[data-quick-combo]').filter({hasText:/Meu café/i}).first().tap();
+  assert.equal(await dialog.locator('[data-slot-pick=dinner]').getAttribute('aria-pressed'),'true');
+  await dialog.locator('[data-close]').tap();
+  assert.equal((await snapshot()).writes.length,4);
   assert.deepEqual((await snapshot()).denied,[]);assert.deepEqual(errors,[]);
   console.log(JSON.stringify({browser:engine.name(),viewport:'390x844',comboTwoTapsMs:comboMs,
     searchToThreeItemsMs:plateMs,searchToConfirmedLunchMs:lunchMs,resultProbeMs:resultTimes,

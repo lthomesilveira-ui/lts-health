@@ -2,7 +2,7 @@ import {brFoods} from './br-foods.js';
 import {foodKey,portionHistory} from './meal-portions.js';
 import {mealDraft,validateItem} from './meal-model.js';
 
-export const slots={breakfast:'Café da manhã',lunch:'Almoço',snack:'Lanche',dinner:'Jantar'};
+export const slots={breakfast:'Café da manhã',lunch:'Almoço',dinner:'Jantar',snack:'Lanches'};
 export function localSlot(now=new Date()){
  const h=Number(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hourCycle:'h23',hour:'2-digit'}).format(now));
  return h<5?'snack':h<11?'breakfast':h<15?'lunch':h<19?'snack':'dinner';
@@ -197,6 +197,7 @@ export function quickMarkup(inDialog=false){
  const list=inDialog?'mealMatches':'nutritionMatches';
  return `<div class="mealFast">
    <div class="mfField">
+    ${inDialog?'':'<select data-fast-slot aria-label="Adicionar em">'+Object.entries(slots).map(([k,label])=>'<option value="'+k+'" '+(k===localSlot()?'selected':'')+'>'+label+'</option>').join('')+'</select>'}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" ${inDialog?'data-food-query':'data-fast-search'} autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="search" aria-label="Buscar alimento" placeholder="${inDialog?'Buscar outro alimento':'Buscar alimento, ex. arroz'}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}">
    </div>

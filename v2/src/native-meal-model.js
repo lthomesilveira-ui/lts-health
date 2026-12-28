@@ -139,7 +139,7 @@ export function withMeals(data){
       ...(merged?{mealMerged:true,mealSlots:merged.labels,known_partial:merged.partial}:{}),
       ...macros(merged?.totals||day.totals)});
     for(const m of day.meals)meals.push({source_record_id:'native-meal:'+m.id,meal_date:date,
-      source:nativeSource,meal_name:m.items.map(item=>item.food).join(', '),...macros(m.totals)});
+      source:nativeSource,meal_slot:m.slot,meal_name:m.items.map(item=>item.food).join(', '),...macros(m.totals)});
   }
   if(!daily.length)return data;
   return {...data,nutrition:[...daily,...(data.nutrition||[])],meals:[...meals,...(data.meals||[])]};

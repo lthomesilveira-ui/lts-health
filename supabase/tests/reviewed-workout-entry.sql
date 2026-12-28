@@ -39,4 +39,37 @@ begin
  perform public.health_log_structured_workout(p);
  if (select count(distinct user_id) from public.health_workouts where source_record_id=root)<>2 then raise exception 'owner isolation';end if;
 end $qa$;
+-- Only in this disposable schema. Exercise the authenticated invoker and
+-- reject stale or cross-owner edits even when row-level policies are absent.
+alter table public.health_workouts add column id uuid default gen_random_uuid();
+alter table public.health_workout_sets add column id uuid default gen_random_uuid();
+do $roles$ begin
+  if not exists(select from pg_roles where rolname='anon') then create role anon; end if;
+  if not exists(select from pg_roles where rolname='authenticated') then create role authenticated; end if;
+end $roles$;
+\ir ../migrations/20261228140000_edit_session_detail.sql
+do $check$
+declare
+ p jsonb:='{"workout_date":"2024-03-14","workout_type":"Synthetic","location":"Sala A","exercises":[{"name":"Voador","sets":[{"phase":"working","reps":4,"weight":25,"weight_unit":"kg","failure":true},{"phase":"drop","reps":2.5,"weight":15,"weight_unit":"kg"}]}]}';
+ wid text; sid text; before_row jsonb; other_sets jsonb; result jsonb;
+ old_drop jsonb:='{"weight":15,"weight_unit":"kg","reps_numeric":2.5,"reps_raw":"2.5"}';
+ new_drop jsonb:='{"weight":17.5,"weight_unit":"kg","reps_numeric":3.5}';
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000051',true);
+ wid:=public.health_log_structured_workout(p)->>'source_record_id';
+ sid:=wid||':set:01:02';
+ select to_jsonb(w)-'location' into strict before_row from public.health_workouts w where source_record_id=wid;
+ select to_jsonb(s) into strict other_sets from public.health_workout_sets s where workout_source_record_id=wid and phase='working';
+ result:=public.health_edit_session_detail(wid,null,'{"location":"Sala A"}','{"location":"Sala B"}');
+ if result->>'location' is distinct from 'Sala B' then raise exception 'location not changed';end if;
+ result:=public.health_edit_session_detail(wid,sid,old_drop,new_drop);
+ if not result @> '{"ok":true,"weight":17.5,"weight_unit":"kg","reps_numeric":3.5,"reps_raw":"3.5"}' then raise exception 'wrong drop'; end if;
+ if before_row is distinct from (select to_jsonb(w)-'location' from public.health_workouts w where source_record_id=wid)
+    or other_sets is distinct from (select to_jsonb(s) from public.health_workout_sets s where workout_source_record_id=wid and phase='working') then raise exception 'unrelated fields changed'; end if;
+ begin perform public.health_edit_session_detail(wid,null,'{"location":"Sala A"}','{"location":"Sala C"}');raise exception 'accepted stale location'; exception when others then if sqlerrm<>'session_changed' then raise;end if;end;
+ begin perform public.health_edit_session_detail(wid,sid,old_drop,new_drop);raise exception 'accepted stale drop'; exception when others then if sqlerrm<>'drop_changed' then raise;end if;end;
+ begin perform public.health_edit_session_detail(wid,wid||':set:01:01',old_drop,new_drop);raise exception 'accepted main set';exception when others then if sqlerrm<>'drop_unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000052',true);
+ begin perform public.health_edit_session_detail(wid,null,'{"location":"Sala B"}','{"location":"other"}');raise exception 'cross-account change';exception when others then if sqlerrm<>'session_unavailable' then raise;end if;end;
+end $check$;
 rollback;

@@ -45,7 +45,7 @@ async function loadReportMeals(owner){
   try{
     for(let i=0;i<dates.length&&active();i+=60){
       const {data:part,error}=await sb.from('health_nutrition_meals')
-        .select('source_record_id,meal_date,meal_name,calories_kcal,protein_g,carbs_g,fat_g,source,record_status')
+        .select('source_record_id,meal_date,meal_name,calories_kcal,protein_g,carbs_g,fat_g,fiber_g,source,record_status')
         .in('meal_date',dates.slice(i,i+60)).in('source',['MyFitnessPal','MyFitnessPal export'])
         .range(0,999).abortSignal(controller.signal);
       if(error||!part||part.length>=1000)return;

@@ -105,7 +105,7 @@ let diary=[],fail=false;
 const client={from(table){
   const call={table};calls.push(call);
   const q={
-    select(s){call.fields=s;return q;},gte(){return q;},lte(){return q;},eq(){return q;},order(){return q;},range(){return q;},
+    select(s){call.fields=s;return q;},gte(k,v){call.start=[k,v];return q;},lte(k,v){call.end=[k,v];return q;},eq(){return q;},order(){return q;},range(){return q;},
     in(key,values){call[key]=values;return q;},
     async abortSignal(){
       if(table==='health_meal_diary')return {data:diary};
@@ -117,15 +117,18 @@ const client={from(table){
 }};
 globalThis.location={search:''};globalThis.window={supabase:{createClient:()=>client}};
 
-test('A semana só pede os segmentos para datas aplicáveis, e falha na leitura mantém o diário disponível',async()=>{
+test('A semana lê refeições importadas na janela mesmo sem nativas, e falha mantém o diário disponível',async()=>{
   const {loadWeek,clearWeek}=await import('./src/week-data.js');
   const {state}=await import('./src/core.js');
   const load=()=>loadWeek(null,'7',{owner:'synthetic',refresh:true});
   const segments=()=>calls.filter(call=>call.table==='health_nutrition_meals');
-  await load();assert.equal(segments().length,0);
-  diary=[entry('meal'),undo];await load();assert.equal(segments().length,0);
+  await load();assert.equal(segments().length,1);
+  assert.deepEqual(segments()[0].start,['meal_date',shift(today,-28)]);
+  assert.deepEqual(segments()[0].end,['meal_date',today]);
+  assert.deepEqual(state.week.data.meals,sample().meals);
+  diary=[entry('meal'),undo];await load();assert.equal(segments().length,2);
   diary=[entry('meal')];await load();
-  assert.deepEqual(segments()[0].meal_date,[date]);
+  assert.equal(segments().length,3);
   assert.equal(point(state.week.data).value,900);
   fail=true;await load();
   assert.equal(state.week.status.mealEntries,'ready');assert.equal(state.week.status.meals,'error');
