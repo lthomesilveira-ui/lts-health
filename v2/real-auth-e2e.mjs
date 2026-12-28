@@ -308,8 +308,9 @@ try{
   verificationStage='meal-photo-availability';
   const statusVerified=await page.evaluate(async({url,key})=>{
     const client=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false}});
-    const {data,error}=await client.functions.invoke('health-meal-vision',{body:{action:'status'},signal:AbortSignal.timeout(10000)});
-    return !error&&typeof data?.configured==='boolean'&&/^LTS_MEAL_OPENAI_[a-f0-9]{32}$/.test(data.secretName)&&Object.keys(data).length===2;
+    const {data,error}=await client.functions.invoke('health-meal-vision',{body:{action:'status',provider:'groq-free'},signal:AbortSignal.timeout(10000)});
+    return !error&&typeof data?.configured==='boolean'&&data.provider==='groq-free'&&typeof data.invalidKey==='boolean'&&
+      /^LTS_MEAL_GROQ_FREE_[a-f0-9]{32}$/.test(data.secretName)&&Object.keys(data).length===4;
   },{url:supabaseUrl,key:supabaseKey});
   if(!statusVerified)throw Error('Meal photo availability did not return the expected status');
   console.log('Authenticated meal-photo status verified without image or model calls.');

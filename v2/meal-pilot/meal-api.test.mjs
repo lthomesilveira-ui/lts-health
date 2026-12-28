@@ -8,10 +8,10 @@ const signal=()=>new AbortController().signal;
 test('verificar disponibilidade nunca anexa a foto',async()=>{
  const calls=[];
  const service=create(async(name,{body})=>{
-  calls.push([name,body]);return {data:{configured:false}};
+  calls.push([name,body]);return {data:{configured:false,provider:'groq-free',secretName:'LTS_MEAL_GROQ_FREE_'+'1'.repeat(32),invalidKey:false}};
  });
  assert.equal((await service.status(signal())).configured,false);
- assert.deepEqual(calls,[['health-meal-vision',{action:'status'}]]);
+ assert.deepEqual(calls,[['health-meal-vision',{action:'status',provider:'groq-free'}]]);
 });
 test('avisos distintos sem detalhes técnicos nem segunda tentativa',async()=>{
  for(const [code,status,expected=code] of [
@@ -21,7 +21,7 @@ test('avisos distintos sem detalhes técnicos nem segunda tentativa',async()=>{
  ]){
   let tries=0;
   const service=create(async(name,{body})=>{
-    assert.equal(body.consent,true);tries++;
+    assert.equal(body.consent,true);assert.equal(body.provider,'groq-free');tries++;
     return {error:{context:Response.json({error:code,detail:'raw_private_text'},{status})}};
   });
   await assert.rejects(service.analyze('fixture',signal()),e=>e.code===expected&&!String(e).includes('raw_private'));
@@ -50,4 +50,10 @@ test('a busca local oferece os sete componentes sem lançar a refeição',()=>{
  }
  assert.equal(index.search('carne de panela')[0].tacoId,328);
  assert.deepEqual(input,[]);
+});
+test('a tela rejeita autorizações de outro serviço ou respostas da versão anterior',async()=>{
+ for(const fields of [{},{provider:'other'},{provider:'groq-free',secretName:'WRONG'},{provider:'groq-free',invalidKey:true}]){
+  const sdk=create(async()=>({data:{configured:true,secretName:'LTS_MEAL_GROQ_FREE_'+'1'.repeat(32),invalidKey:false,...fields}}));
+  await assert.rejects(sdk.status(signal()),{code:'invalid_response'});
+ }
 });

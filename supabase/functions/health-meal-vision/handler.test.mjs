@@ -4,18 +4,19 @@ import {createMealVisionHandler} from './handler.mjs';
 
 const origin = 'https://lthomesilveira-ui.github.io';
 const user = {id:'AABBCCDD-1234-4567-890a-BBCCDDEEFF00', role:'authenticated', is_anonymous:false};
-const secretName = 'LTS_MEAL_OPENAI_aabbccdd12344567890abbccddeeff00';
+const provider='groq-free';
+const ownerKey='gsk_'+'q'.repeat(52);
+const secretName = 'LTS_MEAL_GROQ_FREE_aabbccdd12344567890abbccddeeff00';
 const item = {food:'Pão francês', grams:50, unitCount:1, kcal:140, protein:5, carbs:27, fat:1, fiber:1, confidence:'média'};
 const prefix = 'data:image/jpeg;base64,';
 // Generated 16px solid-color JPEG fixture. No user photo or external endpoint.
 const image = prefix + '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKjAB//Z';
-const analyze = {action:'analyze', consent:true, image};
-const result = items => ({status:'completed', output:[{type:'message',content:[
-  {type:'output_text', text:JSON.stringify({items})}
-]}]});
+const analyze = {action:'analyze', provider, consent:true, image};
+const statusBody={action:'status',provider};
+const result = items => ({choices:[{finish_reason:'stop',message:{role:'assistant',content:JSON.stringify({items})}}]});
 const setup = (overrides={}) => {
   const calls = [], reads = [], events = [];
-  const env = {SUPABASE_URL:'https://sandbox.invalid', SUPABASE_ANON_KEY:'public-fixture', [secretName]:'fixture-owner-key', ...overrides.env};
+  const env = {SUPABASE_URL:'https://sandbox.invalid', SUPABASE_ANON_KEY:'public-fixture', [secretName]:ownerKey, ...overrides.env};
   const handler = createMealVisionHandler({
     report(code){events.push(code);},
     getEnv(name) { reads.push(name);return env[name]; },
@@ -25,7 +26,7 @@ const setup = (overrides={}) => {
         return Response.json(overrides.user ?? user,{status:overrides.status ?? 200});
       if(overrides.timeout)throw new DOMException('private details','TimeoutError');
       if (overrides.reject) throw Error('do not leak private details');
-      return Response.json(overrides.output ?? result([item]), {status:overrides.modelStatus ?? 200});
+      return Response.json(overrides.output ?? result([item]), {status:overrides.modelStatus ?? 200,headers:overrides.headers});
     }
   });
   async function send(payload=analyze, headers={}, method='POST') {
@@ -56,10 +57,10 @@ test('failed, malformed or anonymous accounts cannot reach any private key',asyn
   }
 });
 test('status validates the bearer and exposes the verified owner key name only',async()=>{
-  for(const key of [undefined,'fixture-owner-key']){
+  for(const key of [undefined,ownerKey]){
     const {send,calls}=setup({env:{[secretName]:key,OPENAI_API_KEY:'never-use'}});
-    const status=await send({action:'status'});
-    assert.deepEqual(await status.json(),{configured:!!key,secretName});
+    const status=await send(statusBody);
+    assert.deepEqual(await status.json(),{configured:!!key,secretName,provider,invalidKey:false});
     assert.equal(status.headers.get('cache-control'),'no-store');
     assert.equal(calls.length,1);
     assert.equal(calls[0].headers.authorization,'Bearer sandbox-user-token');
@@ -92,19 +93,23 @@ test('one image, stripped metadata, fixed model and schema, no history or identi
   assert.deepEqual(await (await send({...analyze,image:withMetadata})).json(),{items:[item]});
   assert.equal(calls.length,2);
   const c=calls[1],body=JSON.parse(c.body);
-  assert.equal(c.url,'https://api.openai.com/v1/responses');
-  assert.equal(c.headers.Authorization,'Bearer fixture-owner-key');
-  assert.equal(body.model,'gpt-5.4-mini');
-  assert.equal(body.max_output_tokens,1800);
-  assert.equal(body.reasoning.effort,'none');
-  assert.equal(body.store,false);
-  assert.equal(body.text.format.strict,true);
-  assert.deepEqual(body.text.format.schema.properties.items.items.required,Object.keys(item));
-  assert.equal(body.input.length,1);
-  const data=body.input[0].content[0];
-  assert.equal(data.detail,'high');
-  assert(!atob(data.image_url.slice(prefix.length)).includes('SECRET'));
-  for(const forbidden of [user.id,secretName,'sandbox-user-token','fixture-owner-key'])assert(!c.body.includes(forbidden));
+  assert.equal(c.url,'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(c.redirect,'error');
+  assert.equal(c.headers.Authorization,'Bearer '+ownerKey);
+  assert.equal(body.model,'qwen/qwen3.8-27b');
+  assert.equal(body.max_completion_tokens,1800);
+  assert.equal(body.reasoning_effort,'none');
+  assert.equal(body.stream,false);
+  assert.deepEqual(body.response_format,{type:'json_object'});
+  assert.deepEqual(Object.keys(body).sort(),['max_completion_tokens','messages','model','reasoning_effort','response_format','stream','temperature']);
+  assert.equal(body.messages.length,1);
+  const [prompt,data]=body.messages[0].content;
+  assert.match(prompt.text,/JSON/);
+  for(const field of Object.keys(item))assert(prompt.text.includes(field));
+  assert.equal(data.type,'image_url');
+  assert(data.image_url.url.startsWith(prefix));
+  assert(!atob(data.image_url.url.slice(prefix.length)).includes('SECRET'));
+  for(const forbidden of [user.id,secretName,'sandbox-user-token',ownerKey])assert(!c.body.includes(forbidden));
 });
 test('no visible food yields an empty draft, never a fabricated item',async()=>{
   assert.deepEqual(await (await setup({output:result([])}).send()).json(),{items:[]});
@@ -112,7 +117,7 @@ test('no visible food yields an empty draft, never a fabricated item',async()=>{
 test('rejects invalid nutrient ranges, missing data, extra keys, partial answers and excess rows',async()=>{
   const invalid = [{protein:null},{fiber:undefined},{carbs:-1},{kcal:1e8},{fat:80},{grams:0},{unitCount:0},
     {food:' '},{confidence:'unknown'},{extra:true}].map(x=>result([{...item,...x}]));
-  for(const output of [...invalid,result(Array(13).fill(item)),{...result([item]),status:'incomplete'}]){
+  for(const output of [...invalid,result(Array(13).fill(item)),{choices:[{...result([item]).choices[0],finish_reason:'length'}]}]){
     assert.equal((await setup({output}).send()).status,502);
   }
 });
@@ -130,7 +135,8 @@ test('distinguishes configuration, quota, permission and transport without expos
   for(const [config,expected] of [
     [{modelStatus:401},'provider_key'],[{modelStatus:403},'provider_model'],[{modelStatus:404},'provider_model'],
     [{modelStatus:429,output:{error:{code:'insufficient_quota',message:'private details'}}},'provider_quota'],
-    [{modelStatus:429},'rate_limited'],[{timeout:true},'provider_timeout'],[{modelStatus:504},'provider_timeout'],
+    [{modelStatus:429},'rate_limited'],[{modelStatus:429,headers:{'x-ratelimit-remaining-requests':'0'}},'provider_quota'],
+    [{modelStatus:429,headers:{'x-ratelimit-remaining-requests':'88'}},'rate_limited'],[{modelStatus:402},'provider_quota'],[{modelStatus:400,output:{error:{code:'model_decommissioned'}}},'provider_model'],[{timeout:true},'provider_timeout'],[{modelStatus:504},'provider_timeout'],
     [{modelStatus:400,output:{error:{code:'invalid_image'}}},'invalid_image'],
     [{reject:true},'provider_error'],[{output:result([{...item,fiber:-1}])},'invalid_estimate']
   ]){
@@ -141,9 +147,33 @@ test('distinguishes configuration, quota, permission and transport without expos
     assert.equal(calls.length,2);
   }
   for(const configured of [true,false]){
-    const {send,calls,events}=setup({env:{[secretName]:configured?'fixture':undefined}});
-    await send({action:'status'});
-    assert.deepEqual(events,[configured?'status_ready':'status_no_key']);
+    const {send,calls,events}=setup({env:{[secretName]:configured?ownerKey:undefined}});
+    await send(statusBody);
+    assert.deepEqual(events,[configured?'groq_key_present':'groq_no_key']);
     assert.equal(calls.length,1);
   }
+});
+test('stale consent, mismatched provider, multiple providers and credentials are refused before inference',async()=>{
+  const {send,calls}=setup();
+  for (const body of [{action:'status'},{...statusBody,provider:'custom'},{...analyze,provider:undefined},
+    {...analyze,provider:'other'},{...analyze,key:ownerKey},{...analyze,models:['fallback']},{...analyze,endpoint:'other'}]){
+    assert.ok((await send(body)).status>=400);
+  }
+  assert.ok(calls.every(c=>c.method==='GET'));
+});
+test('no alternative credential, including a leftover key from the old app',async()=>{
+ for(const bad of ['sk-test','   ',undefined,'bad-header\nvalue']){
+  const {send,calls,reads}=setup({env:{[secretName]:bad,GROQ_API_KEY:ownerKey,
+   [secretName.replace('GROQ_FREE','OPENAI')]:'obsolete'}});
+  assert.deepEqual(await (await send(statusBody)).json(),{provider,configured:false,secretName,invalidKey:!!bad?.trim()});
+  assert.equal((await send()).status,409);
+  assert.ok(calls.every(c=>c.method==='GET'));
+  assert.ok(reads.every(k=>k.startsWith('SUPABASE_')||k===secretName));
+ }
+});
+test('incomplete, refused, tool-only, and malformed results never populate the editor',async()=>{
+ for(const message of [{refusal:'no'},{tool_calls:[{}]},{content:'not JSON'},{content:'{}'}]){
+  const output=result([item]);Object.assign(output.choices[0].message,message);
+  assert.deepEqual(await (await setup({output}).send()).json(),{error:'invalid_estimate'});
+ }
 });

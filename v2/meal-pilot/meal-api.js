@@ -1,4 +1,5 @@
 // No retries, storage or diary writes. Only allowlisted reasons reach the UI.
+const provider='groq-free';
 const reasons=new Set(['unauthorized','auth_unavailable','not_configured','consent_required',
   'invalid_image','too_large','provider_key','provider_quota','provider_model','provider_timeout',
   'provider_error','rate_limited','invalid_estimate','cancelled']);
@@ -32,21 +33,23 @@ export function mealVision(client,owner,currentOwner) {
     if(result?.error)throw problem(await failureCode(result.error,signal));
     const data=result?.data;
     if(body.action==='status'){
-      if(typeof data?.configured!=='boolean')throw problem('invalid_response');
-      return {configured:data.configured,secretName:data.secretName};
+      if(data?.provider!==provider || typeof data.configured!=='boolean'||typeof data.invalidKey!=='boolean'||
+        !/^LTS_MEAL_GROQ_FREE_[a-f0-9]{32}$/.test(data.secretName)||data.invalidKey&&data.configured)
+        throw problem('invalid_response');
+      return {configured:data.configured,secretName:data.secretName,invalidKey:data.invalidKey};
     }
     if(!Array.isArray(data?.items)||data.items.length>12)throw problem('invalid_response');
     return {items:data.items};
   }
   return {
-    status:signal=>request({action:'status'},signal),
-    analyze:(image,signal)=>request({action:'analyze',image,consent:true},signal)
+    status:signal=>request({action:'status',provider},signal),
+    analyze:(image,signal)=>request({action:'analyze',provider,image,consent:true},signal)
   };
 }
 
 export function photoCopy(img){
   // Redraw locally to omit EXIF, location and name. Try smaller encodings
-  // before sending, never retry a potentially billable operation.
+  // before sending, never submit twice or spend a second unit of the allowance.
   const w=img?.naturalWidth,h=img?.naturalHeight;
   if(!w||!h)throw problem('image');
   const canvas=document.createElement('canvas');

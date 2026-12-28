@@ -16,10 +16,10 @@ const summary=t=>`${format(t.kcal)} kcal · P ${format(t.protein)} g · C ${form
 // Use only our own explanations. Never display raw provider errors, tokens or
 // the file name. Availability checks send no image, unlike an analysis.
 const photoMessages={
- not_configured:'IA desativada. Falta a chave da OpenAI nesta conta.',
- provider_key:'A OpenAI recusou a chave desta conta. Confira a chave antes de tentar de novo.',
- provider_quota:'A conta da OpenAI está sem crédito ou atingiu o limite de gasto.',
- rate_limited:'A OpenAI atingiu o limite de solicitações. Aguarde um pouco.',
+ not_configured:'IA desativada. Falta a chave gratuita do Groq.',
+ provider_key:'O Groq recusou a chave. Confira a configuração.',
+ provider_quota:'Cota gratuita esgotada. Continue pela busca sem perder os itens.',
+ rate_limited:'Limite de solicitações do Groq Free atingido. Use a busca ou tente mais tarde.',
  session:'A sessão expirou. Entre de novo para usar a IA.',
  unauthorized:'A sessão não foi reconhecida. Entre de novo para usar a IA.',
  auth_unavailable:'Não foi possível verificar sua sessão. Tente de novo em instantes.',
@@ -29,10 +29,9 @@ const photoMessages={
  too_large:'A imagem é muito grande. Escolha uma foto menor.',
  invalid_estimate:'A IA devolveu porções ou nutrientes incompletos. Nada foi adicionado.',
  invalid_response:'A resposta da IA não pôde ser lida. Nada foi adicionado.',
- provider_error:'A OpenAI não conseguiu analisar a foto. Tente de novo em instantes.',
- provider_model:'O modelo de visão não está disponível para esta conta.',
- provider_timeout:'A OpenAI demorou demais para responder. Nada foi adicionado.',
- unavailable:'A análise não foi concluída. O serviço de fotos está indisponível.',
+ provider_error:'O Groq não conseguiu analisar a foto. Use a busca ou tente mais tarde.',
+ provider_model:'O modelo de visão do Groq está indisponível. Continue pela busca.',
+ provider_timeout:'O Groq demorou demais para responder. Nada foi adicionado.',
  cancelled:'A análise foi interrompida. Nada foi adicionado.',
  offline:'Sem conexão com a internet. Confira a rede e tente de novo.',
  timeout:'O tempo da análise acabou. Nada foi adicionado.'
@@ -70,6 +69,10 @@ body dialog.ltsMealPilot [data-compact] [data-more]{background:transparent!impor
 .ltsMealPilot [data-compact] [data-confidence]{font-weight:500}
 .ltsMealPilot [data-analyze]{width:100%}
 .ltsMealPilot [data-check]:empty{display:none}
+body dialog.ltsMealPilot [data-configure]{border:0;background:none;padding:0;font-size:14px;text-align:left}
+body dialog.ltsMealPilot [data-analyze]{background:var(--hs-accent,#006d61)!important;color:white!important;border:0}
+body dialog.ltsMealPilot [data-key] code{border-radius:10px;background:#eef6f4;padding:9px;color:#234948;font-size:13px}
+body dialog.ltsMealPilot [data-copy-name]{font-size:14px;margin-top:5px}
 body dialog.ltsMealPilot [data-check]{font-weight:550;color:var(--hs-ink,#253e41)!important;font-size:14px;line-height:1.45}
 .ltsMealPilot [data-photo-actions]{display:flex;flex-wrap:wrap;gap:6px}
 .ltsMealPilot [data-photo-actions] button{font-size:14px;flex:1;padding:7px 6px}
@@ -160,21 +163,29 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     ${fastIndex?'<button data-code-toggle type="button" aria-expanded="false">Código de barras</button>':''}
    </div>
    <div data-code-panel hidden></div>
-   <p data-origin>Foto opcional. Nada é enviado ao escolher a foto.</p>
+   <div data-origin><p>Fotografe um prato por vez. A foto fica aqui até você autorizar o envio.</p>
+    <button type="button" data-configure ${vision?'':'hidden'}>Configurar IA gratuita</button>
+   </div>
    <div data-photo-row><div data-preview></div><button hidden type="button" data-remove-photo>Remover foto</button></div>
    <div data-vision hidden>
     <p data-check role="status" aria-atomic="true"></p>
     <div data-permission hidden>
-     <p>Ao analisar, uma cópia reduzida vai pelo Supabase à OpenAI. Custo estimado de US$ 0,004 por foto.</p>
-     <button type="button" data-analyze>Analisar com IA</button>
+     <p>Ao analisar, você envia a foto reduzida ao Groq pelo Supabase. Use apenas uma conta Free sem pagamento.</p>
+     <button type="button" data-analyze>Analisar com Groq Free</button>
     </div>
     <div data-photo-actions hidden>
      <button type="button" data-photo-manual>${fastIndex?'Buscar alimentos':'Preencher à mão'}</button>
-     <button type="button" data-photo-retry data-recheck>Verificar conexão</button>
+     <button type="button" data-photo-retry data-recheck>Verificar chave</button>
     </div>
-    <details data-setup><summary>IA, privacidade e custo</summary>
-     <p>A análise é opcional. A OpenAI recebe só a imagem reduzida, sem localização ou histórico. Evite rostos e documentos. O LTS não salva a foto. A OpenAI pode reter dados de segurança por até 30 dias.</p>
-     <p data-key hidden>Para usar a IA, cadastre uma <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">chave da OpenAI</a> nos <a href="https://supabase.com/dashboard/project/plztdqyuqcjohiimudnr/functions/secrets" target="_blank" rel="noopener noreferrer">segredos do projeto</a> com o nome abaixo. Nunca cole a chave no diário. Uma análise custa cerca de US$ 0,004, conforme o prato.<code></code></p>
+    <details data-setup><summary>Ativação e privacidade</summary>
+     <div data-key hidden>
+      <p>1. Crie uma <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">chave no Groq Free</a> sem cadastrar cartão. Ative <a href="https://console.groq.com/settings/data-controls" target="_blank" rel="noopener noreferrer">Zero Data Retention</a>.</p>
+      <p>2. Nos <a href="https://supabase.com/dashboard/project/plztdqyuqcjohiimudnr/functions/secrets" target="_blank" rel="noopener noreferrer">segredos do Supabase</a>, use este nome e cole a chave somente no campo de valor.</p>
+      <code></code><button type="button" data-copy-name>Copiar nome</button>
+      <p>3. Salve e volte para verificar a configuração. O app detecta a chave, mas não consulta o plano do Groq. Mantenha a conta no Free.</p>
+     </div>
+     <p>O modelo Qwen 3.8 27B recebe só a imagem reduzida, sem localização ou diário. Evite rostos e documentos. O LTS não guarda a foto.</p>
+     <p>O Groq não treina com a foto sem permissão. Sem retenção zero, pode guardar registros de falhas e abuso por até 30 dias. Ao atingir a cota, use a busca manual.</p>
     </details>
    </div>
    <div data-suggestions aria-live="polite"></div>
@@ -212,6 +223,24 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  const panel=find('[data-vision]'),check=find('[data-check]'),permission=find('[data-permission]');
  const analyze=find('[data-analyze]'),key=find('[data-key]'),usuals=find('[data-usuals]');
  const photoActions=find('[data-photo-actions]'),retry=find('[data-photo-retry]'),setup=find('[data-setup]');
+ const copyName=find('[data-copy-name]'),configure=find('[data-configure]');
+ configure.onclick=()=>{
+  if(analysis||busy||checking||submitted||url)return;
+  photoFirst();setup.open=true;setup.hidden=false;
+  checkAI();
+ };
+ copyName.onclick=async()=>{
+  const code=key.querySelector('code');
+  if(!code.textContent||key.hidden)return;
+  try{
+   await navigator.clipboard.writeText(code.textContent);
+   copyName.textContent='Nome copiado';
+  }catch{
+   const range=document.createRange(),selection=window.getSelection();
+   range.selectNodeContents(code);selection?.removeAllRanges();selection?.addRange(range);
+   copyName.textContent='Selecione o nome e copie';
+  }
+ };
  function photoFirst(){
   // Both "+ Refeição" and "Foto ou código" must put the review rows below
   // their status. Otherwise a successful analysis can scroll past the items.
@@ -224,7 +253,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   check.textContent=message;
   photoActions.hidden=!action;
   retry.hidden=action!=='check'&&action!=='choose';
-  retry.textContent=action==='choose'?'Escolher outra foto':'Verificar conexão';
+  retry.textContent=action==='choose'?'Escolher outra foto':'Verificar chave';
   retry.onclick=action==='choose'?()=>find('[data-photo=gallery]').click():checkAI;
  }
  function showPhotoError(err,stage){
@@ -234,10 +263,12 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     checkingStatus&&['invalid_response','unavailable'].includes(code)?'Não foi possível verificar se a IA está ativa.':
     photoMessages[code]||(checkingStatus?'Não foi possível conectar à IA.':'A análise não foi concluída. Confira a conexão.');
   const choose=['image','invalid_image','too_large'].includes(code);
-  const recheck=checkingStatus||['session','unauthorized','auth_unavailable','not_configured','provider_key','provider_model','provider_quota'].includes(code);
-  permission.hidden=choose||recheck;
-  analyze.textContent='Tentar de novo com IA';
-  photoMessage(message+(checkingStatus?' A foto ficou no aparelho.':''),choose?'choose':recheck?'check':'manual');
+  const exhausted=['provider_quota','rate_limited'].includes(code);
+  const recheck=checkingStatus||['session','unauthorized','auth_unavailable','not_configured','provider_key','provider_model'].includes(code);
+  permission.hidden=choose||recheck||exhausted;
+  if(code==='provider_key'&&key.querySelector('code').textContent)key.hidden=false;
+  analyze.textContent='Tentar de novo com Groq Free';
+  photoMessage(message+(checkingStatus&&photoUsed?' A foto ficou no aparelho.':''),choose?'choose':recheck?'check':'manual');
  }
  find('[data-photo-manual]').onclick=()=>{
   if(busy||submitted||analysis)return;
@@ -263,7 +294,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   find('[data-origin]').hidden=false;
   check.textContent='';key.querySelector('code').textContent='';
   if(!busy&&!submitted){save.disabled=!container.children.length;container.inert=usuals.inert=suggestions.inert=false;add.disabled=container.children.length>=40;}
-  analyze.disabled=false;analyze.textContent='Analisar com IA';setup.hidden=setup.open=false;
+  analyze.disabled=false;analyze.textContent='Analisar com Groq Free';setup.hidden=setup.open=false;
   if(url)URL.revokeObjectURL(url);
   url=null;photoUsed=false;
   preview.replaceChildren();suggestions.replaceChildren();
@@ -464,7 +495,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   find('[data-recent]').append(chip);
  }
  async function checkAI(){
-  if(!photoUsed||analysis||busy||submitted)return;
+  if(analysis||busy||submitted||(!photoUsed&&url))return;
   if(!vision){
    setup.hidden=true;
    photoMessage('Não foi possível acessar a IA. A foto ficou no aparelho.','manual');
@@ -473,21 +504,23 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   checking?.abort();
   const req=checking=new AbortController();
   permission.hidden=key.hidden=true;
-  analyze.textContent='Analisar com IA';
-  photoMessage('Verificando se a IA está ativa…');
+  analyze.textContent='Analisar com Groq Free';
+  photoMessage('Verificando a chave do Groq…');
   try{
    const info=await photoRequest(req,9000,signal=>vision.status(signal));
    if(req!==checking)return;
    if(typeof info?.configured!=='boolean')throw Error();
+   if(!/^LTS_MEAL_GROQ_FREE_[a-f0-9]{32}$/.test(info.secretName))throw Error();
+   key.querySelector('code').textContent=info.secretName;
+   copyName.textContent='Copiar nome';
    if(info.configured){
-    permission.hidden=false;
-    photoMessage('');
+    permission.hidden=!photoUsed;
+    setup.open=false;
+    photoMessage(photoUsed?'':'Chave encontrada. Escolha uma foto para analisar.');
     return;
    }
-   if(/^LTS_MEAL_OPENAI_[a-f0-9]{32}$/.test(info.secretName)){
-    key.hidden=false;key.querySelector('code').textContent=info.secretName;
-   }
-   showPhotoError({code:'not_configured'},'status');
+   key.hidden=false;
+   showPhotoError({code:info.invalidKey?'provider_key':'not_configured'},'status');
   }catch(error){if(req===checking)showPhotoError(error,'status');}
   finally{if(req===checking)checking=null;}
  }
@@ -496,7 +529,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   photoFirst();
   const req=analysis=new AbortController();
   analyze.disabled=save.disabled=add.disabled=container.inert=usuals.inert=suggestions.inert=true;
-  photoMessage('Identificando alimentos…');status.textContent='';
+  setup.open=false;photoMessage('Identificando alimentos…');status.textContent='';
   try{
    let image;
    try{image=photoCopy(preview.querySelector('img'));}

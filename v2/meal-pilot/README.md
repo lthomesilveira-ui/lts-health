@@ -11,7 +11,7 @@ de até nove registros confirmados do mesmo alimento no histórico carregado.
 
 Escolher uma foto permite a leitura local por cor e textura. A imagem
 é descartada ao fechar o formulário ou remover a foto. A consulta de
-disponibilidade envia apenas a ação de consulta ao Supabase.
+disponibilidade envia apenas a ação e o nome do provedor ao Supabase.
 
 Para pratos mistos, o aparelho usa cor e textura em toda a imagem para
 filtrar opções da tabela TACO. As opções podem incluir alimentos parecidos,
@@ -23,33 +23,42 @@ não duplicam as opções. Use uma foto por prato para a análise externa.
 
 Se a foto não abrir ou a IA não estiver disponível, o aviso explica o motivo.
 **Buscar alimentos** permite continuar na mesma refeição sem apagar o rascunho.
-Verificar a conexão só consulta a disponibilidade. Apenas um novo toque
-em **Analisar com IA** pode solicitar uma análise cobrada.
+**Verificar chave** consulta apenas a presença e o formato do segredo. O
+primeiro envio autorizado verifica se a chave é aceita pelo provedor.
 
-O servidor registra códigos técnicos fixos sob `meal.vision.` para distinguir
-chave ausente, crédito insuficiente, autorização recusada, fila, resposta
-inválida, imagem ilegível e tempo esgotado. Não registre conteúdo de pedidos,
-respostas, identificadores de pessoas, nomes de arquivos nem imagens.
-A verificação autenticada de publicação consulta apenas `status` e verifica
-o formato da resposta sem emitir o estado da conta no GitHub.
+## Foto no Groq Free
 
-## Análise opcional pela OpenAI
+1. Entre em **Nutrição → Foto ou código → Configurar IA gratuita**.
+   Toque em **Copiar nome**. Esse nome é exclusivo da conta e não é a chave.
+2. Em uma organização [Groq Free](https://console.groq.com/keys) sem pagamento,
+   crie uma chave. Ative [Zero Data Retention](https://console.groq.com/settings/data-controls).
+3. No painel de segredos das Edge Functions do Supabase, use o nome copiado
+   e salve a chave somente como valor. Volte ao aplicativo e toque em
+   **Verificar chave**. Excluir o segredo desativa a integração.
+4. Fotografe um prato. **Analisar com Groq Free** autoriza o envio de uma
+   única imagem JPEG reduzida a 1.024 px pelo Supabase à Groq. A foto é
+   separada da conta e do diário e os metadados são removidos. Evite dados
+   pessoais no enquadramento. O modelo Qwen 3.8 27B é de prévia. Os itens,
+   porções e nutrientes são estimativas, sempre editáveis.
 
-A função `health-meal-vision` autentica a sessão e procura apenas o
-segredo específico da conta. Para habilitar com a aprovação do titular,
-abra uma foto e consulte **IA, privacidade e custo**. Copie o nome do segredo
-exibido ali para o painel de segredos do Supabase e configure o valor
-diretamente no painel. Não guarde a chave no repositório, navegador ou diário.
-Remover o segredo desabilita o serviço. O aplicativo não usa uma chave compartilhada.
+A função `health-meal-vision` autentica a sessão, usa apenas o segredo
+`LTS_MEAL_GROQ_FREE_` seguido do UUID do titular em minúsculas sem hífens
+e exige consentimento específico para `groq-free`. A chave não passa pelo
+app. Não há reenvios automáticos, rotas pagas alternativas ou chave global.
+A gratuidade depende de manter a organização no plano Free. O app não pode
+verificar o plano da chave. Não configure uma chave de organização pagante.
 
-**Analisar com IA** autoriza o envio de uma imagem JPEG reduzida a 1.024 px
-pelo Supabase para a API Responses da OpenAI. O serviço remove metadados,
-não envia o histórico, usa `store: false` e não grava no diário. O modelo
-`gpt-5.4-mini` sugere até 12 itens. A confiança é qualitativa e as porções
-são estimativas. O preço depende dos tokens processados. A API pode reter
-dados de segurança por até 30 dias. Não há segunda tentativa automática.
-Revise o [preço](https://developers.openai.com/api/docs/pricing/) e a
-[política de dados](https://developers.openai.com/api/docs/guides/your-data/).
+Na cota publicada de 100 requisições ou 200 mil tokens por dia e 10
+requisições ou 8 mil tokens por minuto, vale o primeiro limite atingido pela
+organização. A cota real de fotos varia. Ao receber limite ou erro, continue
+pela busca manual. Consulte os [limites](https://console.groq.com/docs/rate-limits),
+a [documentação de visão](https://console.groq.com/docs/vision) e a
+[retenção de dados](https://console.groq.com/docs/your-data).
+
+A função registra apenas eventos técnicos fixos sob `meal.vision.`, sem
+imagens, conteúdo de pedidos, respostas, nomes de arquivos ou identificadores.
+O teste autenticado de publicação consulta somente a configuração, sem expor
+o estado da conta no GitHub ou chamar o modelo.
 
 ## Confirmação
 

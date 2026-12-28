@@ -15,6 +15,7 @@ function setup(){
  client.functions.invoke=async(name,args)=>{
   if(name!=='health-meal-vision')return other(name,args);
   const {body}=args;
+  if(body.provider!=='groq-free')throw Error('Unexpected provider');
   window.aiCalls.push(body);
   // Match Supabase's FunctionsHttpError.context without contacting a provider.
   const failure=(code,status)=>({data:null,error:{
@@ -23,7 +24,7 @@ function setup(){
       {status,headers:{'content-type':'application/json'}})
   }});
   if(body.action==='status'&&window.mode==='expired')return failure('unauthorized',401);
-  if(body.action==='status')return {data:{configured:window.mode!=='off',secretName:'LTS_MEAL_OPENAI_'+'1'.repeat(32)}};
+  if(body.action==='status')return {data:{provider:'groq-free',invalidKey:window.mode==='bad_format',configured:!['off','bad_format'].includes(window.mode),secretName:'LTS_MEAL_GROQ_FREE_'+'1'.repeat(32)}};
   if(body.action!=='analyze'||!body.consent||window.mode==='off')throw Error('Unexpected transfer');
   const codes={provider_key:502,provider_quota:429,provider_timeout:504,
     provider_model:502,invalid_image:400,rate_limited:429};
@@ -103,7 +104,7 @@ try{
  const expectIssue=async pattern=>{
    await check.filter({hasText:pattern}).waitFor();
    await manual.waitFor();
-   assert.doesNotMatch(await check.innerText(),/private-test-detail|never-upload|data:image|LTS_MEAL_OPENAI/i);
+   assert.doesNotMatch(await check.innerText(),/private-test-detail|never-upload|data:image|LTS_MEAL_|OpenAI/i);
    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
      el.querySelector('.meal-scroll').scrollWidth<=el.clientWidth+1));
    assert.equal(await writes(),0);
@@ -121,7 +122,7 @@ try{
  await open('off');await photo();
  await expectIssue(/IA desativada.*chave/i);
  assert.equal(await analyze.isVisible(),false);
- assert.deepEqual(await page.evaluate(()=>window.aiCalls),[{action:'status'}]);
+ assert.deepEqual(await page.evaluate(()=>window.aiCalls),[{action:'status',provider:'groq-free'}]);
  await dialog.locator('[data-slot-pick=lunch]').tap();
  await capture('foto-sem-chave');
  const rice=await manualSearch('arroz branco');
@@ -131,7 +132,11 @@ try{
  await dialog.locator('[data-photo-retry]').tap();
  await analyze.waitFor();
  assert.deepEqual(await calls(),['status','status']);
- await analyze.tap();await expectIssue(/sem crédito|limite de gasto/i);
+ assert.match(await dialog.locator('[data-permission]').innerText(),/Groq.*Supabase.*Free/i);
+ await analyze.tap();await expectIssue(/Cota gratuita esgotada/i);
+ assert.equal(await analyze.isVisible(),false);
+ assert.equal(await dialog.locator('[data-photo-retry]').isVisible(),false);
+ await capture('cota-gratuita');
  assert.deepEqual(await calls(),['status','status','analyze']);
  const beans=await manualSearch('feijao carioca');
  assert.match(await beans.innerText(),/feijão carioca/i);
@@ -145,6 +150,26 @@ try{
  assert.ok(await dialog.locator('button[type=submit]').isEnabled());
  assert.equal(await writes(),0);
  await capture('foto-rascunho');
+ await close();
+ // One-time setup before choosing an image. It never receives a credential.
+ const beforeSetup=await calls();
+ await open('off');await dialog.locator('[data-configure]').tap();
+ await expectIssue(/IA desativada.*chave/i);
+ const setup=dialog.locator('[data-setup]');
+ assert.ok(await setup.locator('[data-copy-name]').isVisible());
+ assert.equal(await setup.locator('code').textContent(),'LTS_MEAL_GROQ_FREE_'+'1'.repeat(32));
+ assert.equal(await setup.locator('input').count(),0);
+ assert.equal(await dialog.locator('[data-preview] img').count(),0);
+ assert.equal(await analyze.isVisible(),false);
+ assert.doesNotMatch(await dialog.innerText(),/OpenAI|US\$|crédito/);
+ await check.evaluate(el=>el.scrollIntoView({block:'start'}));
+ await capture('ativar-groq');
+ await mode('bad_format');await dialog.locator('[data-photo-retry]').tap();
+ await expectIssue(/recusou a chave/i);
+ await mode('ok');await dialog.locator('[data-photo-retry]').tap();
+ await check.filter({hasText:/Chave encontrada/}).waitFor();
+ assert.equal(await analyze.isVisible(),false);
+ assert.deepEqual(await calls(),[...beforeSetup,'status','status','status']);
  await close();
  // Invalid local bytes never reach the availability check or the model.
  const beforeInvalid=await calls();
@@ -169,6 +194,7 @@ try{
    const before=await calls();
    await open(value);await photo();await analyze.tap();
    await expectIssue(message);
+   if(value==='rate_limited')assert.equal(await analyze.isVisible(),false);
    assert.deepEqual(await calls(),[...before,'status','analyze'],'one analysis per consent');
    assert.equal(await dialog.locator('[data-items] section').count(),0);
    await close();
@@ -214,7 +240,7 @@ try{
   const img=new Image();img.src=body.image;await img.decode();
   return [window.aiCalls.length,Object.keys(body).sort(),img.naturalWidth,img.naturalHeight,body.image.startsWith('data:image/jpeg;base64,')];
  });
- assert.deepEqual(sent,[previousCalls+7,['action','consent','image'],1024,768,true]);
+ assert.deepEqual(sent,[previousCalls+7,['action','consent','image','provider'],1024,768,true]);
  await field('unitCount').fill('');await field('unitCount').fill('3');
  assert.equal(await field('grams').inputValue(),'150');
  assert.equal(await field('kcal').inputValue(),'219');
@@ -249,8 +275,16 @@ try{
  await photo();await analyze.tap();await dialog.locator('[data-usual]:visible').first().tap();
  assert.equal(await field('grams').inputValue(),'150');
  await close();assert.equal(await writes(),0);
+ await page.goto(base+'#nutricao');await mode('off');
+ await page.locator('[data-meal-capture]:enabled').first().tap();
+ await dialog.waitFor();
+ await dialog.locator('[data-configure]').tap();
+ await expectIssue(/IA desativada.*Groq/i);
+ assert.equal(await dialog.locator('[data-copy-name]').isVisible(),true);
+ assert.equal(await writes(),0);
+ await close();
  assert.deepEqual(errors,[]);
- console.log('390px / '+engine.name()+': disabled, unreadable image, session, key, quota, timeout, model, rate limit, invalid results, manual search retaining lunch and 145 g, zero writes before consent, 1024px JPEG, 3 estimates, units, grams, replace, delete, add, fiber, confirm once, reload and reuse passed with no external request.');
+ console.log('390px / '+engine.name()+': Groq Free setup on Hoje + Nutrition without image, daily quota and 429 to search, disabled, unreadable image, session, key, quota, timeout, model, rate limit, invalid results, manual search retaining lunch and 145 g, zero writes before consent, 1024px JPEG, 3 estimates, units, grams, replace, delete, add, fiber, confirm once, reload and reuse passed with no external request.');
 }catch(error){
  if(page){
    if(dir)await page.screenshot({path:path.join(dir,'qa-failure-390.png'),scale:'css'}).catch(()=>{});
