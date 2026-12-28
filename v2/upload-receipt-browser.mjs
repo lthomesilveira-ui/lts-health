@@ -5,10 +5,34 @@ async function revealReading(page,key){
   await details.locator(':scope > summary').waitFor();
   const summary=details.locator(':scope > summary');
   if(!await details.evaluate(node=>node.open)){
-    await summary.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-    await summary.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(true)))));
-    if(await page.evaluate(()=>navigator.maxTouchPoints>0))await summary.tap();else await summary.click();
-    await page.waitForFunction(k=>document.querySelector('details[data-disclosure="'+k+'"]')?.open,key,{timeout:5000});
+    // Target the label, away from the side of the inner scrollport. On WebKit
+    // the receipt may still be scrolling into view after its focus event.
+    const position={x:38,y:25};
+    await summary.evaluate(async(el,p)=>{
+      await document.fonts.ready;
+      const host=document.querySelector('#screenHost');
+      const frame=()=>new Promise(done=>requestAnimationFrame(done));
+      el.scrollIntoView({block:'center',behavior:'instant'});
+      let stable=0,last;
+      for(let i=0;i<90&&stable<6;i++){
+        await frame();
+        const r=el.getBoundingClientRect(),key=[host.scrollTop,r.x,r.y].join(':');
+        const hit=el.contains(document.elementFromPoint(r.left+p.x,r.top+p.y));
+        stable=hit&&key===last?stable+1:0;last=key;
+      }
+      if(stable<6)throw Error('File disclosure is not reachable');
+      window.__uploadQA.archiveEvents=[];
+      for(const type of ['pointerdown','pointerup','pointercancel','click','toggle'])document.addEventListener(type,e=>{
+        window.__uploadQA.archiveEvents.push([type,e.target.id||e.target.tagName,el.isConnected,e.clientX,e.clientY,host.scrollTop]);
+      },{capture:true,once:true});
+    },position);
+    if(await page.evaluate(()=>navigator.maxTouchPoints>0))await summary.tap({position});else await summary.click({position});
+    try{
+      await page.waitForFunction(k=>document.querySelector('details[data-disclosure="'+k+'"]')?.open,key,{timeout:5000});
+    }catch(err){
+      console.error('File disclosure',key,await page.evaluate(()=>JSON.stringify(window.__uploadQA.archiveEvents)));
+      throw err;
+    }
   }
 }
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -77,7 +101,7 @@ for(const [engine,name] of [[chromium,'chromium'],[webkit,'webkit']]){
  const browser=await engine.launch({headless:true});
  for(const width of [320,393,1440])for(const mode of ['review','imported','rejected','inspect-failure','refresh-failure','metadata-failure','storage-failure','leave','signout']){
   console.log('Upload case:',name,width,mode);
-  const page=await browser.newPage({viewport:{width,height:650},hasTouch:width<=840}),external=[],errors=[];
+  const page=await browser.newPage({viewport:{width,height:650},hasTouch:width<=840,isMobile:width<=840}),external=[],errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
