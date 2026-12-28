@@ -34,7 +34,17 @@ async function revealReading(page,key){
         window.__uploadQA.archiveEvents.push([type,e.target.id||e.target.tagName,el.isConnected,e.clientX,e.clientY,host.scrollTop]);
       },{capture:true,once:true});
     },position);
-    if(await page.evaluate(()=>navigator.maxTouchPoints>0))await summary.tap({position});else await summary.click({position});
+    // Use the explicit hasTouch profile. Desktop WebKit can report zero
+    // maxTouchPoints even for an emulated touchscreen. Sending a mouse click
+    // there also adds a second auto-scroll after the verified hit test.
+    const touch=page.viewportSize().width<=840;
+    const point=await summary.evaluate((el,p)=>{
+      const r=el.getBoundingClientRect(),x=r.left+p.x,y=r.top+p.y;
+      if(!el.contains(document.elementFromPoint(x,y)))throw Error('Archive label obscured');
+      return {x,y};
+    },position);
+    if(touch)await page.touchscreen.tap(point.x,point.y);
+    else await page.mouse.click(point.x,point.y);
     try{
       await page.waitForFunction(k=>document.querySelector('details[data-disclosure="'+k+'"]')?.open,key,{timeout:5000});
     }catch(err){
