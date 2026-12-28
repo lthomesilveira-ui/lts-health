@@ -71,9 +71,9 @@ function archiveMealBlocks(rows){
     const subtotal=showSubtotal?['calories_kcal','protein_g','carbs_g','fat_g'].map(field=>
       list.every(r=>num(r[field])!=null)?list.reduce((s,r)=>s+num(r[field]),0):null):null;
     const heading=list.length===1&&list[0].meal_name===label?'':`<h4>${esc(label)}${subtotal?'<span>'+v(subtotal[0],'kcal')+'</span>':''}</h4>`;
-    return `<section class="mbHistory" data-archive-slot="${key}">${heading}
+    return `<div class="mbHistory" role="group" aria-label="${esc(label)}" data-archive-slot="${key}">${heading}
       ${subtotal?blockMacros({protein:subtotal[1],carbs:subtotal[2],fat:subtotal[3]}):''}
-      ${list.map(row=>`<article><b>${esc(row.meal_name||'Refeição')}</b><p>${v(row.calories_kcal,'kcal')} · ${v(row.protein_g,'g proteína')} · ${v(row.carbs_g,'g carboidratos')} · ${v(row.fat_g,'g gorduras')}</p>${row.record_status==='quarantined'?'<p>Este registro precisa de conferência; o valor original está mantido.</p>':''}${row.notes?`<p>${esc(row.notes)}</p>`:''}</article>`).join('')}</section>`;
+      ${list.map(row=>`<article><b>${esc(row.meal_name||'Refeição')}</b><p>${v(row.calories_kcal,'kcal')} · ${v(row.protein_g,'g proteína')} · ${v(row.carbs_g,'g carboidratos')} · ${v(row.fat_g,'g gorduras')}</p>${row.record_status==='quarantined'?'<p>Este registro precisa de conferência; o valor original está mantido.</p>':''}${row.notes?`<p>${esc(row.notes)}</p>`:''}</article>`).join('')}</div>`;
   }).join('');
 }
 function renderArchiveDiary(a,goals){
