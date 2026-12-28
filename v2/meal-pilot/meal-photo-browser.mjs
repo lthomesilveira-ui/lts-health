@@ -281,6 +281,15 @@ try{
  await dialog.locator('[data-configure]').tap();
  await expectIssue(/IA desativada.*Groq/i);
  assert.equal(await dialog.locator('[data-copy-name]').isVisible(),true);
+ const startNutrition=(await calls()).length;
+ await mode('rate_limited');await photo();
+ await analyze.waitFor();
+ assert.deepEqual((await calls()).slice(startNutrition),['status']);
+ await analyze.tap();await expectIssue(/limite de solicitações/i);
+ const beef=await manualSearch('carne bovina de panela');
+ assert.match(await beef.innerText(),/acém/i);
+ await beef.tap();
+ assert.deepEqual((await calls()).slice(startNutrition),['status','analyze']);
  assert.equal(await writes(),0);
  await close();
  assert.deepEqual(errors,[]);
