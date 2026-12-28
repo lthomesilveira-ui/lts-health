@@ -131,7 +131,9 @@ try{
     await noOverflow(page);await capture(page,'.ltsReviewExport',`${dir}/${label}-consultation.png`);
     await page.locator('[data-report-section="reportHydration"]').click();assert.equal(new URL(page.url()).hash,'#analise','section jump does not corrupt app routing');
     assert.equal(await page.locator('[data-disclosure="report-workspace-water"]').getAttribute('open'),'','direct evidence link opens its workspace');
-    await page.locator('#analysisPeriod').selectOption('90');await page.waitForFunction(()=>document.querySelector('#analysisPeriod')?.value==='90');
+    const periodBefore=await page.locator('#analysisPeriod').elementHandle();
+    await page.locator('#analysisPeriod').selectOption('90');
+    await page.waitForFunction(previous=>!previous.isConnected&&document.querySelector('#analysisPeriod')?.value==='90',periodBefore);
     assert.equal(await page.locator('[data-review-view="consultation"]').getAttribute('aria-pressed'),'true','period change preserves the current task');
     await page.evaluate(async()=>{const {state}=await import('./src/core.js');state.domainStatus.sourceMetrics='error';state.domainStatus.sets='error';state.ui.reviewView='overview';const {renderUsefulReports}=await import('./src/reports-screen.js');document.querySelector('#screenHost').innerHTML=renderUsefulReports();});
     await revealReading(page,'report-reading-depth');

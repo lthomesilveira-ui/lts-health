@@ -8,6 +8,13 @@ async function revealReading(page,key){
     // Target the label, away from the side of the inner scrollport. On WebKit
     // the receipt may still be scrolling into view after its focus event.
     const position={x:38,y:25};
+    await page.waitForFunction(k=>{
+      const node=document.querySelector('details[data-disclosure="'+k+'"] > summary');
+      if(!node||node!==window.__uploadQA.readyFileRow){
+        window.__uploadQA.readyFileRow=node;window.__uploadQA.frames=0;return false;
+      }
+      return ++window.__uploadQA.frames>=5;
+    },key);
     await summary.evaluate(async(el,p)=>{
       await document.fonts.ready;
       const host=document.querySelector('#screenHost');
@@ -18,6 +25,7 @@ async function revealReading(page,key){
         await frame();
         const r=el.getBoundingClientRect(),key=[host.scrollTop,r.x,r.y].join(':');
         const hit=el.contains(document.elementFromPoint(r.left+p.x,r.top+p.y));
+        if(!hit)el.scrollIntoView({block:'center',behavior:'instant'});
         stable=hit&&key===last?stable+1:0;last=key;
       }
       if(stable<6)throw Error('File disclosure is not reachable');

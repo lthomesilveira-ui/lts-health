@@ -67,7 +67,17 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    await page.locator('#calendar-source-protein').selectOption('');await stable(page,'analise');assert.match(await week.innerText(),/7\/7 dias encerrados/);assert.equal(await week.locator('.ltsCalendarMetricValue').innerText(),'100 g');assert.match(await week.innerText(),/Origin A.*Automática/s);
    assert.match(await week.locator('.ltsCalendarComparison').innerText(),/100 g → 100 g/,'same-origin comparison, not pooled values');
    await week.locator('.ltsCalendarMetricValue').evaluate(element=>element.scrollIntoView({block:'center'}));await page.screenshot({path:`${directory}/${engine}-${width}-week12-18.png`});
-   await page.evaluate(()=>location.hash='#hoje');if(origin.pathname==='/v2/')await page.locator('[data-week-pane="legacy"]').click();await stable(page);await chooseDashboardSource(page,'protein','');await page.locator('[data-dashboard-mode="day"]').click();await stable(page);
+   await page.evaluate(()=>location.hash='#hoje');
+   if(origin.pathname==='/v2/'){
+    // Wait through the initial route scroll and asynchronous daily redraw.
+    await page.waitForFunction(()=>{
+      const node=document.querySelector('[data-week-pane="legacy"]');
+      if(!node||node!==window.__homeHistoryTarget){window.__homeHistoryTarget=node;window.__homeHistoryFrames=0;return false;}
+      return ++window.__homeHistoryFrames>=6;
+    });
+    await page.locator('[data-week-pane="legacy"]').click();
+   }
+   await stable(page);await chooseDashboardSource(page,'protein','');await page.locator('[data-dashboard-mode="day"]').click();await stable(page);
    assert.deepEqual(await geometry(page),baseline,'return to Dia preserves seven-card layout and dimensions');
    assert.equal(await page.locator('[data-dashboard-card] > .healthSourceWindow').count(),0);await quality(page,'[data-health-dashboard]');
    await page.locator('[data-disclosure="dashboard-metric-protein"] > summary').click();await stable(page);assert.match((await page.locator('#dashboard-source-protein option').allTextContents()).join(' '),origin.pathname==='/v2/'?/Origin B.*Hoje/:/Origin B.*1\/1 dias/,'today value counts as one recorded day without entering means');
