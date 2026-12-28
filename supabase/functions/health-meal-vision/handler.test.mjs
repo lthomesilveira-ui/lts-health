@@ -14,14 +14,16 @@ const result = items => ({status:'completed', output:[{type:'message',content:[
   {type:'output_text', text:JSON.stringify({items})}
 ]}]});
 const setup = (overrides={}) => {
-  const calls = [], reads = [];
+  const calls = [], reads = [], events = [];
   const env = {SUPABASE_URL:'https://sandbox.invalid', SUPABASE_ANON_KEY:'public-fixture', [secretName]:'fixture-owner-key', ...overrides.env};
   const handler = createMealVisionHandler({
+    report(code){events.push(code);},
     getEnv(name) { reads.push(name);return env[name]; },
     async request(url,opts) {
       calls.push({url:String(url),...opts});
       if (String(url) === 'https://sandbox.invalid/auth/v1/user')
         return Response.json(overrides.user ?? user,{status:overrides.status ?? 200});
+      if(overrides.timeout)throw new DOMException('private details','TimeoutError');
       if (overrides.reject) throw Error('do not leak private details');
       return Response.json(overrides.output ?? result([item]), {status:overrides.modelStatus ?? 200});
     }
@@ -32,7 +34,7 @@ const setup = (overrides={}) => {
       body:method==='POST'?JSON.stringify(payload):undefined
     }));
   }
-  return {send, calls, reads};
+  return {send, calls, reads, events};
 };
 
 test('exact origin and preflight only, no cookie auth',async()=>{
@@ -121,5 +123,27 @@ test('no automatic provider retries, errors are redacted',async()=>{
     assert.equal(res.status,overrides.modelStatus===429?429:502);
     assert.doesNotMatch(await res.text(),/private details|fixture|data:image|Pão/);
     assert.equal(calls.length,2);
+  }
+});
+
+test('distinguishes configuration, quota, permission and transport without exposing provider messages',async()=>{
+  for(const [config,expected] of [
+    [{modelStatus:401},'provider_key'],[{modelStatus:403},'provider_model'],[{modelStatus:404},'provider_model'],
+    [{modelStatus:429,output:{error:{code:'insufficient_quota',message:'private details'}}},'provider_quota'],
+    [{modelStatus:429},'rate_limited'],[{timeout:true},'provider_timeout'],[{modelStatus:504},'provider_timeout'],
+    [{modelStatus:400,output:{error:{code:'invalid_image'}}},'invalid_image'],
+    [{reject:true},'provider_error'],[{output:result([{...item,fiber:-1}])},'invalid_estimate']
+  ]){
+    const {send,calls,events}=setup(config);
+    const res=await send();
+    assert.deepEqual(await res.json(),{error:expected});
+    assert.deepEqual(events,[expected]);
+    assert.equal(calls.length,2);
+  }
+  for(const configured of [true,false]){
+    const {send,calls,events}=setup({env:{[secretName]:configured?'fixture':undefined}});
+    await send({action:'status'});
+    assert.deepEqual(events,[configured?'status_ready':'status_no_key']);
+    assert.equal(calls.length,1);
   }
 });
