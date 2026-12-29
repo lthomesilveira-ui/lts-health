@@ -22,7 +22,18 @@ async function readDiary(key,owner,force){
   requests.set(key,read);
   const active=()=>requests.get(key)===read&&status===state.domainStatus&&state.session?.user?.id===owner&&status[key]==='loading';
   status[key]='loading';
-  read.done=fetchAll(table,columns,'entry_date',false,'entry_id',sb,filters)
+  const fetchDiary=async()=>{
+    const controller=key==='waterEntries'?new AbortController():null;
+    const timer=controller&&setTimeout(()=>controller.abort(),18000);
+    try{return await fetchAll(table,columns,'entry_date',false,'entry_id',sb,filters,controller?.signal);}
+    finally{clearTimeout(timer);}
+  };
+  read.done=fetchDiary()
+    .catch(async error=>{
+      if(key!=='waterEntries'||!active())throw error;
+      await new Promise(resolve=>setTimeout(resolve,300));
+      if(active())return fetchDiary();
+    })
     .then(rows=>{if(active()){state.data[key]=rows;status[key]='ready';}})
     .catch(()=>{if(active()){state.data[key]=[];status[key]='error';}})
     .finally(()=>{if(requests.get(key)===read)requests.delete(key);});

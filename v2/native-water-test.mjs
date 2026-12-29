@@ -18,3 +18,16 @@ const store={data:{waterEntries:[event('old',1000,'drink',yesterday),...rows]},s
 let model=readings(store,'7',date).metrics.water;
 assert.equal(model.today.value,750);assert.equal(model.count,1);assert.equal(model.value,1000);
 console.log('Native water: duplicate ID, correction, undo, no automatic sum, explicit reconciliation, coverage and scope passed.');
+
+const {repeatsLastDrink}=await import('./src/native-water-model.js');
+const now=Date.parse('2026-01-05T03:00:10.000Z');
+const tap=(ago,volume_ml=700,kind='drink')=>({kind,volume_ml,created_at:new Date(now-ago).toISOString()});
+assert.equal(repeatsLastDrink([tap(11000)],700,now),true); // includes midnight
+assert.equal(repeatsLastDrink([tap(59999)],700,now),true);
+assert.equal(repeatsLastDrink([tap(60000)],700,now),false);
+assert.equal(repeatsLastDrink([tap(61000)],700,now),false);
+assert.equal(repeatsLastDrink([tap(7000),tap(2000,250)],700,now),false);
+assert.equal(repeatsLastDrink([tap(2000,250),tap(7000)],250,now),true);
+assert.equal(repeatsLastDrink([tap(2000,0),tap(4000,700,'use_imported')],700,now),false);
+assert.equal(repeatsLastDrink([],700,now),false);
+console.log('Repeated water: most recent active native event only, volume changes and 60s boundary passed.');

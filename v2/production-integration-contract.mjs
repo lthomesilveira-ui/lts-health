@@ -22,6 +22,7 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
+ ['health-cockpit.js','5cc88ad045d90a12afaf9c16b5aa7ca95e9838cedfc309173be904f1758d4b3f'],
  ['recovery-layout-v2.js','3e7a047345057e6984dd43b7e9a6f72cf9b0e8b1ad67f59948177ae3f30aea9b'],
  ['workout-entry-ui.js','81f27b156e1c3fe7ee92f3bdff56fab91023292fc04332a8bb9d8431d00adbf9'],
  ['workout-composer.js','72f757b7a128ed0ddb7a86c40f8800b720a4e8e0142c0c9633685ffb2f1a6701'],
@@ -37,7 +38,7 @@ const reviewedProduction=new Map([
  ['evolution-body-chart.js','eb8a9ae9ec019fd1bffe429109f88acc3c0ce485a2fd7af590ee1b326ac3935c'],
  ['mobile-study.js','d66ecf74eaee710bb50e6552f8c0dc23dce8106b6b476071962ced7dc300cc2a'],
  ['integrated-review-view.js','39e25aae06a47afd8c4357d560493a844eeb8404e790aa6a7d5feeae5beebfa1'],
- ['health-dashboard.js','36dcf65131b2dfc3c169edafb379c96230c14d858b48070181a493503e2e3fb4'],
+ ['health-dashboard.js','1e2da3170b52ef825b1cc9e9ba3d02d326ed2cf3695718647c4754b1345ce4e3'],
  ['treatment-screen.js','7e8804dd75fe7c0d936b7aa2a9e32fa4a88e0a63fd58925b86bd49ffc920cc15'],
  ['labs-layout-v2.js','f84322303fe4e82880bf22701a5d72e57513d1309f570d2a32fb39a4b74a3c82'],
  ['evolution-overview.js','bc9705c625d19dca6973b8af312d174ab458aea56eb42d609636949cb381185c'],
@@ -54,7 +55,7 @@ const reviewedProduction=new Map([
  ['calendar-report-model.js','56c2b126defbea10bdb2a273a2e5a3a6afb51dc47c0a4f9698d48f3f417ebcb4'],
  ['calendar-report-view.js','2620b2dbd48a168df2b757cf77316dd9b5528127673e18341e1ca833d0c678ab'],
  ['composition-layout-v2.js','f5675314c7e8e5311081fa06f77427b483f8c6ab69442ef353e74e51897eb4d8'],
- ['data-layer.js','ac98d3381930ff9efbbf5c78e656ddc91dad2311af066889d4673a6d56d4fba7'],
+ ['data-layer.js','edbb0fa55121d8ba0f531b5f7c0d5254dd21269511a4733629d93e439d3ff6e4'],
  ['data-screen.js','3a32af4a4a561d381e3a97020e78d0773238fcbce5155cb2c5f220bfada55de8'],
  ['health-context.js','c706e269157fb47dcdbb757509113fc6fa9d7731e29f4fa59ab56b4eb7870118'],
  ['health-dashboard-model.js','3594cd27a5bc388ae35c1e0f5a5512fb9cc1badc627914b5810519a2dea4eb6b'],
@@ -64,7 +65,7 @@ const reviewedProduction=new Map([
  ['integrated-review.js','0d58702d1bbe3ef1f327f76076ba13d5f71a7c8463075d8c61cedcea4369e101'],
  ['main.js','e0ae7c6b91857a1f3e639de4b0222ea22b8176d0c734cab1072263652b9a4044'],
  ['nutrition-product.js','4283b0c0ab3f8fbe55a0e55daefe5f56c8e9e5aaa2cbb6ca1fab3a90786ef86f'],
- ['product-layout-runtime.js','d1db8e2129d73cee02397463e4a6c08803955c98a4e4fb991786661c3fcf9103'],
+ ['product-layout-runtime.js','9a53e9765bd07f30ff06b39829d527aaa0ec29a95869ac861d49a4d149277b78'],
  ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],
  ['reports-screen.js','cb6b52b034b69b407729ce24a48854b629069dba969ae47159482e70413603b2'],
  ['training-history.js','f1f824fdc3ec9166a60d3ce89d180bab6305c0f499b59893507ab7d3123b386f'],

@@ -79,15 +79,16 @@ function labPanel(l,labAction,labValue){
 function currentReadings(d){
  if(d.mode==='day'?d.date!==d.today:d.period==='calendar')return '';
  const {water,totalEnergy}=d.metricsByKey;
- const point=water.todayPoint,last=totalEnergy.lastClosedTotal;
+ const point=d.currentWater?.today??water.todayPoint,last=totalEnergy.lastClosedTotal;
  const disputed=point&&(point.ambiguous||point.reviewInvalid||point.sourceStatus==='held'||(point.excludeFromClosedMeans&&!point.knownPartial));
- const waterReading=disputed?'Em conferência':point?.value!=null?value(point.value,'mL'):water.available?'Sem registro':'Indisponível';
- const waterSource=water.source?displaySource(water.source.label,water.source.sourceFamily):'';
+ const failed=d.currentWater?.status==='error';
+ const waterReading=d.currentWater?.status==='loading'?'Atualizando…':failed&&!(point?.value>0)?'Indisponível':disputed?'Em conferência':point?.value!=null?value(point.value,'mL'):water.available?'Sem registro':'Indisponível';
+ const waterSource=d.currentWater?(point.source?displaySource(point.source):''):water.source?displaySource(water.source.label,water.source.sourceFamily):'';
  const energySource=totalEnergy.source?displaySource(totalEnergy.source.label,totalEnergy.source.sourceFamily):'';
  const waterDetail=[date(d.today),point?.value!=null&&!disputed?'parcial':'',waterSource].filter(Boolean).join(' · ');
  const totalDetail=last?[date(last.date),energySource].filter(Boolean).join(' · '):'Nenhum total diário disponível nesta origem';
  return `<dl class="healthCurrentReadings" aria-label="Água de hoje e gasto do último dia com registro">
-  <div><dt>Água de hoje</dt><dd>${esc(waterReading)}</dd><dd class="readingContext">${esc(waterDetail)}</dd></div>
+  <div><dt>Água de hoje</dt><dd>${esc(waterReading)}</dd><dd class="readingContext">${esc(waterDetail)}${failed?'<button type="button" data-home-refresh>Recarregar água</button>':''}</dd></div>
   <div><dt>Gasto total · dia encerrado</dt><dd>${last?esc(value(last.value,'kcal')):totalEnergy.available?'Sem registro':'Indisponível'}</dd><dd class="readingContext">${esc(totalDetail)}</dd></div>
  </dl>`;
 }

@@ -7,6 +7,7 @@ import {renderProductHomeReference} from './home-reference.js';
 import {renderProductComposition} from './composition-layout-v2.js';
 import {renderProductLabs} from './labs-layout-v2.js';
 import {renderRecoveryDepth} from './recovery-layout-v2.js';
+import {syncQuickWater} from './quick-water.js';
 import {syncMealSearch} from './native-meal.js';
 import {renderProductNutrition} from './nutrition-product.js';
 
@@ -55,7 +56,11 @@ if(!fixtureMode){
       host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayout='v2';host.dataset.productLayoutRoute=key;syncRouteChrome(key);
       collectReadingNotes(host,key);
       lastData=next;lastRoute=key;restore(host,context);
-      if(key==='nutricao')syncMealSearch(host,draft);
+      if(key==='nutricao'){
+        syncMealSearch(host,draft);
+        // A secondary redraw replaces the buttons and the observed water total.
+        syncQuickWater();
+      }
       if(scroll==='top'){
         host.scrollTo({top:0,left:0,behavior:'auto'});
         host.querySelector('h1[tabindex]')?.focus({preventScroll:true});

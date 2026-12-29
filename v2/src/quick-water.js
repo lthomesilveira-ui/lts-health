@@ -39,6 +39,7 @@ export function waterPace(goal,value,hour,partial=false){
 // times are separate, explicitly labelled in the detail sheet only.
 export function waterStatus(water){
   const point=water.today;
+  if(water.status==='error'&&!(point.value>0))return 'Indisponível';
   if(point.ambiguous)return 'Conciliar';
   if(water.status==='loading')return 'Atualizando';
   if(water.incomplete||point.incomplete)return point.value>0?'Total parcial':'Sem total';
@@ -103,7 +104,7 @@ function compact(m){
 // update must not recreate the input, clear its contents or dismiss iOS input.
 function renderPanel(m){
   const {goal,value,point,personal,body,pace,water,days}=m;
-  const total=point.ambiguous?'Conciliar fontes':value!=null?ml(value):
+  const total=water.status==='error'&&value==null?'Indisponível':point.ambiguous?'Conciliar fontes':value!=null?ml(value):
     water.status==='loading'?'Atualizando':water.incomplete?'Total indisponível':'Sem registro';
   const origin=m.refs.sources?.water_ml?.origin;
   const ratio=body?' ≈ '+fmtNum(goal/Number(body.weight_kg),0)+' mL/kg para '+fmtNum(body.weight_kg,1,2)+' kg':'';
@@ -122,7 +123,7 @@ function renderPanel(m){
   const wording=enabled?'Desativar avisos':supported&&!blocked?'Ativar avisos':'Avisos indisponíveis';
   panel.querySelector('[data-quick-save]').disabled=!canAddQuickWater();
   paint(panel.querySelector('.qwToday'),`<strong>${total}</strong>${value!=null&&!point.ambiguous?(water.incomplete||point.incomplete?'<span> · parcial</span>':goal?'<span> de '+ml(goal)+'</span>':''):''}`);
-  paint(panel.querySelector('[data-quick-details]'),`${track}
+  paint(panel.querySelector('[data-quick-details]'),`${water.status==='error'?'<button type="button" data-reload-water>Recarregar água</button>':''}${track}
     <section>${hydration}<button type="button" data-quick-goal>${personal?.water_ml?'Editar meta':goal?'Revisar plano':'Ver metas'}</button></section>
     <section><h3>Últimos 7 dias encerrados</h3>
       <div class="qwDays">${days.map(d=>`<span data-quick-day="${d.date}" title="${esc(d.label)}">
@@ -253,7 +254,7 @@ async function write(button,custom){
   setTimeout(()=>{if(id===who())state.route==='hoje'?hooks.scheduleRender():syncQuickWater();},610);
   const refresh=async()=>{
     const recent=hooks.refreshWeek(true);
-    if(['nutricao','analise'].includes(state.route)){
+    if(['nutricao','analise'].includes(state.route)||state.route==='hoje'&&state.ui.weekPane?.kind==='legacy'){
       void hooks.ensureRouteData(state.route).then(hooks.scheduleRender).catch(syncQuickWater);
     }
     await recent;
@@ -370,6 +371,23 @@ export function setupQuickWater(options){
     </form>
     <div data-quick-details></div>`;
   document.body.append(notice,panel);
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-reload-water]');
+    if(!button||button.disabled||!who()||who()!==owner||!onPage())return;
+    event.preventDefault();
+    const id=who();
+    button.disabled=true;
+    if(state.route==='nutricao'){
+      // Only re-read failed inputs. A read retry never replays a pending write.
+      for(const key of ['waterEntries','sourceMetrics','nutrition']){
+        if(state.domainStatus[key]==='error')delete state.domainStatus[key];
+      }
+      const loading=hooks.ensureRouteData(state.route);
+      hooks.scheduleRender();
+      await loading;
+    }else await hooks.refreshWeek(true);
+    if(id===who())hooks.scheduleRender();
+  });
   const form=panel.querySelector('form'),input=form.querySelector('input');
   const feedback=form.querySelector('[role=alert]'),save=form.querySelector('[data-quick-save]');
   // Remove the closed editor so the PWA's unsaved-work guard won't

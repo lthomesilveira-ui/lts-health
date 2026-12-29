@@ -25,6 +25,18 @@ export function waterVolume(raw){
  return value;
 }
 
+// Only consecutive native drinks count. Imported daily totals and source
+// selections aren't taps. A correction to zero is an undo, not a new drink.
+export function repeatsLastDrink(entries,volume,now=Date.now()){
+ let last=null,latest=-Infinity;
+ for(const row of entries||[]){
+  if(row.kind!=='drink'||!(row.volume_ml>0))continue;
+  const time=Date.parse(row.created_at);
+  if(time>latest){latest=time;last=row;}
+ }
+ return last?.volume_ml===volume&&now>=latest&&now-latest<60000;
+}
+
 export function waterScope(search=''){
  const token=new URLSearchParams(search).get('water-test');
  return /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(token||'')?'qa-'+token:'live';

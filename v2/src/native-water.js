@@ -1,13 +1,34 @@
 import {sb,state} from './core.js';
 import {localDay} from './week-model.js';
-import {waterVolume,waterScope} from './native-water-model.js';
+import {waterVolume,waterScope,repeatsLastDrink} from './native-water-model.js';
 const scope=waterScope(location.search);
 const key=owner=>'lts-water-pending:'+owner+':'+scope;
 let busy=false,notice='',memory=null,ownerAtStart=null;
 // An acknowledged write can be undone even if the following read is slow.
 // This receipt is memory-only, scoped to this owner and this page.
-let receipt=null;
-export function clearWaterReceipt(){receipt=null;}
+let receipt=null,question=null;
+export function clearWaterReceipt(){receipt=null;question?.close('cancel');}
+
+function confirmRepeat(volume){
+ const dialog=document.createElement('dialog');
+ dialog.id='repeatWater';
+ dialog.setAttribute('aria-labelledby','repeatWaterTitle');
+ dialog.innerHTML=`<form method="dialog">
+   <h2 id="repeatWaterTitle">Você acabou de lançar ${volume.toLocaleString('pt-BR')} mL. Lançar de novo?</h2>
+   <button value="cancel" autofocus>Cancelar</button>
+   <button value="repeat">Lançar de novo</button>
+ </form>`;
+ document.body.append(dialog);
+ question=dialog;
+ return new Promise(resolve=>{
+  dialog.addEventListener('close',()=>{
+   question=null;
+   dialog.remove();
+   resolve(dialog.returnValue==='repeat');
+  },{once:true});
+  dialog.showModal();
+ });
+}
 export function waterUi(){
  const owner=state.session?.user?.id;
  let pending=null;
@@ -29,7 +50,19 @@ export async function waterAction(action,raw,redraw,refresh){
  try {
   if(action!=='retry'){
    if(old)throw new Error('pending');
-   if(action==='add')op={kind:'drink',entry_id:crypto.randomUUID(),entry_date:localDay(),volume_ml:waterVolume(raw)};
+   if(action==='add'){
+    const volume=waterVolume(raw);
+    // Use the same scoped, owner-bound diary as the control that was tapped.
+    // Check before minting an id. Retries reuse the pending id without a prompt.
+    const rows=state.route==='nutricao'?state.data.waterEntries:
+     state.week?.owner===owner?state.week.data.waterEntries:null;
+    if(repeatsLastDrink(rows,volume)){
+     busy=true;notice='';
+     const accepted=await confirmRepeat(volume);
+     if(!accepted||state.session?.user?.id!==owner)return false;
+    }
+    op={kind:'drink',entry_id:crypto.randomUUID(),entry_date:localDay(),volume_ml:volume};
+   }
    else if(action==='correct'||action==='undo'){
     const recent=action==='undo'&&waterUi().undo;
     const row=recent&&recent.id===raw.id?recent.op:state.week?.data?.waterEntries?.find(r=>r.entry_id===raw.id&&r.kind==='drink'&&r.entry_date<=localDay());

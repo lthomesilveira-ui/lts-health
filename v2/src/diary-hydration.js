@@ -18,5 +18,5 @@ export function diaryHydration(data,status){
  }
  rows.sort((a,b)=>a.date.localeCompare(b.date));
  conflicts.sort((a,b)=>a.date.localeCompare(b.date));
- return {rows,conflicts,partial,available:importsReady||diary.size>0};
+ return {rows,conflicts,partial,available:(importsReady&&status.waterEntries!=='error')||diary.size>0};
 }

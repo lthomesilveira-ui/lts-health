@@ -294,6 +294,7 @@ async function waterFailures(page){
     }
     await add.tap();
     if(expected===250)assert.ok(await add.isDisabled());
+    else await page.locator('#repeatWater button[value=repeat]').tap();
     await total(expected);
     assert.ok(await page.evaluate(n=>{
       const {water,waterPosts}=window.__diaryTest.snapshot();
@@ -395,13 +396,18 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     await quick.waitFor();
     const prior=await page.evaluate(()=>window.__diaryTest.snapshot().waterPosts);
     await quick.tap();
+    // The previous active drink was 250 mL. It may have aged out during
+    // the report and overlap checks on a slow CI device.
+    const repeat=page.locator('#repeatWater[open] button[value=repeat]');
+    await repeat.or(page.locator('#quickWaterNotice [data-quick-undo]')).first().waitFor();
+    if(await repeat.isVisible())await repeat.tap();
     await page.locator('#quickWaterNotice [data-quick-undo]').tap({timeout:8000});
     await page.waitForFunction(n=>{
       const row=window.__diaryTest.snapshot();
       return row.waterPosts===n+1&&row.water[0]?.volume_ml===0;
     },prior);
     await page.locator('#quickWaterNotice [data-quick-undo]').waitFor({state:'hidden'});
-    console.log('Synthetic mobile diary: optional meal water prompt, one Nutrition tap, one write and 5-second undo verified.');
+    console.log('Synthetic mobile diary: optional meal water prompt, confirmed Nutrition repeat, one write and 5-second undo verified.');
     stage='workout-water';await workoutWater(page,appUrl,capture);
     console.log('Isolated workout: one reviewed set, no automatic drink, optional +500 mL, one write, undo and reload passed.');
     assert.equal(escaped,0);

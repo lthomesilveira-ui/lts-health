@@ -157,8 +157,13 @@ function foodDay(store,week,date=week.today,separateAction=false){
 // Shared display, independent of the page's write transport. The history
 // screen has its own store, so its buttons use the existing quick-water path.
 function waterToday(m,refs){
+  if(m.status==='error'&&!(m.today.value>0))return '<strong role="status">Total indisponível</strong>';
+  if(!m.status)return '<strong>Buscando registro…</strong>';
   const reading=dailyValue(m,refs)||'<strong>Sem total disponível</strong>';
   return reading+((m.incomplete||m.today.incomplete)&&m.today.value!=null?'<small data-water-partial>Total parcial</small>':'');
+}
+function waterReload(m){
+  return m.status==='error'?'<button type="button" data-reload-water>Recarregar água</button>':'';
 }
 export function nutritionWaterCard(week,refs){
   const water=week.metrics.water;
@@ -166,13 +171,15 @@ export function nutritionWaterCard(week,refs){
   return `<section class="nvWater" data-nutrition-water aria-label="Água de hoje">
     <div class="dayLabel">${icon('water')}Água de hoje${previewTag(refs,'water_ml')}</div>
     <div class="nvWaterSummary" aria-live="polite">${waterToday(water,refs)}</div>
+    ${waterReload(water)}
     <div class="nvWaterButtons">${action(250,'+250 mL')}${action(500,'+500 mL')}<button type="button" data-card-water="other" aria-haspopup="dialog" aria-controls="quickWaterPanel">Outro</button></div>
     ${water.today.ambiguous?'<button type="button" data-card-water="journal">Conferir registros de água</button>':''}
   </section>`;
 }
 function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferences(store,week.today)){
-  const m=week.metrics.water,point=date===week.today?m.today:m.points.find(p=>p.date===date)||{},manual=manualWaterDay(store.data.waterEntries,date),ui=waterUi();
+  const m=week.metrics.water,point=date===week.today?m.today:m.points.find(p=>p.date===date)||{},ui=waterUi();
   const ready=store.status.waterEntries==='ready';
+  const manual=manualWaterDay(ready?store.data.waterEntries:[],date);
   const disabled=ui.busy||ui.pending||!ready?'disabled':'';
   const label=date===week.today?waterToday(m,refs):
     '<strong>'+(point.ambiguous?'Conciliar':point.value!=null?fmt('water',point.value):empty(m.status))+'</strong>';
@@ -181,11 +188,12 @@ function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferen
     <b>Registros de água${manual.drinks.length?' · '+manual.drinks.length:''}</b>
     ${m.incomplete?'<p>Leitura parcial. Ainda falta conferir uma das fontes de água.</p>':''}
     ${point.source?`<p>Fonte: ${esc(displaySource(point.source))}</p>`:''}${point.needsReview?'<p>Use só o Health se todos os volumes do dia estiverem registrados nele.</p>':''}
-    ${manual.drinks.map(r=>`<div class="wkDrink"><span>${num(r.volume_ml)} mL · ${stamp(r.created_at)}</span><div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Corrigir volume em mL" data-water-draft="${esc(r.entry_id)}" value="${r.volume_ml}"><button data-water-action="correct" data-water-id="${esc(r.entry_id)}" ${disabled}>Corrigir</button><button data-water-action="undo" data-water-id="${esc(r.entry_id)}" ${disabled}>Desfazer</button></div></div>`).join('')||'<p>Nenhum lançamento no Health.</p>'}
+    ${manual.drinks.map(r=>`<div class="wkDrink"><span>${num(r.volume_ml)} mL · ${stamp(r.created_at)}</span><div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Corrigir volume em mL" data-water-draft="${esc(r.entry_id)}" value="${r.volume_ml}"><button data-water-action="correct" data-water-id="${esc(r.entry_id)}" ${disabled}>Corrigir</button><button data-water-action="undo" data-water-id="${esc(r.entry_id)}" ${disabled}>Desfazer</button></div></div>`).join('')||(!ready?'<p>'+empty(store.status.waterEntries)+'</p>':'<p>Nenhum lançamento no Health.</p>')}
     ${manual.drinks.length?`<p>Total dos lançamentos Health: ${num(manual.total)} mL</p>`:''}
     ${point.overlap&&manual.drinks.length&&!point.needsReview?`<p>Fonte selecionada: ${manual.decision==='use_manual'?'Health':'Importada'}</p><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health</button> <button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>Só importado</button>`:''}
     </details>`;
   return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${date!==week.today&&m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
+    ${waterReload(m)}
     ${allowAdd?`<div class="wkWaterActions"><button data-water-action="add" data-water-value="250" ${disabled}>+250 mL</button><button data-water-action="add" data-water-value="500" ${disabled}>+500 mL</button></div>`:''}
     ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha qual total usar.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
     ${allowAdd&&manual.drinks.length?`<button class="wkUndo" data-water-action="undo" data-water-id="${esc(manual.drinks[0].entry_id)}" ${disabled}>Desfazer último</button>`:''}
@@ -281,6 +289,7 @@ function metricDetail(m,store,period,open,week){
   const food=['energy','protein'].includes(m.key)
     ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice).map(p=>foodDay(store,week,p.date)).join('')):'';
   return back()+title(metrics[m.key][0],extra)+food+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
+    (m.key==='water'&&!open?waterReload(m):'')+
     (!open&&m.previous!=null?`<p>Média anterior · ${fmt(m.key,m.previous)} · ${range(m.previousBounds)}</p>`:'')+
     (m.key==='water'&&m.lastClosed?`<p>Último dia confirmado · ${fmtDate(m.lastClosed.date)} · ${fmt(m.key,m.lastClosed.value)}</p>`:'')+
     (last?`<p>Última leitura disponível · ${fmtDate(last.date)} · ${fmt(m.key,last.value)}${last.partial?' · parcial':''}</p>`:'')+

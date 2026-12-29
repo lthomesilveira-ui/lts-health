@@ -2,7 +2,7 @@ import {documentedNutritionPlanProjection} from './documented-nutrition-plan.js'
 import {mealFields} from './native-meal-model.js';
 import {fixtureMode,sb,state} from './core.js';
 import {waterScope} from './native-water-model.js';
-import {reviewMfpDiary} from './mfp-diary-review.js';
+import {needsDiaryReview,reviewMfpDiary} from './mfp-diary-review.js';
 import {calendar,localDay,metrics,shift} from './week-model.js';
 
 const projection={
@@ -49,7 +49,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
   const current=()=>state.week===store&&(!state.session||state.session.user?.id===owner);
   let review;
   const diaryMetrics=['energy','protein','water'];
-  async function read(key,allDates=false){
+  async function read(key,allDates=false,retry=true){
     const type=metrics[key]?.[1];
     const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review']:projection[key];
     if(!allDates)store.status[key]='loading';
@@ -62,7 +62,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
           if(!allDates&&!['body','labs','goals','nutritionPlans'].includes(key))q=q.gte(date,start);
           if(key==='nutritionPlans')q=q.eq('document_type','nutrition_plan');
           if(key==='goals')q=q.eq('user_id',owner);
-          if(key==='waterEntries')q=q.eq('scope',scope);
+          if(key==='waterEntries')q=q.eq('scope',scope).eq('user_id',owner);
           if(key==='mealEntries')q=q.eq('user_id',owner);
           if(key==='water')q=q.in('metric_type',['dietary_water_ml','dietary_water_source_total_ml']);
           else if(type)q=q.eq('metric_type',type);
@@ -72,18 +72,38 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
           const {data,error}=await q.range(from,from+999).abortSignal(controller.signal);
           if(!current())return;
           if(error)throw error;
+          if(!Array.isArray(data))throw new Error('invalid_week_response');
           rows.push(...data);
           if(data.length<1000)break;
         }
-      // Replies arrive independently. Reconcile only this refresh, never
-      // the previous account/window or a failed metric's cached rows.
+      // A redraw follows each request. Keep the requests parallel, but do
+      // not publish an Apple mirror while its original is still loading.
+      if(!review&&(key==='energy'||key==='protein')&&needsDiaryReview(rows,today)){
+        await jobs.nutrition;
+        if(!current())return;
+      }
       if(key==='nutrition'){
         review=reviewMfpDiary(rows,today);
         for(const k of diaryMetrics)if(store.status[k]==='ready')store.data[k]=review.metrics(store.data[k]);
         store.data[key]=review.nutrition;
+      }else if(!review&&(key==='energy'||key==='protein')&&store.status.nutrition==='error'&&store.data.nutrition){
+        // Same account/window only. Suppress known copies without ever
+        // promoting the failed diary's old totals to fresh observations.
+        store.data[key]=reviewMfpDiary(store.data.nutrition,today).metrics(rows);
       }else store.data[key]=review&&diaryMetrics.includes(key)?review.metrics(rows):rows;
       store.status[key]='ready';store.readAt[key]=new Date().toISOString();
-    }catch(err){if(current()){console.warn('weekly_read_failed',key,err?.code||err?.name);if(allDates)store.historyFailed=true;else store.status[key]='error';}}
+    }catch(err){
+      if(!current())return;
+      if(retry&&['waterEntries','water','nutrition'].includes(key)){
+        // Retry the complete read once, with a fresh timeout and no partial pages.
+        clearTimeout(timer);
+        await new Promise(resolve=>setTimeout(resolve,300));
+        if(current())return read(key,allDates,false);
+        return;
+      }
+      console.warn('weekly_read_failed',key,err?.code||err?.name);
+      if(allDates)store.historyFailed=true;else store.status[key]='error';
+    }
     finally{clearTimeout(timer);if(current())task.redraw?.();}
   }
   const keys=['energy','protein','water','goals','nutritionPlans','waterEntries','mealEntries','workouts','exercises','sets','nutrition','total','active','sleep','evidence','body',...(consult?['labs']:[])];

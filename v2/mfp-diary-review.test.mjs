@@ -84,7 +84,7 @@ test('Um dia parcial cede ao Saúde quando sincronizado e continua parcial se n�
 });
 
 const tables={health_daily_nutrition:[apple,direct],health_source_daily_metrics:[...macros,water,sleep]};
-let late;
+let late,failDaily=false;
 const client={from(table){
   const filters={};
   const q={
@@ -93,6 +93,7 @@ const client={from(table){
     abortSignal(){return q;},
     async then(resolve){
       if(table===late)await new Promise(r=>setTimeout(r,5));
+      if(failDaily&&table==='health_daily_nutrition')return resolve({error:{code:'synthetic_unavailable'}});
       resolve({data:(tables[table]||[]).filter(row=>Object.entries(filters).every(([k,v])=>v.includes(row[k])))});
     }
   };
@@ -152,4 +153,92 @@ test('Manter a escolha explícita de água e a troca de refeições quando há d
   assert.equal(metrics().water.value,1750);
   data.waterEntries[1].kind='use_manual';
   assert.equal(metrics().water.value,450);
+});
+
+test('A consulta da Hoje não pisca o espelho enquanto o diário original está a caminho',async()=>{
+  const {state}=await import('./src/core.js');
+  const {loadWeek,clearWeek}=await import('./src/week-data.js');
+  const {renderWeek}=await import('./src/week-view.js');
+  state.session={user:{id:'synthetic'}};
+  state.ui.weekPane={kind:'consult'};
+  const frames=[];
+  late='health_daily_nutrition';
+  try{
+    await loadWeek(()=>frames.push(renderWeek()),'7',{refresh:true,consult:true});
+    assert.ok(frames.length>2);
+    assert.match(frames.at(-1),/1\.000 kcal/);
+    assert.match(frames.at(-1),/60 g/);
+    assert.equal(frames.filter(html=>/550 kcal|35 g\b|1\.550 kcal|95 g\b/.test(html)).length,0);
+  }finally{late=null;clearWeek();}
+});
+
+test('Primeiro acesso a histórico, Progresso, Relatórios e Timeline não oferece o espelho nem como segunda fonte',async()=>{
+  const {state}=await import('./src/core.js');
+  const {ensureRouteData}=await import('./src/diary-history.js');
+  const {loadInitialData}=await import('./src/data-layer.js');
+  const {nutritionArchiveModel}=await import('./src/nutrition-archive.js');
+  const {mealBlocks}=await import('./src/meal-blocks-model.js');
+  const {closedPeriods}=await import('./src/progress-insights.js');
+  const {calendarReport}=await import('./src/calendar-report-model.js');
+  const {renderTimelineHub}=await import('./src/timeline-screen.js');
+  state.session={user:{id:'synthetic'}};
+  for(const route of ['nutricao','evolucao','analise','timeline','dados']){
+    state.data={};state.domainStatus={};state.route=route;
+    await loadInitialData();
+    await ensureRouteData(route);
+    const {data,domainStatus:status}=state;
+    assert.deepEqual(data.nutrition.map(r=>r.source),[direct.source],route);
+    assert.deepEqual(data.sourceMetrics.map(r=>r.metric_type),[water.metric_type,sleep.metric_type],route);
+    const history=nutritionArchiveModel(data,status,{nutritionDate:date},today);
+    assert.equal(history.dailyRecords.length,1);
+    assert.equal(history.otherSources.length,0);
+    if(route==='nutricao'){
+      const {aggregate}=mealBlocks({data,status},date);
+      assert.deepEqual(aggregate,{kcal:1000,protein:60});
+    }
+    if(route==='evolucao'){
+      const html=closedPeriods(data,status,today);
+      assert.match(html,/1\.000 kcal/);
+      assert.match(html,/60 g/);
+      assert.doesNotMatch(html,/550 kcal|35 g\b/);
+    }
+    if(route==='analise'){
+      const report=calendarReport(data,status,{calendarReportMode:'month',calendarReportSelection:'date',calendarReportDate:date},today);
+      for(const [key,value] of [['energy',1000],['protein',60],['carbs',105],['fat',30],['fiber',8]]){
+        assert.equal(report.metricsByKey[key].value,value,key);
+        assert.equal(report.metricsByKey[key].count,1,key);
+      }
+    }
+    if(route==='timeline'){
+      const html=renderTimelineHub();
+      assert.match(html,/1\.000 kcal registradas/);
+      assert.match(html,/60 g de proteína/);
+      assert.doesNotMatch(html,/550 kcal|35 g\b|via Apple Saúde/);
+    }
+  }
+});
+
+test('Uma falha de atualização não promove o espelho de um dia já encerrado nem reapresenta o total antigo como novo',async()=>{
+  const {state}=await import('./src/core.js');
+  const {loadWeek,clearWeek}=await import('./src/week-data.js');
+  const {refreshData}=await import('./src/data-layer.js');
+  state.session={user:{id:'synthetic'}};
+  state.data={};state.domainStatus={};
+  const refresh=()=>Promise.all([loadWeek(null,'7',{refresh:true}),refreshData('nutricao')]);
+  try{
+    await refresh();
+    failDaily=true;
+    await refresh();
+    assert.equal(state.week.status.nutrition,'error');
+    assert.equal(state.domainStatus.nutrition,'error');
+    const weekly=readings(state.week,'7',today);
+    const historic=diaryReadings(state.data,state.domainStatus,'7',today);
+    for(const model of [weekly,historic]){
+      for(const key of ['energy','protein']){
+        assert.equal(model.metrics[key].value,null);
+        assert.equal(model.metrics[key].incomplete,true);
+      }
+      assert.equal(model.metrics.sleep.value,7);
+    }
+  }finally{failDaily=false;clearWeek();}
 });

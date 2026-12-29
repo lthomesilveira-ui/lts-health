@@ -1,6 +1,7 @@
 import {formatReps} from './training-session.js';
 import {bioNote} from './body-guidance.js';
 import {coverageReceiptView,missingTotalEnergyView} from './health-data-quality-view.js';
+import {readings} from './week-model.js';
 import {renderHealthCockpit} from './health-cockpit.js';
 import {sourceWindowView} from './source-window-view.js';
 import {sourceDisplayLabel,sourceDisplayNote,displaySource} from './source-display.js';
@@ -71,7 +72,7 @@ function periodMetricCard(m,d,{failed,sourceFailed,availability,sourceState,comp
 }
 function metricCard(m,d,g,status={}){
  const isDay=d.mode==='day',unit=unitOf(m),c=m.comparison;
- const failed=['error','unavailable'].includes(m.availability);
+ const failed=['error','unavailable'].includes(m.availability)||m.key==='water'&&status.waterEntries==='error'&&m.value==null;
  const domains=['water','protein','energy'].includes(m.key)?['nutrition','sourceMetrics']:['metrics','sourceMetrics'];
  const sourceFailed=domains.some(key=>status[key]==='error');
  const availability=failed?`Não foi possível atualizar ${titles[m.key].toLowerCase()}. Tente atualizar novamente.`:sourceFailed?'Parte dos registros não carregou. O resumo usa apenas os disponíveis.':m.ambiguousDays?'Alguns dias têm mais de um valor.':m.knownPartial?'Alguns dias estão incompletos.':m.availability==='partial'?'Resumo parcial.':'';
@@ -143,6 +144,13 @@ export function renderHealthDashboard(data={},status={},ui={},today){
  const d=healthDashboardModel(data,status,ui,today),c=dashboardContext(data,status,{bounds:d.bounds,today:d.today,mode:d.mode}),g=dashboardGuidance(data,status,d,c);
  const b=dashboardBody(data,status,d,ui),changes=dashboardChanges(data,status,ui,d.today,{dashboard:d,context:c,body:b});
  const nutritionPlan=renderNutritionPlanComparison(nutritionPlanComparison(data,status,ui,d.today));
+ // An archive source selected for a period must not decide today's water.
+ if(status.waterEntries){
+  const current={waterEntries:(data.waterEntries||[]).filter(r=>r.entry_date===d.today),
+   water:(data.sourceMetrics||[]).filter(r=>r.metric_date===d.today&&r.metric_type?.startsWith('dietary_water_')),
+   nutrition:(data.weekNutrition||data.nutrition||[]).filter(row=>row.nutrition_date===d.today)};
+  d.currentWater=readings({data:current,status:{...status,water:status.sourceMetrics}},'7',d.today).metrics.water;
+ }
  const todayWorkouts=d.mode==='period'&&d.period!=='calendar'?dashboardTodayWorkouts(data,status,d.today):[];
  const stamp=ui.dashboardLoadedAt?new Date(ui.dashboardLoadedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):null;
  const dateControl=d.mode==='day'?`<div class="healthDayControl"><button id="dashboard-today" data-dashboard-day="${d.today}" aria-pressed="${d.date===d.today}">Hoje</button><label>Escolher dia<input type="date" id="dashboard-date" data-dashboard-date max="${d.today}" value="${d.date}" aria-label="Dia do painel"></label></div>`:`<label class="healthPeriodControl">Período<select id="dashboard-period" data-dashboard-period data-home-period-select aria-label="Período da visão geral">${periodOptions.map(([v,l])=>`<option value="${v}" ${d.period===v?'selected':''}>${l}</option>`).join('')}</select></label>`;

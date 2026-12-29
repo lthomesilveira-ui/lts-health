@@ -22,6 +22,10 @@ const mirroredMetric=row=>['canonical','candidate'].includes(row.canonical_statu
 const authenticated=row=>row.source==='MyFitnessPal export'&&row.confidence==='high'&&row.source_file===file&&
   /^\d{4}-\d\d-\d\d$/.test(row.nutrition_date)&&row.source_record_id==='mfp:'+row.nutrition_date;
 
+// Only a mirror of an earlier day can be displaced by a closed diary.
+export const needsDiaryReview=(rows,today)=>rows.some(row=>
+  row.metric_date<today&&macros.has(row.metric_type)&&mirroredMetric(row));
+
 // Read projection only. Closing the original diary supersedes its Apple
 // mirror. An open snapshot instead yields to the next authenticated sync.
 // The raw responses and the separately fetched structured backup are intact.

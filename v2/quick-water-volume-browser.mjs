@@ -22,6 +22,14 @@ function fakeWater(scope){
   client.from=table=>{
     const q=original(table);
     if(table!=='health_water_diary')return q;
+    const read=q.then.bind(q);
+    q.then=(ok,fail)=>{
+      window.waterReads=(window.waterReads||0)+1;
+      if(window.waterReads<=Number(sessionStorage.getItem('fail-water-reads'))){
+        return ok({error:{code:'401'},data:null});
+      }
+      return read(ok,fail);
+    };
     q.upsert=(row,options)=>{
       if(row.scope!==scope||row.user_id!=='synthetic-review-user'||row.kind!=='drink'||!options.ignoreDuplicates)throw Error('Unexpected water write');
       window.__reviewWrites.push(row.volume_ml);
@@ -49,7 +57,7 @@ try{
     const context=await browser.newContext({viewport:{width,height:width===320?650:844},isMobile:width<500,hasTouch:true,serviceWorkers:'block',timezoneId:'America/Sao_Paulo'});
     const page=await context.newPage(),errors=[];
     page.on('pageerror',err=>errors.push(err.message));
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(15000);
     await context.route('**/*',async route=>{
       const u=new URL(route.request().url());
       if(route.request().method()!=='GET')return route.abort();
@@ -131,9 +139,27 @@ try{
       const card=page.locator('[data-nutrition-water]');
       const volume=t=>page.waitForFunction(t=>document.querySelector('.nvWaterSummary strong')?.textContent.includes(t),t);
       await volume('1.450');
+      // Force the second Nutrition renderer after the initial water read.
+      // Its new buttons must still follow the same ready/busy state as the pill.
+      await waitReady();
+      await page.evaluate(()=>{
+        const control=document.createElement('select');
+        control.dataset.nutritionPlanPeriod='';
+        control.add(new Option('30','30'));
+        document.body.append(control);
+        control.dispatchEvent(new Event('change',{bubbles:true}));
+        control.remove();
+      });
       for(const [amount,total] of [[250,'1.700'],[500,'2.200']]){
         const preset=card.locator('[data-card-water="'+amount+'"]:enabled');
-        await preset.tap();
+        await preset.tap().catch(async error=>{
+          console.error('Synthetic preset',amount,errors,await page.evaluate(()=>[
+            document.querySelector('[data-nutrition-water]')?.innerText,
+            document.querySelector('#quickWater')?.innerText,
+            document.querySelector('[data-card-water]')?.disabled,window.waterReads
+          ]));
+          throw error;
+        });
         await volume(total);
       }
       await waitReady();
@@ -150,6 +176,87 @@ try{
       await page.reload();
       await volume('2.200');
       assert.deepEqual(await writes(),[700,700,700,250,500,250,500,700]);
+      // Save manually, then reopen with a new document and a different route.
+      // A canceled duplicate must never become a pending retry or a second write.
+      await waitReady();
+      await card.locator('[data-card-water=other]').tap();
+      await custom.fill('700');
+      await custom.press('Enter');
+      await volume('2.900');
+      const count=(await writes()).length;
+      const question=page.locator('#repeatWater[open]');
+      const launch=async()=>{
+        await waitReady();
+        await pill.tap();
+        await custom.fill('700');
+        await custom.press('Enter');
+        await question.waitFor();
+        assert.match(await question.innerText(),/Você acabou de lançar 700 mL. Lançar de novo/);
+        assert.equal((await writes()).length,count);
+      };
+      await launch();
+      await capture('repetida');
+      await question.locator('[value=cancel]').tap();
+      await question.waitFor({state:'detached'});
+      assert.equal((await writes()).length,count);
+      await volume('2.900');
+      await page.goto(base+'?water-test='+scope.slice(3)+'&guard=1#hoje');
+      await waitReady();
+      await page.locator('.dayIntake .wkWater>details>summary').tap();
+      await input.fill('700');
+      await page.locator('.wkWater [data-water-action=custom]').tap();
+      await question.waitFor();
+      assert.equal((await writes()).length,count);
+      await question.locator('[value=repeat]').tap();
+      await awaitText('3.600 mL');
+      await undo.tap();
+      await awaitText('2.900 mL');
+      assert.equal((await writes()).length,count+1);
+      await waitReady();
+      await page.locator('.wkWater [data-water-value="250"]').tap();
+      await awaitText('3.150 mL');
+      await waitReady();
+      await page.locator('#quickWater [data-quick-add="250"]').tap();
+      await question.waitFor();
+      await page.keyboard.press('Escape');
+      await question.waitFor({state:'detached'});
+      await awaitText('3.150 mL');
+      await undo.tap();
+      await awaitText('2.900 mL');
+      assert.equal((await writes()).length,count+2);
+
+      for(const route of ['hoje','nutricao']){
+        const target=page.locator(route==='hoje'?'.dayIntake .wkWater':'[data-nutrition-water]');
+        const waterReads=()=>page.evaluate(()=>window.waterReads);
+        for(const failures of [1,2]){
+          await page.evaluate(n=>sessionStorage.setItem('fail-water-reads',n),failures);
+          await page.goto(base+'?water-test='+scope.slice(3)+'&failure='+failures+'#'+route);
+          if(failures===2){
+            await awaitText('Indisponível');
+            const retry=target.locator('[data-reload-water]');
+            await retry.waitFor();
+            assert.equal(await waterReads(),2);
+            assert.match(await target.textContent(),/Total indisponível/);
+            assert.doesNotMatch(await target.textContent(),/Sem registro|Nenhum lançamento|(^|\D)0 mL/);
+            assert.ok(await page.locator('#quickWater [data-quick-add]').isDisabled());
+            await capture('recarregar-'+route);
+            await pill.tap();
+            await page.locator('#quickWaterPanel [data-reload-water]').waitFor();
+            assert.match(await page.locator('.qwToday').innerText(),/Indisponível/);
+            if(route==='hoje')await page.locator('#quickWaterPanel [data-reload-water]').tap();
+            else{
+              await page.locator('[data-quick-close]').tap();
+              await retry.tap();
+            }
+          }
+          await waitReady();
+          await awaitText('2.900 mL');
+          await target.locator('strong').filter({hasText:'2.900'}).first().waitFor();
+          assert.equal(await waterReads(),failures+1);
+          assert.equal((await writes()).length,count+2);
+        }
+      }
+      console.log('390px: repeat across screens, cancel/confirm/undo, Escape, one retry after 401 and manual read-only recovery passed.');
     }
     assert.deepEqual(errors,[]);await context.close();
   }

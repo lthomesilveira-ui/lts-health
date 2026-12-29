@@ -23,15 +23,17 @@ const routeDomains={
   dados:['nutrition','meals','activity','metrics','sourceMetrics','labs','docs','uploads','previews','quality','treatments','regimens','polarSessions']
 };
 
-export async function fetchAll(table,select='*',orderColumn=null,ascending=false,tieBreaker='source_record_id',client=sb,filters={}){
+export async function fetchAll(table,select='*',orderColumn=null,ascending=false,tieBreaker='source_record_id',client=sb,filters={},signal){
   const pageSize=1000,rows=[];
   for(let from=0;;from+=pageSize){
     let q=client.from(table).select(select).range(from,from+pageSize-1);
     for(const [column,value] of Object.entries(filters))q=q.eq(column,value);
     if(orderColumn)q=q.order(orderColumn,{ascending});
     if(tieBreaker&&tieBreaker!==orderColumn)q=q.order(tieBreaker,{ascending:true});
+    if(signal&&q.abortSignal)q=q.abortSignal(signal);
     const{data,error}=await q;
     if(error)throw error;
+    if(table==='health_water_diary'&&!Array.isArray(data))throw new Error('invalid_water_response');
     const page=data||[];
     rows.push(...page);
     if(page.length<pageSize)break;
@@ -161,6 +163,12 @@ export function refreshFailureMessage(error,hadPrevious=false){
 // The status object is replaced on refresh/sign-out. Keep the resolver
 // scoped to that request set, independently of which source loads first.
 const diaryReviews=new WeakMap();
+function applyDiaryReview(status,rows){
+  const review=reviewMfpDiary(rows,localDay());
+  diaryReviews.set(status,review);
+  if(status.sourceMetrics==='ready')state.data.sourceMetrics=review.metrics(state.data.sourceMetrics);
+  return review.nutrition;
+}
 async function loadKey(key,force=false){
   if(fixtureMode)return;
   if(!force&&state.domainStatus[key]==='ready')return;
@@ -174,16 +182,16 @@ async function loadKey(key,force=false){
     // Keep the daily candidates for the common week reader. The archive
     // retains its original per-source filters and the backup is unchanged.
     if(key==='nutrition'){
-      const review=reviewMfpDiary(rows,localDay());
-      diaryReviews.set(status,review);
-      rows=state.data.weekNutrition=review.nutrition;
-      if(status.sourceMetrics==='ready')state.data.sourceMetrics=review.metrics(state.data.sourceMetrics);
+      rows=state.data.weekNutrition=applyDiaryReview(status,rows);
     }else if(key==='sourceMetrics'&&diaryReviews.has(status))rows=diaryReviews.get(status).metrics(rows);
     state.data[key]=visibleRowsForDomain(key,rows);
     delete state.errors[key];state.domainStatus[key]='ready';
   }catch(error){
     if(state.session?.user?.id!==owner||state.domainStatus!==status)return;
     console.warn('domain_read_failed',key,error?.code||error?.name);
+    // On refresh the previous projection can still identify settled
+    // mirrors. The failed diary itself remains unavailable.
+    if(key==='nutrition'&&hadPrevious&&state.data.weekNutrition)applyDiaryReview(status,state.data.weekNutrition);
     if(!hadPrevious)state.data[key]=[];
     state.errors[key]=refreshFailureMessage(error,hadPrevious);
     state.domainStatus[key]='error';

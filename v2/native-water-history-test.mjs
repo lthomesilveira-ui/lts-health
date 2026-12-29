@@ -124,3 +124,18 @@ assert.equal(homePeriodModel(mixed,status,'30',{},today).water.mean,1150);
 assert.equal(integratedReview(mixed,status,bounds,{reviewWaterSource:'myfitnesspal'},today).water.mean,1800);
 assert.equal(integratedReview(mixed,status,bounds,{reviewWaterSource:'lts health'},today).water.mean,500);
 console.log('Mixed sources: 1,800 mL imported + next day 500 mL native yields 1,150 mL over two dates. Competing import excluded. Origins and individual filters preserved.');
+
+// A selected historical source has no authority over a current native total.
+const {renderHealthDashboard}=await import('./src/health-dashboard.js');
+const liveDate=localDay();
+const current={...mixed,waterEntries:[{...event('new','drink',700),entry_date:liveDate}],nutrition:[]};
+const currentCard=status=>renderHealthDashboard(current,status,{dashboardPeriod:'7'},liveDate)
+ .match(/<dl class="healthCurrentReadings"[^>]*>\s*(<div>.*?<\/div>)/)?.[1];
+assert.match(currentCard(status),/700 mL/);
+const failed={...status,waterEntries:'error'};
+assert.match(currentCard(failed),/Indisponível.*Recarregar água/);
+assert.doesNotMatch(currentCard(failed),/Sem registro|700 mL/);
+assert.equal(hydrationSummary(current,failed,bounds).available,false);
+assert.equal(hydrationSummary(current,failed,bounds).mean,null);
+assert.equal(posts,1);
+console.log('Current dashboard uses native water independently of the historical source. Failed refresh is never an empty diary.');
