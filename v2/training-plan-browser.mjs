@@ -20,7 +20,10 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   const fit=async()=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no document overflow');assert.ok(await page.locator('.planReview,.nutritionPlanCard').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'cards fit');};
   const openOriginal=async(kind,id)=>{const link=page.locator(`[data-plan-original="${kind}"]`);assert.equal(await link.count(),1);assert.equal(await link.getAttribute('href'),`https://chatgpt.com/library?file_id=${id}&account_id=personal`);assert.equal(await link.getAttribute('target'),'_blank');assert.equal(await link.getAttribute('rel'),'noopener noreferrer');assert.equal(await link.getAttribute('referrerpolicy'),'no-referrer');assert.ok(await link.isVisible());const box=await link.boundingBox();assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width+1,'original link is touchable and contained');const [popup]=await Promise.all([context.waitForEvent('page'),link.click()]);await popup.waitForLoadState('domcontentloaded');assert.equal(await popup.title(),'Synthetic original');assert.equal(await popup.evaluate(()=>window.opener),null,'external destination has no opener');await popup.close();};
   await page.goto(base+'#treinos');await page.waitForSelector('.ltsRefTrainPrimaryTabs');
-  await page.locator('[data-coach-groups]>summary').click();
+  await page.locator('[data-coach-live]').waitFor();
+  assert.match(await page.locator('[data-coach-live]').innerText(),/27\/01.*02\/02.*inclui hoje/);
+  await page.locator('[data-disclosure="coach-about"]>summary').click();
+  await page.locator('[data-coach-week]').waitFor();
   const weekText='Últimos 7 dias encerrados · 26/01 a 01/02/2026';
   await page.waitForFunction(()=>document.querySelector('[data-coach-week]')?.innerText.includes('Plano recebido prevê'));
   assert.equal(await page.locator('[data-coach-week]').innerText(),weekText+' · 1 sessão em 1 dia · Plano recebido prevê 3 sessões por semana');
