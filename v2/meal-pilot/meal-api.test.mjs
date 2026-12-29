@@ -57,3 +57,54 @@ test('a tela rejeita autorizações de outro serviço ou respostas da versão an
   await assert.rejects(sdk.status(signal()),{code:'invalid_response'});
  }
 });
+
+import {foodOptions,personalPortions,photoSizes} from './meal-photo-review.js';
+import {liveMeals} from './meal-fast.js';
+import {resizePortion} from './meal-portions.js';
+
+test('photo sizes remain relative to each food and leave the estimate untouched',()=>{
+ const small=Object.freeze({food:'Arroz branco',grams:45,confidence:'média'});
+ assert.deepEqual(photoSizes(small),[35,45,60]);
+ assert.equal(small.grams,45);
+ for(const [food,grams,large] of [['Arroz branco',150,200],['Feijão carioca',120,180],['Carne de porco',100,150],['Salsicha',60,70]]){
+  const [p,m,g]=photoSizes({food,grams,confidence:'baixa'});
+  assert.ok(p<m);assert.deepEqual([m,g],[grams,large]);
+ }
+});
+test('ambiguous labels offer separate food bases in both directions without inheriting the other item',()=>{
+ const original={grams:110,kcal:198,protein:19,carbs:0,fat:12,fiber:0,unitCount:1};
+ const options=food=>foodOptions({...original,food});
+ for(const [name,kinds] of [['Carne de panela',['beef','pork']],['Embutido',['linguica','salsicha']],
+  ['Carne suína ou bovina',['beef','pork']],['Linguiça ou salsicha',['linguica','salsicha']]]){
+  const items=options(name);assert.deepEqual(items.map(x=>x.key),kinds);
+  assert.ok(items.every(x=>x.source&&!x.base.unitCount));
+ }
+ assert.equal(resizePortion(options('Carne bovina desfiada de panela')[1].base,100).kcal,287);
+ assert.equal(resizePortion(options('Linguiça de porco grelhada')[1].base,100).kcal,278);
+ assert.equal(resizePortion(options('Carne suína')[0].base,150).kcal,322.5);
+ assert.equal(resizePortion(options('Salsicha')[0].base,70).kcal,207.2);
+ assert.deepEqual(options('Frango desfiado'),[]);
+ assert.deepEqual(options('Arroz com linguiça'),[]);
+ const originalChoice=options('Carne de porco')[1];
+ assert.deepEqual(originalChoice.base,{...original,food:'Carne de porco'});
+});
+test('personal grams use active corrections from this meal slot, matching aliases but not other preparations',()=>{
+ const meal=(id,food,grams,slot='lunch')=>({entry_id:id,entry_date:'2025-01-01',kind:'meal',meal_slot:slot,
+  items:[{food,grams,kcal:300,protein:10,carbs:30,fat:5}]});
+ const rows=[meal('a','Arroz branco',190),meal('b','Arroz branco cozido',210),
+  meal('c','Arroz',90,'dinner'),meal('d','Arroz integral',130),meal('e','Carne de porco',70),
+  {...meal('f','Arroz',50),draft:true},meal('g','Arroz',400),
+  {entry_id:'u',entry_date:'2025-01-01',kind:'undo',reverses:'g'},
+  meal('h','Feijão preto',115),meal('i','Linguiça',80),meal('j','Acém sem gordura cozido',130)];
+ const prior=structuredClone(rows),usual=personalPortions(liveMeals(rows));
+ assert.equal(usual('ARROZ BRANCO COZIDO','lunch'),200);
+ assert.equal(usual('Arroz','dinner'),90);
+ assert.equal(usual('Arroz integral','lunch'),130);
+ assert.equal(usual('Carne bovina de panela','lunch'),130);
+ assert.equal(usual('Carne suína','lunch'),70);
+ assert.equal(usual('Salsicha','lunch'),undefined);
+ assert.equal(usual('Feijão carioca','lunch'),undefined);
+ assert.equal(usual('Linguiça','snack'),80);
+ assert.equal(personalPortions([])('Arroz','lunch'),undefined);
+ assert.deepEqual(rows,prior);
+});

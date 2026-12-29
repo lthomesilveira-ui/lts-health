@@ -33,11 +33,11 @@ export function resizePortion(item,grams){
 }
 
 // Count one eating occasion even if the same food was added in two steps.
-function servings(items){
+function servings(items,keyOf){
   const byFood=new Map();
   for(const item of items){
     if(item.unitOnly)continue;
-    const key=foodKey(item.food),prior=byFood.get(key);
+    const key=keyOf(item.food),prior=byFood.get(key);
     if(!prior){byFood.set(key,{...item});continue;}
     prior.grams+=item.grams;
     for(const field of fields){
@@ -49,7 +49,7 @@ function servings(items){
 }
 
 const recentLimit=9;
-export function portionHistory(rows){
+export function portionHistory(rows,keyOf=foodKey){
   if(!Array.isArray(rows))return [];
   const entries=new Map(),conflicts=new Set();
   for(const row of rows){
@@ -72,7 +72,7 @@ export function portionHistory(rows){
   const ordered=[...entries.values()].sort((a,b)=>b.day-a.day||b.at-a.at);
   const groups=new Map();
   for(const {items} of ordered){
-    for(const [key,item] of servings(items)){
+    for(const [key,item] of servings(items,keyOf)){
       if(!groups.has(key))groups.set(key,{count:0,recent:[]});
       const group=groups.get(key);
       group.count++;

@@ -34,6 +34,17 @@ function setup(){
   if(window.mode==='empty')return {data:{items:[]}};
   if(window.mode==='failure')return {error:{message:'bad gateway'}};
   await new Promise(r=>setTimeout(r,150));
+  if(window.mode==='plate'||window.mode==='plate-again'){
+   const again=window.mode==='plate-again';
+   return {data:{items:[
+    {food:again?'Arroz branco cozido':'Arroz branco',grams:150,unitCount:null,kcal:192,protein:3.75,carbs:42.15,fat:0.3,fiber:2.4,confidence:'média'},
+    {food:'Feijão carioca',grams:120,unitCount:null,kcal:91.2,protein:5.76,carbs:16.32,fat:0.6,fiber:10.2,confidence:'média'},
+    again?{food:'Carne bovina de panela',grams:100,unitCount:null,kcal:215,protein:27.3,carbs:0,fat:10.9,fiber:0,confidence:'alta'}:
+          {food:'Carne de porco',grams:100,unitCount:null,kcal:286,protein:26.3,carbs:0,fat:20.1,fiber:0,confidence:'alta'},
+    again?{food:'Linguiça',grams:60,unitCount:null,kcal:177.6,protein:13.92,carbs:0,fat:13.14,fiber:0,confidence:'baixa'}:
+          {food:'Salsicha',grams:60,unitCount:null,kcal:156,protein:7.2,carbs:2.4,fat:13.2,fiber:0,confidence:'baixa'}
+   ]}};
+  }
   return {data:{items:[
     {food:'Ovo cozido',grams:100,unitCount:2,kcal:146,protein:13,carbs:1,fat:10,fiber:0,confidence:'alta'},
     {food:'Arroz branco cozido',grams:100,unitCount:null,kcal:128,protein:2.5,carbs:28.1,fat:0.2,fiber:1.6,confidence:'média'},
@@ -294,6 +305,96 @@ try{
  await close();
  assert.deepEqual(errors,[]);
  console.log('390px / '+engine.name()+': Groq Free setup on Hoje + Nutrition without image, daily quota and 429 to search, disabled, unreadable image, session, key, quota, timeout, model, rate limit, invalid results, manual search retaining lunch and 145 g, zero writes before consent, 1024px JPEG, 3 estimates, units, grams, replace, delete, add, fiber, confirm once, reload and reuse passed with no external request.');
+ // Start a separate synthetic diary. Nothing from the previous test can
+ // influence the first estimate or pass the personal portion check on reload.
+ await page.evaluate(()=>sessionStorage.clear());
+ await page.goto(base+'#hoje');await page.reload();
+ const plate=dialog.locator('[data-items] section'),part=i=>plate.nth(i);
+ const value=(i,name)=>part(i).locator('[name='+name+']').inputValue();
+ const num=async(i,name)=>Number((await value(i,name)).replace(',','.'));
+ const plateGrams=()=>Promise.all([0,1,2,3].map(i=>num(i,'grams')));
+ const initial=[150,120,100,60],adjusted=[200,180,150,70];
+ const inspectPlate=async which=>{
+  await open(which);await dialog.locator('[data-slot-pick=lunch]').tap();await photo();await analyze.tap();
+  await part(3).waitFor();assert.equal(await plate.count(),4);
+  assert.deepEqual(await plateGrams(),initial);
+  assert.deepEqual(await calls(),['status','analyze']);
+  assert.equal(await writes(),0);
+ };
+ const showPart=async(i,name)=>{
+  await part(i).evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+   el.querySelector('.meal-scroll').scrollWidth<=el.clientWidth+1),'no horizontal clipping');
+  await capture(name);
+ };
+ const submit=dialog.locator('button[type=submit]');
+ await inspectPlate('plate');
+ const projection=dialog.locator('[data-totals]');
+ assert.match(await projection.innerText(),/725 kcal[\s\S]*43 g/);
+ assert.equal(await submit.innerText(),'Revisar alimentos');
+ assert.equal(await plate.locator('[data-usual]:visible').count(),0);
+ for(const i of [0,1,3]){
+  const range=part(i).locator('[data-range]');
+  assert.ok(await range.isVisible());
+  assert.match(await range.innerText(),/\d+\D+\d+\s*g/i);
+ }
+ await submit.tap();
+ assert.equal(await writes(),0,'An unreviewed plate cannot be saved');
+ assert.ok(await dialog.isVisible());
+ await showPart(0,'foto-porcoes');
+ await showPart(2,'foto-carnes');
+ // A confidently misidentified food must also be replaceable. The new
+ // nutrient basis must be used for the subsequent resize.
+ const basis=[];
+ for(const [i,kind,food] of [[2,'beef','Carne bovina de panela'],[3,'linguica','Linguiça']]){
+  const before=await num(i,'kcal');
+  await part(i).locator('[data-kind='+kind+']').tap();
+  assert.equal(await value(i,'food'),food);
+  assert.notEqual(await num(i,'kcal'),before);
+  basis[i]={grams:await num(i,'grams'),kcal:await num(i,'kcal'),protein:await num(i,'protein')};
+ }
+ for(const [i,g] of adjusted.entries()){
+  await part(i).locator('[data-size=G]').tap();
+  assert.equal(await num(i,'grams'),g);
+  if(i<2)continue;
+  for(const key of ['kcal','protein']){
+   const expected=basis[i][key]*g/basis[i].grams;
+   assert.ok(Math.abs(await num(i,key)-expected)<0.16,'Resized '+key+' uses corrected food');
+  }
+ }
+ assert.deepEqual(await plateGrams(),adjusted);
+ assert.equal(await num(0,'kcal'),256);assert.equal(await num(0,'protein'),5);
+ assert.equal(await num(1,'kcal'),136.8);
+ const grams=field('grams');
+ await grams.fill('175');await grams.blur();
+ assert.equal(await num(0,'kcal'),224);
+ await grams.fill('200');await grams.blur();
+ assert.equal(await num(0,'kcal'),256);
+ assert.match(await projection.innerText(),/923 kcal[\s\S]*71 g/);
+ assert.equal(await submit.innerText(),'Confirmar refeição');
+ await showPart(2,'foto-carnes-ajustadas');
+ await showPart(0,'foto-porcoes-ajustadas');
+ assert.equal(await writes(),0);
+ await submit.tap();await dialog.waitFor({state:'detached'});
+ assert.equal(await writes(),1);
+ const savedPlate=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('synthetic-meals')));
+ const confirmed=await savedPlate();
+ assert.equal(confirmed.length,1);
+ assert.deepEqual(confirmed[0].items.map(item=>item.grams),adjusted);
+ assert.deepEqual(confirmed[0].items.map(item=>item.food),['Arroz branco','Feijão carioca','Carne bovina de panela','Linguiça']);
+ assert.doesNotMatch(JSON.stringify(confirmed),/blob:|data:image|never-upload|confidence/);
+ await page.reload();await inspectPlate('plate-again');
+ assert.equal(await value(0,'food'),'Arroz branco cozido');
+ await showPart(0,'foto-porcao-pessoal');
+ for(const [i,g] of adjusted.entries()){
+  await part(i).locator('[data-usual]').tap();
+  assert.equal(await num(i,'grams'),g);
+ }
+ await close();
+ assert.equal(await writes(),0);
+ assert.deepEqual(await savedPlate(),confirmed,'Cancel keeps exactly the previously confirmed meal');
+ assert.deepEqual(errors,[]);
+ console.log('390px / '+engine.name()+': synthetic plate ranges, review gate, two meat corrections, four large portions, direct gram edits, nutrient recalculation, one confirmation, rice alias and three other personal portions after reload, cancellation without writes passed.');
 }catch(error){
  if(page){
    if(dir)await page.screenshot({path:path.join(dir,'qa-failure-390.png'),scale:'css'}).catch(()=>{});

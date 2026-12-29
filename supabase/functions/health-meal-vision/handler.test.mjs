@@ -111,6 +111,23 @@ test('one image, stripped metadata, fixed model and schema, no history or identi
   assert(!atob(data.image_url.url.slice(prefix.length)).includes('SECRET'));
   for(const forbidden of [user.id,secretName,'sandbox-user-token',ownerKey])assert(!c.body.includes(forbidden));
 });
+test('Brazilian plate guidance is conditional and uncertain foods reach review without forced substitutions',async()=>{
+  const draft = [
+    {...item, food:'Carne de panela', grams:140, unitCount:null, kcal:285, protein:32, carbs:2, fat:16, fiber:0, confidence:'baixa'},
+    {...item, food:'Embutido', grams:75, unitCount:1, kcal:183, protein:10, carbs:2, fat:15, fiber:0, confidence:'baixa'},
+    {...item, food:'Arroz', grams:65, unitCount:null, kcal:83, protein:2, carbs:18, fat:0.2, fiber:1, confidence:'média'}
+  ];
+  const {send,calls}=setup({output:result(draft)});
+  assert.deepEqual(await (await send()).json(),{items:draft});
+  assert.equal(calls.length,2);
+  const prompt=JSON.parse(calls[1].body).messages[0].content[0].text;
+  assert.match(prompt,/prato.*talher.*escala.*altura/i);
+  assert.match(prompt,/prato brasileiro.*cheio.*arroz.*feijão.*carne.*linguiça/i);
+  assert.match(prompt,/porções menores.*sem multiplicador.*centro da faixa/i);
+  assert.match(prompt,/faltar escala.*confiança média ou baixa/i);
+  assert.match(prompt,/bovina.*desfiada.*porco.*"carne de panela" e confiança baixa/i);
+  assert.match(prompt,/linguiça.*moagem.*salsicha.*"embutido" e confiança baixa/i);
+});
 test('no visible food yields an empty draft, never a fabricated item',async()=>{
   assert.deepEqual(await (await setup({output:result([])}).send()).json(),{items:[]});
 });
