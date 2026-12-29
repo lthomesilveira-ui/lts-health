@@ -127,6 +127,29 @@ try{
       await awaitText('950 mL');
       await page.locator('.wkWater [data-water-value="500"]').tap();
       await awaitText('1.450 mL');
+      await page.goto(base+'?water-test='+scope.slice(3)+'&card=2#nutricao');
+      const card=page.locator('[data-nutrition-water]');
+      const volume=t=>page.waitForFunction(t=>document.querySelector('.nvWaterSummary strong')?.textContent.includes(t),t);
+      await volume('1.450');
+      for(const [amount,total] of [[250,'1.700'],[500,'2.200']]){
+        const preset=card.locator('[data-card-water="'+amount+'"]:enabled');
+        await preset.tap();
+        await volume(total);
+      }
+      await waitReady();
+      await card.locator('[data-card-water=other]').tap();
+      const custom=page.locator('#quickWaterPanel [data-quick-volume]');
+      assert.ok(await active(custom));
+      await custom.fill('700');
+      await capture('outro-nutricao');
+      assert.deepEqual(await writes(),[700,700,700,250,500,250,500]);
+      await custom.press('Enter');
+      await volume('2.900');
+      await undo.tap();
+      await volume('2.200');
+      await page.reload();
+      await volume('2.200');
+      assert.deepEqual(await writes(),[700,700,700,250,500,250,500,700]);
     }
     assert.deepEqual(errors,[]);await context.close();
   }

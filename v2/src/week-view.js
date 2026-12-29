@@ -10,7 +10,7 @@ import {manualWaterDay,waterScope} from './native-water-model.js';
 import {displaySource} from './source-display.js';
 import {labResultText} from './labs-layout-v2.js';
 import {state,esc,fmtDate,fmtNum} from './core.js';
-import {comparableLoad,localDay,metrics,periods,readings,readingsForRecovery,shift,training} from './week-model.js';
+import {comparableLoad,dailyPoints,localDay,metrics,periods,readings,readingsForRecovery,shift,training} from './week-model.js';
 import {trainingSessionSummary} from './training-session-summary.js';
 import {sessionPlace,dropAction} from './session-edit.js';
 import {hasReportedMeasurementIssue,isSetExtension,setStepLabel,formatReps} from './training-session.js';
@@ -44,38 +44,75 @@ const glyphs={
  arrow:'m9 6 6 6-6 6'
 };
 const icon=k=>`<svg class="dayIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
-function indicator(key,percent){
+function indicator(percent){
   const fill=Math.min(100,Math.max(0,percent??0));
-  if(key!=='energy')return `<i class="dayTrack" aria-hidden="true"><i style="width:${fill}%"></i></i>`;
-  return `<span class="dayRing" aria-hidden="true"><svg viewBox="0 0 112 112" fill="none" stroke-width="10"><circle cx="56" cy="56" r="49" stroke="var(--hs-soft)"/>${fill>0?`<circle cx="56" cy="56" r="49" pathLength="100" stroke="currentColor" stroke-linecap="round" transform="rotate(-90 56 56)" stroke-dasharray="${fill} 100"/>`:''}</svg><span>${percent==null?'<b>0%</b><small>registrado</small>':icon('energy')+'<b>'+fmtNum(percent,0,0)+'%</b>'}</span></span>`;
+  return `<i class="dayTrack" aria-hidden="true"><i style="width:${fill}%"></i></i>`;
+}
+function gapLabel(target,v,unit){
+  const delta=Math.round((target-(v??0))*1000)/1000;
+  const exact=Math.abs(delta),rounded=Math.round(exact);
+  const measure=exact<1?'menos de 1':(rounded===exact?'':'~')+num(rounded);
+  return delta===0?'Meta atingida':delta<0?(exact<1?'Menos de 1':'+'+num(exact))+' '+unit+' acima da meta':
+    exact<1?'Falta menos de 1 '+unit:
+    (rounded===1&&exact>=1?'Falta ':'Faltam ')+measure+' '+unit;
+}
+
+// Polar reports a daily total separately from activity and individual sessions.
+// Use the normal source ranking/conflict rules within that feed only. Today's
+// observations are marked partial simply because the day is still open.
+export function energyBalance(store,week,refs){
+  const {today,metrics:{energy}}=week,point=energy.today;
+  const goal=refs.targets?.calories_kcal??null;
+  const eaten=point.date===today&&!point.ambiguous&&point.value!=null?Math.round(point.value):null;
+  const confirmed=eaten!=null&&energy.status==='ready'&&!energy.incomplete&&!point.mealPending;
+  const candidates=store.status.total==='ready'?(store.data.total||[]).filter(row=>
+    row.metric_date===today&&Number(row.value)>0&&
+    (['polar','polar_flow'].includes(row.source_family)||(!row.source_family&&/^Polar(?: Flow)?(?:$| · )/i.test(row.source_name)))):[];
+  const polar=dailyPoints('total',{data:{total:candidates}},today).get(today);
+  const spent=polar?.value>0?Math.round(polar.value):null;
+  const balance=confirmed&&spent!=null?eaten-spent:null;
+  return {eaten,goal,spent,balance,confirmed,conflict:!!polar?.ambiguous};
+}
+function energyCard(store,week,refs,headline){
+  const m=week.metrics.energy;
+  const {eaten,spent,balance,confirmed,goal,conflict}=energyBalance(store,week,refs);
+  if(m.incomplete&&eaten==null&&spent==null)return '';
+  const printed=v=>v==null?'—':num(v);
+  const value=balance==null?'—':(balance>0?'+':balance<0?'−':'')+num(Math.abs(balance));
+  const source=spent!=null?'Gasto estimado pelo relógio Polar':conflict?'Confira o total do Polar':
+    store.status.total==='loading'?'Consultando o Polar…':store.status.total==='error'?'Polar indisponível':'Polar sem leitura hoje';
+  const verdict=confirmed?(goal>0&&headline!=='energy'?gapLabel(goal,eaten,'kcal'):''):
+    m.today.ambiguous||m.today.mealPending?'Confira o diário':m.incomplete?'Total parcial':'Sem registro';
+  const column=(key,label,n,tag='b')=>`<span class="dayKcalCell" data-kcal="${key}"><span>${label}</span><${tag}>${n}</${tag}></span>`;
+  return button('metric',`<span class="dayKcalNote"><span>Energia · kcal${previewTag(refs,'calories_kcal')}</span><span>${source}</span></span>`+
+    '<span class="dayKcalRow">'+column('intake','Comeu',printed(eaten),'strong')+
+    column('goal','Meta',printed(goal))+column('spent','Gastou',spent==null?'—':'~'+num(spent))+
+    column('balance','Saldo',value)+'</span>'+
+    (goal>0&&confirmed?indicator(100*eaten/goal):'')+
+    (verdict?'<small class="wkGap">'+verdict+'</small>':''),'today-energy','wkCard dayEnergy');
 }
 function dailyValue(m,refs,point=m.today,headline){
   const unit=metrics[m.key][2],target=refs.targets?.[metrics[m.key][3]||'water_ml'];
   // Derive the balance before rounding its label or the displayed target.
   const missing=point.value==null,v=dailyAmount(m.key,point.value,target);
   if(point.ambiguous)return '<strong>'+(point.needsReview?'Conciliar':'Sem total confirmado')+'</strong>';
-  if(m.incomplete||point.mealPending){
+  if(m.incomplete||point.incomplete||point.mealPending){
     if(missing)return m.status==='loading'?'<strong>Buscando registro…</strong>':'';
     return '<strong>'+fmt(m.key,v)+'</strong>'+(m.key==='water'?'':'<small>Total parcial</small>');
   }
-  if(m.key==='water'&&!(v>0))return '<strong class="dayReading pgBlank" data-empty-diary><b>—</b> <span>Sem registro</span></strong>'+indicator('water',null)+'<small class="wkGap pgBlank">'+(target>0?'Meta de '+num(target)+' mL':'Registrar água')+'</small>';
+  if(m.key==='water'&&!(v>0))return '<strong class="dayReading pgBlank" data-empty-diary><b>—</b> <span>Sem registro</span></strong>'+indicator(null)+'<small class="wkGap pgBlank">'+(target>0?'Meta de '+num(target)+' mL':'Registrar água')+'</small>';
   // A diary placeholder is presentation only. A failed, partial or ambiguous read
   // has already returned above. Never inject this zero into points or means.
   const amount=missing?'0':num(v);
   const inactive=missing?' data-empty-diary aria-label="Sem registro de '+metrics[m.key][0].toLowerCase()+' hoje"':'';
   if(!(target>0))return '<strong class="dayReading"'+inactive+'><b>'+amount+'</b> <span>'+unit+'</span></strong>';
   // No entry is different from zero intake. The gap is relative to the diary only.
-  const delta=Math.round((target-(v??0))*1000)/1000;
-  const exact=Math.abs(delta),rounded=Math.round(exact);
-  const measure=exact<1?'menos de 1':(rounded===exact?'':'~')+num(rounded);
-  const verdict=delta===0?'Meta atingida':delta<0?(exact<1?'Menos de 1':'+'+num(exact))+' '+unit+' acima da meta':
-    exact<1?'Falta menos de 1 '+unit:
-    (rounded===1&&exact>=1?'Falta ':'Faltam ')+measure+' '+unit;
+  const verdict=gapLabel(target,v,unit);
   const targetText=m.key==='protein'&&target>=1?num(target):fmtNum(target,0,1);
   // With no entry, the whole reference is still unfilled. Show it once.
-  if(missing)return `<strong class="dayReading"${inactive}><b>${amount}</b> <span class="wkGap">de ${targetText} ${unit}</span></strong>`+indicator(m.key,null);
+  if(missing)return `<strong class="dayReading"${inactive}><b>${amount}</b> <span class="wkGap">de ${targetText} ${unit}</span></strong>`+indicator(null);
   const line=`<b>${amount}</b> <span>de ${targetText} ${unit}</span>`;
-  return `<strong class="dayReading"${inactive}>${line}</strong>${indicator(m.key,100*v/target)}${headline===m.key?'':'<small class="wkGap">'+verdict+'</small>'}`;
+  return `<strong class="dayReading"${inactive}>${line}</strong>${indicator(100*v/target)}${headline===m.key?'':'<small class="wkGap">'+verdict+'</small>'}`;
 }
 function previewTag(refs,field){
   const source=refs?.sources?.[field];
@@ -117,11 +154,27 @@ function foodDay(store,week,date=week.today,separateAction=false){
   const point=key=>date===week.today?week.metrics[key].today:week.metrics[key].points.find(p=>p.date===date);
   return mealJournal(store,date,{energy:point('energy'),protein:point('protein')},date===week.today,separateAction,separateAction);
 }
+// Shared display, independent of the page's write transport. The history
+// screen has its own store, so its buttons use the existing quick-water path.
+function waterToday(m,refs){
+  const reading=dailyValue(m,refs)||'<strong>Sem total disponível</strong>';
+  return reading+((m.incomplete||m.today.incomplete)&&m.today.value!=null?'<small data-water-partial>Total parcial</small>':'');
+}
+export function nutritionWaterCard(week,refs){
+  const water=week.metrics.water;
+  const action=(value,label)=>`<button type="button" data-card-water="${value}" disabled>${label}</button>`;
+  return `<section class="nvWater" data-nutrition-water aria-label="Água de hoje">
+    <div class="dayLabel">${icon('water')}Água de hoje${previewTag(refs,'water_ml')}</div>
+    <div class="nvWaterSummary" aria-live="polite">${waterToday(water,refs)}</div>
+    <div class="nvWaterButtons">${action(250,'+250 mL')}${action(500,'+500 mL')}<button type="button" data-card-water="other" aria-haspopup="dialog" aria-controls="quickWaterPanel">Outro</button></div>
+    ${water.today.ambiguous?'<button type="button" data-card-water="journal">Conferir registros de água</button>':''}
+  </section>`;
+}
 function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferences(store,week.today)){
   const m=week.metrics.water,point=date===week.today?m.today:m.points.find(p=>p.date===date)||{},manual=manualWaterDay(store.data.waterEntries,date),ui=waterUi();
   const ready=store.status.waterEntries==='ready';
   const disabled=ui.busy||ui.pending||!ready?'disabled':'';
-  const label=date===week.today?dailyValue(m,refs):
+  const label=date===week.today?waterToday(m,refs):
     '<strong>'+(point.ambiguous?'Conciliar':point.value!=null?fmt('water',point.value):empty(m.status))+'</strong>';
   const detail=`<details data-disclosure="native-water-${esc(date)}"><summary aria-label="Outro volume, registros e fontes de água"><span>Registros e fontes</span><b aria-hidden="true">Outro</b></summary>
     ${allowAdd?`<div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ex. 700" aria-label="Outro volume em mL" data-water-draft="new-${esc(date)}"><span aria-hidden="true">mL</span><button data-water-action="custom" ${disabled}>Registrar</button></div>`:''}
@@ -132,7 +185,7 @@ function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferen
     ${manual.drinks.length?`<p>Total dos lançamentos Health: ${num(manual.total)} mL</p>`:''}
     ${point.overlap&&manual.drinks.length&&!point.needsReview?`<p>Fonte selecionada: ${manual.decision==='use_manual'?'Health':'Importada'}</p><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health</button> <button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>Só importado</button>`:''}
     </details>`;
-  return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
+  return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${date!==week.today&&m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
     ${allowAdd?`<div class="wkWaterActions"><button data-water-action="add" data-water-value="250" ${disabled}>+250 mL</button><button data-water-action="add" data-water-value="500" ${disabled}>+500 mL</button></div>`:''}
     ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha qual total usar.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
     ${allowAdd&&manual.drinks.length?`<button class="wkUndo" data-water-action="undo" data-water-id="${esc(manual.drinks[0].entry_id)}" ${disabled}>Desfazer último</button>`:''}
@@ -255,7 +308,7 @@ function dayNotes(store,week,refs){
     const target=refs.sources?.[metrics[key][3]||'water_ml']?.origin;
     return '<p><b>'+esc(metrics[key][0])+'</b> · '+esc(source)+(point.updated?' · '+stamp(point.updated):'')+(target?'<br>'+esc(target):'')+(note&&key==='energy'?'<br>'+note:'')+'</p>';
   });
-  return readings.join('')+'<p>Os saldos seguem os lançamentos de hoje. Um campo vazio não significa consumo zero. Os dias anteriores ficam no histórico.</p>';
+  return readings.join('')+'<p>A meta de ingestão já considera o gasto médio e não aumenta com o treino. O saldo de hoje é o que você comeu menos o gasto total estimado pelo Polar. Sem os dois valores, o saldo fica em branco.</p>'+'<p>Os saldos seguem os lançamentos de hoje. Um campo vazio não significa consumo zero. Os dias anteriores ficam no histórico.</p>';
 }
 export function renderWeek(){
   const store=state.week?.owner===state.session?.user?.id&&state.week||{data:{},status:{},readAt:{}};
@@ -297,7 +350,7 @@ export function renderWeek(){
     const edit=referenceEditor(store,today,refs);
     const previous=latest&&latest.workout_date!==today?button('session','Última ficha ›',latest.source_record_id,'dayLastSession wkLink'):'';
     html='<div class="dayIntro">'+currentHeading(today,week)+'</div>'+dailyFocus(decision)+syncNotice(store)+
-      '<section class="dayIntake wkToday">'+metricCard(week.metrics.energy,store,refs,decision.key)+metricCard(week.metrics.protein,store,refs,decision.key)+
+      '<section class="dayIntake wkToday">'+energyCard(store,week,refs,decision.key)+metricCard(week.metrics.protein,store,refs,decision.key)+
       mealActionButton(store)+waterJournal(store,week,today,true,refs)+(refs.confirmed?'':edit)+'</section>'+
       dailyActivity(store,day,weightToday)+foodDay(store,week,today,true)+
       '<div class="dayWeek"><details data-disclosure="day-week"><summary><h2>Explorar histórico</h2></summary><h3>Últimos 7 dias encerrados</h3><span data-week-range>'+range(week.bounds)+'</span><div class="wkCards wkClosed">'+

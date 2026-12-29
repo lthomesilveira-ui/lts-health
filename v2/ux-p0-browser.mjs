@@ -154,7 +154,9 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('.wkReferences').waitFor();
     await checkNoFraction();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
-    assert.match(await energy.textContent(),/1.100 de 2.000 kcal.*Faltam 900 kcal/);
+    assert.equal(await energy.locator('[data-kcal=intake] strong').innerText(),'1.100');
+    assert.equal(await energy.locator('[data-kcal=goal] b').innerText(),'2.000');
+    assert.match(await energy.textContent(),/Energia · kcal.*Faltam 900 kcal/);
     assert.match(await protein.textContent(),/85 de 131 g/);
     assert.match(await home.locator('[data-today-verdict]').innerText(),/Faltam cerca de 46 g de proteína/);
     assert.equal(((await home.innerText()).match(/46 g/g)||[]).length,1);

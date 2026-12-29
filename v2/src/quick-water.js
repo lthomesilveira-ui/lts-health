@@ -6,6 +6,7 @@ import {waterAction,waterUi,clearWaterReceipt} from './native-water.js';
 
 
 let hooks,bar,panel,notice,owner,shortcut,invite,queuedWorkout,expiry,editRequested;
+let observedTotal,visibility;
 let message='',notificationHint='',lockUntil=0,hourCheck='';
 const who=()=>state.session?.user?.id;
 const onPage=()=>state.route==='hoje'||state.route==='nutricao';
@@ -245,7 +246,7 @@ async function write(button,custom){
   if(!id||ui.busy||button.disabled)return;
   const action=button.hasAttribute('data-quick-undo')?'undo':button.hasAttribute('data-quick-retry')?'retry':'add';
   if(action==='undo'&&!ui.undo||action==='add'&&!canAddQuickWater())return;
-  const raw=action==='undo'?{id:ui.undo.id}:custom??button.dataset.quickAdd;
+  const raw=action==='undo'?{id:ui.undo.id}:custom??button.dataset.quickAdd??button.dataset.cardWater;
   if(action==='add'&&custom===undefined&&!['250','500'].includes(raw))return;
   invite=null;message='';
   lockUntil=performance.now()+600;
@@ -296,6 +297,20 @@ function locateEditor(){
   const field=journal?target.querySelector('summary'):target.querySelector('[name="water_ml"]');
   field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true});
 }
+// The pinned control carries the amount only while the main reading is
+// off screen. Observe the number, not the whole card or its action row.
+function watchTotal(node){
+  if(node===observedTotal)return;
+  visibility?.disconnect();
+  observedTotal=node;
+  bar.toggleAttribute('data-in-view',!!node);
+  if(!node||!window.IntersectionObserver)return;
+  visibility??=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.target===observedTotal)
+      bar.toggleAttribute('data-in-view',entry.isIntersecting);
+  });
+  visibility.observe(node);
+}
 export function syncQuickWater(){
   if(!hooks||fixtureMode||!who())return;
   if(owner&&owner!==who())clearQuickWater();
@@ -304,6 +319,15 @@ export function syncQuickWater(){
   bar.hidden=!active;
   bar.parentElement.classList.toggle('qwActive',active);
   if(!active&&panel.open)panel.close();
+  // The shell calls this before replacing the route's DOM.
+  queueMicrotask(()=>{
+    if(!who()||who()!==owner||!onPage())return watchTotal(null);
+    watchTotal(document.querySelector('#screenHost .dayIntake .wkWaterHead strong, #screenHost .nvWaterSummary strong'));
+    const enabled=canAddQuickWater();
+    for(const b of document.querySelectorAll('[data-nutrition-water] [data-card-water]')){
+      if(['250','500'].includes(b.dataset.cardWater))b.disabled=!enabled;
+    }
+  });
   if(active){
     const m=model();
     paint(bar,compact(m));
@@ -316,6 +340,7 @@ export function syncQuickWater(){
 }
 export function clearQuickWater(){
   if(!hooks)return;
+  watchTotal(null);
   owner=null;invite=null;queuedWorkout=null;editRequested=null;
   hourCheck='';message='';lockUntil=0;notificationHint='';
   clearTimeout(expiry);clearWaterReceipt();
@@ -386,15 +411,24 @@ export function setupQuickWater(options){
     if(!event.repeat)event.target.closest('.wkWaterEdit').querySelector('[data-water-action="custom"]')?.click();
   });
   shortcut=new URLSearchParams(location.search).get('quick')==='water';
+  const editVolume=()=>{
+    panel.querySelector('.qwToday').after(form);
+    form.reset();feedback.textContent='';
+    renderPanel(model());panel.showModal();panel.scrollTop=0;input.focus();
+  };
+  document.addEventListener('click',event=>{
+    const b=event.target.closest('#screenHost [data-nutrition-water] [data-card-water]');
+    if(!b||b.disabled||state.route!=='nutricao'||!who()||who()!==owner)return;
+    event.preventDefault();
+    if(b.dataset.cardWater==='other')editVolume();
+    else if(b.dataset.cardWater==='journal')openEditor(true);
+    else void write(b);
+  });
   for(const node of [bar,panel,notice])node.addEventListener('click',event=>{
     const b=event.target.closest('button');
     if(!b||b.disabled||!who()||b===save)return;
     event.preventDefault();
-    if(b.hasAttribute('data-quick-open')){
-      panel.querySelector('.qwToday').after(form);
-      form.reset();feedback.textContent='';
-      renderPanel(model());panel.showModal();panel.scrollTop=0;input.focus();
-    }
+    if(b.hasAttribute('data-quick-open'))editVolume();
     else if(b.hasAttribute('data-quick-close'))panel.close();
     else if(b.hasAttribute('data-quick-dismiss')){invite=null;renderNotice();}
     else if(b.hasAttribute('data-quick-goal'))openEditor();

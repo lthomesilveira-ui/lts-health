@@ -18,12 +18,14 @@ db.health_lab_results.at(-1).result_numeric=22;db.health_lab_results.at(-1).resu
 db.health_documents=[];db.health_polar_sessions=[];
 db.health_medication_regimens=[{source_record_id:'sample',medication:'Protocolo A',frequency_raw:'semanal'}];
 db.health_medication_events=[{medication:'Protocolo A',event_type:'application',event_date:date(3),source_record_id:'sample-event'}];
-db.health_personal_goals[0].calories_kcal=2400;
+Object.assign(db.health_personal_goals[0],{calories_kcal:2815,water_ml:3000});
+db.health_source_daily_metrics.push({metric_type:'total_energy_kcal',metric_date:today,source_family:'polar_flow',
+  source_name:'Polar Flow · total diário informado',canonical_status:'candidate',unit:'kcal',value:2350,source_record_id:'watch-1'});
 db.health_meal_diary=['breakfast','lunch'].map((slot,i)=>({
   entry_id:'a53c4ae2-9796-4f42-8578-08f1a70b40b'+i,user_id:'synthetic-review-user',kind:'meal',entry_date:today,created_at:today+(i?'T15:20:00Z':'T11:18:00Z'),meal_slot:slot,photo_used:false,shortcut_name:null,reverses:null,
   items:[i?{food:'Frango com arroz e feijão',grams:410,kcal:615,protein:49,carbs:80,fat:11,fiber:6}:{food:'Omelete com pão',grams:165,kcal:358,protein:21,carbs:28,fat:18,fiber:2}]
 }));
-db.health_water_diary=[{entry_id:'day-water',entry_date:today,kind:'drink',volume_ml:950,scope:'live',user_id:'synthetic-review-user'}];
+db.health_water_diary=[{entry_id:'day-water',entry_date:today,kind:'drink',volume_ml:2100,scope:'live',user_id:'synthetic-review-user'}];
 for(let i=1;i<=14;i++)db.health_water_diary.push({entry_id:'water-'+i,entry_date:date(i),kind:'drink',volume_ml:1750+250*(i%3),scope:'live',user_id:'synthetic-review-user'});
 const sdk=reviewService(db),browser=await chromium.launch({args:['--disable-gpu']});
 const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
@@ -52,6 +54,30 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
  });
  if(r.writes!==0||r.denied!==0||r.overflow>1||r.about!==1||r.route!=='#'+name||(r.text.match(/Sobre estes dados/g)||[]).length!==1)issues.push(name+' integrity or layout');
  if(['hoje','nutricao'].includes(name)&&(r.meals!==4||(r.text.match(/\b973\b/g)||[]).length!==1))issues.push(name+' diary');
+ if(name==='hoje'||name==='nutricao'){
+   const waterReady=await page.evaluate(()=>{
+     const host=document.querySelector('#screenHost'),menu=document.querySelector('#mobileNav');
+     const water=host.querySelector('.nvWaterSummary,.wkWaterHead');
+     const controls=[...host.querySelectorAll('[data-card-water],.dayIntake .wkWaterActions [data-water-value],.dayIntake .wkWater>details>summary')];
+     const visible=el=>{
+       const r=el.getBoundingClientRect();
+       return r.width>=44&&r.height>=44&&r.y>0&&r.bottom<menu.getBoundingClientRect().top+1&&
+         el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+     };
+     return water&&water.innerText.includes('2.100')&&water.innerText.includes('3.000 mL')&&
+       water.innerText.includes('Faltam 900 mL')&&!document.querySelector('#quickWater').innerText.includes('2.100')&&
+       controls.length===3&&controls.every(el=>!el.disabled&&visible(el));
+   });
+   if(!waterReady)issues.push(name+' daily water, one reading and three controls above the fold');
+ }
+ if(name==='hoje'){
+   const cells=await page.locator('[data-kcal]').evaluateAll(nodes=>nodes.map(el=>{
+     const value=el.lastElementChild,b=value.getBoundingClientRect();
+     return [value.textContent,Math.round(b.top),value.scrollWidth<=value.clientWidth+1];
+   }));
+   if(cells.map(x=>x[0]).join('|')!=='973|2.815|~2.350|−1.377'||new Set(cells.map(x=>x[1])).size!==1||
+     cells.some(x=>!x[2]))issues.push('energy row or arithmetic');
+ }
  if(name==='nutricao'){
    const placed=await page.locator('[data-nutrition-verdict]').evaluate(el=>{
      const s=getComputedStyle(el),b=el.getBoundingClientRect();
@@ -71,5 +97,9 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
  await page.close();
 }
 }finally{await browser.close();fs.writeFileSync(out+'/checks.json',JSON.stringify({issues,evidence},null,2));}
+// Keep the simulated write checks isolated from the read-only review above.
+process.env.LTS_TEST_CAPTURE=out;
+process.env.LTS_MEAL_BROWSER='webkit';
+await import('./quick-water-volume-browser.mjs');
 if(issues.length)throw Error(issues.join(', '));
 console.log('10 synthetic screens at 390 px, daily totals, archive, labs, read-only and About passed.');

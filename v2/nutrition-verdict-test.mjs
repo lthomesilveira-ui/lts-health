@@ -34,7 +34,11 @@ test('Nutrition opens on today with the same completed week as Hoje behind one t
   assert.doesNotMatch(panel,/≈/);
   assert.match(row(panel,'water'),/1\.500 mL[\s\S]*Na referência/);
   assert.match(row(panel,'energy'),/1\.800 kcal[\s\S]*100 kcal abaixo/);
-  assert.match(html,/Água hoje[\s\S]*<dd>500 mL<\/dd>/);
+  const water=html.match(/<section class="nvWater"[\s\S]*?<\/section>/)?.[0];
+  assert.match(water,/Água de hoje[\s\S]*500<\/b> <span>de 1\.500 mL[\s\S]*Faltam 1\.000 mL/);
+  assert.ok(html.indexOf('data-nutrition-water')<html.indexOf('data-meal-diary'));
+  assert.equal(html.match(/data-card-water=/g)?.length,3);
+  assert.doesNotMatch(html.split('data-disclosure="nutrition-about"')[1],/Água hoje|<dd>500 mL/);
   assert.ok(html.indexOf('data-nutrition-verdict')<html.indexOf('data-meal-diary'));
   assert.equal(panel.match(/class="nvTrack"/g).length,3);
   assert.match(panel,/width:94\.74%/);

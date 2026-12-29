@@ -135,3 +135,50 @@ html body #app #quickWater .qwDots b {
 @media(max-width:540px){
  #quickWaterPanel[open]{margin-top:max(12px,env(safe-area-inset-top,0px))}
 }
+
+/* While the daily reading is visible the pinned pill is just a shortcut. */
+html body #app #quickWater[data-in-view] [data-quick-open]>[data-water-status]{display:none!important}
+html body #app #quickWater[data-in-view] .qwDots b{font-size:13px}
+body #app #screenHost .ltsNutritionProduct .nvWater{
+  display:block;margin:12px 0 14px;padding:16px;background:var(--hs-paper,#fff);
+  color:var(--hs-ink);border:0;border-radius:var(--hs-round);box-shadow:var(--hs-shadow);text-align:left
+}
+#app #screenHost .nvWater .dayLabel{
+  display:flex;align-items:center;gap:5px;font:640 14px/20px var(--hs-font);letter-spacing:-.015em
+}
+#app #screenHost .nvWater .dayIcon{color:var(--hs-accent);width:17px;height:17px}
+#app #screenHost .nvWaterSummary{
+  display:grid;align-items:baseline;grid-template-columns:auto 1fr;gap:8px;margin-top:5px
+}
+#app #screenHost .nvWaterSummary strong{
+  display:block;grid-area:1/1;color:var(--hs-ink);font:620 17px/1.2 var(--hs-font);letter-spacing:-.025em
+}
+#app #screenHost .nvWaterSummary strong b{
+  font:700 clamp(26px,7.9vw,36px)/1.06 var(--hs-font);letter-spacing:-.053em
+}
+#app #screenHost .nvWaterSummary strong span{
+  display:inline-block;font:510 13px/1.3 var(--hs-font);color:var(--hs-muted);letter-spacing:-.018em
+}
+#app #screenHost .nvWaterSummary small{
+  grid-area:1/2;justify-self:end;text-align:right;color:var(--hs-accent);
+  font:600 13px/1.25 var(--hs-font);letter-spacing:-.015em
+}
+#app #screenHost .nvWaterSummary :is(.pgBlank,[data-water-partial]){color:var(--hs-muted)}
+#app #screenHost .nvWater .dayTrack{
+  display:block;grid-column:1/-1;border-radius:10px;background:var(--hs-soft);height:6px
+}
+#app #screenHost .nvWater .dayTrack i{display:block;height:100%;background:var(--hs-accent);border-radius:inherit}
+#app #screenHost .nvWaterButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:13px}
+body #app #screenHost .nvWater button[data-card-water]{
+  display:flex;justify-content:center;align-items:center;width:100%;margin:0;min-height:44px;
+  cursor:pointer;border:0;padding:0 4px;border-radius:24px;color:var(--hs-accent)!important;
+  background:var(--hs-soft)!important;box-shadow:none;font:640 14px/1.2 var(--hs-font)!important;
+  letter-spacing:-.02em;touch-action:manipulation
+}
+body #app #screenHost .nvWater button[data-card-water]:disabled{opacity:.48}
+body #app #screenHost .nvWater button[data-card-water=journal]{margin-top:8px}
+@media(max-width:359px){
+  body #app #screenHost .ltsNutritionProduct .nvWater{padding:12px}
+  #app #screenHost .nvWaterSummary :is(small,strong span){font-size:12px}
+  #app #screenHost .nvWaterSummary strong b{font-size:24px}
+}

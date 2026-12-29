@@ -101,3 +101,50 @@ html body #app #screenHost .ltsNutritionProduct>.dayFoodAction>h2[data-nutrition
 }
 html body #app #quickWater [data-quick-open]>.qwDots i[data-day-kind]{display:none!important}
 #app #screenHost .dayWeek details[data-disclosure="day-week"]:not([open])>:not(summary){display:none!important}
+
+/* A single row in kcal. The two pairs have distinct denominators. */
+#app #screenHost .wkHome .dayIntake .dayEnergy[data-week-id=today-energy]{
+  grid-column:1/-1;grid-row:1;min-height:0;padding:0 0 12px;margin:0 0 13px;
+  border-bottom:1px solid var(--hs-line);font-variant-numeric:tabular-nums
+}
+#app #screenHost .dayEnergy .dayKcalNote{
+  display:flex;width:100%;align-items:baseline;justify-content:space-between;
+  flex-wrap:wrap;gap:2px 5px;margin-bottom:12px;font:640 14px/1.25 var(--hs-font)
+}
+#app #screenHost .dayEnergy .dayKcalNote>span+span{
+  color:var(--hs-muted);font:500 12px/1.25 var(--hs-font)
+}
+#app #screenHost .dayEnergy .dayKcalRow{
+  width:100%;display:grid;grid-template-columns:1fr 1fr 1.18fr 1.1fr;align-items:center
+}
+#app #screenHost .dayEnergy .dayKcalCell{
+  display:grid;align-content:start;gap:4px;text-align:center;min-width:0;
+  color:var(--hs-muted);font:540 13px/1.2 var(--hs-font)
+}
+#app #screenHost .dayEnergy .dayKcalCell:first-child{text-align:left}
+#app #screenHost .dayEnergy .dayKcalCell:nth-child(3){
+  border-left:1px solid var(--hs-line);padding-left:5px
+}
+#app #screenHost .dayEnergy .dayKcalCell:last-child{text-align:right}
+#app #screenHost .dayEnergy .dayKcalCell :is(strong,b){
+  font:670 clamp(16px,5.25vw,26px)/1.15 var(--hs-font);margin:0;letter-spacing:-.045em;
+  color:var(--hs-ink);white-space:nowrap
+}
+#app #screenHost .dayEnergy .dayKcalCell strong{color:var(--hs-accent)}
+#app #screenHost .dayEnergy small.wkGap{font-size:13px}
+@media(max-width:360px){
+  #app #screenHost .dayEnergy .dayKcalNote{font-size:12px}
+  #app #screenHost .dayEnergy .dayKcalNote>span+span{font-size:11px}
+}
+@media(max-height:735px) and (max-width:840px){
+  #app #screenHost .wkHome:has(.pgDaily) .dayIntake{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+  #app #screenHost .wkHome:has(.pgDaily) .dayIntake .dayEnergy[data-week-id=today-energy]{
+    grid-column:1/-1;grid-row:1;padding:0 0 7px;margin:0 0 7px;border-bottom:1px solid var(--hs-line)
+  }
+  #app #screenHost .dayEnergy .dayKcalNote{margin-bottom:6px}
+  #app #screenHost .dayEnergy .dayKcalCell{gap:1px;font-size:12px}
+  #app #screenHost .wkHome .dayIntake [data-week-id=today-protein]{grid-column:1;grid-row:2}
+  #app #screenHost .wkHome .dayIntake .wkWater>.wkWaterHead{grid-column:2;grid-row:2}
+  #app #screenHost .wkHome .dayIntake .dayReading :is(b,span){display:inline}
+  #app #screenHost .wkHome .dayIntake .wkUndo{padding-top:2px;min-height:26px}
+}

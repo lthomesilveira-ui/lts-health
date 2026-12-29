@@ -203,7 +203,7 @@ async function oneMeal(page,photo,capture){
       const diary=document.querySelector('[data-meal-diary]');
       return diary?.querySelectorAll('[data-meal-row]').length===1&&
         Number(document.querySelector('[data-meal-kcal]')?.dataset.mealKcal)===kcal&&
-        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===kcal+' kcal'&&
+        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===String(kcal)&&document.querySelector('.dayKcalNote')?.textContent.includes('kcal')&&
         document.querySelector('[data-week-id=today-protein] strong')?.textContent.trim()==='10 g';
     },kcal);
     assert.ok(await page.evaluate(({kcal,photo})=>{
@@ -349,11 +349,11 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     await page.locator('[data-meal-choice=use_imported]').first().waitFor();
     assert.ok(await page.evaluate(()=>window.__diaryTest.snapshot().importRead));
     await checkTodayFrame(page,expectedBuild);
-    assert.equal(await page.locator('[data-week-id=today-energy] strong').innerText(),'150 kcal');
+    assert.equal(await page.locator('[data-week-id=today-energy] strong').innerText(),'150');
     for(const [choice,energy,protein] of [['use_imported',400,26],['use_native',150,10]]){
       await page.locator('[data-meal-choice='+choice+']').first().tap();
       const checkSource=()=>page.waitForFunction(({energy,protein,choice})=>
-        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===energy+' kcal'&&
+        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===String(energy)&&
         document.querySelector('[data-week-id=today-protein] strong')?.textContent.trim()===protein+' g'&&
         document.querySelector('[data-meal-choice='+choice+']')?.getAttribute('aria-pressed')==='true'&&
         document.querySelectorAll('[data-meal-diary] [data-meal-row]').length===1,{energy,protein,choice});
@@ -364,7 +364,7 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     console.log('MyFitnessPal synthetic overlap: 150 or 400 kcal and matching protein after switching sources and reloading, never summed; one native meal.');
     stage='water';await waterFailures(page);
     console.log('Synthetic +250 once per tap with nutrition, imported water and both unavailable: partial readings, delayed lock, correction, undo and reload passed.');
-    for(const [route,selector] of [['nutricao','[data-reading-about] .nvNotes'],['analise','#reportHydration']]){
+    for(const [route,selector] of [['nutricao','[data-nutrition-water]'],['analise','#reportHydration']]){
       stage='water-'+route;
       await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(selector=>{
@@ -382,7 +382,7 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     assert.equal(await page.locator('.wkWaterHead strong').innerText(),'Conciliar');
     await chooser.tap();
     await page.waitForFunction(()=>document.querySelector('.wkWaterHead strong')?.textContent==='700 mL'&&!!document.querySelector('[data-water-action=add]:enabled'));
-    for(const [route,selector] of [['nutricao','[data-reading-about] .nvNotes dd'],['analise','#reportHydration .ltsReportValue']]){
+    for(const [route,selector] of [['nutricao','[data-nutrition-water] strong'],['analise','#reportHydration .ltsReportValue']]){
       stage='water-choice-'+route;
       await page.goto(appUrl+'#'+route,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes('700 mL'),selector);

@@ -153,10 +153,7 @@ export function weekNotes(week,goals,status,plan){
   const {rows,refs}=nutritionVerdict(week,goals,status,plan);
   const coverage=rows.map(row=>row.label+' '+row.count+'/7'+(row.partial?' (leitura incompleta)':'')).join(' · ');
   const sources=[...new Set(Object.values(refs.sources||{}).map(s=>s.origin).filter(Boolean))];
-  const water=week.metrics.water,point=water.today;
-  const todayWater=point.ambiguous?'A conferir':point.value!=null?amount(point.value,'mL')+(water.incomplete?' · parcial':''):'';
   return `<div class="nvNotes">
-    ${todayWater?`<dl><dt>Água hoje · ${fmtDate(week.today)}</dt><dd>${todayWater}</dd></dl>`:''}
     ${sources.length?`<p data-reference-origin>${esc(sources.join(' · '))}</p>`:''}
     ${coverage?`<p>Últimos sete dias encerrados · ${coverage}</p>`:''}
     <p>As médias usam os dias com registro. A comparação entre semanas exige ao menos cinco dias em comum, nas mesmas fontes.</p>

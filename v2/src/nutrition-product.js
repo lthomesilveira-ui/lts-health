@@ -1,3 +1,4 @@
+import {nutritionWaterCard} from './week-view.js';
 import {renderNutritionVerdict,weekNotes} from './nutrition-verdict.js';
 import {dailyDecision} from './progress-home.js';
 import {diaryReadings} from './week-model.js';
@@ -178,6 +179,7 @@ export function renderProductNutrition(){
   <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Foto ou código')}</header>
   <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}${preview?'<small>Plano a confirmar</small>':''}</h2></div>
   ${quickMarkup()}
+  ${nutritionWaterCard(week,refs)}
   ${mealJournal(store,week.today,points,true,true)}
   <div class="nvDetails">
     ${trends}
