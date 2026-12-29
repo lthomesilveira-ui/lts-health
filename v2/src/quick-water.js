@@ -92,7 +92,7 @@ function bottle(m){
 }
 function compact(m){
   const disabled=canAddQuickWater()?'':'disabled';
-  return `<button type="button" data-quick-add="250" aria-label="Registrar 250 mL de água" ${disabled}>${bottle(m)}<span class="qwName">Água</span>+250 mL</button>
+  return `<button type="button" data-quick-add="700" aria-label="Registrar uma garrafa de 700 mL de água" ${disabled}>${bottle(m)}<span class="qwName">Água</span>+700 mL</button>
     <button type="button" data-quick-open aria-haspopup="dialog" aria-controls="quickWaterPanel"
       aria-label="Água de hoje · ${esc(m.statusText)}. Outro volume e detalhes">
       <span data-water-status>${esc(m.statusText)}</span>
@@ -111,7 +111,11 @@ function renderPanel(m){
   const hydration=goal?`<p class="qwGoal">${fmtNum(goal/1000,1,3)} L${ratio}</p>
     <p>${esc(origin)}${body?' · peso de '+fmtDate(body.measured_at):''}</p>`:
     '<p>Sem meta disponível para calcular o ritmo.</p>';
-  const track=goal?`<h3 data-water-pace>Ritmo previsto</h3><div class="qwSteps" data-pace="${pace.phase}">
+  // Do not turn a missing, partial or conflicting reading into a suggestion.
+  const next=value>0&&!water.incomplete&&!point.incomplete&&!point.ambiguous&&water.status==='ready'
+    ?pace.steps.find(step=>step.h>m.hour&&step.target>value):null;
+  const hint=next?'<p data-water-next>'+(next.h===24?'Até o fim do dia':'Até '+next.h+'h')+' · mais '+ml(Math.ceil(next.target-value))+'</p>':'';
+  const track=goal?`<h3 data-water-pace>Ritmo previsto</h3>${hint}<div class="qwSteps" data-pace="${pace.phase}">
     ${pace.steps.map(step=>{
       const done=value!=null&&!water.incomplete&&!point.ambiguous&&value>=step.target;
       return `<span data-quick-milestone="${step.h}" data-step="${done?'done':step.h<=m.hour?'due':'later'}">
@@ -211,6 +215,7 @@ function renderNotice(){
   }else if(invite&&!ui.busy){
     const disabled=canAddQuickWater()?'':'disabled';
     html=`<div data-quick-prompt><span>Bebeu água?</span>
+      <button type="button" data-quick-add="700" aria-label="Registrar uma garrafa de 700 mL" ${disabled}>+700</button>
       <button type="button" data-quick-add="250" aria-label="Registrar 250 mL" ${disabled}>+250</button>
       <button type="button" data-quick-add="500" aria-label="Registrar 500 mL" ${disabled}>+500</button>
       <button type="button" data-quick-dismiss aria-label="Agora não">×</button></div>`;
@@ -248,7 +253,7 @@ async function write(button,custom){
   const action=button.hasAttribute('data-quick-undo')?'undo':button.hasAttribute('data-quick-retry')?'retry':'add';
   if(action==='undo'&&!ui.undo||action==='add'&&!canAddQuickWater())return;
   const raw=action==='undo'?{id:ui.undo.id}:custom??button.dataset.quickAdd??button.dataset.cardWater;
-  if(action==='add'&&custom===undefined&&!['250','500'].includes(raw))return;
+  if(action==='add'&&custom===undefined&&!['700','250','500'].includes(raw))return;
   invite=null;message='';
   lockUntil=performance.now()+600;
   setTimeout(()=>{if(id===who())state.route==='hoje'?hooks.scheduleRender():syncQuickWater();},610);
@@ -326,7 +331,7 @@ export function syncQuickWater(){
     watchTotal(document.querySelector('#screenHost .dayIntake .wkWaterHead strong, #screenHost .nvWaterSummary strong'));
     const enabled=canAddQuickWater();
     for(const b of document.querySelectorAll('[data-nutrition-water] [data-card-water]')){
-      if(['250','500'].includes(b.dataset.cardWater))b.disabled=!enabled;
+      if(['700','250','500'].includes(b.dataset.cardWater))b.disabled=!enabled;
     }
   });
   if(active){

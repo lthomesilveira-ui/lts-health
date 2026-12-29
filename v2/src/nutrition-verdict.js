@@ -171,7 +171,7 @@ export function renderNutritionVerdict(week,goals,status,plan,controls=''){
     <h2 data-week-verdict>${esc(sentence)}</h2>
     ${controls}
     <p class="nvDates"><span>7 dias encerrados</span><span>${dates}</span></p>
-    ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${preview?'<small>Plano a confirmar</small>':''}</div>
+    ${rows.length?`<div class="nvSurface"><div class="nvHead"><span>Médias diárias</span>${preview?'<small>Referência do plano</small>':''}</div>
     <ul>${rows.map(row=>verdictRow(row,compared)).join('')}</ul></div>`:''}
     ${previousWeek(week,rows)}
     ${currentNote?`<p data-intake-targets>Referências desde ${fmtDate(current.effective_from)} · ${currentNote}</p>`:''}

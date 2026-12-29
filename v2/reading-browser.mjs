@@ -66,9 +66,10 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
      };
      return water&&water.innerText.includes('2.100')&&water.innerText.includes('3.000 mL')&&
        water.innerText.includes('Faltam 900 mL')&&!document.querySelector('#quickWater').innerText.includes('2.100')&&
-       controls.length===3&&controls.every(el=>!el.disabled&&visible(el));
+       water.innerText.includes('1 garrafa + 200 mL')&&
+       controls.length===4&&controls[0].innerText.includes('700')&&controls.every(el=>!el.disabled&&visible(el));
    });
-   if(!waterReady)issues.push(name+' daily water, one reading and three controls above the fold');
+   if(!waterReady)issues.push(name+' daily water, one reading and four controls above the fold');
  }
  if(name==='hoje'){
    const cells=await page.locator('[data-kcal]').evaluateAll(nodes=>nodes.map(el=>{

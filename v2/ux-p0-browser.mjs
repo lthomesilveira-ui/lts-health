@@ -62,7 +62,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
   try{
     await page.goto(base+'#hoje');
     const home=page.locator('.wkHome'),energy=page.locator('[data-week-id=today-energy]'),protein=page.locator('[data-week-id=today-protein]');
-    await page.locator('.wkReferences').waitFor();
+    await page.locator('.wkReferences').waitFor({state:'attached'});
     await checkTodayFrame(page,build);
     await snapshot('preview');
     assert.equal(await page.locator('.wkPreview').count(),3);
@@ -151,7 +151,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await snapshot('timeline');
     assert.ok(await page.locator('[data-day-summary]').count()>0);
     await page.goto(base+'#hoje');
-    await page.locator('.wkReferences').waitFor();
+    await page.locator('.wkReferences').waitFor({state:'attached'});
     await checkNoFraction();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     assert.equal(await energy.locator('[data-kcal=intake] strong').innerText(),'1.100');
@@ -164,11 +164,12 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.locator('.wkWaterHead [data-empty-diary]').count(),1);
     assert.match(await page.locator('.wkWaterHead').textContent(),/Sem registro/);
     assert.equal(await page.locator('[data-phase]').count(),3);
-    assert.equal(await page.locator('#quickWater [data-quick-add="250"]').count(),1);
+    assert.equal(await page.locator('#quickWater [data-quick-add="700"]').count(),1);
     await page.locator('#quickWater [data-quick-open]').click();
     assert.equal(await page.locator('#quickWaterPanel [data-quick-day]').count(),7);
     assert.equal(await page.locator('#quickWaterPanel [data-quick-milestone]').count(),4);
     await page.locator('#quickWaterPanel [data-quick-close]').click();
+    if(!await page.locator('[data-disclosure="daily-tasks"]').evaluate(el=>el.open))await page.locator('[data-disclosure="daily-tasks"] > summary').click();
     await page.locator('[data-disclosure="day-goal"] > summary').click();
     await page.locator('[data-phase="gain"]').click();
     await page.locator('[data-edit-phase]').click();
@@ -177,12 +178,14 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('#pgDialog [type=submit]').click();
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     await page.reload();
+    if(!await page.locator('[data-disclosure="daily-tasks"]').evaluate(el=>el.open))await page.locator('[data-disclosure="daily-tasks"] > summary').click();
     await page.locator('[data-disclosure="day-goal"] > summary').click();
     await page.locator('[data-edit-phase]').click();
     assert.equal(await page.locator('#pgDialog [name="skeletal_muscle_mass_kg0"]').inputValue(),'34,5');
     await page.locator('#pgDialog [data-clear]').click();
     assert.equal(await page.locator('.wkWaterWeekly').count(),0);
     assert.match(await page.locator('.wkClosed [data-week-id="water"]').textContent(),/1.400 mL.*1\/7/);
+    if(!await page.locator('[data-disclosure="daily-tasks"]').evaluate(el=>el.open))await page.locator('[data-disclosure="daily-tasks"] > summary').click();
     await page.locator('.wkReferences summary').click();
     assert.equal(await page.locator('#ref-protein_g').inputValue(),'130,5','editor retains the exact reference');
     await page.locator('#ref-protein_g').fill('0');

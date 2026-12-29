@@ -405,7 +405,7 @@ function bindStaticEvents(){
   document.addEventListener('click',async event=>{
     if(handleGoalAction(event,render))return;
     if(event.target.closest('[data-guide-meal]')){document.querySelector('.dayIntake [data-meal-open]')?.click();return;}
-    if(event.target.closest('[data-guide-water]')){document.querySelector('#quickWater [data-quick-add="250"]')?.click();return;}
+    if(event.target.closest('[data-guide-water]')){document.querySelector('.wkWater [data-water-value="250"]')?.click();return;}
     if(event.target.closest('[data-open-training-plan]')){state.ui.productTrainingView='summary';setRoute('treinos',{replace:false});return;}
     const press=inventoryPress;inventoryPress=null;
     const retargeted=press?.button.isConnected&&event.timeStamp-press.time<800&&

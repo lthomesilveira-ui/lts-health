@@ -37,7 +37,9 @@ test('Nutrition opens on today with the same completed week as Hoje behind one t
   const water=html.match(/<section class="nvWater"[\s\S]*?<\/section>/)?.[0];
   assert.match(water,/Água de hoje[\s\S]*500<\/b> <span>de 1\.500 mL[\s\S]*Faltam 1\.000 mL/);
   assert.ok(html.indexOf('data-nutrition-water')<html.indexOf('data-meal-diary'));
-  assert.equal(html.match(/data-card-water=/g)?.length,3);
+  assert.equal(html.match(/data-card-water=/g)?.length,4);
+  assert.match(water,/data-bottle-plan>1 garrafa \+ 300 mL até o fim do dia/);
+  assert.match(water,/data-card-water="700".*data-card-water="250".*data-card-water="500".*data-card-water="other"/);
   assert.doesNotMatch(html.split('data-disclosure="nutrition-about"')[1],/Água hoje|<dd>500 mL/);
   assert.ok(html.indexOf('data-nutrition-verdict')<html.indexOf('data-meal-diary'));
   assert.equal(panel.match(/class="nvTrack"/g).length,3);
@@ -48,18 +50,18 @@ test('Nutrition opens on today with the same completed week as Hoje behind one t
 test('Plan preview stays explicitly documentary and cannot cross the receipt date',()=>{
   setup();state.data.goals=[];
   const panel=top(renderProductNutrition());
-  assert.match(panel,/Plano a confirmar/);
+  assert.match(panel,/Referência do plano/);
   assert.match(row(panel,'energy'),/200 kcal abaixo/);
   const doc=state.data.nutritionPlans[0];
   doc.nutrition_plan.received_on=today;
-  assert.doesNotMatch(top(renderProductNutrition()),/kcal abaixo|Plano a confirmar/);
+  assert.doesNotMatch(top(renderProductNutrition()),/kcal abaixo|Referência do plano/);
 });
 
 test('New goals cannot apply retroactively and changes use only daily values in the observed denominator',()=>{
   setup();state.data.goals=[{...goals,effective_from:today}];
   const fresh=top(renderProductNutrition());
   assert.match(fresh,/referências começam hoje/);
-  assert.doesNotMatch(fresh,/kcal abaixo|Plano a confirmar/);
+  assert.doesNotMatch(fresh,/kcal abaixo|Referência do plano/);
   state.data.goals=[goals,{...goals,effective_from:date(-2),protein_g:107.5}];
   assert.match(row(top(renderProductNutrition()),'protein'),/10 g acima[\s\S]*Referência média 110 g/);
 });

@@ -75,7 +75,8 @@ try{
     };
     const active=locator=>locator.evaluate(e=>document.activeElement===e);
     const pill=page.locator('#quickWater [data-quick-open]');
-    const waitReady=()=>page.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
+    const bottle=page.locator('#quickWater [data-quick-add="700"]:enabled');
+    const waitReady=()=>bottle.waitFor();
     const undo=page.locator('#quickWaterNotice [data-quick-undo]');
     const status=page.locator('#quickWater [data-water-status]');
     const awaitText=t=>page.waitForFunction(t=>document.querySelector('#quickWater [data-water-status]')?.innerText===t,t);
@@ -216,7 +217,7 @@ try{
       await page.locator('.wkWater [data-water-value="250"]').tap();
       await awaitText('3.150 mL');
       await waitReady();
-      await page.locator('#quickWater [data-quick-add="250"]').tap();
+      await page.locator('.wkWater [data-water-value="250"]').tap();
       await question.waitFor();
       await page.keyboard.press('Escape');
       await question.waitFor({state:'detached'});
@@ -225,6 +226,38 @@ try{
       await awaitText('2.900 mL');
       assert.equal((await writes()).length,count+2);
 
+      // Age the existing synthetic bottle beyond the guard. A new bottle can
+      // now be entered directly, but tapping again immediately must ask first.
+      await page.evaluate(()=>{
+        const rows=JSON.parse(sessionStorage.getItem('synthetic-water'));
+        for(const r of rows)r.created_at=new Date(Date.parse(r.created_at)-90000).toISOString();
+        sessionStorage.setItem('synthetic-water',JSON.stringify(rows));
+      });
+      for(const route of ['hoje','nutricao']){
+        await page.goto(base+'?water-test='+scope.slice(3)+'&bottle=1#'+route);
+        await waitReady();
+        const tapBottle=page.locator(route==='hoje'?'.wkWater [data-water-value="700"]':'[data-card-water="700"]:enabled');
+        await tapBottle.tap();
+        await awaitText('3.600 mL');
+        await waitReady();
+        const prior=(await writes()).length;
+        await bottle.tap();
+        await question.waitFor();
+        assert.equal((await writes()).length,prior);
+        await question.locator('[value=cancel]').tap();
+        await question.waitFor({state:'detached'});
+        await undo.tap();
+        await awaitText('2.900 mL');
+        assert.equal((await writes()).length,prior);
+        await waitReady();
+        await bottle.tap();
+        await awaitText('3.600 mL');
+        await undo.tap();
+        await awaitText('2.900 mL');
+        assert.deepEqual((await writes()).slice(prior-1),[700,700]);
+      }
+      const afterBottles=(await writes()).length;
+      assert.equal(afterBottles,count+6);
       for(const route of ['hoje','nutricao']){
         const target=page.locator(route==='hoje'?'.dayIntake .wkWater':'[data-nutrition-water]');
         const waterReads=()=>page.evaluate(()=>window.waterReads);
@@ -253,7 +286,7 @@ try{
           await awaitText('2.900 mL');
           await target.locator('strong').filter({hasText:'2.900'}).first().waitFor();
           assert.equal(await waterReads(),failures+1);
-          assert.equal((await writes()).length,count+2);
+          assert.equal((await writes()).length,afterBottles);
         }
       }
       console.log('390px: repeat across screens, cancel/confirm/undo, Escape, one retry after 401 and manual read-only recovery passed.');

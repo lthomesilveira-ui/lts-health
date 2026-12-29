@@ -52,7 +52,7 @@ export function closedPeriods(data,status,today){
       const used=m.used.filter(day=>day.date>=start&&day.date<=end);
       if(!used.length||m.incomplete||m.status!=='ready')return '';
       counts.push(label+' '+used.length);
-      return '<div><dt>'+label+'</dt><dd>'+display(key,used.reduce((a,p)=>a+p.value,0)/used.length)+'</dd></div>';
+      return '<div data-period-metric="'+key+'"><dt>'+label+'</dt><dd>'+display(key,used.reduce((a,p)=>a+p.value,0)/used.length)+'</dd></div>';
     }).filter(Boolean);
     if(counts.length)coverage.push(span+' · '+counts.join(' · '));
     if(activity)facts.push('<div><dt>Treinos</dt><dd>'+n(activity)+'</dd></div>');
@@ -91,15 +91,17 @@ function foodInfo(data,status,today,week){
   return {line,notes,shortfall,missing,good:good(p)};
 }
 function groupInfo(coach){
-  const groups=coach?.balance.groups.filter(g=>g.inWindow&&g.days>0&&g.displaySets!=null)||[];
-  const gaps=groups.filter(g=>g.light==='none').sort((a,b)=>b.days-a.days);
+  const groups=coach?.liveGroups.groups.filter(g=>g.inWindow&&g.displaySets!=null)||[];
+  const gaps=(coach?.liveGroups.quietGroups||[]).map(name=>groups.find(g=>g.name===name));
   const low=groups.filter(g=>g.light==='low').sort((a,b)=>a.displaySets/a.min-b.displaySets/b.min);
   const high=groups.find(g=>g.light==='high');
   const focus=gaps[0]||low[0]||high;
   const comparison=coach?.progress.rows.find(r=>r.group===focus?.name&&['up','down','same'].includes(r.direction));
-  const line=gaps.length?gaps.slice(0,2).map(g=>g.name.toLocaleLowerCase('pt-BR')).join(' e ')+' sem séries na semana.':
+  const line=!coach||coach.liveGroups.incomplete?'Confira as fichas para avaliar a semana.':
+    coach.liveGroups.unassignedSets?'Faltam grupos em algumas séries. Confira os exercícios.':
+    gaps.length?gaps.slice(0,2).map(g=>g.name.toLocaleLowerCase('pt-BR')).join(' e ')+' sem séries diretas registradas.':
     focus?focus.name+' com '+focus.displaySets+(focus.displaySets===1?' série':' séries')+(focus.light==='high'?', acima do plano.':', abaixo do esperado.'):
-    groups.length?'Os grupos registrados ficaram dentro do esperado.':'Registre as séries para ver o equilíbrio.';
+    groups.length&&groups.every(g=>g.light==='ok')?'Os grupos registrados ficaram dentro do esperado.':'Registre as séries para ver o equilíbrio.';
   const notes=focus?[
     focus.name+' · último registro '+lastTime(focus.days)+'. Para começar, usamos '+focus.min+' a '+focus.max+' séries por semana.',
     comparison?comparison.name+' · '+(comparison.direction==='same'?'resultado mantido':comparison.label)+' nas últimas quatro semanas.':
@@ -109,13 +111,17 @@ function groupInfo(coach){
   return {line:line.charAt(0).toUpperCase()+line.slice(1),notes,focus,groups};
 }
 
-export function progressSummary(today){
+export function progressSummary(today,season){
   const {data,domainStatus:status}=state,goal=currentGoal();
   const body=bodyReadout(status.body==='ready'?data.body:[],today,goal);
   const {week}=nutritionAdvice(data,status,today);
   const ok=['workouts','sets','exercises'].every(k=>status[k]==='ready');
   const coach=ok?trainingAdvice(data,status,today):null;
   const food=foodInfo(data,status,today,week);
+  const contrast=season&&food.good?season.month[0].toUpperCase()+season.month.slice(1)+' · '+n(season.current)+' g/dia ante '+n(season.history)+' g nas mesmas datas do histórico.':'';
+  if(contrast)food.notes.push(season.days+' dias deste mês comparados com as mesmas datas em '+season.years+' anos anteriores.');
+  const nights=diaryReadings(data,status,'7',today).metrics.sleep;
+  const sparseSleep=nights.status==='ready'&&nights.count===1;
   const {water}=week;
   const {balance:b,volume:v,next}=coach||{},groups=groupInfo(coach);
   const current=body.next&&body.next>=today;
@@ -157,9 +163,9 @@ export function progressSummary(today){
   return `<section class="pgSummary" data-progress-summary><div class="ixJump"><h2>Está funcionando?</h2><button type="button" data-report-section="insights">Insights ↓</button></div>
     <small class="pgWeek" data-evolution-week>7 dias encerrados · ${short(week.start)} a ${fmtDate(week.end)}</small>
     ${answer('body','Estou melhorando?',body.headline,bodyContext,[measurement],measure+target)}
-    ${answer('food','Minha alimentação está em linha?',food.line,'',[effect],meal)}
-    ${answer('attention','O que merece atenção?',alert,'',[],v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}
-    ${answer('balance','Que grupo ficou para trás?',groups.line,'',[],groups.groups.length?training:logWorkout)}
+    ${answer('food','Minha alimentação está em linha?',food.line,contrast,[effect],meal)}
+    ${answer('attention','O que merece atenção?',alert,sparseSleep?'Sono · só 1 noite com registro. Ainda não há tendência.':'',[],v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}
+    ${answer('balance','Como estão os grupos?',groups.line,coach?dates(coach.liveGroups.weekStart,today)+' · inclui hoje':'',[],groups.groups.length||!coach||coach.liveGroups.incomplete?training:logWorkout)}
     ${answer('next','Qual é o próximo treino?',nextLine,choice?'Sugestão':'',notes.slice(0,-1),choice?training:logWorkout)}
     <div class="pgObjective"><small>${esc(objective)}</small>${phasePicker()}</div>
   </section>

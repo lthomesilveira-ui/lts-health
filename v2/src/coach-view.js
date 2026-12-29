@@ -157,7 +157,7 @@ function band(g){
     <small>${min==null?'Sem faixa':min+'–'+max} <i aria-hidden="true">${sign}</i><span class="tcSR">${label}</span></small>
   </span>`;
 }
-function balanceCard(b,weekText){
+function balanceCard(b){
   const counted=b.groups.filter(g=>g.inWindow!==false).map(g=>{
     if(g.zone!=='partial'||!g.min||b.unassignedSets||b.incomplete)return g;
     const zone=ceiling(g)<g.min?'below':g.sets>g.max?'above':g.sets>=g.min&&ceiling(g)<=g.max?'within':'partial';
@@ -172,11 +172,11 @@ function balanceCard(b,weekText){
   const coverage=[b.inferredSets?'* Grupo estimado':'',b.unknownSets?'Listras incluem séries sem tipo':''].filter(Boolean).join(' · ');
   return `<details class="tcCard tcBalance" data-coach-groups data-disclosure="coach-groups">
       <summary>${heading('Grupos musculares','')}
-        ${muscleList(counted)}
+        <small data-coach-live>Séries · ${dates(b.weekStart,b.end)} · inclui hoje</small>
+        ${muscleList(counted,b)}
       </summary>
       <div class="tcMore">
         <div class="tcBars">${ranked.map(band).join('')}</div>
-        <p data-coach-week>${esc(weekText)}</p>
         ${counts.length>2?`<p>${counts.join(' · ')}.</p>`:''}
         <div data-reading-note><b>Grupos musculares</b>
         ${coverage?`<p>${coverage}.</p>`:''}
@@ -190,20 +190,24 @@ function balanceCard(b,weekText){
       </div>
     </details>`;
 }
-const lights={none:'Sem registro',low:'Pouco',ok:'Em dia',high:'Acima',unknown:'Sem dados'};
-function muscleList(groups){
-  if(!groups.length||groups.every(g=>g.displaySets==null))return '<span class="tcNotice">Sem séries registradas nos 7 dias até ontem.</span>';
+const lights={none:'Sem série direta',low:'Pouco',ok:'Em dia',high:'Acima',unknown:'Incompleto'};
+function muscleList(groups,b){
+  if(!groups.length||groups.every(g=>g.displaySets==null)){
+    const message=b.incomplete?'Atualize as fichas para conferir as séries.':b.unassignedSets?
+      'Confira o grupo dos exercícios registrados.':'Sem séries registradas nos últimos 7 dias.';
+    return '<span class="tcNotice">'+message+'</span>';
+  }
   const order=Object.keys(lights);
   const sorted=groups.slice().sort((a,b)=>order.indexOf(a.light)-order.indexOf(b.light)||
     a.displaySets-b.displaySets||a.name.localeCompare(b.name,'pt-BR'));
   const legend=order.filter(light=>groups.some(g=>g.light===light)).map(light=>
     `<span data-light="${light}"><i class="tcDot"></i>${lights[light]}</span>`).join('');
-  return `<small>Séries nos 7 dias até ontem</small>
+  return `${b.incomplete?'<span class="tcNotice">Só as séries identificadas nas fichas disponíveis.</span>':''}
     <span class="tcMuscles" style="--rows:${Math.ceil(groups.length/2)}">${sorted.map(g=>
       `<span class="tcMuscle" data-light="${g.light}"><i class="tcDot" role="img" aria-label="${lights[g.light]}"></i>${esc(g.name)}<b>${g.displaySets??'—'}</b></span>`).join('')}</span>
     <span class="tcLegend">${legend}</span>`;
 }
-function paceLine(b,today){
+function paceLine(b,today,weekText){
   const plan=b.monthlyPlan,month=new Date(today+'T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',timeZone:'UTC'});
   const expected=b.monthExpected;
   const onPace=expected!=null&&b.monthSessions!=null?b.monthSessions>=expected:null;
@@ -224,16 +228,15 @@ function paceLine(b,today){
         <small class="tcStreak">${streak}</small>
         </div>
         ${b.weeklyGap?`<p>${dates(b.weekStart,b.end)} · ${countLabel(b.weeklyGap,'sessão abaixo','sessões abaixo')} do plano.</p>`:''}
-        <div data-reading-note><b>Frequência</b><p>${dates(b.monthStart,today)} · ${b.monthSessions?countLabel(b.monthSessions,'sessão registrada','sessões registradas'):'Sem sessão registrada'}. ${weekPlan?countLabel(weekPlan,'sessão','sessões')+' por semana no plano. Ritmo proporcional aos dias do mês até hoje, arredondado.':plan?countLabel(plan,'ficha planejada','fichas planejadas')+' até '+fmtDate(b.monthEnd)+'.':'Sem meta confirmada.'}</p>
+        <div data-reading-note><b>Frequência</b>${weekText?`<p data-coach-week>${esc(weekText)}</p>`:''}<p>${dates(b.monthStart,today)} · ${b.monthSessions?countLabel(b.monthSessions,'sessão registrada','sessões registradas'):'Sem sessão registrada'}. ${weekPlan?countLabel(weekPlan,'sessão','sessões')+' por semana no plano. Ritmo proporcional aos dias do mês até hoje, arredondado.':plan?countLabel(plan,'ficha planejada','fichas planejadas')+' até '+fmtDate(b.monthEnd)+'.':'Sem meta confirmada.'}</p>
         <p>${b.streak?fmtDate(b.streakStart)+' a '+fmtDate(b.end)+' · a sequência conta blocos de sete dias encerrados com pelo menos um treino, mesmo nas semanas abaixo da meta.':'Sem sequência nos sete dias encerrados.'}</p></div>
       </div>
     </details>`;
 }
 // Describe a logging gap only when we can account for this week's groups.
-// A workout today also clears a gap, even though the weekly totals close yesterday.
 function leastRecentGroup(b){
   if(b.incomplete||b.unassignedSets||!b.weekSessions)return null;
-  return b.groups.filter(g=>g.displaySets===0&&g.days>7&&g.recentDays)
+  return b.groups.filter(g=>g.displaySets===0&&g.days>=7&&g.recentDays)
     .sort((a,b)=>b.days-a.days||b.recentDays-a.recentDays)[0]||null;
 }
 function nextCard(next,alert,b){
@@ -247,7 +250,7 @@ function nextCard(next,alert,b){
     <div class="tcMore"><p>Para sugerir uma carga, usamos séries recentes com peso em kg, repetições e pelo menos dois dias desde o último treino do grupo.</p></div>
   </details>`;
   const {focus:g,title,rows}=next;
-  const recorded=g.zone==='missing'?'sem séries registradas':g.possible?setText(g)+' séries':countLabel(g.sets,'série');
+  const recorded=g.zone==='missing'?(g.partial?'faltam dados':'sem séries registradas'):g.possible?setText(g)+' séries':countLabel(g.sets,'série');
   const group=g.name.toLocaleLowerCase('pt-BR');
   const missing=gap?.name===g.name;
   const why=missing?'Retome '+group+', sem registro na última semana.':
@@ -301,32 +304,55 @@ function volumeCard(v,start,end){
   </details>`;
 }
 
-// The home screen and Treinos use the same closed days and comparison rules.
 // Keep the original arrays intact so the session reader can detect conflicting IDs.
-export function trainingAdvice(data={},status={},today){
-  const rows=(Array.isArray(data.workouts)?data.workouts:[]).filter(w=>{
+function trainingRows(data,today){
+  return (Array.isArray(data.workouts)?data.workouts:[]).filter(w=>{
     const day=validDay(w?.workout_date);
     return day&&day<=today&&w.is_canonical===true&&w.record_status!=='quarantined';
   }).sort((a,b)=>String(b.workout_date).localeCompare(String(a.workout_date)));
-  const sessions=coachSessions(rows,data,status);
+}
+
+// Muscle distribution is live, including today. Frequency, progression,
+// sleep and volume keep their completed periods. Never concatenate today's
+// raw sets onto yesterday's totals, which would make an eight-day week.
+export function liveMuscleGroups(data={},status={},today,rows=trainingRows(data,today),sessions=coachSessions(rows,data,status)){
+  const summary=coachBalance({sessions,data,status,today,start:shift(today,-27),end:today});
+  const ids=new Set(sessions.map(s=>s.w.source_record_id));
+  const incomplete=summary.incomplete||status.workouts!=='ready'||!Array.isArray(data.workouts)||
+    rows.some(w=>validDay(w.workout_date)>=summary.weekStart&&!ids.has(w.source_record_id));
+  // Preserve known positive counts if another session lacks detail. A gap
+  // can only be inferred if every eligible set has a group and source links.
+  const groups=summary.groups.map(g=>{
+    if(!incomplete&&(!summary.unassignedSets||g.displaySets>0))return g;
+    const amount=ceiling(g);
+    return {...g,partial:true,displaySets:amount||null,light:'unknown',zone:amount?'partial':'missing'};
+  });
+  const quietGroups=groups.filter(g=>g.displaySets===0&&g.recentDays)
+    .sort((a,b)=>b.days-a.days||b.recentDays-a.recentDays).map(g=>g.name);
+  return {...summary,groups,quietGroups,incomplete};
+}
+
+export function trainingAdvice(data={},status={},today){
+  const rows=trainingRows(data,today),sessions=coachSessions(rows,data,status);
   const input={sessions,data,status,today,start:shift(today,-28),end:shift(today,-1)};
+  const liveGroups=liveMuscleGroups(data,status,today,rows,sessions);
   const balance=coachBalance(input),volume=coachVolume(input);
   const progress=coachProgress({...input,preferredGroup:balance.preferredGroup,groupFor:getDisplayGroup});
-  const next=nextWorkout(input,balance,progress.next,volume.alert);
-  return {balance,next,progress,volume};
+  const next=nextWorkout(input,liveGroups,progress.next,volume.alert);
+  return {balance,liveGroups,next,progress,volume};
 }
 
 export function renderCoach(rows,data,status,today,weekText,sessionHTML){
-  const {balance:b,next,progress:p,volume:v}=trainingAdvice(data,status,today);
+  const {balance:b,liveGroups,next,progress:p,volume:v}=trainingAdvice(data,status,today);
   const w=rows[0],available=['workouts','exercises','sets'].every(k=>status[k]==='ready'&&Array.isArray(data[k]));
   const last=w&&sessionHTML?`<details class="tcLastSession" data-disclosure="coach-last-${esc(w.source_record_id)}" data-coach-latest>
     <summary>${heading('Último treino',fmtDate(w.workout_date))}</summary>
     <div class="tcSessionBody">${sessionHTML}</div>
   </details>`:'';
   return `<div class="tcBoard">
-    ${nextCard(next,v.alert,b)}
-    ${paceLine(b,today)}
-    ${balanceCard(b,weekText)}
+    ${nextCard(next,v.alert,liveGroups)}
+    ${paceLine(b,today,weekText)}
+    ${balanceCard(liveGroups)}
     ${progressCard(p,v.weeks[0].start,b.end,available,v)}
   </div>${last}<details data-reading-about data-disclosure="coach-about"><summary>Sobre estes dados</summary></details>`;
 }

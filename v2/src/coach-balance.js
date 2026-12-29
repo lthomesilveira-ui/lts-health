@@ -17,7 +17,7 @@ for(const [canonical,variants] of [
   ['Pernas',['perna','membros inferiores','legs']],['Quadríceps',['quadriceps femoral','quads']],
   ['Posteriores da coxa',['posterior de coxa','posterior da coxa','posteriores de coxa','isquiotibiais','hamstrings']],
   ['Glúteos',['gluteo','glutes','gluteo maximo','gluteo medio']],['Ombros',['ombro','deltoides','deltoide','shoulders']],
-  ['Panturrilhas',['panturrilha','calves','gemeos']],['Abdômen',['abdome','abdominais','abdominal','abs']],
+  ['Trapézio',['trapezios','traps','trapezius']],['Panturrilhas',['panturrilha','calves','gemeos']],['Abdômen',['abdome','abdominais','abdominal','abs']],
   ['Antebraços',['antebraco']],['Adutores',['adutor']],['Abdutores',['abdutor']]
 ])for(const alias of variants)names.set(alias,canonical);
 const missing=/^(?:-|—|n\/?a|unknown|desconhecid[oa]|sem grupo|nao (?:informad|especificad|identificad)[oa]|grupo nao informado|null)$/;
@@ -35,16 +35,17 @@ export function groupFor(ex){
 // comments, aliases used for progression or the secondary muscle list.
 const movementGroups=[
   ['Abdômen',/^abdominal (?:sentado|(?:na )?maquina|(?:na )?bola|oblique crunch)\b/],
-  ['Bíceps',/^(?:biceps (?:rosca )?scott|rosca (?:scott|direta|biceps|martelo)|flexao (?:de |do )?biceps|biceps (?:na )?polia)\b/],
+  ['Bíceps',/^(?:biceps (?:rosca )?scott|scott biceps|rosca (?:scott|direta|biceps|martelo)|flexao (?:de |do )?biceps|biceps (?:na )?polia)\b/],
   ['Tríceps',/^(?:(?:extensao|flexao) (?:de |do )?triceps|triceps (?:(?:na )?polia|(?:com )?(?:corda|barra)|push ?down|frances|testa))\b/],
   ['Ombros',/^(?:deltoide (?:maquina )?voador ao contrario|deltoide posterior|voador (?:inverso|ao contrario)|crucifixo invertido|shoulder press|elevacao lateral|desenvolvimento (?:de )?ombros?)\b/],
-  ['Costas',/^(?:(?:lat )?pulldown (?:(?:na )?polia )?(?:com )?(?:corda|barra reta)|puxada alta|remada (?:baixa|unilateral|(?:na )?maquina)|low row|lat pulldown)\b/],
-  ['Peito',/^(?:supino (?:inclinado|reto|declinado|sentado|(?:na )?maquina)|voador (?:de )?peito(?:ral)?|chest (?:incline|press)|peitoral fly)\b/],
-  ['Quadríceps',/^(?:cadeira extensora|leg extension)\b/],
+  ['Costas',/^(?:(?:lat )?pulldown (?:(?:na )?polia )?(?:com )?(?:corda|barra reta)|puxada alta|remada (?:baixa|unilateral|(?:na )?maquina)|low row|super high row|iso lateral cross lat pulldown|lat pulldown)\b/],
+  ['Peito',/^(?:supino (?:inclinado|reto|declinado|sentado|(?:na )?maquina)|voador (?:de )?peito(?:ral)?|chest (?:incline|press)|(?:super )?(?:(?:upper|low|lower) )?chest (?:flight|fly)|iso lateral bench press|pec fly|peck deck peitoral|peitoral fly)\b/],
+  ['Quadríceps',/^(?:cadeira extensora|extensora (?:unilateral|bilateral)|leg extension)\b/],
   ['Posteriores da coxa',/^(?:cadeira|mesa) flexora\b/],
-  ['Panturrilhas',/^panturrilhas? (?:sentad[oa]|em pe|(?:no )?leg press|(?:na )?maquina)\b/],
+  ['Trapézio',/^(?:encolhimento (?:de |dos )?ombros?|(?:dumbbell |barbell )?shrugs?|trapezio (?:com halteres|na maquina))\b/],
+  ['Panturrilhas',/^(?:panturrilhas?(?:$| (?:(?:bi|uni)lateral|sentad[oa]|em pe|(?:no )?leg press|(?:na )?maquina))|(?:standing |seated )?calf raises?|elevacao (?:de )?panturrilhas?)\b/],
   ['Pernas',/^(?:leg press|agachamento (?:no )?smith)\b/],
-  ['Glúteos',/^(?:elevacao pelvica|gluteos? (?:(?:na )?maquina )?unilateral|hip thrust)\b/],
+  ['Glúteos',/^(?:elevacao pelvica|gluteos? (?:(?:na )?maquina )?(?:unilateral|kick ?back)|glute kick ?back|hip thrust)\b/],
   ['Adutores',/^(?:cadeira )?adutora\b/],
   ['Abdutores',/^(?:cadeira )?abdutora\b/]
 ];

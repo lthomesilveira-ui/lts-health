@@ -1,0 +1,161 @@
+/* Semantic colour belongs to the subject. Status markers retain their own
+   text and icons. The application shell stays neutral between routes. */
+:root {
+ --hs-canvas:#f3f5f9; --hs-paper:#fff; --hs-ink:#152437; --hs-muted:#506076; --hs-line:#e0e6ef;
+ --hs-accent:#087566; --hs-soft:#e3f5ee; --hs-round:21px;
+ --hs-shadow:0 2px 4px #15253906,0 6px 22px #21364c0b;
+ --nutrition:#087456; --nutrition-soft:#def5e9;
+ --water:#0068b7; --water-soft:#e1f1ff;
+ --workout:#af480e; --workout-soft:#ffeedf;
+ --progress:#5247af; --progress-soft:#eeebff;
+ --sleep:#425ba0; --sleep-soft:#e9effe;
+ --clinical:#933769; --clinical-soft:#fceaf4;
+ --icon-food:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%203v5a3%203%200%200%200%206%200V3M7%203v18m11-18c-3%202-4%205-4%2010h4m0-10v18%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-train:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M7%2012h10M7%206v12M4%208v8M2%2011v2m15-7v12m3-10v8m2-5v2%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-body:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2018l6-7%204%204%208-10m-6%200h6v6%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-lab:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M8%203h8M10%203v7l-6%209q0%202%202%202h12q2%200%202-2l-6-9V3M8%2014h8%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-care:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M7%203h10a2%202%200%200%201%202%202v14a2%202%200%200%201-2%202H7a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2M9%2012l2%202%204-5%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-sleep:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M20.8%2013.5A9%209%200%201%201%2010.5%203%207.5%207.5%200%200%200%2020.8%2013.5Z%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-home:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2012h5l3-8%203%2016%203-8h4%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-note:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%203a9%209%200%201%200%20.001%200M12%2011v5m0-9v.1%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+ --icon-water:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%202C9%207%205%2010%205%2014a7%207%200%200%200%2014%200c0-4-4-7-7-12ZM8%2014q.5%203%203%203.5%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E");
+}
+body[data-product-route=nutricao],.dayIntake,.dayIdea,.mbDiary,[data-answer=food],[data-period-metric=protein],[data-period-metric=energy],[data-insight=density],[data-insight=season],[data-route=nutricao],.ltsMealPilot{
+ --hs-accent:var(--nutrition); --hs-soft:var(--nutrition-soft); --dom-icon:var(--icon-food);
+}
+#quickWater,#quickWaterPanel,#quickWaterNotice,#repeatWater,.wkWater,.nvWater,[data-week-id=water],[data-period-metric=water],[data-nv-key=water]{
+ --hs-accent:var(--water); --hs-soft:var(--water-soft); --dom-icon:var(--icon-water);
+}
+body:is([data-product-route=evolucao],[data-product-route=bio]),[data-answer=body],[data-task=body],.dayWeight,[data-route=evolucao],[data-route=bio]{
+ --hs-accent:var(--progress); --hs-soft:var(--progress-soft); --dom-icon:var(--icon-body);
+}
+body[data-product-route=treinos],.dayTraining,[data-answer=balance],[data-answer=next],[data-route=treinos],[data-insight=volume],[data-week-pane=session]{
+ --hs-accent:var(--workout); --hs-soft:var(--workout-soft); --dom-icon:var(--icon-train);
+}
+[data-task=sleep],[data-period-metric=sleep],[data-answer=attention],[data-insight=sleep],[data-week-id=sleep]{
+ --hs-accent:var(--sleep); --hs-soft:var(--sleep-soft); --dom-icon:var(--icon-sleep);
+}
+body:is([data-product-route=saude],[data-product-route=tratamentos]),[data-task=lab],[data-route=saude],[data-route=tratamentos]{
+ --hs-accent:var(--clinical); --hs-soft:var(--clinical-soft); --dom-icon:var(--icon-lab);
+}
+body[data-product-route=tratamentos]{--dom-icon:var(--icon-care)}
+body[data-product-route=hoje]{--dom-icon:var(--icon-home)}
+#app .topbar .brand b{letter-spacing:-.035em!important}
+html body #app .topbar .topActions :is(#refreshBtn,#logoutBtn){color:#4e6076!important}
+body #app #mobileNav.mobileNav button.active{color:var(--hs-accent)!important}
+body #app #mobileNav.mobileNav .mobileNavIcon{display:grid;place-items:center;width:44px;height:26px;border-radius:16px}
+body #app #mobileNav.mobileNav button.active .mobileNavIcon{background:var(--hs-soft)!important}
+#moreSheet .sheetGrid [data-route]{color:var(--hs-accent)}
+@media (min-width:360px){
+ body #app #screenHost :is(.dayHeading,.ltsCockpitHeading,.ltsRefTrainHeader[data-root-training],.ltsPageHeader,.clProtocols .domainHeader) h1:not(:has(span)){
+  display:flex!important;align-items:center;gap:9px;letter-spacing:-.05em!important;font-size:clamp(26px,7.25vw,34px)!important;line-height:1.2!important
+ }
+ body #app #screenHost :is(.dayHeading,.ltsCockpitHeading,.ltsRefTrainHeader[data-root-training],.ltsPageHeader,.clProtocols .domainHeader) h1:not(:has(span))::before{
+  content:"";display:block;flex:0 0 25px;height:26px;background:var(--hs-accent);
+  -webkit-mask:var(--dom-icon) center/contain no-repeat;mask:var(--dom-icon) center/contain no-repeat
+ }
+}
+#app #screenHost :is(.wkHome .pgDaily h2,.ltsNutritionProduct [data-nutrition-verdict]){
+ font-weight:630!important;letter-spacing:-.035em!important
+}
+html body #app #screenHost .wkHome .dayHeading{align-items:center;justify-content:space-between}
+html body #app #screenHost .wkHome .dayHeading time{font-size:14px;color:var(--hs-muted)}
+#app #screenHost .wkHome .dayIntake{padding:16px;column-gap:14px}
+#app #screenHost .wkHome .dayIntake .dayEnergy .dayKcalNote{margin-bottom:9px}
+#app #screenHost .wkHome .dayIntake .dayKcalNote>span:first-child{color:var(--nutrition);font-size:14px}
+#app #screenHost .dayIntake .dayEnergy .dayKcalCell :is(strong,b){font-size:clamp(17px,5.45vw,29px);letter-spacing:-.032em}
+#app #screenHost .dayEnergy .dayKcalRow:has(.netHelp){grid-template-columns:1fr .86fr 1.9fr;gap:8px}
+#app #screenHost .wkHome .dayKcalRow:has(.netHelp) .dayKcalCell{text-align:left}
+#app #screenHost .wkHome .dayKcalRow:has(.netHelp) .dayKcalCell strong{font-size:clamp(25px,7.75vw,36px);letter-spacing:-.055em}
+#app #screenHost .dayEnergy .netHelp{display:grid;text-align:left;align-content:center;gap:5px;padding:8px 10px;background:#f1f5fa;color:var(--hs-muted);border-radius:12px}
+#app #screenHost .dayEnergy .netHelp :is(span,b){font:560 12px/1.28 var(--hs-font);color:var(--hs-muted)}
+#app #screenHost .dayEnergy .netHelp span{color:#25486e;font-weight:650}
+#app #screenHost .netSteps{background:var(--hs-paper);padding:16px 18px;border-radius:18px;margin:12px 0}
+#app #screenHost .netSteps ol{padding-left:20px;line-height:1.5}
+#app #screenHost .dayIntake .dayReading b,
+#app #screenHost .nvWaterSummary .dayReading b{color:var(--hs-accent);font-weight:700}
+#app #screenHost .dayIntake [data-empty-diary] b{color:var(--hs-muted)}
+#app #screenHost .dayIntake .dayTrack,#app #screenHost .nvWater .dayTrack{height:7px;border-radius:6px}
+#app #screenHost .dayIntake .wkWaterPresets button:not(:first-child),
+#app #screenHost .wkWater>details>summary,
+#app #screenHost .nvWater button[data-card-water]:not([data-card-water="700"]){color:var(--water)!important;background:var(--water-soft)!important}
+#app #screenHost .wkHome .dayActivity .dayIcon:first-child{
+ width:34px;height:34px;padding:7px;background:var(--hs-soft);color:var(--hs-accent);border-radius:12px;box-sizing:border-box
+}
+#app #screenHost .wkHome .dayActivity .dayRegister{background:var(--hs-soft)!important;color:var(--hs-accent)!important}
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea){
+ background:white;border-radius:18px;margin:10px 0;padding:0 16px;box-shadow:var(--hs-shadow);font:520 14px/1.45 var(--hs-font)
+}
+#app #screenHost .wkHome .dayIdea{background:linear-gradient(110deg,#e1f5eb,#f6fcf8);border:1px solid #cde8dc;box-shadow:none}
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea) summary{
+ display:flex;align-items:center;gap:8px;min-height:50px;color:var(--hs-ink);list-style:none;cursor:pointer;padding:4px 0;font-size:15px;font-weight:620;text-align:left
+}
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea) summary::-webkit-details-marker{display:none}
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea) summary:after{
+ content:'';margin-left:auto;width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin-right:3px
+}
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea) details[open]>summary:after,
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea)[open]>summary:after{transform:rotate(225deg)}
+#app #screenHost .wkHome .dayIdea>summary{display:grid;grid-template-columns:1fr auto;gap:2px 6px;padding:11px 0}
+#app #screenHost .wkHome .dayIdea>summary:after{grid-area:1/2/3/3;color:var(--hs-accent)}
+#app #screenHost .wkHome .dayIdea>summary span{color:var(--hs-accent);font:610 13px/1.2 var(--hs-font)}
+#app #screenHost .wkHome .dayIdea>summary b{grid-column:1;font:670 17px/1.33 var(--hs-font);letter-spacing:-.025em}
+#app #screenHost .wkHome :is(.dayTasks,.dayIdea)[open]{padding-bottom:12px}
+#app #screenHost .wkHome .dayTasks>summary span{color:var(--hs-muted);background:var(--hs-canvas);padding:3px 9px;border-radius:15px;font-size:13px}
+#app #screenHost .wkHome .dayTasks>button,#app #screenHost .wkHome .dayTasks>details{border:none;background:transparent;border-top:1px solid var(--hs-line);border-radius:0;padding:0;margin:0;box-shadow:none}
+#app #screenHost .wkHome .dayTasks>button{display:flex;width:100%;justify-content:space-between;gap:6px;min-height:48px;align-items:center;color:var(--hs-accent);font:620 14px/1.3 var(--hs-font)}
+#app #screenHost .wkHome .dayTasks>button span{font-weight:560;color:var(--hs-ink)}
+#app #screenHost .wkHome .dayTasks .pgChoose button,#app #screenHost .wkHome .dayTasks form button{font-size:14px;min-height:44px;border-radius:14px;background:var(--hs-soft);color:var(--hs-accent)}
+#app #screenHost .wkHome .dayTasks .pgChoose{margin-bottom:8px}
+#app #screenHost .dayTasks [data-task]::before,#app #screenHost .pgAnswer summary::before{
+ content:"";display:block;flex:0 0 20px;width:20px;height:20px;background:var(--hs-accent);
+ -webkit-mask:var(--dom-icon) center/contain no-repeat;mask:var(--dom-icon) center/contain no-repeat
+}
+#app #screenHost .dayTasks [data-task]>span{margin-right:auto}
+#app #screenHost .ltsNutritionProduct [data-next-meal]{display:block;font-size:14px;font-weight:600;color:var(--nutrition);margin:0 0 8px}
+#app #screenHost .ltsNutritionProduct .mfStrip button{border-radius:13px!important;text-align:left}
+#app #screenHost .ltsNutritionProduct .mfField{box-shadow:0 3px 12px #15243709;border-color:#bed7cd!important;border-radius:17px!important}
+#app #screenHost .ltsNutritionProduct .nvWater{border-radius:20px}
+#app #screenHost .ltsNutritionProduct .nvWater .dayLabel{color:var(--hs-accent)}
+#app #screenHost .ltsNutritionProduct .mfSum [data-meal-kcal]{font-size:28px!important;font-weight:680!important;color:var(--nutrition)!important}
+#app #screenHost [data-training-coach] .tcNext{background:linear-gradient(130deg,#fff2e7,#fffdfa);border:1px solid #f4d9c3;box-shadow:none}
+#app #screenHost [data-training-coach] .tcNext .tcHeading>b,
+#app #screenHost [data-training-coach] .tcHighlight strong{color:var(--workout)}
+#app #screenHost .tcMuscles .tcMuscle b{font-weight:690;font-size:18px;letter-spacing:-.04em}
+#app #screenHost .tcMuscles .tcMuscle[data-light=none] b{color:#647284}
+#app #screenHost .tcNext .tcAnswer{font-weight:650;letter-spacing:-.035em;text-wrap:pretty}
+#app #screenHost .tcBoard .tcProgress .tcAnswer{font-size:18px;line-height:1.25;font-weight:610}
+#app #screenHost .pgSummary .pgAnswer>summary{padding-left:36px;position:relative}
+#app #screenHost .pgSummary .pgAnswer>summary::before{
+ position:absolute;top:16px;left:3px;box-shadow:none
+}
+#app #screenHost .pgSummary .pgAnswer>summary .pgQuestion{color:var(--hs-accent);letter-spacing:0;font-weight:630}
+#app #screenHost .pgSummary .pgAnswer>summary b{font-size:16px;line-height:1.34;font-weight:590;letter-spacing:-.02em}
+#app #screenHost .pgSummary .ixJump h2{font-size:21px;letter-spacing:-.04em}
+#app #screenHost .pgPeriod [data-period-metric] dd{color:var(--hs-accent)}
+#app #screenHost .ltsEvolutionChart :is([data-body-trend],[stroke="#00796b"]),
+#app #screenHost .ltsLabTrendPlot .ltsDepthLine{stroke:var(--hs-accent)!important}
+#app #screenHost .ltsEvolutionChart [data-body-target]{fill:var(--hs-accent)}
+#app #screenHost .ltsEvolutionChart circle[fill="#00796b"]{fill:var(--hs-accent)}
+#app #screenHost .lrOverview .lrDate{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
+#app #screenHost .lrOverview .lrDate [data-lab-age]{margin-left:auto;color:var(--clinical);background:var(--clinical-soft);padding:5px 9px;border-radius:99px;font:650 13px/1.3 var(--hs-font)}
+#app #screenHost .lrOverview .lrCount{font-size:23px;color:var(--hs-ink);letter-spacing:-.04em}
+#app #screenHost .lrOverview .labDistribution{display:flex;gap:3px;height:8px;margin:12px 0;border-radius:6px;overflow:hidden}
+#app #screenHost .labDistribution i{background:#8493a4}
+#app #screenHost .labDistribution [data-band=attention]{background:#b63830}
+#app #screenHost .labDistribution [data-band=monitor]{background:#c0870b}
+#app #screenHost .labDistribution [data-band=within],#app #screenHost .lrTier[data-tier=within] summary i{background:#188361}
+#app #screenHost .lrOverview :is(.lrTier summary b,.lrResult b){font-variant-numeric:tabular-nums}
+#app #screenHost .lrOverview .lrTier summary b{font-size:18px}
+#app #screenHost .clProtocols .ptToday{background:linear-gradient(130deg,#fcebf4,#fff);border:1px solid #f4dce8;box-shadow:none}
+#app #screenHost .clProtocols .ptToday aside{border-color:#ead3de;margin-top:12px;padding-top:12px}
+#app #screenHost .ptToday aside small[data-upcoming-kind]{color:var(--clinical);font-size:14px;font-weight:600}
+#app #screenHost .ptToday aside time{font-size:22px;font-weight:680;display:inline-block;letter-spacing:-.04em}
+#app #screenHost .ptToday aside>span{font-size:16px;font-weight:570}
+@media(max-width:360px),(max-height:735px){
+ #app #screenHost .wkHome .dayIntake{padding:11px;column-gap:9px}
+ #app #screenHost .dayEnergy .netHelp{padding:5px;gap:3px}
+ #app #screenHost .dayEnergy .netHelp :is(span,b){font-size:11px}
+ #app #screenHost .wkHome .dayKcalRow:has(.netHelp) .dayKcalCell strong{font-size:22px}
+ #app #screenHost .wkHome .dayTasks>button{font-size:13px}
+}

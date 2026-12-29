@@ -355,7 +355,7 @@ try{
       await mobilePage.locator('#mobileNav [data-route="'+route+'"]').tap();
       await mobilePage.locator(selector).first().waitFor({timeout:60000});
       if(route==='hoje'||route==='nutricao'){
-        await mobilePage.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
+        await mobilePage.locator('#quickWater [data-quick-add="700"]:enabled').waitFor();
         await mobilePage.waitForFunction(()=>document.querySelector('[data-meal-add]:enabled'));
         const grouped=await mobilePage.evaluate(async route=>{
           const {state}=await import('./src/core.js');
@@ -438,10 +438,10 @@ try{
             answers.at(-1).getBoundingClientRect().top<host.querySelector('.ltsEvolutionBody').getBoundingClientRect().top;
         }
         if(route==='treinos')return node.getBoundingClientRect().top<host.querySelector('[data-coach-verdict]').getBoundingClientRect().top;
-        const b=document.querySelector('#quickWater [data-quick-add="250"]:enabled'),r=b?.getBoundingClientRect();
+        const b=document.querySelector('#quickWater [data-quick-add="700"]:enabled'),r=b?.getBoundingClientRect();
         if(!r||r.width<44||r.height<44||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>bottom||
           r.bottom>host.getBoundingClientRect().top+1||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||
-          !/Água\s*\+250\s*mL/.test(b.innerText)||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return false;
+          !/Água\s*\+700\s*mL/.test(b.innerText)||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return false;
         if(route==='hoje'){
           const history=host.querySelector('[data-disclosure="day-week"]');
           return !!history&&!history.open&&!!node.innerText.trim()&&node.getBoundingClientRect().bottom<=bottom+1&&

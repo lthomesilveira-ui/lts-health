@@ -147,10 +147,54 @@ test('Hoje uses only the same-day Polar total and never credits activity to the 
   for(const missing of [[],[row,{...row,value:2200,source_record_id:'duplicate'}],[{...row,metric_date:day(-1)}],
     [{...row,source_family:'health_auto_export',source_name:'Outro'}],data.active,[{...row,value:0}]]){
     data.total=missing;
-    assert.match(get(),/Comeu 2\.060 Meta 2\.815 Gastou — Saldo — Faltam 755 kcal/);
+    assert.match(get(),/Comeu 2\.060 Meta 2\.815 .*Polar.*Saldo pendente · Como sincronizar .*Faltam 755 kcal/);
   }
   data.total=[row];status.total='error';
-  assert.match(get(),/Gastou — Saldo —/);
+  assert.match(get(),/Falha ao ler o Polar.*Saldo pendente/);
   status.total='ready';data.nutrition=[];
-  assert.match(get(),/Comeu — Meta 2\.815 Gastou ~2\.420 Saldo —/);
+  assert.match(get(),/Comeu — Meta 2\.815 Gastou ~2\.420 Saldo Pendente/);
+});
+
+const {closingIdea,closingView,ageOf,ageLabel,dailyTasks}=await import('./src/daily-review.js');
+test('A closing idea uses the available energy once, without changing diary, plan or goal',()=>{
+  const point=value=>({status:'ready',today:{date:today,value}});
+  const week={today,metrics:{energy:point(1875),protein:point(170)}};
+  const refs={targets:{calories_kcal:2815,protein_g:196.5}};
+  const original=structuredClone({week,refs});
+  const plan=closingIdea(week,refs);
+  assert.deepEqual(plan.dish.map(r=>r.grams),[150,100,60]);
+  assert.equal(Math.round(plan.totals.kcal),363);
+  assert.equal(Math.round(plan.remaining),577);
+  assert.equal(Math.round(plan.totals.protein),28);
+  const html=closingView(week,refs);
+  assert.match(html,/Sugestão para fechar o dia/);
+  assert.doesNotMatch(html,/button|data-entry|data-submit/);
+  assert.deepEqual({week,refs},original);
+  for(const changed of [{status:'error'},{incomplete:true},{today:{value:null,date:today}},
+    {today:{value:200,date:today}},{today:{value:170,date:day(-1)}},
+    {today:{value:170,date:today,mealPending:true}},{today:{value:170,date:today,ambiguous:true}}]){
+    week.metrics.protein={...point(170),...changed};
+    assert.equal(closingIdea(week,refs),null);
+  }
+  week.metrics.protein=point(170);
+  week.metrics.energy=point(2800);
+  assert.equal(closingIdea(week,refs),null);
+  assert.equal(closingIdea(week,{targets:{}}),null);
+});
+
+test('One review list anchors ages to the displayed day and distinguishes failed readings',()=>{
+  assert.equal(ageOf('2026-09-24','2026-12-29'),96);
+  assert.equal(ageOf('2027-01-01','2026-12-29'),null);
+  assert.equal(ageLabel(1),'ontem');
+  setup([]);
+  const s=state.week,refs=dailyReferences(s,today);
+  s.status.lastLab=s.status.body='ready';
+  s.data.lastLab=[{collection_date:day(-96)}];
+  const week={today,metrics:{sleep:{status:'ready',count:1}}};
+  const read=()=>dailyTasks(s,week,refs,[{measured_at:day(-18)}]).note;
+  const note=read();
+  for(const phrase of ['Peso · há 18 dias','Exames · há 96 dias','Sono · 1 noite','Escolher objetivo','Revisar referências'])
+    assert.ok(note.includes(phrase),phrase);
+  s.status.lastLab=s.status.body=week.metrics.sleep.status='error';
+  assert.doesNotMatch(read(),/data-task="(body|lab|sleep)"/);
 });

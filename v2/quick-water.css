@@ -202,3 +202,61 @@ body #app #screenHost .nvWater button[data-card-water=journal]{margin-top:8px}
 }
 #repeatWater button[value=repeat] {background:var(--hs-accent)!important;color:white!important}
 body #app #screenHost button[data-reload-water] {margin:7px 0 0;width:100%}
+
+/* One bottle is the primary preset. The pinned control stays compact and
+   shows the volume already logged only when that reading leaves the screen. */
+html body #app #quickWater:not([hidden]) {flex-basis:200px}
+html body #app #quickWater button[data-quick-add="700"] {
+  background:var(--hs-accent)!important;color:white!important;min-height:44px
+}
+html body #app #quickWater [data-quick-open]{padding:0 6px!important}
+html body #app #quickWater [data-water-status]{font-variant-numeric:tabular-nums}
+#app #screenHost .wkHome .dayIntake .wkWaterPresets {
+  display:flex;align-items:center;grid-row:3;grid-column:1/-1;
+  margin:var(--flow) calc(18% + 5px) 0 calc(26% + 5px);gap:5px
+}
+#app #screenHost .wkHome .dayIntake button[data-meal-open]{width:26%;grid-row:3}
+#app #screenHost .wkHome .dayIntake .wkWater>details{grid-row:3}
+#app #screenHost .wkHome .dayIntake .wkWater>details>summary{width:18%}
+#app #screenHost .wkHome .dayIntake .wkWaterPresets button{
+  min-width:44px;min-height:44px;white-space:nowrap;padding:0 2px;
+  font:630 13px/1.1 var(--hs-font);letter-spacing:-.025em
+}
+#app #screenHost .wkHome .dayIntake .wkWaterPresets button:first-child{flex:1.4}
+#app #screenHost .nvWater .nvWaterButtons{grid-template-columns:1.18fr 1fr 1fr .86fr;gap:5px}
+body #app #screenHost .nvWater .nvWaterButtons button{white-space:nowrap;padding:0 2px;font-size:13px!important}
+body #app #screenHost .nvWater button[data-card-water="700"],
+body #app #screenHost .wkWater .wkWaterPresets button[data-water-value="700"]{
+  color:white!important;background:var(--hs-accent)!important
+}
+#app #screenHost .wkWater .wkWaterHead small[data-bottle-plan],
+#app #screenHost .nvWaterSummary small[data-bottle-plan]{
+  display:block;margin-top:3px;color:var(--hs-muted);font:510 12px/1.3 var(--hs-font);
+  letter-spacing:-.01em;text-wrap:pretty;grid-area:auto/1/auto/-1
+}
+#app #screenHost .nvWaterSummary small[data-bottle-plan]{margin-top:0;justify-self:start;text-align:left}
+#quickWaterPanel [data-water-next]{margin-top:4px}
+@media(max-width:540px){
+  #app #screenHost .wkHome .dayIntake .wkWaterPresets button:not(:first-child) span{
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+  }
+}
+@media(max-width:360px){
+  #app #screenHost .wkHome .dayIntake .wkWaterPresets{
+    margin-inline:calc(25% + 3px) calc(18% + 3px);gap:3px
+  }
+  #app #screenHost .wkHome .dayIntake button[data-meal-open]{width:25%;font-size:12px}
+  #app #screenHost .wkHome .dayIntake .wkWaterPresets button,
+  body #app #screenHost .nvWater .nvWaterButtons button{font-size:12px!important}
+  #app #screenHost .wkHome .dayIntake .wkWater>details>summary{font-size:12px}
+}
+@media(max-width:350px){
+  #app #screenHost .wkHome .dayIntake .wkWaterPresets button:first-child span{display:none}
+}
+
+#quickWaterNotice [data-quick-prompt] button{padding-inline:7px!important}
+#quickWaterNotice [data-quick-prompt] button[data-quick-add="700"]{background:var(--hs-accent)!important;color:white!important}
+@media(max-width:360px){
+  #quickWaterNotice [data-quick-prompt]{gap:3px}
+  #quickWaterNotice [data-quick-prompt] button{padding-inline:4px!important}
+}

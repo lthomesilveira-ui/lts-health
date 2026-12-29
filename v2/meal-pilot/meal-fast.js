@@ -1,4 +1,5 @@
 import {brFoods} from './br-foods.js';
+import {portionKey} from './meal-photo-review.js';
 import {foodKey,portionHistory} from './meal-portions.js';
 import {mealDraft,validateItem} from './meal-model.js';
 
@@ -35,18 +36,89 @@ const byFrequent=(a,b)=>b.count-a.count||(b.last||'').localeCompare(a.last||'');
 const comboKey=m=>JSON.stringify([m.slot,m.items.map(i=>JSON.stringify([
  foodKey(i.food),i.grams,i.unitCount,foodKey(i.unitLabel),i.kcal,i.protein,i.carbs,i.fat,i.fiber
 ])).sort()]);
-export function quickIndex(history=[],payload={},today){
+// An alias changes which shortcut is shown, never the item's stored name,
+// preparation, nutrition or quantity. Exact codes and units remain searchable.
+export function shortcutFood(food){
+ const key=portionKey(food);
+ const plainRice=key.replace(/ (?:sem sal|sem oleo|sem gordura|[0-9]+ ?g)$/,'');
+ if(/^arroz(?: (?:branco|cozido|tipo [12]|polido|agulhinha))+$/.test(plainRice))return 'arroz branco';
+ return key;
+}
+function displayItem(item){
+ const key=shortcutFood(item.food);
+ if(key==='arroz branco')return 'Arroz branco';
+ if(key==='feijao carioca')return 'Feijão carioca';
+ if(/^(ovos?)( de galinha)?( cozidos?)?$/.test(key))return 'Ovos';
+ if(/^whey( |$)/.test(key))return 'Whey';
+ return item.food;
+}
+export function mealContents(meal){
+ const names=[...new Set(meal.items.map(displayItem))];
+ if(names.length===1)return names[0];
+ return names.slice(0,2).map(v=>v.split(' ')[0]).join(' + ')+(names.length>2?' +'+(names.length-2):'');
+}
+
+export function suggestedSlot(meals,now=new Date()){
+ const byTime=localSlot(now);
+ const has=s=>meals.some(m=>m.slot===s);
+ if(has('dinner'))return 'snack';
+ if(byTime==='dinner')return 'dinner';
+ const lunch=meals.find(m=>m.slot==='lunch');
+ if(lunch){
+  // A morning snack does not close the afternoon snack slot.
+  const laterSnack=meals.some(m=>m.slot==='snack'&&(!m.at||!lunch.at||Date.parse(m.at)>=Date.parse(lunch.at)));
+  return laterSnack?'dinner':'snack';
+ }
+ if(byTime==='breakfast'&&has('breakfast'))return has('snack')?'lunch':'snack';
+ if(byTime==='snack'&&has('snack')&&has('breakfast'))return 'dinner';
+ return byTime;
+}
+
+// A meal can be entered in several steps. Group only by the recorded day
+// and slot, without reassigning a food by its name or time. Keep favorites
+// independent and the last single entry available in the secondary picker.
+function groupedMeals(meals){
+ const groups=new Map();
+ for(const m of meals){
+  const key=m.slot?m.date+'/'+m.slot:m;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(m);
+ }
+ const result=[];
+ for(const parts of groups.values()){
+  if(parts.length===1){result.push(parts[0]);continue;}
+  const items=parts.reverse().flatMap(m=>m.items);
+  // Never offer a truncated repeat beyond the editor's hard limit.
+  if(items.length<=40)result.push({...parts.at(-1),shortcut:null,...checkedMeal(items)});
+ }
+ return result;
+}
+
+export function quickIndex(history=[],payload={},today,now=new Date()){
  const yday=dayBefore(today),rows=liveMeals(history).filter(r=>r.entry_date<=today);
- const native=rows.map(row=>({date:row.entry_date,slot:row.meal_slot,shortcut:row.shortcut_name,items:row.items,kcal:row.kcal,source:'LTS'}));
- const other=[];
+ const choices=new Map(),daysWithMeals=new Set(rows.map(r=>r.entry_date));
+ for(const e of history){
+  if(!confirmed(e)||!daysWithMeals.has(e.entry_date)||!['use_native','use_imported'].includes(e.kind))continue;
+  const prior=choices.get(e.entry_date);
+  if(!prior||e.created_at>prior.created_at||e.created_at===prior.created_at&&e.entry_id>prior.entry_id)choices.set(e.entry_date,e);
+ }
+ const native=rows.filter(r=>choices.get(r.entry_date)?.kind!=='use_imported').map(row=>({
+  date:row.entry_date,slot:Object.hasOwn(slots,row.meal_slot)?row.meal_slot:null,at:row.created_at,
+  shortcut:row.shortcut_name,items:row.items,kcal:row.kcal,source:'LTS'
+ }));
+ const localSlots=new Set(native.filter(m=>m.slot).map(m=>m.date+'/'+m.slot));
+ const imported=new Map();
  for(const meal of payload?.combos||[]){
   if(!Object.hasOwn(slots,meal?.slot)||!validDay(meal.date)||meal.date>today)continue;
-  try{other.push({slot:meal.slot,date:meal.date,source:'MFP',...checkedMeal(meal.items.map(normalize))});}catch{}
+  if(localSlots.has(meal.date+'/'+meal.slot)||choices.get(meal.date)?.kind==='use_native')continue;
+  try{
+   const m={slot:meal.slot,date:meal.date,source:'MFP',...checkedMeal(meal.items.map(normalize))};
+   imported.set(m.date+'/'+comboKey(m),m);
+  }catch{}
  }
- // Never suggest the imported version as a second copy of a native meal.
- const localSlots=new Set(native.filter(m=>m.slot).map(m=>m.date+'/'+m.slot));
- const available=other.filter(m=>!localSlots.has(m.date+'/'+m.slot));
- const all=[...native,...available].sort((a,b)=>b.date.localeCompare(a.date));
+ const records=[...native,...imported.values()].sort((a,b)=>b.date.localeCompare(a.date));
+ const next=suggestedSlot(records.filter(m=>m.date===today),now);
+ const all=groupedMeals(records);
  const combos=[],used=new Set(),labels=new Set();
  function combo(m,title){
   if(!m||used.has(comboKey(m))||labels.has(foodKey(title)))return;
@@ -54,15 +126,13 @@ export function quickIndex(history=[],payload={},today){
   combos.push({...m,title});
  }
  native.filter(m=>m.shortcut).forEach(m=>combo(m,m.shortcut));
- const newest=all[0];
- const mealName=m=>slots[m?.slot]||'Refeição';
- const yesterday=all.filter(m=>m.date===yday);
- for(const m of yesterday.filter(x=>x.slot==='breakfast'))combo(m,'Café de ontem');
- const coffee=all.find(m=>m.slot==='breakfast');
- if(!yesterday.some(m=>m.slot==='breakfast'))combo(coffee,'Café da manhã');
- if(newest)combo(newest,'Repetir último');
- for(const m of yesterday)combo(m,mealName(m)+' de ontem');
- for(const s of Object.keys(slots))combo(all.find(m=>m.slot===s),slots[s]);
+ const newest=records[0],yesterday=all.filter(m=>m.date===yday);
+ if(all[0]?.date===today&&!combos.concat(yesterday).some(m=>m.slot===all[0].slot))combo(all[0],'Repetir último');
+ for(const slot of new Set([next,'breakfast','lunch','snack','dinner'])){
+  const m=all.find(m=>m.slot===slot&&m.date<today);
+  if(m)combo(m,m.date===yday?(slot==='breakfast'?'Café':slots[slot])+' de ontem':slots[slot]);
+ }
+ if(!combos.length&&all[0])combo(all[0],'Repetir último');
  const foods=new Map();
  for(const item of payload?.foods||[]){
   try{
@@ -112,11 +182,16 @@ export function quickIndex(history=[],payload={},today){
   }
   const picked=new Set();
   return found.sort((a,b)=>b.score-a.score).filter(({f})=>{
-   const k=identity(f);if(picked.has(k))return false;picked.add(k);return true;
+   const k=f.grams&&shortcutFood(f.food)==='arroz branco'?'arroz branco|g':identity(f);
+   if(picked.has(k))return false;picked.add(k);return true;
   }).slice(0,limit).map(({f})=>f);
  }
- const more=available.filter(m=>!used.has(comboKey(m))&&!yesterday.includes(m)).sort((a,b)=>b.date.localeCompare(a.date));
- return {combos,frequent,recent,search,newest,yesterday,more};
+ const more=[];
+ for(const m of [newest,...all]){
+  if(!m||used.has(comboKey(m)))continue;
+  used.add(comboKey(m));more.push(m);
+ }
+ return {combos,frequent,recent,search,newest,yesterday,more,next,today,yday};
 }
 
 const make=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e;};
@@ -127,36 +202,55 @@ function button(key,callback){
 export function populateQuick(root,index,onPick){
  const q=root.querySelector('input[type=search]'),list=root.querySelector('[data-food-list]');
  const shortcuts=root.querySelector('[data-combos]'),quick=root.querySelector('[data-quick-foods]');
- const comboButton=(m,label)=>{
+ const comboButton=m=>{
    const b=button('quick-combo',el=>onPick({combo:m},el));
-   b.append(make('b',label),make('small',m.items.length+(m.items.length===1?' item':' itens')));
-   b.title=m.items.map(i=>i.food).join(', ')+' · '+m.kcal+' kcal';return b;
+   const day=m.date===index.yday?'Ontem':m.date===index.today?'Hoje':m.date.slice(8)+'/'+m.date.slice(5,7);
+   const slot=m.slot==='breakfast'?'Café':slots[m.slot];
+   const when=m===index.newest?'Último registro':day;
+   const caption=m.shortcut||(slot&&m.items.length>1?slot+' · '+day:when);
+   b.append(make('b',mealContents(m)),make('small',caption));
+   b.title=m.items.map(i=>i.food).join(', ')+' · '+n(m.kcal)+' kcal';
+   b.setAttribute('aria-label',[m.shortcut,slot,day,b.title].filter(Boolean).join(' · '));
+   return b;
  };
- shortcuts.replaceChildren(...index.combos.map(c=>comboButton(c,c.title)));
- shortcuts.hidden=!index.combos.length;
+ // Show a single entry for equivalent suggestions. Distinct saved recipes
+ // retain their own names, and alternate servings remain available on tap.
+ const primary=[],alternatives=[],seen=new Set();
+ const ordered=[...index.combos].sort((a,b)=>Number(b.slot===index.next)-Number(a.slot===index.next));
+ for(const combo of ordered){
+  const contents=JSON.stringify(combo.items.map(i=>shortcutFood(i.food)).sort());
+  if(!combo.shortcut&&seen.has(contents))alternatives.push(combo);
+  else{primary.push(combo);seen.add(contents);}
+ }
+ shortcuts.replaceChildren(...primary.map(comboButton));
+ shortcuts.hidden=!primary.length;
  const used=new Set(),picks=[];
+ const key=i=>shortcutFood(i.food);
+ for(const combo of index.combos)if(combo.items.length===1)used.add(key(combo.items[0]));
+ for(const chip of root.closest('dialog')?.querySelectorAll('[data-usual-key]')||[])used.add(chip.dataset.usualKey);
+ const local=new Map();
+ for(const i of index.frequent)if(i.source==='LTS'&&!local.has(key(i)))local.set(key(i),i);
  function chip(i,label){
-   if(!i||used.has(identity(i)))return;
-   used.add(identity(i));
+   if(!i||used.has(key(i)))return;
+   i=local.get(key(i))||i;
+   used.add(key(i));
    const b=button('quick-food',el=>onPick({item:i},el));
    b.append(make('small',label),make('b',i.food));b.title=amountText(i)+' · '+macroText(i);picks.push(b);
  }
- chip(index.frequent[0],'Frequente');
- chip(index.recent.find(i=>!used.has(identity(i))),'Recente');
- for(const f of index.frequent.slice(1,5))chip(f,'Frequente');
+ chip(index.frequent.find(i=>!used.has(key(i))),'Frequente');
+ chip(index.recent.find(i=>!used.has(key(i))),'Recente');
+ for(const f of index.frequent){if(picks.length>=5)break;chip(f,'Frequente');}
  for(const f of index.recent.slice(0,4))chip(f,'Recente');
- if(!picks.length)for(const f of base.slice(0,5))chip(f,'TACO');
- quick.replaceChildren(...picks);
+ if(!picks.length&&!index.frequent.length)for(const f of base.slice(0,5))chip(f,'TACO');
+ quick.replaceChildren(...picks);quick.hidden=!picks.length;
  const picker=root.querySelector('[data-more-meals]');
- picker.hidden=!index.newest;
- const extra=picker.querySelector('div');
- extra.replaceChildren();
- if(index.newest)extra.append(comboButton(index.newest,'Repetir último registro'));
- for(const m of index.yesterday)extra.append(comboButton(m,(m.shortcut||slots[m.slot]||'Refeição')+' de ontem'));
- for(const m of index.more||[]){
-   const day=m.date.slice(8)+'/'+m.date.slice(5,7);
-   extra.append(comboButton(m,slots[m.slot]+' · '+day));
- }
+ const extra=[...alternatives,...index.more];
+ picker.hidden=!extra.length;
+ // The archive can span years. Only build its controls on demand.
+ const archive=picker.querySelector('div');
+ archive.replaceChildren();
+ picker.ontoggle=()=>{if(picker.open&&!archive.childElementCount)archive.append(...extra.map(comboButton));};
+ if(picker.open)picker.ontoggle();
  let cursor=-1;
  function show(){
    cursor=-1;list.replaceChildren();
@@ -196,6 +290,7 @@ export function populateQuick(root,index,onPick){
 export function quickMarkup(inDialog=false){
  const list=inDialog?'mealMatches':'nutritionMatches';
  return `<div class="mealFast">
+   ${inDialog?'':'<small data-next-meal hidden></small>'}
    <div class="mfField">
     ${inDialog?'':'<select data-fast-slot aria-label="Adicionar em">'+Object.entries(slots).map(([k,label])=>'<option value="'+k+'" '+(k===localSlot()?'selected':'')+'>'+label+'</option>').join('')+'</select>'}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -204,6 +299,6 @@ export function quickMarkup(inDialog=false){
    <div id="${list}" data-food-list role="listbox" aria-label="Alimentos" hidden></div>
    <div class="mfStrip" data-combos></div>
    <div class="mfStrip" data-quick-foods></div>
-   <details data-more-meals hidden><summary>Repetir ou copiar de ontem</summary><div class="mfStrip"></div></details>
+   <details data-more-meals hidden><summary>Outras refeições</summary><div class="mfStrip"></div></details>
  </div>`;
 }

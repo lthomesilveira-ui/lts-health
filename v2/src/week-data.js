@@ -16,6 +16,7 @@ const projection={
   sets:['health_workout_sets','workout_date','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,set_index,phase,weight,weight_unit,weight_is_approximate:source_payload->weight_approximate,reps_numeric,reps_raw,failure,near_failure,technique,notes,source,source_text,side:source_payload->>side,both_sides:source_payload->both_sides,reps_convention:source_payload->>reps_convention,load_convention:source_payload->>load_convention,rir:source_payload->rir,rir_min:source_payload->rir_min,rir_max:source_payload->rir_max,rest_seconds:source_payload->rest_seconds,rest_pause_seconds:source_payload->rest_pause_seconds'],
   nutrition:['health_daily_nutrition','nutrition_date','source_record_id,nutrition_date,source,source_file,confidence,calories_kcal,protein_g,water_ml,created_at,known_partial:source_payload->partial_day'],
   body:['health_body_composition','measured_at','source_record_id,measured_at,weight_kg,bmr_kcal,skeletal_muscle_mass_kg,fat_mass_kg,body_fat_pct,source,device:source_payload->>device,conditions:source_payload->measurement_conditions'],
+  lastLab:['health_lab_results','collection_date','collection_date'],
   labs:['health_lab_results','collection_date','source_record_id,collection_date,biomarker,result_raw,result_numeric,unit,reference_range,laboratory'],
   evidence:['health_workout_source_evidence','workout_date','source_record_id,workout_source_record_id,workout_date,source_family,evidence_kind,evidence_status,field_names,source_name']
 };
@@ -59,7 +60,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
       // Publish only a complete response.
         for(let from=0;;from+=1000){
           let q=sb.from(table).select(fields).lte(date,today);
-          if(!allDates&&!['body','labs','goals','nutritionPlans'].includes(key))q=q.gte(date,start);
+          if(!allDates&&!['body','labs','lastLab','goals','nutritionPlans'].includes(key))q=q.gte(date,start);
           if(key==='nutritionPlans')q=q.eq('document_type','nutrition_plan');
           if(key==='goals')q=q.eq('user_id',owner);
           if(key==='waterEntries')q=q.eq('scope',scope).eq('user_id',owner);
@@ -68,13 +69,13 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
           else if(type)q=q.eq('metric_type',type);
           if(key==='workouts')q=q.eq('is_canonical',true);
           q=q.order(date,{ascending:false});
-          if(key!=='goals')q=q.order(['waterEntries','mealEntries'].includes(key)?'entry_id':'source_record_id');
-          const {data,error}=await q.range(from,from+999).abortSignal(controller.signal);
+          if(key!=='goals'&&key!=='lastLab')q=q.order(['waterEntries','mealEntries'].includes(key)?'entry_id':'source_record_id');
+          const {data,error}=await q.range(from,key==='lastLab'?0:from+999).abortSignal(controller.signal);
           if(!current())return;
           if(error)throw error;
           if(!Array.isArray(data))throw new Error('invalid_week_response');
           rows.push(...data);
-          if(data.length<1000)break;
+          if(key==='lastLab'||data.length<1000)break;
         }
       // A redraw follows each request. Keep the requests parallel, but do
       // not publish an Apple mirror while its original is still loading.
@@ -106,7 +107,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
     }
     finally{clearTimeout(timer);if(current())task.redraw?.();}
   }
-  const keys=['energy','protein','water','goals','nutritionPlans','waterEntries','mealEntries','workouts','exercises','sets','nutrition','total','active','sleep','evidence','body',...(consult?['labs']:[])];
+  const keys=['energy','protein','water','goals','nutritionPlans','waterEntries','mealEntries','workouts','exercises','sets','nutrition','total','active','sleep','evidence','body',...(consult?['labs']:['lastLab'])];
   // Keep the live week visible. Fetch older comparable sets once, only
   // when opening a session. Do not reload unrelated domains on navigation.
   const trainingKeys=['workouts','exercises','sets'];

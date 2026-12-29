@@ -214,6 +214,7 @@ async function oneMeal(page,photo,capture){
   };
   await assertSaved();
   await page.locator('[data-quick-prompt] [data-quick-add="500"]').waitFor({timeout:10000});
+  assert.ok(await page.locator('[data-quick-prompt] [data-quick-add="700"]').isVisible());
   assert.equal(await page.evaluate(()=>window.__diaryTest.snapshot().waterPosts),0);
   if(capture)await capture('teste-refeicao');
   await page.reload({waitUntil:'domcontentloaded'});
@@ -392,15 +393,18 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     // Page-level network block and the synthetic fetch interceptor above
     // remain installed. This test must never submit a real drink.
     await page.goto(appUrl+'#nutricao',{waitUntil:'domcontentloaded'});
-    const quick=page.locator('#quickWater [data-quick-add="250"]:enabled');
+    const quick=page.locator('#quickWater [data-quick-add="700"]:enabled');
     await quick.waitFor();
     const prior=await page.evaluate(()=>window.__diaryTest.snapshot().waterPosts);
     await quick.tap();
-    // The previous active drink was 250 mL. It may have aged out during
-    // the report and overlap checks on a slow CI device.
+    // Verify one native bottle, with a separate undo targeting the very same id.
     const repeat=page.locator('#repeatWater[open] button[value=repeat]');
     await repeat.or(page.locator('#quickWaterNotice [data-quick-undo]')).first().waitFor();
     if(await repeat.isVisible())await repeat.tap();
+    await page.waitForFunction(n=>{
+      const row=window.__diaryTest.snapshot();
+      return row.waterPosts===n+1&&row.water[0]?.volume_ml===700;
+    },prior);
     await page.locator('#quickWaterNotice [data-quick-undo]').tap({timeout:8000});
     await page.waitForFunction(n=>{
       const row=window.__diaryTest.snapshot();

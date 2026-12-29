@@ -191,6 +191,8 @@ function season({meals,bounds}){
   const label=full?'em '+months[Number(end.slice(5,7))-1]:'nesta semana';
   const direction=Math.abs(diff)<3?'perto da sua média':diff>0?'acima da sua média':'abaixo da sua média';
   return {id:'season',title:items.season,
+    monthComparison:full&&periods>=3&&rows.length>=7?
+      {month:months[Number(end.slice(5,7))-1],current:round(g),history:round(typical),days:rows.length,years:periods}:null,
     headline:'Você registrou '+n(g)+' g de proteína por dia '+label+', '+direction+' de '+n(typical)+' g nas mesmas datas.',
     action:'Compare as refeições desta época com as de outros anos.',
     period,sample:days(rows.length+past.length)+' · '+periods+' anos anteriores',

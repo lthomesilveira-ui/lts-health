@@ -171,13 +171,13 @@ export function renderProductNutrition(){
   const daySources=[...new Set([points.energy,points.protein,week.metrics.water.today]
     .map(p=>p?.source).filter(Boolean).map(s=>sourceDisplayLabel(s)))];
   const note=daySources.length?'<p>Registros de hoje · '+esc(daySources.join(', '))+'</p>':'';
-  const preview=decision.key&&refs.sources?.[decision.key==='protein'?'protein_g':'calories_kcal']?.preview;
+
   const trends=`<details class="nvConsult nvTrends" data-disclosure="nutrition-trends" data-nutrition-week>
     <summary>Médias por período</summary>${intake}${panels}${consult('training','Alimentação e treino',contrast)}
   </details>`;
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
   <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Foto ou código')}</header>
-  <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}${preview?'<small>Plano a confirmar</small>':''}</h2></div>
+  <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}</h2></div>
   ${quickMarkup()}
   ${nutritionWaterCard(week,refs)}
   ${mealJournal(store,week.today,points,true,true)}

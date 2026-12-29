@@ -102,8 +102,8 @@ export function referenceEditor(store,today,refs=dailyReferences(store,today)){
     return `<label>${referenceLabels[i]}<input type="text" inputmode="decimal" required autocomplete="off" id="ref-${key}" name="${key}" value="${esc(value==null?'':String(value).replace('.',','))}"></label>`;
   }).join('');
   const shared=source&&referenceKeys.every(key=>refs.sources[key]?.origin===source.origin);
-  const label=shared?source.origin:refs.targets?'Revisar referências':'Definir referências';
-  const origins=shared?'':referenceKeys.map((key,i)=>refs.sources?.[key]?
+  const label=refs.targets?'Revisar referências do plano':'Definir referências';
+  const origins=shared?'<p>'+esc(source.origin)+'</p>':referenceKeys.map((key,i)=>refs.sources?.[key]?
     `<p>${referenceLabels[i].split(' · ')[0]} · ${esc(refs.sources[key].origin)}</p>`:'').join('');
   return `<details class="wkReferences" data-disclosure="confirm-references"><summary data-reference-origin aria-label="${esc(label)} · confirmar ou editar">${esc(label)}</summary>
     <form id="confirmReferences" data-day="${today}">${origins}<p>Confira os valores para usar a partir de hoje, ${fmtDate(today)}.</p>

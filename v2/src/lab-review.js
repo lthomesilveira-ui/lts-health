@@ -1,4 +1,5 @@
 import {esc,fmtDate,norm,countLabel} from './core.js';
+import {ageOf,ageLabel} from './daily-review.js';
 import {localDay,shift} from './week-model.js';
 
 // Presentation order for the consultation. Never supply a range or override
@@ -76,9 +77,10 @@ export function renderCollectionSummary(summary,selected){
   }).join('');
   return `<section class="ltsLabVerdict lrOverview" aria-labelledby="labVerdictTitle" data-lab-total="${total}" data-lab-classified="${classified}" data-lab-outside="${outside.length}">
     <h2 id="labVerdictTitle">${esc(advice)}</h2>
-    <div class="lrDate">Última coleta <time datetime="${date}">${fmtDate(date)}</time></div>
+    <div class="lrDate">Última coleta <time datetime="${date}">${fmtDate(date)}</time><b data-lab-age>${ageLabel(ageOf(date,localDay()))}</b></div>
     <strong class="lrCount">${countLabel(total,'marcador','marcadores')} na coleta</strong>
-    ${!selected?`<p class="lrBasis">Atenção pede conversa com o médico. Acompanhar pede revisão na próxima coleta. Tranquilo indica valor na faixa.${unknown.length?' Sem faixa ou valor único, confira o laudo.':''}</p>
+    ${!selected?`<div class="labDistribution" aria-hidden="true">${Object.keys(labels).filter(k=>groups[k].length).map(k=>'<i data-band="'+k+'" style="flex:'+groups[k].length+'"></i>').join('')}</div>
+    <p class="lrBasis">Atenção pede conversa com o médico. Acompanhar pede revisão na próxima coleta. Tranquilo indica valor na faixa.${unknown.length?' Sem faixa ou valor único, confira o laudo.':''}</p>
     <div class="lrTiers">${stats}</div>
     ${largest.length?`<h3>Mudanças para discutir</h3>
        <p class="lrWindow">${fmtDate(previousDate)} → ${fmtDate(date)}</p>

@@ -27,6 +27,7 @@ const breakfast={
 function installDiary(owner,today){
   const sdk=window.supabase.createClient(),from=sdk.from;
   const db=window.__reviewDb;
+  if(sessionStorage.getItem('qa-payload'))db.health_meal_suggestions[0].payload=JSON.parse(sessionStorage.getItem('qa-payload'));
   const rows=db.health_meal_diary=JSON.parse(sessionStorage.getItem('qa-diary')||'null')||db.health_meal_diary;
   const writes=window.__reviewWrites=JSON.parse(sessionStorage.getItem('qa-writes')||'[]');
   sdk.from=table=>{
@@ -270,6 +271,50 @@ try{
   await dialog.locator('[data-close]').tap();
   assert.equal((await snapshot()).writes.length,4);
   assert.deepEqual((await snapshot()).denied,[]);assert.deepEqual(errors,[]);
+  // A fresh diary tests grouping, search aliases and suggested destination.
+  // No confirmation or writes in this scenario.
+  const sample=(food,grams=100)=>({food,grams,kcal:120,carbs:10,protein:9,fat:5,fiber:2});
+  const makeEntry=(slot,food,hour,date=yesterday)=>({...breakfast,entry_id:'qa-'+hour,entry_date:date,
+    created_at:date+'T'+hour+':00:00-03:00',meal_slot:slot,shortcut_name:null,items:[sample(food)]});
+  const source=[makeEntry('breakfast','Ovo cozido','07'),makeEntry('breakfast','Whey protein','08'),
+    makeEntry('lunch','Picolé','12'),makeEntry('lunch','Carne bovina','13',today)];
+  const data={foods:['Arroz branco','Arroz branco cozido','Arroz tipo 1 cozido','Arroz cozido branco']
+    .map((food,i)=>({...sample(food,125+i),count:90-i,last:yesterday})),
+    combos:[{slot:'breakfast',date:yesterday,items:[sample('Espelho do café')]}]};
+  await page.evaluate(([meals,payload])=>{
+    sessionStorage.setItem('qa-diary',JSON.stringify(meals));
+    sessionStorage.setItem('qa-payload',JSON.stringify(payload));
+    sessionStorage.setItem('qa-writes','[]');
+  },[source,data]);
+  await page.clock.setFixedTime(new Date(today+'T14:00:00-03:00'));
+  await page.reload();await search.waitFor();
+  const quick=surface.locator('.mealFast');
+  const rice=quick.locator('[data-quick-food]').filter({hasText:/Arroz/i});
+  await rice.first().waitFor();
+  assert.equal(await rice.count(),1);
+  const groups=quick.locator('[data-combos] [data-quick-combo]');
+  assert.equal(await groups.count(),2);
+  assert.match(await groups.first().innerText(),/Ovos \+ Whey/);
+  assert.match(await groups.last().innerText(),/Picolé/);
+  assert.doesNotMatch(await groups.last().innerText(),/Almoço de ontem/);
+  assert.doesNotMatch(await quick.innerText(),/Espelho do café/);
+  const suggestion=quick.locator('[data-next-meal]'),slotControl=quick.locator('[data-fast-slot]');
+  assert.match(await suggestion.innerText(),/Lanche/);
+  assert.equal(await slotControl.inputValue(),'snack');
+  await assertFits(surface);await capture('atalhos');
+  await rice.tap();await dialog.waitFor();
+  assert.equal(await dialog.locator('[data-slot-pick=snack]').getAttribute('aria-pressed'),'true');
+  await dialog.locator('[data-close]').tap();
+  await groups.first().tap();await dialog.waitFor();
+  assert.deepEqual(await cart.locator('[name=food]').evaluateAll(nodes=>nodes.map(el=>el.value)),['Ovo cozido','Whey protein']);
+  assert.equal(await dialog.locator('[data-slot-pick=breakfast]').getAttribute('aria-pressed'),'true');
+  await dialog.locator('[data-close]').tap();
+  await slotControl.selectOption('dinner');
+  await groups.first().tap();await dialog.waitFor();
+  assert.equal(await dialog.locator('[data-slot-pick=dinner]').getAttribute('aria-pressed'),'true');
+  await dialog.locator('[data-close]').tap();
+  assert.deepEqual((await snapshot()).writes,[]);
+  assert.deepEqual((await snapshot()).rows,source);assert.deepEqual(errors,[]);
   console.log(JSON.stringify({browser:engine.name(),viewport:'390x844',comboTwoTapsMs:comboMs,
     searchToThreeItemsMs:plateMs,searchToConfirmedLunchMs:lunchMs,resultProbeMs:resultTimes,
     fixture:'100ms per character, 450ms per food, no camera, live network or keyboard latency, screenshots excluded'}));

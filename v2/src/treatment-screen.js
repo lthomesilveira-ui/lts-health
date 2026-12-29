@@ -43,7 +43,7 @@ function lead(model){
   const forecasts=['scheduled','estimate'].map(kind=>{
     const group=upcoming.filter(item=>item.dates.kind===kind);
     if(!group.length)return '';
-    return `<small data-upcoming-kind="${kind}">Data ${kind==='scheduled'?'agendada':'estimada'} · ${fmtDate(next)}</small>${group.map(item=>`<span>${esc(item.name)}</span>`).join('')}`;
+    return `<small data-upcoming-kind="${kind}">Data ${kind==='scheduled'?'agendada':'estimada'} · <time datetime="${next}">${fmtDate(next)}</time></small>${group.map(item=>`<span>${esc(item.name)}</span>`).join('')}`;
   }).join('');
   const message=!model.ready?'Atualize a lista para conferir os registros.':
     pending.length?'Confira os registros de hoje.':

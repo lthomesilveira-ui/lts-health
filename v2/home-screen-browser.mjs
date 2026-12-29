@@ -53,14 +53,14 @@ async function verifyWater(page,engine,installed){
  for(const route of ['hoje','nutricao']){
   await page.locator('#mobileNav [data-route="'+route+'"]').click();
   await page.locator(route==='hoje'?'[data-today-verdict]':'[data-nutrition-week]').first().waitFor();
-  await page.locator('#quickWater [data-quick-add="250"]:enabled').waitFor();
+  await page.locator('#quickWater [data-quick-add="700"]:enabled').waitFor();
   await page.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);});
   const measure=()=>page.locator('#quickWater').evaluate(pill=>{
    const add=pill.querySelector('[data-quick-add]'),status=pill.querySelector('[data-quick-open]'),r=add.getBoundingClientRect();
    const fits=[add,status].every(el=>{const box=el.getBoundingClientRect();return box.height>=44&&box.width>=44&&box.left>=0&&box.right<=innerWidth+1
     &&box.bottom<=document.querySelector('#screenHost').getBoundingClientRect().top+1&&el.scrollWidth<=el.clientWidth+1&&
     el.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));});
-   return {fits,top:r.top,recognizable:/Água/.test(add.innerText)&&add.innerText.includes('+250 mL')};
+   return {fits,top:r.top,recognizable:/Água/.test(add.innerText)&&add.innerText.includes('+700 mL')};
   });
   const m=await measure();
   assert.ok(m.fits&&m.recognizable&&m.top>=(installed?47:0),engine+' '+route+' water pill must be visible and tappable '+JSON.stringify(m));

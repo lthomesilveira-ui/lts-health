@@ -29,15 +29,23 @@ export function syncMealSearch(host,draft){
   const cache=suggestions(owner),q=root.querySelector('[data-fast-search]');
   const open=host.querySelector('[data-meal-open]');
   if(!open||open.disabled){q.disabled=true;q.placeholder='Diário indisponível';return;}
-  const target=root.querySelector('[data-fast-slot]');
+  const target=root.querySelector('[data-fast-slot]'),hint=root.querySelector('[data-next-meal]');
   if(target){
     if(mealTarget?.owner===owner&&mealTarget.date===localDay())target.value=mealTarget.slot;
-    target.onchange=()=>{mealTarget={owner,date:localDay(),slot:target.value};};
+    target.onchange=()=>{if(hint)hint.hidden=true;mealTarget={owner,date:localDay(),slot:target.value};};
   }
   if(draft)q.value=draft.text;
   function connect(payload){
     if(!root.isConnected||state.session?.user?.id!==owner)return;
-    populateQuick(root,quickIndex(state.data.mealEntries,payload,localDay()),pick=>{
+    const index=quickIndex(state.data.mealEntries,payload,localDay());
+    if(target&&!(mealTarget?.owner===owner&&mealTarget.date===localDay())){
+      target.value=index.next;
+      if(hint){
+        hint.textContent='Sugestão agora · '+(index.next==='snack'?'Lanche':slots[index.next]);
+        hint.hidden=false;
+      }
+    }
+    populateQuick(root,index,pick=>{
       if(!open.isConnected||state.session?.user?.id!==owner||open.disabled)return;
       open.mealPick=pick;
       try{open.click();}finally{delete open.mealPick;}

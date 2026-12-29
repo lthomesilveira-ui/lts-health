@@ -4,7 +4,7 @@ import {photoCopy} from './meal-api.js';
 import {catalog,estimate,fiberEstimate,mealDraft,nutrients,reference} from './meal-model.js';
 import {suggestFromPhoto} from './meal-vision.js';
 
-import {quickMarkup,populateQuick,localSlot,slots} from './meal-fast.js';
+import {quickMarkup,populateQuick,localSlot,slots,shortcutFood} from './meal-fast.js';
 import {mountBarcode} from './meal-barcode.js';
 
 const labels={kcal:'Calorias (kcal)',protein:'Proteína (g)',carbs:'Carboidratos (g)',fat:'Gorduras (g)',fiber:'Fibra (g)'};
@@ -225,7 +225,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  const suggestions=find('[data-suggestions]'),save=find('[type=submit]'),add=find('[data-add]');
  const pin=find('[data-pin]'),title=find('[data-pin-name]'),favorite=find('[data-favorite]');
  let explicitSlot=Object.hasOwn(slots,initialSlot);
- let slot=explicitSlot?initialSlot:localSlot(),disposeCode=null,replacing=null;
+ let slot=explicitSlot?initialSlot:fastIndex?.next||localSlot(),disposeCode=null,replacing=null;
  function chooseSlot(value){
   if(!Object.hasOwn(slots,value))return;
   slot=value;
@@ -581,10 +581,15 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   row.setItem(item,mode);
   return row;
  }
- for(const item of recent.slice(0,8)){
+ const shown=new Set();
+ for(const item of recent){
+  if(shown.size>=8)break;
+  const key=shortcutFood(item.food);
+  if(shown.has(key))continue;
+  shown.add(key);
   usuals.hidden=false;
   const chip=document.createElement('button'),size=document.createElement('small');
-  chip.type='button';chip.textContent='+ '+item.food;
+  chip.type='button';chip.dataset.usualKey=key;chip.textContent='+ '+item.food;
   size.textContent=format(item.grams)+' g · '+format(item.kcal)+' kcal';
   chip.append(size);chip.onclick=()=>include(item,'history')?.scrollIntoView({block:'start'});
   find('[data-recent]').append(chip);
@@ -822,7 +827,11 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    scroller.scrollTop=0;
   }
   populateQuick(search,fastIndex,pick);
-  loadedIndex?.then(index=>{if(index&&dialog.isConnected&&!submitted)populateQuick(search,index,pick);});
+  loadedIndex?.then(index=>{
+   if(!index||!dialog.isConnected||submitted)return;
+   if(!explicitSlot&&!container.children.length&&!url&&!q.value)chooseSlot(index.next);
+   populateQuick(search,index,pick);
+  });
   if(initial)pick(initial);
   renumber();
   if(!initial)q.placeholder='Buscar alimento, ex. arroz';

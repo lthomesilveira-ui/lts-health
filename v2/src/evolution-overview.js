@@ -1,3 +1,4 @@
+import {foodInsights} from './insight-food.js';
 import {progressInsights} from './insight-view.js';
 import {progressSummary} from './progress-insights.js';
 import {currentGoal} from './progress-goal.js';
@@ -16,6 +17,7 @@ export function renderEvolutionOverview(){
  const metric=metrics[state.ui.evolutionOverviewMetric]?state.ui.evolutionOverviewMetric:'weight_kg',[label,unit]=metrics[metric];
  const points=descriptiveBodyPoints(body,metric),bodyFailed=state.domainStatus.body!=='ready',trainingFailed=['workouts','exercises','sets'].some(k=>state.domainStatus[k]!=='ready'),labFailed=state.domainStatus.labs!=='ready';
  const today=localHealthDay();
+ const food=foodInsights(state.data,state.domainStatus,today);
  const weights=bodyFailed?[]:descriptiveBodyPoints(body,'weight_kg',today).filter(p=>p.value>0);
  const last=weights.at(-1),age=weightAge(last?.date,today);
  const verdict=last?age.label+' · '+fmtDate(last.date)+(weights.at(-2)?.date===last.date?' · mais de um registro':'')
@@ -24,8 +26,8 @@ export function renderEvolutionOverview(){
  const short={weight_kg:'Peso',body_fat_pct:'Gordura %',skeletal_muscle_mass_kg:'Músculo',fat_mass_kg:'Gordura kg'};
  return `<section class="ltsEvolutionOverview ltsCompositionV2 bodyVisual">
  <header class="ltsPageHeader"><h1 tabindex="-1">Progresso</h1>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso</button>':''}</header>
- ${progressSummary(today)}
- ${progressInsights(today)}
+ ${progressSummary(today,food.find(i=>i.monthComparison)?.monthComparison)}
+ ${progressInsights(today,food)}
  <div class="pgMeasurements"><p data-weight-verdict>${esc(verdict)}</p>
  <button data-route="bio">Medições e fotos ›</button></div>
  <section class="ltsSection ltsEvolutionBody">

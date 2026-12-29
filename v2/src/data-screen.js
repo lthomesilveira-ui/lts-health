@@ -356,7 +356,7 @@ export function renderDataHub(){
   const feedback=state.ui.uploadFeedback,busy=feedback?.busy===true,disabled=busy?' disabled':'';
   const uploads=failed('uploads')?[]:[...(state.data.uploads||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))),previews=failed('previews')?[]:(state.data.previews||[]),issues=failed('quality')?[]:(state.data.quality||[]),sourceMetrics=state.data.sourceMetrics||[],workoutEvidence=state.data.workoutEvidence||[],filtered=filteredUploads(uploads);
   return `<header class="dsHeading"><h1>Dados &amp; fontes</h1>
-    ${version?`<span data-app-version>Versão ${esc(version)}</span>`:''}
+    ${version?`<span data-app-version>Versão 2${esc(version)}</span>`:''}
   </header>
   <div class="dsOverview">
     ${sourceSummary()}

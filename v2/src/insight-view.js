@@ -83,11 +83,11 @@ function linked({link,insight:i},idx){
     <button type="button" data-unlink-marker="${esc(JSON.stringify(link))}">Remover ligação deste aparelho</button>
     <small role="status"></small></details>`;
 }
-export function progressInsights(today){
+export function progressInsights(today,previouslyComputed=null){
   const {data,domainStatus:status}=state;
   const ctx=contextFor(data,status,today,state.session?.user?.id);
-  const items=[...foodInsights(data,status,today),...trainingInsights(data,status,today)];
-  const strong=i=>!i.empty&&['Alta','Moderada'].includes(i.confidence)&&
+  const items=[...(previouslyComputed||foodInsights(data,status,today)),...trainingInsights(data,status,today)];
+  const strong=i=>!(previouslyComputed&&i.monthComparison)&&!i.empty&&['Alta','Moderada'].includes(i.confidence)&&
     !/ainda n[aã]o|sem base|n[aã]o d[aá] para/i.test(i.headline);
   // The five answers already give this week's protein average. Don't
   // headline a second copy of it as a seasonal or density comparison.

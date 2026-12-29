@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {amountText,liveMeals,localSlot,macroText,quickIndex} from './meal-fast.js';
+import {amountText,liveMeals,localSlot,macroText,quickIndex,mealContents,shortcutFood} from './meal-fast.js';
 import {mealDraft} from './meal-model.js';
 
 // Synthetic, fixed dates exercise the year boundary without a clock or a diary.
@@ -225,4 +225,58 @@ test('Mesmo alimento com as mesmas kcal pode ter atalhos diferentes por unidade 
   const {combos}=quickIndex(rows,{},today);
   assert.equal(combos.length,3);
   assert.deepEqual(new Set(combos.map(c=>c.title)),new Set(rows.map(r=>r.shortcut_name)));
+});
+
+
+test('Uma refeição por dia e bloco, mesmo em várias entradas, sem omitir itens repetidos de verdade',()=>{
+  const rows=[
+    meal('a',yesterday,[item('Ovo cozido')],{meal_slot:'breakfast',created_at:yesterday+'T10:00Z'}),
+    meal('b',yesterday,[item('Whey protein')],{meal_slot:'breakfast',created_at:yesterday+'T10:15Z'}),
+    meal('c',yesterday,[item('Picolé')]),meal('d',today,[item('Ovo cozido')],{meal_slot:'breakfast'})
+  ];
+  const payload={combos:[{slot:'breakfast',date:yesterday,items:[item('Café importado')]}]};
+  const input=structuredClone(rows);
+  const index=quickIndex([...rows,rows[1]],payload,today);
+  assert.equal(index.yesterday.length,2);
+  const coffee=index.yesterday.find(m=>m.slot==='breakfast');
+  assert.equal(mealContents(coffee),'Ovos + Whey');
+  assert.equal(coffee.kcal,240);
+  assert.equal(mealContents(index.yesterday.find(m=>m.slot==='lunch')),'Picolé');
+  assert.deepEqual(rows,input);
+  const more=quickIndex([...rows,meal('e',yesterday,[item('Ovo cozido')],{meal_slot:'breakfast'})],payload,today);
+  assert.equal(more.yesterday.find(m=>m.slot==='breakfast').items.length,3);
+  const after=quickIndex([...rows,undo('u','b',yesterday)],payload,today);
+  assert.equal(after.yesterday.find(m=>m.slot==='breakfast').items.length,1);
+});
+test('Uma variante por atalho, gramas e preparos distintos preservados na edição e busca',()=>{
+  const names=['Arroz branco','Arroz branco, cozido','Arroz tipo 1 cozido','Arroz cozido branco'];
+  const raw=names.map((name,j)=>item(name,{grams:110+j*10}));
+  assert.equal(new Set(names.map(shortcutFood)).size,1);
+  assert.equal(shortcutFood('Arroz, branco, cozido (100 g)'),shortcutFood('Arroz branco'));
+  assert.notEqual(shortcutFood('Arroz branco com óleo'),shortcutFood('Arroz branco'));
+  const idx=quickIndex([],{foods:[...raw,item('Arroz integral'),item('Arroz branco frito')]},today);
+  const hits=idx.search('arroz');
+  assert.equal(hits.filter(i=>shortcutFood(i.food)==='arroz branco'&&i.grams).length,1);
+  assert.ok(hits.some(i=>i.food==='Arroz integral'));
+  assert.ok(hits.some(i=>i.food==='Arroz branco frito'));
+  assert.equal(idx.search('arroz tipo 1 cozido')[0].grams,130);
+});
+test('Próxima refeição acompanha São Paulo, horário dos lanches, correções e fonte escolhida',()=>{
+ const mk=(name,hour,slot)=>meal(name,today,[item(name)],{meal_slot:slot,created_at:today+'T'+hour+':00:00-03:00'});
+ const morning=mk('lanche cedo','09','snack'),lunch=mk('almoço','12','lunch'),late=mk('lanche tarde','15','snack');
+ const next=(rows,hour)=>quickIndex(rows,{},today,new Date(today+'T'+hour+':00:00-03:00')).next;
+ assert.equal(next([],'13'),'lunch');
+ assert.equal(next([lunch],'13'),'snack');
+ assert.equal(next([morning,lunch],'15'),'snack');
+ assert.equal(next([morning,lunch,late],'15'),'dinner');
+ assert.equal(next([lunch],'20'),'dinner');
+ assert.equal(next([lunch,undo('x','almoço',today)],'13'),'lunch');
+ const imported={slot:'breakfast',date:today,items:[item('Café importado')]};
+ const source=kind=>({kind,entry_id:'choice',entry_date:today,created_at:today+'T15:00Z'});
+ const index=kind=>quickIndex([lunch,source(kind)],{combos:[imported,imported]},today,new Date(today+'T13:00:00-03:00'));
+ assert.equal(index('use_imported').next,'lunch');
+ assert.equal(index('use_imported').newest.source,'MFP');
+ assert.equal(index('use_imported').combos[0].items.length,1);
+ assert.equal(index('use_native').next,'snack');
+ assert.equal(index('use_native').newest.source,'LTS');
 });

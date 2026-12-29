@@ -1,8 +1,8 @@
 import {dailyDecision,dailyFocus} from './progress-home.js';
-import {phasePicker} from './progress-goal.js';
+import {dailyTasks,closingView} from './daily-review.js';
 import {insightOfDay} from './insight-view.js';
 import {bioNote} from './body-guidance.js';
-import {dailyAmount,dailyReferences,referenceEditor} from './personal-goals.js';
+import {dailyAmount,dailyReferences} from './personal-goals.js';
 import {mealJournal,mealActionButton} from './native-meal.js';
 import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
 import {waterUi} from './native-water.js';
@@ -77,17 +77,21 @@ function energyCard(store,week,refs,headline){
   const m=week.metrics.energy;
   const {eaten,spent,balance,confirmed,goal,conflict}=energyBalance(store,week,refs);
   if(m.incomplete&&eaten==null&&spent==null)return '';
+
   const printed=v=>v==null?'—':num(v);
-  const value=balance==null?'—':(balance>0?'+':balance<0?'−':'')+num(Math.abs(balance));
-  const source=spent!=null?'Gasto estimado pelo relógio Polar':conflict?'Confira o total do Polar':
-    store.status.total==='loading'?'Consultando o Polar…':store.status.total==='error'?'Polar indisponível':'Polar sem leitura hoje';
+  const value=balance==null?'Pendente':(balance>0?'+':balance<0?'−':'')+num(Math.abs(balance));
+  const source=spent!=null?'Gasto estimado pelo relógio Polar':'';
+  const missing=conflict?'Totais do Polar divergem':store.status.total==='error'?'Falha ao ler o Polar':
+    store.status.total!=='ready'?'Consultando o Polar…':'Falta o gasto total do Polar';
+  const secondPair=spent==null
+    ?'<span class="netHelp"><b>'+missing+'</b><span>Saldo pendente · Como sincronizar ›</span></span>'
+    :column('spent','Gastou','~'+num(spent))+column('balance','Saldo',value);
   const verdict=confirmed?(goal>0&&headline!=='energy'?gapLabel(goal,eaten,'kcal'):''):
     m.today.ambiguous||m.today.mealPending?'Confira o diário':m.incomplete?'Total parcial':'Sem registro';
-  const column=(key,label,n,tag='b')=>`<span class="dayKcalCell" data-kcal="${key}"><span>${label}</span><${tag}>${n}</${tag}></span>`;
+  function column(key,label,n,tag='b'){return `<span class="dayKcalCell" data-kcal="${key}"><span>${label}</span><${tag}>${n}</${tag}></span>`; }
   return button('metric',`<span class="dayKcalNote"><span>Energia · kcal${previewTag(refs,'calories_kcal')}</span><span>${source}</span></span>`+
     '<span class="dayKcalRow">'+column('intake','Comeu',printed(eaten),'strong')+
-    column('goal','Meta',printed(goal))+column('spent','Gastou',spent==null?'—':'~'+num(spent))+
-    column('balance','Saldo',value)+'</span>'+
+    column('goal','Meta',printed(goal))+secondPair+'</span>'+
     (goal>0&&confirmed?indicator(100*eaten/goal):'')+
     (verdict?'<small class="wkGap">'+verdict+'</small>':''),'today-energy','wkCard dayEnergy');
 }
@@ -160,7 +164,13 @@ function waterToday(m,refs){
   if(m.status==='error'&&!(m.today.value>0))return '<strong role="status">Total indisponível</strong>';
   if(!m.status)return '<strong>Buscando registro…</strong>';
   const reading=dailyValue(m,refs)||'<strong>Sem total disponível</strong>';
-  return reading+((m.incomplete||m.today.incomplete)&&m.today.value!=null?'<small data-water-partial>Total parcial</small>':'');
+  if((m.incomplete||m.today.incomplete)&&m.today.value!=null)return reading+'<small data-water-partial>Total parcial</small>';
+  if(m.status!=='ready'||m.today.ambiguous||!(m.today.value>0))return reading;
+  const remaining=Math.round(Number(refs.targets?.water_ml)-m.today.value);
+  if(!(remaining>0))return reading;
+  const bottles=Math.floor(remaining/700),rest=remaining%700;
+  const amount=bottles?num(bottles)+(bottles===1?' garrafa':' garrafas')+(rest?' + '+num(rest)+' mL':''):'';
+  return reading+'<small data-bottle-plan>'+(amount?amount+' até':'Até')+' o fim do dia</small>';
 }
 function waterReload(m){
   return m.status==='error'?'<button type="button" data-reload-water>Recarregar água</button>':'';
@@ -172,7 +182,7 @@ export function nutritionWaterCard(week,refs){
     <div class="dayLabel">${icon('water')}Água de hoje${previewTag(refs,'water_ml')}</div>
     <div class="nvWaterSummary" aria-live="polite">${waterToday(water,refs)}</div>
     ${waterReload(water)}
-    <div class="nvWaterButtons">${action(250,'+250 mL')}${action(500,'+500 mL')}<button type="button" data-card-water="other" aria-haspopup="dialog" aria-controls="quickWaterPanel">Outro</button></div>
+    <div class="nvWaterButtons">${action(700,'+700 mL')}${action(250,'+250 mL')}${action(500,'+500 mL')}<button type="button" data-card-water="other" aria-haspopup="dialog" aria-controls="quickWaterPanel">Outro</button></div>
     ${water.today.ambiguous?'<button type="button" data-card-water="journal">Conferir registros de água</button>':''}
   </section>`;
 }
@@ -194,7 +204,7 @@ function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferen
     </details>`;
   return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${date!==week.today&&m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
     ${waterReload(m)}
-    ${allowAdd?`<div class="wkWaterActions"><button data-water-action="add" data-water-value="250" ${disabled}>+250 mL</button><button data-water-action="add" data-water-value="500" ${disabled}>+500 mL</button></div>`:''}
+    ${allowAdd?`<div class="wkWaterActions wkWaterPresets"><button data-water-action="add" data-water-value="700" aria-label="Registrar uma garrafa de 700 mL" ${disabled}>+700<span> mL</span></button><button data-water-action="add" data-water-value="250" ${disabled}>+250<span> mL</span></button><button data-water-action="add" data-water-value="500" ${disabled}>+500<span> mL</span></button></div>`:''}
     ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha qual total usar.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
     ${allowAdd&&manual.drinks.length?`<button class="wkUndo" data-water-action="undo" data-water-id="${esc(manual.drinks[0].entry_id)}" ${disabled}>Desfazer último</button>`:''}
     ${ui.notice?`<small role="status">${esc(ui.notice)}</small>`:''}${ui.pending&&!ui.busy?`<button data-water-action="retry">Tentar novamente</button>`:''}
@@ -288,7 +298,17 @@ function metricDetail(m,store,period,open,week){
   const last=m.latest;
   const food=['energy','protein'].includes(m.key)
     ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice).map(p=>foodDay(store,week,p.date)).join('')):'';
-  return back()+title(metrics[m.key][0],extra)+food+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
+  let help='';
+  if(open&&m.key==='energy'){
+    const net=energyBalance(store,week,dailyReferences(store,week.today));
+    if(net.spent==null)help='<section class="netSteps"><h2>Saldo de hoje</h2><p>'+
+      (net.conflict?'Há totais diferentes no Polar. Confira o dia antes de comparar.':'O saldo usa o gasto do dia inteiro, não só as calorias do treino.')+
+      '</p><ol><li>Sincronize o relógio no Polar Flow.</li><li>Em Dados, abra Gerenciar conexões e toque em Atualizar agora no Polar Flow.</li></ol>'+
+      '<p>Se o total diário ainda não chegou, o saldo fica pendente. A meta de alimentação não muda.</p>'+
+      '<button type="button" data-route="dados">Abrir Dados e fontes ›</button></section>';
+    else if(!net.confirmed)help='<p>O gasto do Polar já chegou. Confira o diário de refeições para calcular o saldo.</p>';
+  }
+  return back()+title(metrics[m.key][0],extra)+help+food+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
     (m.key==='water'&&!open?waterReload(m):'')+
     (!open&&m.previous!=null?`<p>Média anterior · ${fmt(m.key,m.previous)} · ${range(m.previousBounds)}</p>`:'')+
     (m.key==='water'&&m.lastClosed?`<p>Último dia confirmado · ${fmtDate(m.lastClosed.date)} · ${fmt(m.key,m.lastClosed.value)}</p>`:'')+
@@ -317,7 +337,7 @@ function dayNotes(store,week,refs){
     const target=refs.sources?.[metrics[key][3]||'water_ml']?.origin;
     return '<p><b>'+esc(metrics[key][0])+'</b> · '+esc(source)+(point.updated?' · '+stamp(point.updated):'')+(target?'<br>'+esc(target):'')+(note&&key==='energy'?'<br>'+note:'')+'</p>';
   });
-  return readings.join('')+'<p>A meta de ingestão já considera o gasto médio e não aumenta com o treino. O saldo de hoje é o que você comeu menos o gasto total estimado pelo Polar. Sem os dois valores, o saldo fica em branco.</p>'+'<p>Os saldos seguem os lançamentos de hoje. Um campo vazio não significa consumo zero. Os dias anteriores ficam no histórico.</p>';
+  return readings.join('')+'<p>A meta de ingestão já considera o gasto médio e não aumenta com o treino. O saldo de hoje é o que você comeu menos o gasto total estimado pelo Polar. O saldo só aparece com os dois valores.</p>'+'<p>Os saldos seguem os lançamentos de hoje. Um campo vazio não significa consumo zero. Os dias anteriores ficam no histórico.</p>';
 }
 export function renderWeek(){
   const store=state.week?.owner===state.session?.user?.id&&state.week||{data:{},status:{},readAt:{}};
@@ -356,12 +376,12 @@ export function renderWeek(){
     const refs=dailyReferences(store,today);
     const decision=dailyDecision(store,week,refs);
     const about=dayNotes(store,week,refs);
-    const edit=referenceEditor(store,today,refs);
+    const tasks=dailyTasks(store,week,refs,weights);
     const previous=latest&&latest.workout_date!==today?button('session','Última ficha ›',latest.source_record_id,'dayLastSession wkLink'):'';
     html='<div class="dayIntro">'+currentHeading(today,week)+'</div>'+dailyFocus(decision)+syncNotice(store)+
       '<section class="dayIntake wkToday">'+energyCard(store,week,refs,decision.key)+metricCard(week.metrics.protein,store,refs,decision.key)+
-      mealActionButton(store)+waterJournal(store,week,today,true,refs)+(refs.confirmed?'':edit)+'</section>'+
-      dailyActivity(store,day,weightToday)+foodDay(store,week,today,true)+
+      mealActionButton(store)+waterJournal(store,week,today,true,refs)+'</section>'+
+      dailyActivity(store,day,weightToday)+closingView(week,refs)+tasks.note+foodDay(store,week,today,true)+
       '<div class="dayWeek"><details data-disclosure="day-week"><summary><h2>Explorar histórico</h2></summary><h3>Últimos 7 dias encerrados</h3><span data-week-range>'+range(week.bounds)+'</span><div class="wkCards wkClosed">'+
       ['water','energy','protein'].map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds)+
       (store.status.body==='error'&&!thisWeek.length?'':button('consult',`<span>Último peso no período</span><strong>${weightContext}</strong><small>${bodyDays}/7 dias com dados</small>`,'','wkCard wkWeight'))+'</div>'+
@@ -369,7 +389,7 @@ export function renderWeek(){
       (t.groups.length?'<details data-disclosure="wk-training"><summary>Treino da semana <small data-training-dates>'+range(week.bounds)+'</small></summary>'+groupList(t,store)+'</details>':'')+
       (last4.groups.length?'<details data-disclosure="wk-four"><summary>Frequência e séries nas últimas 4 semanas</summary><p>'+range(fourBounds)+'</p>'+groupList(last4,store)+context4+'</details>':'')+
       recoveryInsight(week)+insightOfDay(store,today)+'</details>'+button('legacy','Comparar ›')+'</div>'+
-      '<div class="daySettings"><details data-disclosure="day-goal"><summary>Meu objetivo</summary>'+phasePicker()+'</details>'+
+      '<div class="daySettings">'+tasks.picker+
       '<details data-disclosure="day-about" data-reading-about><summary>Sobre estes dados</summary>'+about+'</details></div>';
   }
   return `<section class="ltsHomeReference wkHome">${waterScope(location.search)!=='live'?'<p role="status" class="wkWaterStatus">Modo de teste de água · registros isolados do histórico real</p>':''}${html}</section>`;
