@@ -22,7 +22,7 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
- ['polar-connection.js','d72bf7e8043774dbbd0d968edbbb401e5b6bcf795dea952a625bc46eb0c954a6'],
+ ['polar-connection.js','ab39e941fbffc76904057c30b3bce5ecc9510edcb9cc8948a80ef1d057f8d129'],
  ['health-cockpit.js','5cc88ad045d90a12afaf9c16b5aa7ca95e9838cedfc309173be904f1758d4b3f'],
  ['recovery-layout-v2.js','3e7a047345057e6984dd43b7e9a6f72cf9b0e8b1ad67f59948177ae3f30aea9b'],
  ['workout-entry-ui.js','81f27b156e1c3fe7ee92f3bdff56fab91023292fc04332a8bb9d8431d00adbf9'],
