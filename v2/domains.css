@@ -176,3 +176,37 @@ html body #app #screenHost .wkHome .dayHeading time{text-align:right;white-space
  html body #app #screenHost .wkHome .dayIntake .dayEnergy .dayKcalNote{margin-bottom:4px}
  html body #app #screenHost .wkHome .dayIntake .dayEnergy[data-week-id=today-energy]{padding-bottom:5px;margin-bottom:5px}
 }
+
+/* Direct camera shortcut. Keep the title, date and action in one row. */
+html body #app #screenHost .wkHome .dayHeading:has([data-snap-meal]){
+ grid-template-columns:max-content minmax(0,1fr) max-content;gap:10px
+}
+html body #app #screenHost .wkHome .dayHeading:has([data-snap-meal]) time{text-align:left;font-size:13px}
+html body #app #screenHost .ltsNutritionProduct .ltsCockpitHeading{align-items:center;gap:6px}
+html body #app #screenHost .ltsNutritionProduct .ltsCockpitHeading .snapTools{display:flex;align-items:center;gap:6px;flex:none}
+html body #app #screenHost .snapTools button[data-meal-capture]{
+ display:grid!important;place-items:center;width:44px!important;height:44px!important;padding:0!important;border:0!important;
+ background:#e3efeb!important;color:#06634d!important;border-radius:50%!important
+}
+html body #app #screenHost :is(.dayHeading,.ltsCockpitHeading) button[data-snap-meal]{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px;flex:none;
+ width:auto!important;height:44px!important;min-height:44px!important;min-width:0;padding:0 14px!important;
+ background:var(--nutrition,#007654)!important;color:white!important;border:0!important;
+ border-radius:24px!important;box-shadow:0 3px 8px #00694a19!important;
+ font:650 14px/1.1 system-ui!important;letter-spacing:-.2px;white-space:nowrap;touch-action:manipulation
+}
+html body #app #screenHost button[data-snap-meal] svg{
+ width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linejoin:round
+}
+html body #app #screenHost button[data-snap-meal] span{color:inherit!important;font:inherit!important}
+html body #app #screenHost button[data-snap-meal]:disabled{opacity:.55}
+@media (max-width:374px){
+ html body #app #screenHost button[data-snap-meal] .snapLong{display:none!important}
+ html body #app #screenHost .wkHome .dayHeading:has([data-snap-meal]){gap:6px}
+ html body #app #screenHost .wkHome .dayHeading:has([data-snap-meal]) time{font-size:12px}
+ html body #app #screenHost .ltsNutritionProduct .ltsCockpitHeading:has([data-snap-meal]) h1{font-size:24px!important;white-space:nowrap}
+}
+@media (max-width:340px){
+ html body #app #screenHost :is(.dayHeading,.ltsCockpitHeading) button[data-snap-meal]{padding:0 10px!important;gap:4px}
+ html body #app #screenHost .ltsNutritionProduct .ltsCockpitHeading .snapTools{gap:3px}
+}

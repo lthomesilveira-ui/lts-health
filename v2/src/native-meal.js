@@ -67,9 +67,17 @@ export function blockMacros(t,compact=false){
 const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
 let writing=false,modal=null,message='',messageOwner,mealTarget=null;
 export function closeMeal(){collection=null;mealTarget=null;modal?.close();modal=null;message='';}
+export function snapMealButton(store){
+  const disabled=writing||store.status.mealEntries!=='ready';
+  return `<button type="button" data-snap-meal aria-label="Fotografar refeição e identificar com Groq" ${disabled?'disabled':''}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+    <span>Foto<span class="snapLong"> rápida</span></span></button>`;
+}
 export function mealActionButton(store,label='+ Refeição'){
   const disabled=writing||store.status.mealEntries!=='ready'?'disabled':'';
-  return `<button type="button" data-meal-open ${label==='Foto ou código'?'data-meal-capture':''} ${disabled}>${esc(label)}</button>`;
+  if(label==='Foto ou código')return `<button type="button" data-meal-open data-meal-capture ${disabled} aria-label="Código de barras e outras opções de refeição">
+    <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" fill="none" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M7 8v8m3-8v8m4-8v8m3-8v8"/></svg></button>`;
+  return `<button type="button" data-meal-open ${disabled}>${esc(label)}</button>`;
 }
 export function mealJournal(store,date=localDay(),points={},allowAdd=true,separateAction=false,shownAbove=false){
   const model=mealBlocks(store,date,points),{blocks,day,totals,excludedNative}=model;
@@ -147,14 +155,15 @@ export async function mealAction(button,refresh,redraw){
   const owner=state.session?.user?.id;
   if(!owner||writing||button.disabled||modal?.dialog?.isConnected)return;
   message='';
-  if(button.hasAttribute('data-meal-open')||button.hasAttribute('data-meal-add')){
+  const quickPhoto=button.hasAttribute('data-snap-meal');
+  if(quickPhoto||button.hasAttribute('data-meal-open')||button.hasAttribute('data-meal-add')){
     const date=localDay();
     const history=state.route==='nutricao'?state.data.mealEntries:
       state.week?.owner===owner?state.week.data.mealEntries:[];
     const cache=suggestions(owner);
     const explicitlyChosen=state.route==='nutricao'&&mealTarget?.owner===owner&&mealTarget.date===date?mealTarget.slot:null;
     const initialSlot=button.dataset.mealAdd||explicitlyChosen||null;
-    modal=openMealPilot({initialSlot,history:liveMeals(history||[]),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
+    modal=openMealPilot({quickPhoto,initialSlot,history:liveMeals(history||[]),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
       loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?quickIndex(history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
       const reviewed=mealDraft(draft.items,{photoUsed:draft.photoUsed});
       await save(owner,{entry_id:draft.entry_id,entry_date:date,kind:'meal',meal_slot:draft.slot,shortcut_name:draft.shortcut||null,items:reviewed.items,photo_used:reviewed.photoUsed},refresh);

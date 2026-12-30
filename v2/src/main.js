@@ -426,7 +426,7 @@ function bindStaticEvents(){
       inventoryToggle.setAttribute('aria-expanded',String(state.ui.inventoryVisible));
       return;
     }
-    const mealButton=event.target.closest('[data-meal-open],[data-meal-add],[data-meal-choice],[data-meal-undo]');
+    const mealButton=event.target.closest('[data-snap-meal],[data-meal-open],[data-meal-add],[data-meal-choice],[data-meal-undo]');
     if(mealButton&&!fixtureMode){
       event.preventDefault();
       await mealAction(mealButton,entry=>diaryCommitted('mealEntries',entry,scheduleRender),render);

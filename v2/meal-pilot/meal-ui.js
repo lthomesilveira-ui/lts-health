@@ -1,4 +1,5 @@
-import {foodOptions,personalPortions,photoSizes} from './meal-photo-review.js';
+import {startMealCamera} from './quick-camera.js';
+import {foodOptions,foodQuestion,personalPortions,photoSizes} from './meal-photo-review.js';
 import {portionHistory,resizePortion} from './meal-portions.js';
 import {photoCopy} from './meal-api.js';
 import {catalog,estimate,fiberEstimate,mealDraft,nutrients,reference} from './meal-model.js';
@@ -159,8 +160,9 @@ function fitToScreen(dialog){
  return ()=>{target.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit);};
 }
 
-// Only a separately authorized analysis can send rendered pixels.
-export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null}){
+// The camera shutter and gallery explicitly describe automatic analysis.
+// The manual editor keeps its separate opt-in and never sends a preview.
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false}){
  const recent=portionHistory(history),usualGrams=personalPortions(history);
  const dialog=document.createElement('dialog');
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
@@ -230,12 +232,27 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(!Object.hasOwn(slots,value))return;
   slot=value;
   for(const row of container.children)row.updateUsual?.();
-  find('header h2').textContent=slots[slot];
+  find('header h2').textContent=dialog.dataset.snapStage==='review'?'Confira a refeição':slots[slot];
   title.placeholder='Nome, ex. '+slots[slot];
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.setAttribute('aria-pressed',String(b.dataset.slotPick===slot));
  }
  pin.onchange=()=>{title.hidden=!pin.checked;if(pin.checked)title.focus();};
  let url=null,photoUsed=false,busy=false,submitted=null,analysis=null,checking=null,decodeTimer;
+ let disposeCamera,instant=false;
+ const scroll=find('.meal-scroll');
+ function setStage(stage){
+  if(stage)dialog.dataset.snapStage=stage;
+  else delete dialog.dataset.snapStage;
+  scroll.scrollTop=0;
+ }
+ function showReview(){
+  setStage('review');
+  find('header h2').textContent='Confira a refeição';
+  check.textContent='Porções estimadas. Toque no item para ajustar.';
+  find('[data-slot]').after(panel,find('[data-cart]'),find('.mealFast'),find('[data-cancel-swap]'));
+  scroll.scrollTop=0;
+ }
+
  const panel=find('[data-vision]'),check=find('[data-check]'),permission=find('[data-permission]');
  const analyze=find('[data-analyze]'),key=find('[data-key]'),usuals=find('[data-usuals]');
  const photoActions=find('[data-photo-actions]'),retry=find('[data-photo-retry]'),setup=find('[data-setup]');
@@ -268,6 +285,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   panel.hidden=false;
   check.textContent=message;
   photoActions.hidden=!action;
+  if(instant&&action)setStage('error');
   retry.hidden=action!=='check'&&action!=='choose';
   retry.textContent=action==='choose'?'Escolher outra foto':'Verificar chave';
   retry.onclick=action==='choose'?()=>find('[data-photo=gallery]').click():checkAI;
@@ -288,6 +306,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  }
  find('[data-photo-manual]').onclick=()=>{
   if(busy||submitted||analysis)return;
+  if(instant){releasePhoto();setStage('');chooseSlot(slot);}
   const query=find('[data-food-query]');
   if(query){
    if(replacing)cancelSwap();
@@ -312,7 +331,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(!busy&&!submitted){save.disabled=!container.children.length;container.inert=usuals.inert=suggestions.inert=false;add.disabled=container.children.length>=40;}
   analyze.disabled=false;analyze.textContent='Analisar com Groq Free';setup.hidden=setup.open=false;
   if(url)URL.revokeObjectURL(url);
-  url=null;photoUsed=false;
+  url=null;photoUsed=false;instant=false;setStage('');
   preview.replaceChildren();suggestions.replaceChildren();
   find('[data-remove-photo]').hidden=true;
   for(const input of dialog.querySelectorAll('[data-photo]'))input.value='';
@@ -329,7 +348,8 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  function totals(){
   const target=find('[data-totals]');
   const pending=[...container.children].some(row=>row.pendingReview?.());
-  if(!submitted)save.textContent=pending?'Revisar alimentos':'Confirmar refeição';
+  if(!submitted)save.textContent=pending?'Revisar alimentos':instant?'Confirmar e salvar':'Confirmar refeição';
+  for(const row of container.children)row.snapUpdate?.();
   try{
    if(!container.children.length&&fastIndex){target.textContent='Escolha um alimento ou uma refeição.';target.removeAttribute('data-projection');return;}
    const t=mealDraft(readRows(),{photoUsed}).totals;
@@ -386,13 +406,18 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    review.hidden=usual.hidden=ref.hidden=true;
    more.before(usual);
    row.removeAttribute('data-photo-item');
+   row.removeAttribute('data-snap-open');
+   el('[data-snap-edit]')?.remove();row.snapUpdate=null;
    kinds.replaceChildren();sizes.replaceChildren();
    row.updateUsual=row.pendingReview=row.reviewWeight=null;
    usual.onclick=null;usual.removeAttribute('aria-pressed');
   }
   function startReview(item){
    const options=foodOptions(item),needsSize=item.confidence!=='alta'||options.length>0;
-   let chosen=null,reviewed=!needsSize;
+   // In the direct flow the user can confirm all *displayed* model
+   // suggestions together. Never resolve a generic cut or sausage for them.
+   const named=instant?foodQuestion(item.food)?.guess:null;
+   let chosen=named,reviewed=!needsSize;
    row.setAttribute('data-photo-item','');
    review.hidden=!needsSize;
    kinds.hidden=!options.length;
@@ -405,7 +430,27 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     for(const b of kinds.children)b.setAttribute('aria-pressed',String(chosen===b.dataset.kind));
     status.textContent='';
    }
-   row.pendingReview=()=>options.length&&!chosen?'food':!reviewed?'grams':null;
+   row.pendingReview=()=>options.length&&!chosen?'food':!instant&&!reviewed?'grams':null;
+   if(instant){
+    const edit=document.createElement('button');
+    edit.type='button';edit.dataset.snapEdit='';
+    edit.innerHTML='<span><b></b><small></small></span><span class="snapQty"></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const expand=open=>{
+     row.toggleAttribute('data-snap-open',open);
+     edit.setAttribute('aria-expanded',String(open));
+    };
+    row.snapUpdate=()=>{
+     const unsure=options.length&&!chosen;
+     edit.querySelector('b').textContent=input('food').value;
+     edit.querySelector('small').textContent=unsure?'Escolha o tipo de carne':
+       chosen&&chosen!==named?'Tipo ajustado':('Confiança '+item.confidence);
+     edit.toggleAttribute('data-attention',!!unsure||item.confidence==='baixa');
+     edit.querySelector('.snapQty').textContent=g()>0?format(g())+' g':'Ajustar';
+    };
+    row.prepend(edit);expand(!!row.pendingReview());
+    edit.onclick=()=>expand(!row.hasAttribute('data-snap-open'));
+    row.addEventListener('invalid',()=>expand(true),true);
+   }
    row.reviewWeight=()=>{reviewed=g()>0;mark();};
    function chooseWeight(amount){
     grams.value=amount;
@@ -498,11 +543,11 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   }
   row.setItem=setItem;
   swap.onclick=()=>{
-   if(fastIndex&&row.hasAttribute('data-quick-row')){
+   if(fastIndex&&(row.hasAttribute('data-quick-row')||instant)){
     replacing=row;
     const q=find('[data-food-query]');
     q.placeholder='Trocar '+input('food').value;
-    find('.meal-scroll').scrollTop=0;q.focus();
+    find('.meal-scroll').scrollTop=0;q.focus();q.scrollIntoView({block:'center'});
     find('[data-cancel-swap]').hidden=false;
     return;
    }
@@ -594,7 +639,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   chip.append(size);chip.onclick=()=>include(item,'history')?.scrollIntoView({block:'start'});
   find('[data-recent]').append(chip);
  }
- async function checkAI(){
+ async function checkAI(auto=false){
   if(analysis||busy||submitted||(!photoUsed&&url))return;
   if(!vision){
    setup.hidden=true;
@@ -622,12 +667,19 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    key.hidden=false;
    showPhotoError({code:info.invalidKey?'provider_key':'not_configured'},'status');
   }catch(error){if(req===checking)showPhotoError(error,'status');}
-  finally{if(req===checking)checking=null;}
+  finally{
+   if(req===checking){
+    checking=null;
+    if(auto===true&&instant&&photoUsed&&!permission.hidden)void runAnalysis();
+   }
+  }
  }
- analyze.onclick=async()=>{
+ analyze.onclick=()=>runAnalysis();
+ async function runAnalysis(){
   if(!photoUsed||!vision||analysis||checking||busy||submitted||permission.hidden)return;
   photoFirst();
   const req=analysis=new AbortController();
+  if(instant)setStage('loading');
   analyze.disabled=save.disabled=add.disabled=container.inert=usuals.inert=suggestions.inert=true;
   setup.open=false;photoMessage('Identificando alimentos…');status.textContent='';
   try{
@@ -651,15 +703,19 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    check.textContent='Confira os alimentos, as porções e o preparo.'+(existing.length?' Mantive os itens que você preencheu. Confira se há repetidos.':'');
    add.disabled=false;
    for(const item of items)include(item,'ia');
+   if(instant)showReview();
   }catch(error){if(req===analysis)showPhotoError(error,'analysis');}
   finally{
    if(req===analysis){
     analysis=null;analyze.disabled=save.disabled=container.inert=usuals.inert=suggestions.inert=false;
     renumber();
-    check.scrollIntoView({block:'start'});
+    if(instant){
+     if(dialog.dataset.snapStage!=='review')setStage('error');
+     scroll.scrollTop=0;
+    }else check.scrollIntoView({block:'start'});
    }
   }
- };
+ }
  function showSuggestions(img){
   const candidates=suggestFromPhoto(img);
   if(!candidates.length)return;
@@ -712,9 +768,13 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   panel.scrollIntoView({block:'nearest'});
  }
  for(const input of dialog.querySelectorAll('[data-photo]'))input.addEventListener('change',()=>{
-  const file=input.files?.[0];
-  if(!file||busy||submitted)return;
+  receivePhoto(input.files?.[0],instant&&dialog.dataset.snapStage==='error');
+ });
+ function receivePhoto(file,auto){
+  if(!file||busy||submitted||!dialog.isConnected)return;
   releasePhoto();
+  instant=auto;
+  if(instant)setStage('loading');
   photoFirst();
   find('.meal-scroll').scrollTop=0;
   if(file.size>20*1024*1024)return invalidPhoto('A foto tem mais de 20 MB. Escolha uma menor.');
@@ -735,20 +795,20 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    if(!img.naturalWidth||!img.naturalHeight)return invalidPhoto('A imagem não abriu. Tente uma foto em JPEG ou PNG.');
    photoUsed=true;status.textContent='';
    // A local suggestion failure must not prevent the independent IA check.
-   void checkAI();
-   try{showSuggestions(img);}catch{suggestions.replaceChildren();}
+   void checkAI(instant);
+   if(!instant)try{showSuggestions(img);}catch{suggestions.replaceChildren();}
    panel.scrollIntoView({block:'nearest'});
   };
   img.onerror=()=>{if(url===source)invalidPhoto('Não foi possível abrir a foto neste aparelho. Tente uma imagem em JPEG ou PNG.');};
   preview.append(img);find('[data-remove-photo]').hidden=false;img.src=source;
- });
+ }
  find('[data-remove-photo]').onclick=releasePhoto;
  add.onclick=()=>addRow().scrollIntoView({block:'start'});
  const detach=fitToScreen(dialog);
  // The application may dismiss on sign-out even during an outstanding write.
  function close(){
   if(!dialog.isConnected)return;
-  disposeCode?.();detach();releasePhoto();dialog.close();dialog.remove();
+  disposeCamera?.();disposeCode?.();detach();releasePhoto();dialog.close();dialog.remove();
  }
  find('[data-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy)close();});
@@ -759,10 +819,12 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  });
  form.addEventListener('submit',async event=>{
   event.preventDefault();
-  if(busy||analysis||event.submitter!==save)return;
+  if(busy||analysis||checking||form.hidden||event.submitter!==save)return;
   const pending=[...container.children].find(row=>row.pendingReview?.());
   if(pending){
    const food=pending.pendingReview()==='food';
+   const edit=pending.querySelector('[data-snap-edit]');
+   if(edit&&!pending.hasAttribute('data-snap-open'))edit.click();
    status.textContent=food?'Escolha o alimento ou toque em Trocar.':'Toque em um tamanho ou digite o peso.';
    pending.scrollIntoView({block:'start'});
    pending.querySelector(food?'[data-kind]':'[data-size]')?.focus({preventScroll:true});
@@ -838,6 +900,9 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(capture)photoFirst();
  }else addRow();
  document.body.append(dialog);dialog.showModal();
- if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});
+ if(quickPhoto&&fastIndex){
+  disposeCamera=startMealCamera(dialog,{close,receive:file=>receivePhoto(file,true),
+    manual:()=>find('[data-photo-manual]').click()});
+ }else if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});
  return {dialog,close};
 }

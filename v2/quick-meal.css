@@ -62,3 +62,68 @@ body #app #screenHost .ltsNutritionProduct .ltsCockpitHeading [data-meal-open]{c
 body #app #screenHost .mfSum>div>b{font-size:22px!important;letter-spacing:-.5px}
 body dialog.mfEditor [data-quick-row] .meal-pair label:first-child[hidden]+label{grid-column:1/-1;justify-content:start}
 body dialog.mfEditor [data-quick-row] .meal-pair label:first-child[hidden]+label input{max-width:120px}
+
+/* The camera and the receipt share one dialog and never cover each other. */
+body dialog.ltsMealPilot .snapCamera{
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;background:#10211e;
+ color:white;isolation:isolate
+}
+body dialog.ltsMealPilot .snapBar,body dialog.ltsMealPilot .snapButtons{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px
+}
+body dialog.ltsMealPilot .snapBar strong{font:660 19px/1.25 system-ui;color:white;letter-spacing:-.45px}
+body dialog.ltsMealPilot .snapCamera :is(button,label){
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+ border:0!important;color:white!important;font:580 14px/1.25 system-ui!important;background:transparent!important;
+ min-height:44px;min-width:44px;cursor:pointer;padding:0
+}
+body dialog.ltsMealPilot .snapCamera [data-snap-close]{font-size:28px!important;background:#ffffff1a!important;border-radius:50%!important}
+body dialog.ltsMealPilot .snapView{position:relative;overflow:hidden;background:#081411;display:grid;place-items:center}
+body dialog.ltsMealPilot .snapView video{position:absolute;inset:0;height:100%;width:100%;max-width:100%;object-fit:contain}
+body dialog.ltsMealPilot .snapInfo{position:relative;padding:18px 22px;text-align:center;font:550 16px/1.45 system-ui;color:white}
+body dialog.ltsMealPilot .snapInfo:empty{display:none}
+body dialog.ltsMealPilot .snapControls p{margin:12px auto 4px;padding:0 16px;font:470 13px/1.42 system-ui;text-align:center;color:#e4efe9!important}
+body dialog.ltsMealPilot .snapButtons{padding:10px 24px max(18px,env(safe-area-inset-bottom))}
+body dialog.ltsMealPilot .snapButtons :is(button,label){flex:none;position:relative;width:76px;height:68px;overflow:hidden}
+body dialog.ltsMealPilot .snapButtons svg{width:25px;height:25px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+body dialog.ltsMealPilot .snapButtons [data-snap-shutter]{
+ border-radius:50%!important;background:#fff!important;border:3px solid white!important;
+ width:72px;height:72px;box-shadow:inset 0 0 0 4px #10211e!important
+}
+body dialog.ltsMealPilot .snapButtons [data-snap-shutter]:active{transform:scale(.95)}
+body dialog.ltsMealPilot .snapButtons [data-snap-fallback]{background:#e2fbef!important;color:#075145!important;border-radius:14px;padding:5px;text-align:center}
+body dialog.ltsMealPilot .snapCamera [hidden]{display:none!important}
+body dialog.ltsMealPilot[data-snap-stage] :is([data-origin],[data-suggestions],[data-usuals],.mfTools,[data-code-panel]){display:none!important}
+body dialog.ltsMealPilot:is([data-snap-stage=loading],[data-snap-stage=error]) .meal-scroll>:not([data-photo-row],[data-vision],[data-slot]),
+body dialog.ltsMealPilot:is([data-snap-stage=loading],[data-snap-stage=error]) .meal-confirm,
+body dialog.ltsMealPilot[data-snap-stage=loading] :is([data-permission],[data-setup],[data-remove-photo]){display:none!important}
+body dialog.ltsMealPilot[data-snap-stage] [data-preview] img{height:clamp(130px,32dvh,260px)}
+body dialog.ltsMealPilot[data-snap-stage=loading] [data-check]{text-align:center}
+body dialog.ltsMealPilot[data-snap-stage=loading] [data-check]::before{
+ content:"";display:block;margin:12px auto;width:24px;height:24px;border:3px solid #d6eee6;border-top-color:#007455;border-radius:50%;animation:snapTurn .85s linear infinite
+}
+@keyframes snapTurn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body dialog.ltsMealPilot[data-snap-stage=loading] [data-check]::before{animation:none}}
+body dialog.ltsMealPilot[data-snap-stage=review] .meal-scroll{padding:6px 15px 12px}
+body dialog.ltsMealPilot[data-snap-stage=review] [data-slot]{margin:5px 0 11px}
+body dialog.ltsMealPilot[data-snap-stage=review] [data-photo-row]{display:none!important}
+body dialog.ltsMealPilot[data-snap-stage=review] [data-check]{font:480 13px/1.35 system-ui!important;color:#46615d!important}
+body dialog.ltsMealPilot[data-snap-stage=review] [data-photo-item]{margin:0;padding:0;gap:0}
+body dialog.ltsMealPilot[data-snap-stage=review] [data-photo-item]:not([data-snap-open])>:not([data-snap-edit]){display:none!important}
+body dialog.ltsMealPilot [data-snap-edit]{
+ display:grid;grid-template-columns:minmax(0,1fr) auto 17px;gap:8px;align-items:center;
+ padding:11px 0!important;min-height:66px;width:100%;text-align:left;border:none!important;
+ border-radius:0!important;background:none!important;color:#1a3332!important
+}
+body dialog.ltsMealPilot [data-snap-edit] b{display:block;color:#172e31;font:630 16px/1.35 system-ui;letter-spacing:-.25px}
+body dialog.ltsMealPilot [data-snap-edit] small{display:block;margin-top:3px;color:#496561;font:480 13px/1.24 system-ui}
+body dialog.ltsMealPilot [data-snap-edit][data-attention] small{color:#925100;font-weight:600}
+body dialog.ltsMealPilot [data-snap-edit] .snapQty{font:650 15px/1.2 system-ui;color:#07644c;background:#e8f5ef;padding:7px 10px;border-radius:10px}
+body dialog.ltsMealPilot [data-snap-edit] svg{color:#50716a}
+body dialog.ltsMealPilot [data-snap-edit][aria-expanded=true] svg{transform:rotate(180deg)}
+body dialog.ltsMealPilot [data-snap-open] .meal-row strong,body dialog.ltsMealPilot [data-snap-open] [data-confidence]{display:none}
+body dialog.ltsMealPilot [data-snap-open] [data-review]{margin-bottom:8px}
+body dialog.ltsMealPilot [data-snap-open] .meal-row button{flex:1;background:#f1f6f4!important;min-height:40px;margin-bottom:8px}
+body dialog.ltsMealPilot[data-snap-stage=review] [data-totals] b{font:720 24px/1.4 system-ui;letter-spacing:-.55px;margin-bottom:4px}
+body dialog.ltsMealPilot[data-snap-stage=review] .meal-confirm{padding-top:11px}
+body dialog.ltsMealPilot[data-snap-stage=review] .meal-confirm button{border-radius:15px;background:#007452!important;min-height:49px}

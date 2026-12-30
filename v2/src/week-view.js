@@ -3,7 +3,7 @@ import {dailyTasks,closingView} from './daily-review.js';
 import {insightOfDay} from './insight-view.js';
 import {bioNote} from './body-guidance.js';
 import {dailyAmount,dailyReferences} from './personal-goals.js';
-import {mealJournal,mealActionButton} from './native-meal.js';
+import {mealJournal,mealActionButton,snapMealButton} from './native-meal.js';
 import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
 import {waterUi} from './native-water.js';
 import {manualWaterDay,waterScope} from './native-water-model.js';
@@ -158,8 +158,8 @@ function dailyActivity(store,day,weight){
       ${weight?icon('arrow'):'<span class="dayRegister" aria-hidden="true">+</span>'}</button>
   </section>`;
 }
-function currentHeading(today,week){
-  return '<header class="dayHeading"><h1>Hoje</h1><time datetime="'+today+'">'+fmtDate(today)+'</time></header>';
+function currentHeading(today,store){
+  return '<header class="dayHeading"><h1>Hoje</h1><time datetime="'+today+'">'+fmtDate(today)+'</time>'+snapMealButton(store)+'</header>';
 }
 function foodDay(store,week,date=week.today,separateAction=false){
   const point=key=>date===week.today?week.metrics[key].today:week.metrics[key].points.find(p=>p.date===date);
@@ -387,7 +387,7 @@ export function renderWeek(){
     const about=dayNotes(store,week,refs);
     const tasks=dailyTasks(store,week,refs,weights);
     const previous=latest&&latest.workout_date!==today?button('session','Última ficha ›',latest.source_record_id,'dayLastSession wkLink'):'';
-    html='<div class="dayIntro">'+currentHeading(today,week)+'</div>'+dailyFocus(decision)+syncNotice(store)+
+    html='<div class="dayIntro">'+currentHeading(today,store)+'</div>'+dailyFocus(decision)+syncNotice(store)+
       '<section class="dayIntake wkToday">'+energyCard(store,week,refs,decision.key)+metricCard(week.metrics.protein,store,refs,decision.key)+
       mealActionButton(store)+waterJournal(store,week,today,true,refs)+'</section>'+
       dailyActivity(store,day,weightToday)+closingView(week,refs)+tasks.note+foodDay(store,week,today,true)+

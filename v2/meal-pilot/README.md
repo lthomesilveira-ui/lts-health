@@ -1,13 +1,30 @@
 # Registro de refeições no LTS Health
 
 A câmera, a galeria e o preenchimento manual usam o mesmo formulário.
-Só **Confirmar refeição** entrega os itens revisados ao diário. A pessoa
+Só a confirmação final entrega os itens revisados ao diário. A pessoa
 pode ajustar gramas, unidades e nutrientes, trocar alimentos e remover
 ou incluir itens. O diário aceita refeições antigas sem fibra. Nesse caso,
 o total de fibra permanece desconhecido. A porção habitual vem da mediana
 de até nove registros confirmados do mesmo alimento no histórico carregado.
 
-## Foto no aparelho
+## Foto rápida
+
+Em Hoje ou Nutrição, toque em **Foto rápida**. A prévia da câmera fica
+no aparelho. O disparo ou a escolha de uma foto na galeria autoriza o envio
+de uma única foto reduzida à Groq pelo Supabase, conforme indicado junto
+ao disparador. A consulta de disponibilidade precede o envio. Se a câmera
+estiver bloqueada, use a galeria ou toque em **Buscar**.
+
+Confira o horário da refeição sugerida, os nomes, a confiança e as porções.
+Toque na refeição ou no alimento para ajustar. Se o tipo de carne estiver
+indefinido, indique qual é ou troque o item. **Confirmar e salvar** aceita
+as sugestões exibidas juntas. Fechar sem confirmar descarta o rascunho.
+
+Com câmera já autorizada, alimentos identificados e sem edições, o fluxo
+leva três toques (atalho, disparo e confirmação). O navegador pode pedir
+permissão ou abrir a câmera do sistema quando não oferece vídeo ao vivo.
+
+## Foto no editor manual
 
 Escolher uma foto permite a leitura local por cor e textura. A imagem
 é descartada ao fechar o formulário ou remover a foto. A consulta de
@@ -28,14 +45,14 @@ primeiro envio autorizado verifica se a chave é aceita pelo provedor.
 
 ## Foto no Groq Free
 
-1. Entre em **Nutrição → Foto ou código → Configurar IA gratuita**.
+1. Entre em **Nutrição → ícone de código de barras → Configurar IA gratuita**.
    Toque em **Copiar nome**. Esse nome é exclusivo da conta e não é a chave.
 2. Em uma organização [Groq Free](https://console.groq.com/keys) sem pagamento,
    crie uma chave. Ative [Zero Data Retention](https://console.groq.com/settings/data-controls).
 3. No painel de segredos das Edge Functions do Supabase, use o nome copiado
    e salve a chave somente como valor. Volte ao aplicativo e toque em
    **Verificar chave**. Excluir o segredo desativa a integração.
-4. Fotografe um prato. **Analisar com Groq Free** autoriza o envio de uma
+4. No editor manual, **Analisar com Groq Free** autoriza o envio de uma
    única imagem JPEG reduzida a 1.024 px pelo Supabase à Groq. A foto é
    separada da conta e do diário e os metadados são removidos. Evite dados
    pessoais no enquadramento. O modelo Qwen 3.8 27B é de prévia. Os itens,

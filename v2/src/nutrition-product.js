@@ -3,7 +3,7 @@ import {renderNutritionVerdict,weekNotes} from './nutrition-verdict.js';
 import {dailyDecision} from './progress-home.js';
 import {diaryReadings} from './week-model.js';
 import {mealSlot} from './meal-blocks-model.js';
-import {mealJournal,mealActionButton,blockMacros} from './native-meal.js';
+import {mealJournal,mealActionButton,snapMealButton,blockMacros} from './native-meal.js';
 import {quickMarkup,slots} from '../meal-pilot/meal-fast.js';
 import {diaryHydration} from './diary-hydration.js';
 import {state,esc,fmtNum,fmtDate,num,norm} from './core.js';
@@ -176,7 +176,7 @@ export function renderProductNutrition(){
     <summary>Médias por período</summary>${intake}${panels}${consult('training','Alimentação e treino',contrast)}
   </details>`;
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
-  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Foto ou código')}</header>
+  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div><div class="snapTools">${mealActionButton(store,'Foto ou código')}${snapMealButton(store)}</div></header>
   <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}</h2></div>
   ${quickMarkup()}
   ${nutritionWaterCard(week,refs)}

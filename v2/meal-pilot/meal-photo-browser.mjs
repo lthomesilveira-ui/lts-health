@@ -66,7 +66,7 @@ function setup(){
 }
 const sdk=reviewService({})+';('+setup.toString()+')();';
 const engine=process.env.LTS_MEAL_BROWSER==='webkit'?webkit:chromium;
-const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined});
+const browser=await engine.launch({...(engine===chromium?{args:['--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']}:{}),executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined});
 const dir=process.env.LTS_TEST_CAPTURE;
 const errors=[];
 let page;
@@ -395,6 +395,86 @@ try{
  assert.deepEqual(await savedPlate(),confirmed,'Cancel keeps exactly the previously confirmed meal');
  assert.deepEqual(errors,[]);
  console.log('390px / '+engine.name()+': synthetic plate ranges, review gate, two meat corrections, four large portions, direct gram edits, nutrient recalculation, one confirmation, rice alias and three other personal portions after reload, cancellation without writes passed.');
+ // Quick photo. No method in this test can reach a real camera or diary:
+ // Chromium uses a fake capture device, WebKit exercises gallery/denial.
+ await page.clock.setFixedTime(new Date('2026-12-30T12:30:00-03:00'));
+ const direct=page.locator('[data-snap-meal]:enabled').first();
+ const shutter=dialog.locator('[data-snap-shutter]:enabled');
+ const visibleNow=async loc=>assert.ok(await loc.evaluate(el=>{
+  const r=el.getBoundingClientRect();
+  return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+    el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ }));
+ async function resetPhoto(route,scenario,deny=false){
+  await page.evaluate(()=>sessionStorage.clear());
+  await page.goto(base+'#'+route);
+  await page.reload();await direct.waitFor();await mode(scenario);
+  await page.evaluate(deny=>{
+   window.steps=[];window.liveTracks=[];
+   window.addEventListener('click',e=>{
+    if(e.isTrusted)window.steps.push(e.target.closest('button')?.getAttributeNames().find(k=>k.startsWith('data-'))||e.target.type);
+   },true);
+   const camera=deny?null:navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{async getUserMedia(arg){
+    if(!arg.video||arg.audio!==false)throw Error('Unexpected constraints');
+    if(deny)throw new DOMException('Synthetic denial','NotAllowedError');
+    const stream=await camera(arg);
+    window.liveTracks.push(...stream.getTracks());
+    return stream;
+   }}});
+  },deny);
+  await visibleNow(direct);
+ }
+ const review=dialog.locator('[data-snap-edit]');
+ const ended=async()=>assert.equal(await page.evaluate(()=>liveTracks.every(t=>t.readyState==='ended')),true);
+ if(engine===chromium){
+  for(const route of ['hoje','nutricao']){
+   await resetPhoto(route,'plate-again');await capture(route+'-shortcut');
+   await direct.tap();await shutter.waitFor();await visibleNow(shutter);
+   assert.deepEqual(await calls(),[]);assert.equal(await writes(),0);
+   assert.equal(await page.evaluate(()=>liveTracks.length),1);
+   await shutter.tap();await review.nth(3).waitFor();
+   await ended();assert.deepEqual(await calls(),['status','analyze']);assert.equal(await writes(),0);
+   assert.equal(await analyze.isVisible(),false);assert.deepEqual(await plateGrams(),initial);
+   assert.equal(await dialog.locator('[data-slot-pick=lunch]').getAttribute('aria-pressed'),'true');
+   await visibleNow(review.nth(3));await visibleNow(submit);await capture(route+'-ready');
+   await submit.tap();await dialog.waitFor({state:'detached'});
+   const receipt=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('synthetic-meals')));
+   assert.equal(await writes(),1);assert.equal(receipt.length,1);
+   assert.equal(receipt[0].meal_slot,'lunch');assert.equal(receipt[0].items.length,4);
+   assert.doesNotMatch(JSON.stringify(receipt),/blob:|data:image|never-upload|confidence/);
+   const taps=await page.evaluate(()=>steps);
+   assert.deepEqual(taps,['data-snap-meal','data-snap-shutter','submit']);
+   console.log('Quick camera',route,'390px',taps,'1 simulated analysis, 1 in-memory meal, 0 premature writes');
+  }
+  await resetPhoto('hoje','ok');
+  await direct.tap();await shutter.waitFor();
+  await dialog.locator('[data-snap-close]').tap();await ended();
+  assert.deepEqual(await calls(),[]);assert.equal(await writes(),0);
+ }
+ await resetPhoto('nutricao','plate',true);
+ await direct.tap();await dialog.locator('[data-snap-fallback]').waitFor();
+ assert.deepEqual(await calls(),[]);
+ await dialog.locator('[data-snap-gallery]').setInputFiles(pic);
+ await review.nth(3).waitFor();assert.equal(await writes(),0);
+ assert.deepEqual(await calls(),['status','analyze']);
+ await dialog.locator('[data-slot-pick=dinner]').tap();
+ await review.first().tap();await field('grams').fill('200');await field('grams').blur();
+ await review.first().tap();
+ await review.nth(2).tap();await part(2).locator('[data-kind=beef]').tap();
+ assert.match(await review.nth(2).innerText(),/bovina/i);
+ await submit.tap();await dialog.waitFor({state:'detached'});
+ const changed=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('synthetic-meals')));
+ assert.equal(changed.length,1);assert.equal(changed[0].meal_slot,'dinner');
+ assert.equal(changed[0].items[0].grams,200);
+ assert.match(changed[0].items[2].food,/bovina/i);
+ await resetPhoto('hoje','provider_quota',true);
+ await direct.tap();await dialog.locator('[data-snap-gallery]').setInputFiles(pic);
+ await expectIssue(/Cota gratuita/);
+ const result=await manualSearch('arroz');
+ assert.match(await result.innerText(),/arroz/i);await close();
+ assert.equal(await writes(),0);assert.deepEqual(errors,[]);
+ console.log('Quick gallery, alternate slot, editable portions and food, permission denial, quota fallback and manual autocomplete passed on '+engine.name());
 }catch(error){
  if(page){
    if(dir)await page.screenshot({path:path.join(dir,'qa-failure-390.png'),scale:'css'}).catch(()=>{});
