@@ -32,7 +32,7 @@ function moduleOptions(early){
  }};
 }
 for(const early of [true,false]){
- const contents=early?'export {loadWeek,clearWeek} from "'+weekEntry+'"; import {primeWeek} from "'+weekEntry+'"; primeWeek().catch(()=>{});':entries.map(s=>'import "'+s+'";').join('\n');
+ const contents=early?'export {loadWeek,clearWeek,recheckWeekDiary} from "'+weekEntry+'"; import {primeWeek} from "'+weekEntry+'"; primeWeek().catch(()=>{});':entries.map(s=>'import "'+s+'";').join('\n');
  await build({...shared,format:'esm',stdin:{contents,resolveDir:root},outfile:path.join(dir,early?'week.js':'health.js'),plugins:[moduleOptions(early)]});
 }
 await copyFile(path.join(here,'node_modules/@supabase/supabase-js/dist/umd/supabase.js'),path.join(dir,'supabase.js'));
