@@ -12,7 +12,7 @@ import {downloadReferencePeriodSummary} from './home-reference-experience.js';
 import {state,routes,fixtureMode,signIn,signOut,restoreSession,subscribeAuth,uploadFile,setGlobalPeriod} from './core.js';
 import {bindSessionEditor,closeSessionEditor} from './session-edit.js';
 import {mealAction,closeMeal,syncMealSearch} from './native-meal.js';
-import {ensureRouteData,refreshData,renderWithDiaries} from './diary-history.js';
+import {ensureRouteData,refreshData,renderWithDiaries,diaryCommitted,watchDiaries} from './diary-history.js';
 import {loadInitialData,isRouteReady,downloadStructuredBackup} from './data-layer.js';
 import {renderBioHub} from './bio-screen.js';
 import {renderTrainingScreen} from './training-screen.js';
@@ -429,12 +429,7 @@ function bindStaticEvents(){
     const mealButton=event.target.closest('[data-meal-open],[data-meal-add],[data-meal-choice],[data-meal-undo]');
     if(mealButton&&!fixtureMode){
       event.preventDefault();
-      await mealAction(mealButton,async()=>{
-        if(weeklyRoute())return refreshWeek(true);
-        // Invalidate the cached week when entering food in Nutrition.
-        await Promise.all([refreshWeek(true),ensureRouteData(state.route,setSync)]);
-        scheduleRender();
-      },render);
+      await mealAction(mealButton,entry=>diaryCommitted('mealEntries',entry,scheduleRender),render);
       return;
     }
     const waterButton=event.target.closest('[data-water-action]');
@@ -449,7 +444,7 @@ function bindStaticEvents(){
       const input=waterButton.closest('.wkWaterEdit')?.querySelector('input');
       const amount=Number(action==='correct'?raw?.value:raw);
       if(input&&['add','correct','undo'].includes(action)&&(action==='undo'||Number.isInteger(amount)&&amount>0&&amount<=100000))input.value=input.defaultValue;
-      await waterAction(action,raw,render,refreshWeek);return;
+      await waterAction(action,raw,render,refreshWater);return;
     }
     const pane=event.target.closest('[data-week-pane]');
     if(pane){openWeek(pane.dataset.weekPane,pane.dataset.weekId);return;}
@@ -742,8 +737,10 @@ function bindStaticEvents(){
   });
 }
 
+const refreshWater=op=>diaryCommitted('waterEntries',op,scheduleRender);
 async function boot(){
-  setupQuickWater({refreshWeek,render,scheduleRender,ensureRouteData,setRoute});
+  watchDiaries(scheduleRender);
+  setupQuickWater({refreshWeek,refreshWater,render,scheduleRender,ensureRouteData,setRoute});
   bindStaticEvents();setupEntryController({onSaved:refresh});setupProgressPhotos();state.route=routeFromLocation();
   if(!fixtureMode){setGlobalPeriod('90');state.ui.weekPeriod=history.state?.week?.period||'7';state.ui.weekPane=history.state?.week?.pane||null;}
   try{const session=await restoreSession();if(!session){showLogin();}else{showApp();setRoute(state.route);void loadCurrentRoute().then(scheduleRender);void updatePolarOnOpen();}}

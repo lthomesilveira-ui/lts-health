@@ -51,7 +51,7 @@ body #app #mobileNav.mobileNav button.active .mobileNavIcon{background:var(--hs-
   display:flex!important;align-items:center;gap:9px;letter-spacing:-.05em!important;font-size:clamp(26px,7.25vw,34px)!important;line-height:1.2!important
  }
  body #app #screenHost :is(.dayHeading,.ltsCockpitHeading,.ltsRefTrainHeader[data-root-training],.ltsPageHeader,.clProtocols .domainHeader) h1:not(:has(span))::before{
-  content:"";display:block;flex:0 0 25px;height:26px;background:var(--hs-accent);
+  content:"";display:block;flex:0 0 25px;width:25px;min-width:25px;height:26px;background:var(--hs-accent);
   -webkit-mask:var(--dom-icon) center/contain no-repeat;mask:var(--dom-icon) center/contain no-repeat
  }
 }
@@ -159,13 +159,18 @@ html body #app #screenHost .wkHome .dayHeading time{font-size:14px;color:var(--h
  #app #screenHost .wkHome .dayKcalRow:has(.netHelp) .dayKcalCell strong{font-size:22px}
  #app #screenHost .wkHome .dayTasks>button{font-size:13px}
 }
+/* WebKit measures the masked icon separately from the anonymous flex text.
+   Reserve both intrinsic widths, even with the mobile toolbar collapsed. */
+html body #app #screenHost .wkHome .dayIntro{display:block;min-width:0}
+html body #app #screenHost .wkHome .dayHeading{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;min-width:0;height:auto}
+html body #app #screenHost .wkHome .dayHeading h1{white-space:nowrap;overflow-wrap:normal;word-break:normal;width:max-content;min-width:max-content;flex:none;margin:0}
+html body #app #screenHost .wkHome .dayHeading time{text-align:right;white-space:nowrap}
 /* A 390px iPhone can have only 664 CSS pixels above the Safari toolbar.
    Keep intrinsic header height and all touch targets, trim vertical rhythm. */
 @media(max-height:735px) and (max-width:840px){
  html body #app #screenHost .wkHome .dayIntro{display:block;margin-block:0 4px;min-height:0;height:auto;padding:0}
- html body #app #screenHost .wkHome .dayHeading{display:grid;grid-template-columns:max-content 1fr;min-height:0;height:auto;gap:8px;margin:0;padding:0}
- html body #app #screenHost .wkHome .dayHeading time{text-align:right}
- html body #app #screenHost .wkHome .dayHeading h1{white-space:nowrap;width:max-content;min-height:32px;line-height:1.12!important;margin:0;padding:0}
+ html body #app #screenHost .wkHome .dayHeading{min-height:0;margin:0;padding:0}
+ html body #app #screenHost .wkHome .dayHeading h1{min-height:32px;line-height:1.12!important;margin:0;padding:0}
  html body #app #screenHost .wkHome .pgDaily{margin-block:4px 8px}
  html body #app #screenHost .wkHome .dayIntake{padding-block:9px}
  html body #app #screenHost .wkHome .dayIntake .dayEnergy .dayKcalNote{margin-bottom:4px}

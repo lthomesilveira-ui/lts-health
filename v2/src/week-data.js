@@ -21,6 +21,11 @@ const projection={
   evidence:['health_workout_source_evidence','workout_date','source_record_id,workout_source_record_id,workout_date,source_family,evidence_kind,evidence_status,field_names,source_name']
 };
 let active=null,epoch=0;
+// Re-read only the diary that changed. No full dashboard refresh, stale
+// pre-save read or loading flash while verifying a confirmed operation.
+export function recheckWeekDiary(key,owner){
+  if(state.week?.owner===owner)return active?.recheck(key);
+}
 export async function primeWeek(){
   if(fixtureMode||location.search||history.state?.week?.pane)return;
   let route=location.hash.slice(1);
@@ -47,13 +52,21 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
   if(old?.signature===signature){Object.assign(store.data,old.data);Object.assign(store.readAt,old.readAt);}
   state.week=store;
   const task={signature,redraw,done:null};active=task;
-  const current=()=>state.week===store&&(!state.session||state.session.user?.id===owner);
+  const valid=()=>state.week===store&&(!state.session||state.session.user?.id===owner);
   let review;
   const diaryMetrics=['energy','protein','water'];
-  async function read(key,allDates=false,retry=true){
+  const revisions=new Map();
+  // A suspended iPhone tab can resume on another local day. Rebuild the
+  // window in that case, otherwise the old upper bound excludes new entries.
+  task.recheck=key=>localDay()===today?read(key,false,true,true):
+    loadWeek(task.redraw,period,{consult,session,owner});
+  async function read(key,allDates=false,retry=true,background=false){
+    const revision=Symbol();
+    revisions.set(key,revision);
+    const current=()=>valid()&&revisions.get(key)===revision;
     const type=metrics[key]?.[1];
-    const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review']:projection[key];
-    if(!allDates)store.status[key]='loading';
+    const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review'+(key==='total'?',flow_sync:source_payload->>flow_last_sync':'')]:projection[key];
+    if(!allDates&&!(background&&store.status[key]==='ready'))store.status[key]='loading';
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
     try{
       const rows=[];
@@ -99,7 +112,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
         // Retry the complete read once, with a fresh timeout and no partial pages.
         clearTimeout(timer);
         await new Promise(resolve=>setTimeout(resolve,300));
-        if(current())return read(key,allDates,false);
+        if(current())return read(key,allDates,false,background);
         return;
       }
       console.warn('weekly_read_failed',key,err?.code||err?.name);
@@ -119,9 +132,9 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
   task.expand=()=>task.expansion??=(async()=>{
     store.historyLoading=true;task.redraw?.();
     await Promise.all(trainingKeys.map(k=>jobs[k]));
-    if(!current())return;
+    if(!valid())return;
     await Promise.all(trainingKeys.map(k=>read(k,true)));
-    if(current()){store.historyLoading=false;task.redraw?.();}
+    if(valid()){store.historyLoading=false;task.redraw?.();}
   })();
   task.redraw?.();await (session?task.expand():task.done);
 }

@@ -35,11 +35,17 @@ export async function checkTodayFrame(page,expectedBuild){
       const node=document.querySelector(selector),rect=node?.getBoundingClientRect();
       return !!node?.textContent.trim()&&rect.width>0&&rect.height>0&&rect.top>=-1&&rect.left>=-1&&rect.right<=innerWidth+1&&rect.bottom<=bottom+1;
     });
-    return {build:document.querySelector('meta[name=lts-build]')?.content===build,fits,
+    const h=document.querySelector('.dayHeading h1'),range=document.createRange();
+    range.selectNodeContents(h);
+    const rect=range.getBoundingClientRect(),time=h.nextElementSibling.getBoundingClientRect();
+    const top=document.querySelector('.topbar')?.getBoundingClientRect().bottom??0;
+    const line=[...range.getClientRects()].filter(r=>r.width>0);
+    const heading=line.length===1&&rect.top>=top-1&&rect.left>=0&&rect.right<=time.left&&time.right<=innerWidth+1;
+    return {heading,build:document.querySelector('meta[name=lts-build]')?.content===build,fits,
       overflow:host.scrollWidth>host.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
   },expectedBuild);
   if(!result.fits.every(Boolean)||result.overflow)console.log('Today frame geometry only',JSON.stringify(await page.evaluate(()=>[innerWidth,innerHeight,...['#mobileNav','.dayIntro','.pgDaily','.dayIntake','.dayActivity','[data-current-weight]'].map(s=>{const r=document.querySelector(s)?.getBoundingClientRect();return [s,Math.round(r?.top),Math.round(r?.bottom)];})])));
-  assert.deepEqual(result,{build:true,fits:[true,true,true,true,true],overflow:false});
+  assert.deepEqual(result,{heading:true,build:true,fits:[true,true,true,true,true],overflow:false});
 }
 
 export async function checkWorkComparisons(page){

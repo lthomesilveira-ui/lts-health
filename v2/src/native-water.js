@@ -85,12 +85,7 @@ export async function waterAction(action,raw,redraw,refresh){
   if(state.session?.user?.id===owner){
    if(op.kind==='drink')receipt={owner,op,id:op.entry_id,until:performance.now()+5000};
    if(op.kind==='correct'&&receipt?.id===op.entry_id)receipt=null;
-   // Invalidate the independent, all-dates report read, too.
-   delete state.domainStatus.waterEntries;
-   delete state.data.waterEntries;
-   // loadWeek marks the diary loading synchronously. Its own status locks
-   // further taps until that read returns, even if imports are still pending.
-   void refreshTotals(refresh,owner,redraw);
+   void refreshTotals(refresh,owner,redraw,op);
    return true;
   }
  }catch(err){
@@ -100,8 +95,8 @@ export async function waterAction(action,raw,redraw,refresh){
  }
 }
 
-async function refreshTotals(refresh,owner,redraw){
- try{await refresh(true);}
+async function refreshTotals(refresh,owner,redraw,op){
+ try{await refresh(op);}
  catch{
   if(state.session?.user?.id===owner){notice='Registro salvo. Atualize para rever o total.';redraw();}
  }

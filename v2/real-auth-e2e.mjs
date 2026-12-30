@@ -336,6 +336,29 @@ try{
     });
     if(!daily)throw Error('Today must open with the current diary and a closed history.');
     await checkTodayFrame(mobilePage,expectedBuild);
+    // Verify the exact deployed spend and net without writing or logging any
+    // health values. A workout alone, even today, must never stand in for spend.
+    const dailyNet=await mobilePage.evaluate(async()=>{
+      const {state}=await import('./src/core.js');
+      const {localDay,dailyPoints,readings}=await import('./src/week-model.js');
+      const today=localDay(),store=state.week;
+      if(store?.status.total!=='ready')return false;
+      const total=store.data.total.filter(r=>r.metric_date===today&&Number(r.value)>0&&
+        (['polar','polar_flow'].includes(r.source_family)||(!r.source_family&&/^Polar(?: Flow)?(?:$| · )/i.test(r.source_name))));
+      const source=dailyPoints('total',{data:{total}},today).get(today);
+      const cell=k=>document.querySelector('[data-kcal="'+k+'"] :is(strong,b)')?.textContent;
+      const number=k=>Number(cell(k)?.replace(/[~.]/g,'').replace('−','-'));
+      if(!(source?.value>0))return !cell('spent')&&!cell('balance')&&!!document.querySelector('.dayEnergy .netHelp');
+      if(number('spent')!==Math.round(source.value))return false;
+      if(total.some(r=>r.source_record_id===source.id&&r.known_partial===true)&&
+        !document.querySelector('.dayKcalNote')?.innerText.includes('parcial'))return false;
+      const {energy}=readings(store,'7',today).metrics;
+      if(energy.today.value==null||energy.status!=='ready'||energy.incomplete||energy.today.mealPending||energy.today.ambiguous)
+        return cell('balance')==='Pendente';
+      return number('intake')===Math.round(energy.today.value)&&number('intake')-number('spent')===number('balance');
+    });
+    if(!dailyNet)throw Error('Daily Polar total or net differs from the deployed diary.');
+    console.log('Authenticated WebKit: daily Polar source and balance state verified.');
     console.log('Authenticated WebKit iPhone 13: daily readings and four meal actions verified. History initially closed.');
     await checkWeeklySurface(mobilePage,'WebKit iPhone');
     verificationStage='weekly-agreement';

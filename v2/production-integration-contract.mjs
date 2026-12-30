@@ -22,6 +22,7 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
+ ['polar-connection.js','d72bf7e8043774dbbd0d968edbbb401e5b6bcf795dea952a625bc46eb0c954a6'],
  ['health-cockpit.js','5cc88ad045d90a12afaf9c16b5aa7ca95e9838cedfc309173be904f1758d4b3f'],
  ['recovery-layout-v2.js','3e7a047345057e6984dd43b7e9a6f72cf9b0e8b1ad67f59948177ae3f30aea9b'],
  ['workout-entry-ui.js','81f27b156e1c3fe7ee92f3bdff56fab91023292fc04332a8bb9d8431d00adbf9'],
@@ -63,7 +64,7 @@ const reviewedProduction=new Map([
  ['home-cockpit.js','1571c273342efe51c3e89954094dda84763ee78f7d99e986c8cdb07e5f02626f'],
  ['home-period-model.js','8f1277b3bd089329a37b37f4101b2e69bc0949494a9e95a16a944454b637e858'],
  ['integrated-review.js','0d58702d1bbe3ef1f327f76076ba13d5f71a7c8463075d8c61cedcea4369e101'],
- ['main.js','080c417ec8fdff46da5ec2efcc19f30768a24cf297459285e4b98c3d64972864'],
+ ['main.js','60e4b007f69546e2d47e68510953a374a4bcf374e7b61f96fe9696632e9be412'],
  ['nutrition-product.js','7d3615c61375876d600e1d1f58b56787988072fa26d8256e04b0ad384d727f50'],
  ['product-layout-runtime.js','9a53e9765bd07f30ff06b39829d527aaa0ec29a95869ac861d49a4d149277b78'],
  ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],

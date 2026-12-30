@@ -6,7 +6,7 @@ import {syntheticData,syntheticStatus,foodRow} from '../preview/compact-evidence
 globalThis.location={search:'?fixture=1'};
 const {state}=await import('./src/core.js');
 const {dailyReferences}=await import('./src/personal-goals.js');
-const {localDay,shift}=await import('./src/week-model.js');
+const {localDay,shift,readings}=await import('./src/week-model.js');
 const {nutritionAdvice}=await import('./src/nutrition-verdict.js');
 const {renderProductNutrition}=await import('./src/nutrition-product.js');
 const {renderWeek}=await import('./src/week-view.js');
@@ -140,6 +140,15 @@ test('Hoje uses only the same-day Polar total and never credits activity to the 
   const before=structuredClone(data);
   assert.match(get(),/Comeu 2\.060 Meta 2\.815 Gastou ~2\.420 Saldo −360 Faltam 755 kcal/);
   assert.deepEqual(data,before);
+  data.total=[{...row,known_partial:true,flow_sync:today+'T17:26:00-03:00'}];
+  assert.match(get(),/Polar · parcial até 17:26 .*Gastou ~2\.420 Saldo −360/);
+  const next=readings(state.week,'7',day(1)).metrics.total;
+  assert.equal(next.count,0,'an unfinalized day must not enter closed averages');
+  assert.equal(next.lastClosed,undefined);
+  data.total=[{...row,known_partial:true,flow_sync:day(-1)+'T17:26:00-03:00'}];
+  assert.doesNotMatch(get(),/17:26/);
+  data.total=[{...row,known_partial:false}];
+  assert.equal(readings(state.week,'7',day(1)).metrics.total.count,1);
   data.total=[{...row,value:1900}];
   assert.match(get(),/Saldo \+160 Faltam 755 kcal/);
   data.total=[{...row,value:2060}];

@@ -32,6 +32,14 @@ function installDiary(owner,today){
   const writes=window.__reviewWrites=JSON.parse(sessionStorage.getItem('qa-writes')||'[]');
   sdk.from=table=>{
     const query=from(table);
+    if(table==='health_meal_diary'){
+      // Freeze reads at their request time, then release them out of order.
+      const read=query.then.bind(query);
+      query.then=(ok,fail)=>read(result=>{
+        if(!window.holdReads)return ok(result);
+        window.delayed.push(()=>ok(result));
+      },fail);
+    }
     if(table==='health_meal_diary')query.upsert=(row,options)=>{
       if(row.user_id!==owner||row.entry_date!==today||!row.entry_id||!options?.ignoreDuplicates||
          !['meal','undo'].includes(row.kind)||JSON.stringify(row).match(/blob:|data:image/i))
@@ -315,6 +323,55 @@ try{
   await dialog.locator('[data-close]').tap();
   assert.deepEqual((await snapshot()).writes,[]);
   assert.deepEqual((await snapshot()).rows,source);assert.deepEqual(errors,[]);
+  // A before-save snapshot must not replace a committed meal, and the
+  // receipt must be visible in BOTH renderers before any read returns.
+  const baseMeal={kcal:1800,protein:159},added={kcal:2150,protein:145};
+  const expected={kcal:baseMeal.kcal+added.kcal,protein:baseMeal.protein+added.protein};
+  const dinner={...makeEntry('dinner','Jantar de teste','19'),shortcut_name:'Teste de jantar',
+    items:[{...sample('Jantar de teste',550),...added}]};
+  const priorLunch={...makeEntry('lunch','Almoço de teste','13',today),
+    items:[{...sample('Almoço de teste',520),...baseMeal}]};
+  await page.evaluate(meals=>{
+    sessionStorage.setItem('qa-diary',JSON.stringify(meals));
+    sessionStorage.removeItem('qa-payload');
+    sessionStorage.setItem('qa-writes','[]');
+  },[dinner,priorLunch]);
+  await page.clock.setFixedTime(new Date(today+'T21:47:00-03:00'));
+  await page.reload();await waitTotal(baseMeal.kcal);
+  const switchTo=async route=>page.locator('#mobileNav [data-route='+route+']').tap();
+  const assertToday=async value=>{
+    await waitTotal(value.kcal);
+    const shown=async sel=>Number((await page.locator(sel).first().innerText()).replace(/[^0-9]/g,''));
+    assert.equal(await shown('[data-kcal=intake] strong'),value.kcal);
+    assert.equal(await shown('[data-week-id=today-protein] .dayReading b'),value.protein);
+  };
+  await switchTo('hoje');await assertToday(baseMeal);await capture('total-antes');
+  await switchTo('nutricao');await search.waitFor();
+  await page.evaluate(()=>{
+    window.delayed=[];window.holdReads=true;
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+  });
+  await page.waitForFunction(()=>window.delayed.length===2);
+  await surface.locator('[data-quick-combo]').filter({hasText:'Jantar de teste'}).first().tap();
+  await dialog.waitFor();await confirm.tap();await dialog.waitFor({state:'detached'});
+  await waitTotal(expected.kcal);
+  assert.match(await surface.locator('.mfSum').innerText(),new RegExp(expected.protein+' g'));
+  await page.waitForFunction(()=>window.delayed.length===4);
+  await capture('total-nutricao');
+  await switchTo('hoje');await assertToday(expected);await capture('total-depois');
+  assert.equal((await snapshot()).writes.length,1);
+  await page.evaluate(()=>{
+    window.holdReads=false;
+    window.delayed.splice(0).reverse().forEach(done=>done());
+  });
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+  await assertToday(expected);
+  await switchTo('nutricao');await waitTotal(expected.kcal);
+  await undo.tap();await waitTotal(baseMeal.kcal);
+  await switchTo('hoje');await assertToday(baseMeal);
+  assert.deepEqual((await snapshot()).writes.map(w=>w.kind),['meal','undo']);
+  assert.deepEqual((await snapshot()).denied,[]);assert.deepEqual(errors,[]);
+  console.log('In-memory diary: both screens updated before releasing four delayed GETs. Reverse-order reads and undo passed.',{baseMeal,added,expected});
   console.log(JSON.stringify({browser:engine.name(),viewport:'390x844',comboTwoTapsMs:comboMs,
     searchToThreeItemsMs:plateMs,searchToConfirmedLunchMs:lunchMs,resultProbeMs:resultTimes,
     fixture:'100ms per character, 450ms per food, no camera, live network or keyboard latency, screenshots excluded'}));

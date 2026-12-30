@@ -138,15 +138,8 @@ async function save(owner,entry,refresh){
       // The optional invitation must never change a confirmed save into a retry.
       try{document.dispatchEvent(new CustomEvent('lts-water-invite',{detail:'meal'}));}catch{}
     }
-    // Only reflect a server-confirmed event. A retry has the same immutable id.
-    for(const store of [state,state.week?.owner===owner?state.week:null]){
-      const rows=store?.data?.mealEntries;
-      if(Array.isArray(rows)&&!rows.some(r=>r.entry_id===entry.entry_id))
-        store.data.mealEntries=[{...entry,created_at:new Date().toISOString()},...rows];
-    }
-    if(state.route!=='nutricao')delete state.domainStatus.mealEntries;
     // A failed reread must never turn a persisted meal into another write.
-    void refresh().catch(()=>{message='Registro salvo. Atualize para conferir o total.';});
+    void refresh(entry).catch(()=>{message='Registro salvo. Atualize para conferir o total.';});
   }finally{writing=false;clearTimeout(timer);}
 }
 

@@ -2,6 +2,7 @@
 // integrations, backups or writes, including when a renderer fails.
 import {fixtureMode,sb,state} from './core.js';
 import {ensureRouteData as loadRoute,refreshData as reloadRoute,fetchAll} from './data-layer.js';
+import {recheckWeekDiary} from './week-data.js';
 import {waterScope} from './native-water-model.js';
 import {mealDays,mealFields,withMeals} from './native-meal-model.js';
 
@@ -11,7 +12,7 @@ const projections={
   mealEntries:['health_meal_diary',mealFields]
 };
 const requests=new Map();
-async function readDiary(key,owner,force){
+async function readDiary(key,owner,force,background=false){
   const status=state.domainStatus;
   if(!force&&status[key]==='ready')return;
   const task=requests.get(key);
@@ -20,8 +21,9 @@ async function readDiary(key,owner,force){
   if(key==='waterEntries')filters.scope=waterScope(location.search);
   const read={status,owner};
   requests.set(key,read);
-  const active=()=>requests.get(key)===read&&status===state.domainStatus&&state.session?.user?.id===owner&&status[key]==='loading';
-  status[key]='loading';
+  if(!background||status[key]!=='ready')status[key]='loading';
+  const expected=status[key];
+  const active=()=>requests.get(key)===read&&status===state.domainStatus&&state.session?.user?.id===owner&&status[key]===expected;
   const fetchDiary=async()=>{
     const controller=key==='waterEntries'?new AbortController():null;
     const timer=controller&&setTimeout(()=>controller.abort(),18000);
@@ -38,6 +40,58 @@ async function readDiary(key,owner,force){
     .catch(()=>{if(active()){state.data[key]=[];status[key]='error';}})
     .finally(()=>{if(requests.get(key)===read)requests.delete(key);});
   return read.done;
+}
+
+// Both projections must reflect the exact same server-acknowledged event.
+// Only touch arrays already fetched for this account, never project a new
+// day from an incomplete read. Retry UUIDs remain idempotent.
+function showReceipt(data,key,op){
+  const rows=data?.[key];
+  if(!Array.isArray(rows))return;
+  if(op.kind==='correct'){
+    data[key]=rows.map(row=>row.entry_id===op.entry_id&&row.entry_date===op.entry_date&&row.kind==='drink'?
+      {...row,volume_ml:op.volume_ml}:row);
+  }else if(!rows.some(row=>row.entry_id===op.entry_id)){
+    data[key]=[{...op,created_at:new Date().toISOString()},...rows];
+  }
+}
+let channel;
+async function recheck(key,owner,redraw){
+  if(!owner||owner!==state.session?.user?.id||fixtureMode)return;
+  const pending=[recheckWeekDiary(key,owner)];
+  if(state.domainStatus[key])pending.push(readDiary(key,owner,true,true).then(async()=>{
+    // Bounded MFP segments are keyed by the previous diary array. Resolve
+    // collisions again if this is a cold report returning from background.
+    if(key==='mealEntries'&&state.route==='analise'&&owner===state.session?.user?.id)await loadReportMeals(owner);
+    if(owner===state.session?.user?.id&&routes.has(state.route))redraw();
+  }));
+  await Promise.all(pending);
+}
+export async function diaryCommitted(key,op,redraw){
+  const owner=state.session?.user?.id;
+  if(!owner||fixtureMode)return;
+  showReceipt(state.data,key,op);
+  if(state.week?.owner===owner)showReceipt(state.week.data,key,op);
+  redraw();
+  // Signal invalidation only. No diary contents or account IDs leave the tab.
+  try{channel?.postMessage(key);}catch{}
+  await recheck(key,owner,redraw);
+}
+export function watchDiaries(redraw){
+  if(fixtureMode)return;
+  const check=key=>void recheck(key,state.session?.user?.id,redraw);
+  const resume=()=>{
+    const owner=state.session?.user?.id;
+    if(document.hidden||!owner)return;
+    Object.keys(projections).forEach(check);
+    void recheckWeekDiary('total',owner);
+  };
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('pageshow',event=>{if(event.persisted)resume();});
+  try{
+    channel=new BroadcastChannel('lts-health-diary');
+    channel.onmessage=event=>{if(Object.hasOwn(projections,event.data))check(event.data);};
+  }catch{/* A foreground read also covers browsers without BroadcastChannel. */}
 }
 
 // A cold report has daily totals, not a full nutrition archive. Fetch only

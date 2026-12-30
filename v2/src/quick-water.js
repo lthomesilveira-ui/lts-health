@@ -257,12 +257,8 @@ async function write(button,custom){
   invite=null;message='';
   lockUntil=performance.now()+600;
   setTimeout(()=>{if(id===who())state.route==='hoje'?hooks.scheduleRender():syncQuickWater();},610);
-  const refresh=async()=>{
-    const recent=hooks.refreshWeek(true);
-    if(['nutricao','analise'].includes(state.route)||state.route==='hoje'&&state.ui.weekPane?.kind==='legacy'){
-      void hooks.ensureRouteData(state.route).then(hooks.scheduleRender).catch(syncQuickWater);
-    }
-    await recent;
+  const refresh=async op=>{
+    await hooks.refreshWater(op);
     if(id===who())syncQuickWater();
   };
   const redraw=()=>{
