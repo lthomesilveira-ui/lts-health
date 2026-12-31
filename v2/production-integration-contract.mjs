@@ -22,7 +22,7 @@ for(const [key,value] of Object.entries(map)){
 }
 // Keep the read-only preview frozen while reviewed production modules evolve.
 const reviewedProduction=new Map([
- ['polar-connection.js','ab39e941fbffc76904057c30b3bce5ecc9510edcb9cc8948a80ef1d057f8d129'],
+ ['polar-connection.js','db91ac0f4bde27feef2b794d758a6f705fef39e590337c5e68b31ba11d8e4586'],
  ['health-cockpit.js','5cc88ad045d90a12afaf9c16b5aa7ca95e9838cedfc309173be904f1758d4b3f'],
  ['recovery-layout-v2.js','3e7a047345057e6984dd43b7e9a6f72cf9b0e8b1ad67f59948177ae3f30aea9b'],
  ['workout-entry-ui.js','81f27b156e1c3fe7ee92f3bdff56fab91023292fc04332a8bb9d8431d00adbf9'],
@@ -56,15 +56,15 @@ const reviewedProduction=new Map([
  ['calendar-report-model.js','56c2b126defbea10bdb2a273a2e5a3a6afb51dc47c0a4f9698d48f3f417ebcb4'],
  ['calendar-report-view.js','2620b2dbd48a168df2b757cf77316dd9b5528127673e18341e1ca833d0c678ab'],
  ['composition-layout-v2.js','f5675314c7e8e5311081fa06f77427b483f8c6ab69442ef353e74e51897eb4d8'],
- ['data-layer.js','edbb0fa55121d8ba0f531b5f7c0d5254dd21269511a4733629d93e439d3ff6e4'],
- ['data-screen.js','fcb4dbb0fff3780a7c3c0ab79790d0a50cab1a438a9fd6e2fc22cb378c60b873'],
+ ['data-layer.js','e6ed9a0b618cc43bdc515e1b870fe1cd72cccd0bee5016e9fc06b6016e3656fc'],
+ ['data-screen.js','eddadc1c404118464f624feb67f991bc2311ead78503f1cc23edc2f00f36de90'],
  ['health-context.js','c706e269157fb47dcdbb757509113fc6fa9d7731e29f4fa59ab56b4eb7870118'],
  ['health-dashboard-model.js','3594cd27a5bc388ae35c1e0f5a5512fb9cc1badc627914b5810519a2dea4eb6b'],
  ['history-tools.js','f23b776506132abd2a4a112b7dd4f0cf3040d8ed5bd767950bedfeaef40d18f0'],
  ['home-cockpit.js','1571c273342efe51c3e89954094dda84763ee78f7d99e986c8cdb07e5f02626f'],
  ['home-period-model.js','8f1277b3bd089329a37b37f4101b2e69bc0949494a9e95a16a944454b637e858'],
  ['integrated-review.js','0d58702d1bbe3ef1f327f76076ba13d5f71a7c8463075d8c61cedcea4369e101'],
- ['main.js','0b16425f5c290d36add5d5d1ecf003172af5ea40687fe560e4c20e7c9e6d33d3'],
+ ['main.js','263bb233a1e3f926e9678add520db97a397d198db446894def2ea3a7975e8110'],
  ['nutrition-product.js','94c6d854d19e33f94c80a37462dbaa23cbc15cc4d2286dfb6deb16bf7500e876'],
  ['product-layout-runtime.js','9a53e9765bd07f30ff06b39829d527aaa0ec29a95869ac861d49a4d149277b78'],
  ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],

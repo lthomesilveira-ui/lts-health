@@ -35,11 +35,12 @@ export function dailyPoints(key,store,today){
   const conflicts=key==='water'?reviewedWaterConflictDates(store.data.water||[]):null;
   for(const row of store.data[key]||[]){
     if(row.metric_type!==type||row.unit?.toLowerCase()!==unit.toLowerCase()||!['canonical','candidate'].includes(row.canonical_status))continue;
+    if(key==='total'&&(!(Number(row.value)>0)||row.components_summed===true||(row.flow_date&&row.flow_date!==row.metric_date)))continue;
     if(key==='water'&&!originalMyFitnessPalWater(row)&&!canonicalTakeoutWater(row)&&!(row.source_family==='myfitnesspal'&&row.source_name==='MyFitnessPal'&&row.canonical_status==='canonical'&&row.confidence==='user_confirmed'&&row.source_record_id==='mfp-water:'+row.metric_date&&Number(row.value)>0))continue;
     const review=field?nutritionSourceReview(row):null;
     if(row.source_name?.includes('|')||review?.state==='review_invalid')continue;
     const rank=key==='water'&&originalMyFitnessPalWater(row)?0:row.canonical_status==='canonical'?1:2;
-    add(row.metric_date,row.source_name,row.value,rank,knownPartial(row)||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id,JSON.stringify([row.source_family,row.source_name,row.canonical_status,unit,review?.sourceHash]));
+    add(row.metric_date,row.source_name,row.value,rank,knownPartial(row)||(key==='total'&&row.report_closed===false)||review?.excludeFromClosedMeans===true,row.updated_at,row.source_record_id,JSON.stringify([row.source_family,row.source_name,row.canonical_status,unit,review?.sourceHash]));
   }
   if(field)for(const row of store.data.nutrition||[]){
     if(!row.source||row.source.includes('|'))continue;

@@ -1,9 +1,10 @@
+import {polarTotalRows,diaryStatus} from './polar-readings.js';
 import {dailyDecision,dailyFocus} from './progress-home.js';
 import {dailyTasks,closingView} from './daily-review.js';
 import {insightOfDay} from './insight-view.js';
 import {bioNote} from './body-guidance.js';
 import {dailyAmount,dailyReferences} from './personal-goals.js';
-import {mealJournal,mealActionButton,snapMealButton} from './native-meal.js';
+import {mealJournal,mealActionButton,snapMealButton,mealCorrectionDate} from './native-meal.js';
 import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
 import {waterUi} from './native-water.js';
 import {manualWaterDay,waterScope} from './native-water-model.js';
@@ -65,9 +66,7 @@ export function energyBalance(store,week,refs){
   const goal=refs.targets?.calories_kcal??null;
   const eaten=point.date===today&&!point.ambiguous&&point.value!=null?Math.round(point.value):null;
   const confirmed=eaten!=null&&energy.status==='ready'&&!energy.incomplete&&!point.mealPending;
-  const candidates=store.status.total==='ready'?(store.data.total||[]).filter(row=>
-    row.metric_date===today&&Number(row.value)>0&&
-    (['polar','polar_flow'].includes(row.source_family)||(!row.source_family&&/^Polar(?: Flow)?(?:$| · )/i.test(row.source_name)))):[];
+  const candidates=store.status.total==='ready'?polarTotalRows(store.data.total||[]).filter(row=>row.metric_date===today):[];
   const polar=dailyPoints('total',{data:{total:candidates}},today).get(today);
   const spent=polar?.value>0?Math.round(polar.value):null;
   const balance=confirmed&&spent!=null?eaten-spent:null;
@@ -88,6 +87,8 @@ function energyCard(store,week,refs,headline){
   const printed=v=>v==null?'—':num(v);
   const value=balance==null?'Pendente':(balance>0?'+':balance<0?'−':'')+num(Math.abs(balance));
   const source=spent==null?'':through?'Polar · parcial até '+through:partial?'Polar · estimativa parcial':'Gasto estimado pelo relógio Polar';
+  const diagnostic=diaryStatus(state.polarConnection);
+  const meaning=balance==null?'':'Saldo parcial · Comeu − gastou · '+(balance>0?'superávit':balance<0?'déficit':'equilíbrio');
   const missing=conflict?'Totais do Polar divergem':store.status.total==='error'?'Falha ao ler o Polar':
     store.status.total!=='ready'?'Consultando o Polar…':'Falta o gasto total do Polar';
   const secondPair=spent==null
@@ -100,7 +101,8 @@ function energyCard(store,week,refs,headline){
     '<span class="dayKcalRow">'+column('intake','Comeu',printed(eaten),'strong')+
     column('goal','Meta',printed(goal))+secondPair+'</span>'+
     (goal>0&&confirmed?indicator(100*eaten/goal):'')+
-    (verdict?'<small class="wkGap">'+verdict+'</small>':''),'today-energy','wkCard dayEnergy');
+    (verdict?'<small class="wkGap">'+verdict+'</small>':'')+
+    (meaning?'<small class="netMeaning">'+meaning+'</small>':spent==null&&diagnostic&&state.polarConnection.diary.status!=='ok'?'<small class="netMeaning">'+esc(diagnostic)+'</small>':''),'today-energy','wkCard dayEnergy');
 }
 function dailyValue(m,refs,point=m.today,headline){
   const unit=metrics[m.key][2],target=refs.targets?.[metrics[m.key][3]||'water_ml'];
@@ -304,18 +306,18 @@ function metricDetail(m,store,period,open,week){
   const extra=open?'Hoje, parcial'+(target>0?' · '+fmtNum(target,0)+' g por dia · '+refs.sources.protein_g.origin:''):range(week.bounds);
   const last=m.latest;
   const food=['energy','protein'].includes(m.key)
-    ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice).map(p=>foodDay(store,week,p.date)).join('')):'';
+    ?(open?foodDay(store,week):points.filter(p=>p.mealPending||p.mealChoice||p.date===mealCorrectionDate()).map(p=>foodDay(store,week,p.date)).join('')):'';
   let help='';
   if(open&&m.key==='energy'){
     const net=energyBalance(store,week,dailyReferences(store,week.today));
     const flow='https://flow.polar.com/diary/activity/'+week.today.split('-').reverse().join('.');
     const reason=net.spent==null?(net.conflict?'Há totais diferentes no Polar. Confira o dia antes de comparar.':
-      'Saldo pendente. Sincronize o relógio no Polar Flow. O Health confere o gasto separadamente na rotina diária.'):
+      'Saldo pendente. '+esc(diaryStatus(state.polarConnection)||'O Health confere o gasto na rotina diária.')):
       !net.confirmed?'O gasto do Polar já chegou. Confira o diário de refeições para calcular o saldo.':
       'Saldo parcial. Do que você comeu hoje, descontamos o gasto total estimado pelo relógio'+(net.through?' até '+net.through:'')+'.';
     help='<section class="netSteps"><h2>Saldo de hoje</h2><p>'+reason+
       '</p><p>Usamos o total de calorias do Polar Flow. Passos e treino não são somados à parte. A meta de alimentação não muda.</p>'+
-      '<a href="'+flow+'" target="_blank" rel="noopener noreferrer">Conferir o dia no Polar Flow ›</a></section>';
+      '<button type="button" data-route="dados">Ver leituras do Polar ›</button><a href="'+flow+'" target="_blank" rel="noopener noreferrer">Conferir o dia no Polar Flow ›</a></section>';
   }
   return back()+title(metrics[m.key][0],extra)+help+food+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
     (m.key==='water'&&!open?waterReload(m):'')+

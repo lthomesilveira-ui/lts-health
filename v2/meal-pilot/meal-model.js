@@ -90,3 +90,10 @@ export function reconcileMealDay(rows,date,imported,choice=null){
  if(imported&&choice!=="native"&&choice!=="imported")return {status:"reconcile",totals:null,native,imported,count:meals.length};
  return {status:imported&&choice==="imported"?"imported":"native",totals:imported&&choice==="imported"?imported:native,native,imported,count:meals.length};
 }
+
+// The first food can carry the time of the original meal across append-only
+// revisions. validateItem strips it from suggestions and repeated meals.
+export function mealRecordedAt(row){
+ const at=row.items?.[0]?.mealRecordedAt;
+ return typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(at)&&Number.isFinite(Date.parse(at))?at:row.created_at;
+}

@@ -121,3 +121,14 @@
   #moreSheet .sheetPanel{background:#fff;color:#142e43;max-height:100dvh;overflow-y:auto;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
   #moreSheet #closeMore{min-height:44px;min-width:44px}
 }
+
+/* Source-specific timestamps and independent Flow diary state. */
+#app #screenHost .polarReadings{display:block;grid-column:1/-1;margin:0 0 16px;padding:16px 18px;border:1px solid #d6e5e2;background:#fff;border-radius:18px;color:#153c37;text-align:left}
+#app #screenHost .polarReadings h2{margin:0 0 4px;font:700 18px/1.35 var(--hs-font,system-ui)}
+#app #screenHost .polarReadings [data-polar-reading]{padding:10px 0;border-bottom:1px solid #e2ece9}
+#app #screenHost .polarReadings [data-polar-reading]>div{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap;font:600 16px/1.4 var(--hs-font,system-ui)}
+#app #screenHost .polarReadings strong{color:#066758;font-size:17px}
+#app #screenHost .polarReadings small,#app #screenHost .polarReadings footer,#app #screenHost .pgPeriod .periodLast{display:block;color:#445d65;font:500 13px/1.45 var(--hs-font,system-ui);margin:2px 0 0}
+#app #screenHost .polarReadings footer,#app #screenHost .pgPeriod .periodLast{margin-top:10px}
+#app #screenHost .polarReadings .prAlert{padding:6px 9px;background:#fff1da;border-radius:7px;color:#884007;font-weight:650;margin-top:6px}
+#app #screenHost .wkHome .netMeaning{display:block;color:#1b5549;font-size:13px;line-height:1.4}

@@ -4,6 +4,7 @@ import {validDay} from './history-tools.js';
 import {state,esc,fmtDate,norm,countLabel,num} from './core.js';
 import {directMyFitnessPal,authenticatedAutoExport,sourceStatusFor,sourceCoverageFor,sourceTransportCoverageFor,uploadBucket} from './source-status.js';
 import {historicalMyFitnessPalWaterStatus} from './hydration.js';
+import {polarReadings} from './polar-readings.js';
 import {renderConnections} from './polar-connection.js';
 import {renderGoogleHealthConnection} from './google-health-connection.js';
 import {renderFleuryPreview,fleuryPreviewModel,isConfirmedFleuryUpload} from './fleury-preview.js';
@@ -358,6 +359,7 @@ export function renderDataHub(){
   return `<header class="dsHeading"><h1>Dados &amp; fontes</h1>
     ${version?`<span data-app-version>Versão 2${esc(version)}</span>`:''}
   </header>
+  ${polarReadings(state.data,state.domainStatus,state.polarConnection)}
   <div class="dsOverview">
     ${sourceSummary()}
     <div class="dsTasks">

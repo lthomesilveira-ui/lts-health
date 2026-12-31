@@ -65,7 +65,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
     revisions.set(key,revision);
     const current=()=>valid()&&revisions.get(key)===revision;
     const type=metrics[key]?.[1];
-    const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review'+(key==='total'?',flow_sync:source_payload->>flow_last_sync':'')]:projection[key];
+    const [table,date,fields]=type?['health_source_daily_metrics','metric_date','source_record_id,metric_date,metric_type,value,unit,source_name,source_family,confidence,canonical_status,updated_at,source_file,known_partial:source_payload->partial_day,nutrition_review:source_payload->nutrition_review'+(key==='total'?',flow_sync:source_payload->>flow_last_sync,report_closed:source_payload->report_date_closed,components_summed:source_payload->components_summed,flow_date:source_payload->>local_date':'')]:projection[key];
     if(!allDates&&!(background&&store.status[key]==='ready'))store.status[key]='loading';
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
     try{

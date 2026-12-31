@@ -3,6 +3,7 @@ import {localDay} from './week-model.js';
 import {mealBlocks} from './meal-blocks-model.js';
 import {mealDays} from './native-meal-model.js';
 import {mealVision} from '../meal-pilot/meal-api.js';
+import {openFoodEdit} from '../meal-pilot/meal-edit.js';
 import {mealDraft} from '../meal-pilot/meal-model.js';
 import {openMealPilot} from '../meal-pilot/meal-ui.js';
 
@@ -64,9 +65,10 @@ export function blockMacros(t,compact=false){
   return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].slice(compact?1:0).map(([key,label])=>
     '<span>'+label+' <strong>'+(Number.isFinite(t[key])?number(t[key])+' g':'—')+'</strong></span>').join('')+'</div>';
 }
-const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
-let writing=false,modal=null,message='',messageOwner,mealTarget=null;
-export function closeMeal(){collection=null;mealTarget=null;modal?.close();modal=null;message='';}
+const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
+let writing=false,modal=null,correction=null,message='',messageOwner,mealTarget=null;
+export const mealCorrectionDate=()=>correction?.owner===state.session?.user?.id?correction?.date:null;
+export function closeMeal(){correction=null;collection=null;mealTarget=null;modal?.close();modal=null;message='';}
 export function snapMealButton(store){
   const disabled=writing||store.status.mealEntries!=='ready';
   return `<div class="snapTools"><button type="button" data-snap-meal aria-label="Fotografar refeição e identificar com Groq" ${disabled?'disabled':''}>
@@ -95,10 +97,15 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
     <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${chosen==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value==null?' indisponível':chosen==='use_imported'?'':' · '+number(imported.value)+' kcal'}</button></div>`:'';
   const line=row=>row.imported
     ?row.slot?'':'<small data-meal-import>'+esc(row.label)+'</small>'
-    :`<details data-meal-row data-disclosure="meal-${esc(row.id)}">
-      <summary><span>${esc(row.items.map(x=>x.food).join(', '))}</span></summary>
-      ${row.items.map(x=>`<p><b>${esc(x.food)} · ${esc(amountText(x))} · ${number(x.kcal)} kcal</b><small>${macros(x)}</small><small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small></p>`).join('')}
-      <small>${esc(clock(row.created))} · Confirmado${row.photoUsed?' com foto':''}</small></details>`;
+    :`<div data-meal-row>${row.items.map((x,i)=>`<div class="mealFood">
+      <details data-disclosure="meal-${esc(row.id)}-${i}">
+        <summary><span><b>${esc(x.food)}</b><small>${esc(amountText(x))} · ${number(x.kcal)} kcal</small></span></summary>
+        <small>${macros(x)}</small>
+        <small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small>
+        <small>Registro${row.recorded?' · '+esc(clock(row.recorded)):''}${row.photoUsed?' · Registro com foto':''}</small>
+      </details>
+      <button type="button" data-meal-edit="${esc(row.id)}" data-item="${i}" data-date="${date}" aria-label="Editar ${esc(x.food)}" ${disabled}>Editar</button>
+    </div>`).join('')}</div>`;
   // A sole meal equals the full day. Its breakdown remains one tap away
   // while both the day total and every meal subtotal keep a stable identity.
   const single=blocks.filter(block=>block.totals).length===1;
@@ -113,14 +120,18 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
           <div class="mbAmounts">${subtotal}${blockMacros(totals)}</div>
         </details>${add}</div>`:
         `<div class="mbHeader"><h3>${esc(label)}</h3>${subtotal}${add}</div>${blockMacros(totals)}`}
-      ${rows.map(line).join('')}
+      ${[...rows].sort((a,b)=>String(b.recorded).localeCompare(String(a.recorded))).map(line).join('')}
     </section>`;
   };
-  const undo=allowAdd&&rows.length?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' último':''}</button>`:'';
+  const canRestore=mealCorrectionDate()===date;
+  const receipt=canRestore?`<div class="mealReceipt" role="status"><span>${correction.deleting?'Alimento excluído':'Alteração salva'}</span>
+    <button type="button" data-meal-restore="${correction.restore.at(-1).entry_id}" ${disabled}>Desfazer</button></div>`:'';
+  const undo=allowAdd&&rows.length&&!canRestore?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' último':''}</button>`:'';
   const compact=shownAbove&&totals?.kcal!=null&&!model.mismatch&&model.aggregate.kcal!=null;
   const control=excludedNative.length?'':undo;
   return `<section class="nativeDiary mbDiary" data-meal-diary${compact?' data-meal-kcal="'+totals.kcal+'"':''}>
     <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):compact?control:''}</div>
+    ${receipt}
     ${message&&messageOwner===state.session?.user?.id?`<p role="status">${esc(message)}</p>`:''}
     ${status==='error'?'<p>Diário indisponível. Atualize antes de registrar.</p>':''}
     ${compact?(totals.carbs!=null||totals.fat!=null?blockMacros(totals,true):''):totals?`<div class="mealSum mfSum"><div><b data-meal-kcal="${totals.kcal??''}">${totals.kcal==null?'Total indisponível':number(totals.kcal)+' kcal'}${model.partial?' · parcial':''}</b>${control}</div>
@@ -144,6 +155,7 @@ async function save(owner,entry,refresh){
       {onConflict:'user_id,entry_id',ignoreDuplicates:true}).abortSignal(controller.signal);
     if(error)throw error;
     if(state.session?.user?.id!==owner)return;
+    if(entry.kind==='meal'||entry.kind==='undo')correction=null;
     if(entry.kind==='meal'&&entry.entry_date===localDay()){
       // The optional invitation must never change a confirmed save into a retry.
       try{document.dispatchEvent(new CustomEvent('lts-water-invite',{detail:'meal'}));}catch{}
@@ -153,10 +165,70 @@ async function save(owner,entry,refresh){
   }finally{writing=false;clearTimeout(timer);}
 }
 
+function editStore(owner){
+  if(state.route==='nutricao')return {data:state.data,status:state.domainStatus};
+  if(state.week?.owner===owner)return state.week;
+  return {data:{mealEntries:[]},status:{}};
+}
+async function saveRevision(owner,changes,receipt,refresh,redraw){
+  if(!owner||state.session?.user?.id!==owner||writing)throw Error('unavailable');
+  writing=true;messageOwner=owner;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const payload=changes.map(event=>({...event,user_id:owner}));
+    // No ON CONFLICT DO NOTHING. Skipping an undo but inserting its
+    // replacement would silently duplicate the meal after a concurrent edit.
+    const {error}=await sb.from('health_meal_diary').insert(payload).abortSignal(controller.signal);
+    if(error){
+      if(error.code!=='23505'||state.session?.user?.id!==owner)throw error;
+      // Resolve a lost acknowledgement only for this exact immutable batch.
+      const ids=changes.map(e=>e.entry_id);
+      const {data,error:readError}=await sb.from('health_meal_diary').select('entry_id')
+        .eq('user_id',owner).in('entry_id',ids).abortSignal(controller.signal);
+      if(readError||!ids.every(id=>data?.some(r=>r.entry_id===id)))throw error;
+    }
+    if(state.session?.user?.id!==owner)return;
+    correction=receipt;
+    void refresh(changes).catch(()=>{message='Alteração salva. Atualize para conferir o total.';});
+  }finally{writing=false;clearTimeout(timer);}
+  requestAnimationFrame(()=>{
+    if(state.session?.user?.id!==owner)return;
+    redraw();
+    if(receipt)document.querySelector('[data-meal-restore]')?.closest('.mealReceipt')?.scrollIntoView({block:'nearest',behavior:'instant'});
+  });
+}
+
 export async function mealAction(button,refresh,redraw){
   const owner=state.session?.user?.id;
   if(!owner||writing||button.disabled||modal?.dialog?.isConnected)return;
   message='';
+  if(button.dataset.mealRestore){
+    if(correction?.owner!==owner||correction.restore.at(-1).entry_id!==button.dataset.mealRestore)return;
+    button.disabled=true;
+    try{await saveRevision(owner,correction.restore,null,refresh,redraw);}
+    catch(error){
+      if(state.session?.user?.id!==owner)return;
+      if(error?.code==='23505'){correction=null;message='O registro mudou. Atualize o diário.';}
+      else message='Não foi possível desfazer. Tente novamente.';
+      redraw();
+    }
+    return;
+  }
+  if(button.dataset.mealEdit){
+    const id=button.dataset.mealEdit,date=button.dataset.date,index=Number(button.dataset.item);
+    const store=()=>editStore(owner),history=store().data.mealEntries||[];
+    const entry=history.find(r=>r.entry_date===date&&r.entry_id===id&&r.kind==='meal');
+    if(!entry?.items?.[index]||!mealDays(history).get(date)?.rows.has(id))return;
+    const cache=suggestions(owner);
+    let current,indexData;
+    const lookup=()=>{
+      if(current!==cache.data){current=cache.data;indexData=quickIndex(history,current,localDay());}
+      return indexData;
+    };
+    modal=openFoodEdit({entry,index,store,lookup,commit:({changes,restore,deleting})=>
+      saveRevision(owner,changes,{owner,date,restore,deleting},refresh,redraw)});
+    return;
+  }
   const quickPhoto=button.hasAttribute('data-snap-meal'),quickCode=button.hasAttribute('data-scan-meal');
   if(quickCode||quickPhoto||button.hasAttribute('data-meal-open')||button.hasAttribute('data-meal-add')){
     const date=localDay();

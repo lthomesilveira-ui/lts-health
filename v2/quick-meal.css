@@ -169,3 +169,97 @@ body dialog.ltsMealPilot[data-bar-review] .meal-confirm [data-projection] span{m
  body dialog.ltsMealPilot[data-bar-review] .meal-confirm{padding:8px 12px}
  body dialog.ltsMealPilot[data-bar-review] .meal-confirm [data-projection] span{margin:2px 0 6px}
 }
+
+/* Every recorded food has its own action, independent of the disclosure. */
+body #app #screenHost .mbDiary .mealFood{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;
+ gap:12px;padding:7px 0;min-width:0;border-top:1px solid #edf2f0
+}
+body #app #screenHost .mbDiary .mealFood details{
+ min-width:0;margin:0;padding:0;border:0;background:none;box-shadow:none
+}
+body #app #screenHost .mbDiary .mealFood summary{
+ display:grid;grid-template-columns:minmax(0,1fr) 10px;align-items:center;
+ text-align:left;min-height:44px;list-style:none;cursor:pointer
+}
+body #app #screenHost .mbDiary .mealFood summary span:first-child{
+ display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere
+}
+body #app #screenHost .mbDiary .mealFood summary b{color:#173435;font:580 15px/1.32 system-ui}
+body #app #screenHost .mbDiary .mealFood small{
+ display:block;color:#506966;font:430 13px/1.4 system-ui;margin:3px 0 0;overflow-wrap:anywhere
+}
+body #app #screenHost .mbDiary .mealFood small:empty{display:none}
+body #app #screenHost .mbDiary :is([data-meal-edit],[data-meal-restore]){
+ min-height:44px!important;width:auto!important;min-width:63px!important;border:none!important;
+ border-radius:12px!important;padding:8px 12px!important;background:#e7f5ef!important;color:#00684e!important;
+ box-shadow:none!important;margin:0!important;font:620 14px/1.3 system-ui!important;touch-action:manipulation
+}
+body #app #screenHost .mbDiary .mealReceipt{
+ display:flex;gap:8px;align-items:center;justify-content:space-between;background:#e7f5ef;
+ color:#134c42;border-radius:13px;padding:5px 6px 5px 12px;margin:9px 0;
+ font:600 14px/1.3 system-ui;scroll-margin:90px 0 110px
+}
+body #app #screenHost .mbDiary .mealReceipt button[data-meal-restore]{background:#046b53!important;color:white!important}
+body dialog.mealEdit{
+ position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 24px));max-width:none;
+ max-height:calc(100dvh - 26px);padding:0;border:none;overflow:hidden;box-sizing:border-box;
+ border-radius:22px;background:#fff;color:#163536;font:480 15px/1.35 system-ui;
+ box-shadow:0 16px 42px #152f3830
+}
+body dialog.mealEdit[open]{display:flex;flex-direction:column}
+body dialog.mealEdit::backdrop{background:#10253778}
+body dialog.mealEdit *{box-sizing:border-box;min-width:0}
+body dialog.mealEdit [hidden],body dialog.mealEdit :is(small,p):empty{display:none!important}
+body dialog.mealEdit :is(header,.editName,.editTotals,footer div,.editMass){
+ display:flex;align-items:center;justify-content:space-between;gap:10px
+}
+body dialog.mealEdit button{
+ cursor:pointer;touch-action:manipulation;font:620 15px/1.3 system-ui;
+ border:none;min-height:44px;border-radius:12px;padding:7px 12px;
+ background:#e6f5ef;color:#006449;flex:none
+}
+body dialog.mealEdit button:disabled{opacity:.48;cursor:default}
+body dialog.mealEdit header{
+ flex:none;background:#fff;border-bottom:1px solid #e0ebea;padding:10px 14px 10px 18px
+}
+body dialog.mealEdit h2{font:700 21px/1.2 system-ui;letter-spacing:-.65px;margin:0;color:#143032}
+body dialog.mealEdit [data-edit-close]{width:44px;font-size:23px;border-radius:50%;background:#f1f6f5}
+body dialog.mealEdit .editContent{overflow:auto;overscroll-behavior:contain;padding:15px 18px 18px}
+body dialog.mealEdit .editName strong{font:630 17px/1.32 system-ui;overflow-wrap:anywhere;letter-spacing:-.3px}
+body dialog.mealEdit .editAmount{margin:16px 0}
+body dialog.mealEdit label{display:block;font:550 14px/1.35 system-ui;color:#415e59}
+body dialog.mealEdit input{
+ min-height:46px;max-width:100%;border-radius:12px;padding:8px 12px;
+ border:1px solid #afc9c0;background:white;color:#183933;font:600 18px/1.35 system-ui;text-align:center
+}
+body dialog.mealEdit input:focus{outline:2px solid #007759;outline-offset:1px}
+body dialog.mealEdit .editStepper{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;margin-top:8px}
+body dialog.mealEdit .editStepper button{font-size:22px;min-height:50px}
+body dialog.mealEdit .editMass{margin-top:10px}
+body dialog.mealEdit .editMass input{width:110px}
+body dialog.mealEdit .editNutrition{border-radius:16px;padding:14px;background:#f1f7f5;font-variant-numeric:tabular-nums}
+body dialog.mealEdit .editTotals strong{font:660 17px/1.35 system-ui;letter-spacing:-.2px}
+body dialog.mealEdit .editMacros{
+ display:grid;grid-template-columns:1fr 1.3fr .88fr;gap:6px;
+ border-bottom:1px solid #d8e8e3;padding:10px 0 12px;margin-bottom:12px
+}
+body dialog.mealEdit .editMacros span{font:460 12px/1.35 system-ui;color:#496761}
+body dialog.mealEdit .editMacros b{display:block;font:620 15px/1.42 system-ui;color:#153c34}
+body dialog.mealEdit .editNutrition small{display:block;color:#405f56;margin-top:3px;font:480 12px/1.4 system-ui}
+body dialog.mealEdit .editDay{margin-top:9px;font-weight:630;color:#006349}
+body dialog.mealEdit .editDay strong{font-size:19px}
+body dialog.mealEdit footer{flex:none;padding:14px 18px max(16px,env(safe-area-inset-bottom));border-top:1px solid #e0ebea}
+body dialog.mealEdit footer button{min-height:50px}
+body dialog.mealEdit [data-edit-save]{flex:1;background:#007354;color:white}
+body dialog.mealEdit [data-edit-delete]{color:#a52c23;background:#fff1ef}
+body dialog.mealEdit [role=alert]{font:530 14px/1.4 system-ui;color:#8e3829;margin:0 0 10px}
+body dialog.mealEdit [data-swap-panel]{margin:12px 0}
+body dialog.mealEdit [data-food-query]{width:100%;text-align:left;font-size:16px;font-weight:470}
+body dialog.mealEdit [data-edit-options]{max-height:min(34dvh,240px);overflow:auto;padding-top:6px;overscroll-behavior:contain}
+body dialog.mealEdit [data-food-pick]{display:block;background:none;text-align:left;width:100%;padding:10px 4px;border-radius:0;border-bottom:1px solid #e2ece8}
+body dialog.mealEdit [data-food-pick] small{display:block;color:#485e5b;margin-top:4px;font:450 13px/1.35 system-ui}
+@media(max-width:344px){
+ body dialog.mealEdit :is(.editContent,footer){padding-left:12px;padding-right:12px}
+ body dialog.mealEdit .editMacros span{font-size:11px}
+}

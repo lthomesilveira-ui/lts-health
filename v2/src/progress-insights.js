@@ -1,4 +1,5 @@
 import {esc,fmtDate,fmtNum,state} from './core.js';
+import {polarTotalRows} from './polar-readings.js';
 import {diaryReadings,shift,training as sessionSummary} from './week-model.js';
 import {nutritionAdvice} from './nutrition-verdict.js';
 import {nutritionPlanComparison} from './nutrition-plan-comparison.js';
@@ -43,7 +44,8 @@ export function closedPeriods(data,status,today){
     else windows.push([monthStart,'Mês até ontem']);
   }
   const coverage=[];
-  const panels=windows.map(([start,title])=>{
+  const polar=polarTotalRows(data.sourceMetrics||[]);
+  const panels=windows.map(([start,title],index)=>{
     const span=dates(start,end),activity=status.workouts==='ready'&&Array.isArray(data.workouts)
       ?sessionSummary({data:{workouts:data.workouts},status:{workouts:'ready'}},{start,end}).sessions.length:null;
     const counts=[];
@@ -56,8 +58,25 @@ export function closedPeriods(data,status,today){
     }).filter(Boolean);
     if(counts.length)coverage.push(span+' · '+counts.join(' · '));
     if(activity)facts.push('<div><dt>Treinos</dt><dd>'+n(activity)+'</dd></div>');
+    const total=metrics.total;
+    const latest=total.status==='ready'&&total.points.filter(p=>p.date>=start&&p.date<=end&&p.value!=null).at(-1);
+    const closed=total.status==='ready'&&total.used.filter(p=>p.date>=start&&p.date<=end);
+    const reading=p=>short(p.date)+' · '+display('total',p.value);
+    // Pair only the last closed Polar day and the reconciled diary for that
+    // same date. Never subtract independent period averages.
+    const last=index===0&&closed?.length&&closed.at(-1);
+    const intake=last&&metrics.energy.status==='ready'&&status.mealEntries==='ready'&&
+      metrics.energy.used.find(p=>p.date===last.date&&!p.mealPending&&!p.incomplete);
+    const paired=intake&&polar.some(row=>row.metric_date===last.date&&row.source_record_id===last.id&&
+      row.source_name===last.source&&Number(row.value)===last.value);
+    const net=paired?Math.round(intake.value)-Math.round(last.value):null;
+    const balance=net==null?'':'<br>Saldo de '+short(last.date)+' · '+n(intake.value)+' − '+n(last.value)+' = <b>'+
+      (net>0?'+':net<0?'−':'')+n(Math.abs(net))+' kcal</b>';
+    const note=latest?'<p class="periodLast">Gasto em '+closed.length+' de '+(Math.round((Date.parse(end)-Date.parse(start))/86400000)+1)+' dias'+
+      (closed.length?'<br>Último fechado · '+reading(closed.at(-1)):'')+balance+
+      (latest.partial?'<br>Parcial · '+reading(latest)+' (fora da média)':'')+'</p>':'';
     return `<div class="pgPeriod"><h3>${title}<small>${span}</small></h3>
-      ${facts.length?'<dl>'+facts.join('')+'</dl>':'<p>Sem registros disponíveis.</p>'}</div>`;
+      ${facts.length?'<dl>'+facts.join('')+'</dl>':'<p>Sem registros disponíveis.</p>'}${note}</div>`;
   }).join('');
   return `<details class="pgArchive" data-disclosure="closed-periods"><summary>Semana e mês</summary>
     <p>Médias diárias e total de treinos</p>${panels}

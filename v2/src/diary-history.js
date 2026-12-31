@@ -70,8 +70,12 @@ async function recheck(key,owner,redraw){
 export async function diaryCommitted(key,op,redraw){
   const owner=state.session?.user?.id;
   if(!owner||fixtureMode)return;
-  showReceipt(state.data,key,op);
-  if(state.week?.owner===owner)showReceipt(state.week.data,key,op);
+  // Show an entire committed correction (reversal and replacement) in one
+  // render, without ever exposing an intermediate empty or duplicated meal.
+  for(const event of Array.isArray(op)?op:[op]){
+    showReceipt(state.data,key,event);
+    if(state.week?.owner===owner)showReceipt(state.week.data,key,event);
+  }
   redraw();
   // Signal invalidation only. No diary contents or account IDs leave the tab.
   try{channel?.postMessage(key);}catch{}

@@ -1,4 +1,4 @@
-import {mealDraft,reconcileMealDay} from '../meal-pilot/meal-model.js';
+import {mealDraft,reconcileMealDay,mealRecordedAt} from '../meal-pilot/meal-model.js';
 
 export const mealFields='entry_id,entry_date,kind,items,photo_used,created_at,meal_slot,shortcut_name,reverses';
 const nativeSource='LTS Health';
@@ -83,7 +83,7 @@ export function mealDays(entries=[]){
         const draft=mealDraft(row.items,{photoUsed:row.photo_used});
         const slot=Object.hasOwn(slots,row.meal_slot)?row.meal_slot:null;
         const shortcut=typeof row.shortcut_name==='string'?row.shortcut_name.trim()||null:null;
-        day.rows.set(row.entry_id,{...draft,id:row.entry_id,date,created:row.created_at,slot,shortcut});
+        day.rows.set(row.entry_id,{...draft,id:row.entry_id,date,created:row.created_at,recorded:mealRecordedAt(row),slot,shortcut});
       }catch{day.invalid=true;}
     }else if(['use_imported','use_native'].includes(row.kind)){
       if(!day.choice||row.created_at>day.choice.created_at||

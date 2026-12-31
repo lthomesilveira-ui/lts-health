@@ -1,7 +1,7 @@
 import {brFoods} from './br-foods.js';
 import {portionKey} from './meal-photo-review.js';
 import {foodKey,portionHistory} from './meal-portions.js';
-import {mealDraft,validateItem} from './meal-model.js';
+import {mealDraft,validateItem,mealRecordedAt} from './meal-model.js';
 
 export const slots={breakfast:'Café da manhã',lunch:'Almoço',dinner:'Jantar',snack:'Lanches'};
 export function localSlot(now=new Date()){
@@ -25,7 +25,7 @@ export function liveMeals(history=[]){
  const rows=new Map();
  for(const r of events){
   if(r.kind!=='meal'||reversed.has(r.entry_date+'/'+r.entry_id))continue;
-  try{rows.set(r.entry_id,{...r,...checkedMeal(r.items)});}catch{}
+  try{rows.set(r.entry_id,{...r,created_at:mealRecordedAt(r),...checkedMeal(r.items)});}catch{}
  }
  return [...rows.values()].sort((a,b)=>b.entry_date.localeCompare(a.entry_date)||String(b.created_at).localeCompare(String(a.created_at)));
 }
