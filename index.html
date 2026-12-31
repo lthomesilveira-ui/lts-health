@@ -18,7 +18,7 @@
     (()=>{
       const legacyRoutes={today:'hoje',timeline:'timeline',evolution:'evolucao',training:'treinos',health:'saude',nutrition:'nutricao',insights:'analise',inbox:'dados'};
       const raw=(location.hash||'').replace(/^#/,'').trim();
-      const mapped=legacyRoutes[raw]||(['hoje','bio','treinos','analise','saude','tratamentos','evolucao','timeline','nutricao','dados','mais'].includes(raw)?raw:'');
+      const mapped=legacyRoutes[raw]||(['hoje','bio','treinos','tendencias','analise','saude','tratamentos','evolucao','timeline','nutricao','dados','mais'].includes(raw)?raw:'');
       const target=`./v2/${location.search||''}${mapped?`#${mapped}`:''}`;
       location.replace(target);
     })();

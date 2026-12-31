@@ -39,7 +39,7 @@ async function checkBrowserInset(page){
     const nav=document.querySelector('#mobileNav'),bar=nav.getBoundingClientRect();
     const buttons=[...nav.querySelectorAll('button')].map(el=>el.getBoundingClientRect());
     return {bottom:bar.bottom,hostBottom:document.querySelector('#screenHost').getBoundingClientRect().bottom,top:bar.top,
-     fits:buttons.length===5&&buttons.every(b=>b.bottom<=innerHeight-34+1&&b.width>=44&&b.height>=44&&b.left>=0&&b.right<=innerWidth+1)};
+     fits:buttons.length===6&&buttons.every(b=>b.bottom<=innerHeight-34+1&&b.width>=44&&b.height>=44&&b.left>=0&&b.right<=innerWidth+1)};
    });
    assert.ok(frame.bottom<=height+1&&frame.hostBottom<=frame.top+1&&frame.fits,
      'browser navigation must fit above the home indicator at '+width+'x'+height+' '+JSON.stringify(frame));
@@ -52,7 +52,7 @@ async function verifyWater(page,engine,installed){
  const override=installed?await page.addStyleTag({content:':root{--health-safe-top:47px;--health-safe-bottom:34px}'}):null;
  for(const route of ['hoje','nutricao']){
   await page.locator('#mobileNav [data-route="'+route+'"]').click();
-  await page.locator(route==='hoje'?'[data-today-verdict]':'[data-nutrition-week]').first().waitFor();
+  await page.locator(route==='hoje'?'[data-today-verdict]':'[data-nutrition-verdict]').first().waitFor();
   await page.locator('#quickWater [data-quick-add="700"]:enabled').waitFor();
   await page.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);});
   const measure=()=>page.locator('#quickWater').evaluate(pill=>{

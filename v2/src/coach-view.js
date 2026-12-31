@@ -11,7 +11,6 @@ const date=d=>fmtDate(d).slice(0,5);
 const dates=(a,b)=>date(a)+'–'+date(b);
 const age=n=>n===0?'hoje':n===1?'ontem':'há '+n+' dias';
 const fmt=n=>fmtNum(n,0,1);
-const signed=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 const arrow='<i class="tcChevron" aria-hidden="true"></i>';
 const heading=(title,period)=>`<span class="tcHeading"><b>${title}</b><small>${period}</small>${arrow}</span>`;
 const labels={up:'Subiu',same:'Manteve',down:'Caiu',mixed:'Misto',reference:'Referência'};
@@ -92,7 +91,7 @@ function plainVerdict(p,available){
     p.same>p.compared/2?'Você manteve o ritmo.':'Os resultados variam.';
   return [verdict,example||(p.same>p.compared/2?'Você repetiu as cargas e repetições.':'Carga e repetições mudaram em sentidos opostos.')];
 }
-function progressCard(p,start,end,available,v){
+function progressCard(p,start,end,available){
   const rows=p.total?p.rows:p.fallback;
   const [verdict,reason,example]=plainVerdict(p,available);
   const score=p.compared?`<span class="tcNumbers">${[['up','Subiu','Subiram','↗'],['same','Manteve','Mantiveram','→'],['down','Caiu','Caíram','↘']].map(([k,one,many,icon])=>
@@ -115,11 +114,11 @@ function progressCard(p,start,end,available,v){
   const total=`${p.compared} de ${p.total} ${p.total===1?'comparável':'comparáveis'}`;
   return `<details class="tcCard tcProgress" data-disclosure="coach-progress">
     <summary data-coach-verdict>
-      ${heading('Progresso','')}
-      <span class="tcAnswer">${verdict}</span>
-      <span class="tcHow">Ver evolução</span>
+      ${heading('Progresso por exercício','')}
+      <span class="tcHow">Ver cargas e repetições</span>
     </summary>
     <div class="tcMore">
+      <p class="tcAnswer">${verdict}</p>
       <p>4 semanas · ${fmtDate(start)} a ${fmtDate(end)}</p>
       <p class="tcSupport">${reason}${example?`<span>${example}</span>`:''}</p>
       ${!available?'<span class="tcNotice">A ficha não carregou por completo.</span>':!p.total?'<span class="tcNotice">Sem exercícios nas quatro semanas encerradas.</span>':score||
@@ -128,7 +127,6 @@ function progressCard(p,start,end,available,v){
       ${highlights?`<span class="tcHighlights${p.top.length?'':' tcRefs'}">${!p.top.length?'<small>Nos registros'+(signals?' · reps na mesma carga':'')+'</small>':''}${signals&&!p.top.length?`<span class="tcSignalGrid">${highlights}</span>`:highlights}</span>`:''}
       ${p.total&&available?(p.compared?`<span class="tcCaption">${total}${p.mixed?' · '+countLabel(p.mixed,'misto'):''}${p.references?' · '+countLabel(p.references,'referência'):''}</span>`:
          '<span class="tcCaption">Complete as fichas com ordem, máquina e amplitude.</span>'):''}
-      ${volumeCard(v,start,end)}
       <div data-reading-note><b>Progresso nos treinos</b>
       ${p.compared?'<p>Última série de trabalho completa contra a primeira comparável. Avanços ordenados pela variação percentual de carga ou, com carga igual, de repetições.</p>':''}
       ${p.mixed?'<p>Misto indica que a carga e as repetições mudaram em sentidos opostos.</p>':''}
@@ -172,10 +170,11 @@ function balanceCard(b){
   const coverage=[b.inferredSets?'* Grupo estimado':'',b.unknownSets?'Listras incluem séries sem tipo':''].filter(Boolean).join(' · ');
   return `<details class="tcCard tcBalance" data-coach-groups data-disclosure="coach-groups">
       <summary>${heading('Grupos musculares','')}
-        <small data-coach-live>Séries · ${dates(b.weekStart,b.end)} · inclui hoje</small>
-        ${muscleList(counted,b)}
+        <span class="tcHow">Ver séries por grupo</span>
       </summary>
       <div class="tcMore">
+        <small data-coach-live>Séries · ${dates(b.weekStart,b.end)} · inclui hoje</small>
+        ${muscleList(counted,b)}
         <div class="tcBars">${ranked.map(band).join('')}</div>
         ${counts.length>2?`<p>${counts.join(' · ')}.</p>`:''}
         <div data-reading-note><b>Grupos musculares</b>
@@ -206,32 +205,6 @@ function muscleList(groups,b){
     <span class="tcMuscles" style="--rows:${Math.ceil(groups.length/2)}">${sorted.map(g=>
       `<span class="tcMuscle" data-light="${g.light}"><i class="tcDot" role="img" aria-label="${lights[g.light]}"></i>${esc(g.name)}<b>${g.displaySets??'—'}</b></span>`).join('')}</span>
     <span class="tcLegend">${legend}</span>`;
-}
-function paceLine(b,today,weekText){
-  const plan=b.monthlyPlan,month=new Date(today+'T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',timeZone:'UTC'});
-  const expected=b.monthExpected;
-  const onPace=expected!=null&&b.monthSessions!=null?b.monthSessions>=expected:null;
-  const pace=onPace==null?'':onPace?'Na meta':'Abaixo do ritmo';
-  const weekPlan=b.weeklyPlan;
-  const weekly=!b.weekSessions?'Sem registro':!weekPlan?countLabel(b.weekSessions,'sessão','sessões'):
-    b.weeklyGap?'Abaixo':'Meta atingida';
-  const streak=b.streak?countLabel(b.streak,'semana','semanas')+' com ≥1 treino por semana':'Sem sequência confirmada';
-  const total=b.monthSessions?countLabel(b.monthSessions,'treino'):'Sem registro';
-  const goal=weekPlan?'<span class="tcPlanLabel">Plano </span>'+weekPlan+'×/semana':plan?countLabel(plan,'treino planejado','treinos planejados'):'';
-  const onTrack=onPace==null?'':onPace?'Em dia':'Abaixo';
-  return `<details class="tcConsistency" data-coach-pace data-disclosure="coach-consistency">
-      <summary><span>${total} em <span class="tcMonth">${month}</span><span class="tcShortMonth">${month.slice(0,3)}</span>${goal?' · '+goal:''}${onTrack?` · <strong>${onTrack}</strong>`:''}</span>${arrow}</summary>
-      <div class="tcMore">
-        <div class="tcStats"><span><small>Sessões em ${month}</small><b>${b.monthSessions??'—'}</b>${expected!=null?`<strong> / ~${expected}</strong>`:plan?`<strong> / ${plan}</strong>`:''}
-        <small class="tcPace">${pace||(!b.monthSessions?'Sem registro':plan?'planejadas':'sem meta')}</small></span>
-        <span><small>7 dias encerrados</small><b>${b.weekSessions??'—'}</b>${weekPlan?`<strong> / ${weekPlan}</strong>`:''}<small class="tcPace">${weekly}</small></span>
-        <small class="tcStreak">${streak}</small>
-        </div>
-        ${b.weeklyGap?`<p>${dates(b.weekStart,b.end)} · ${countLabel(b.weeklyGap,'sessão abaixo','sessões abaixo')} do plano.</p>`:''}
-        <div data-reading-note><b>Frequência</b>${weekText?`<p data-coach-week>${esc(weekText)}</p>`:''}<p>${dates(b.monthStart,today)} · ${b.monthSessions?countLabel(b.monthSessions,'sessão registrada','sessões registradas'):'Sem sessão registrada'}. ${weekPlan?countLabel(weekPlan,'sessão','sessões')+' por semana no plano. Ritmo proporcional aos dias do mês até hoje, arredondado.':plan?countLabel(plan,'ficha planejada','fichas planejadas')+' até '+fmtDate(b.monthEnd)+'.':'Sem meta confirmada.'}</p>
-        <p>${b.streak?fmtDate(b.streakStart)+' a '+fmtDate(b.end)+' · a sequência conta blocos de sete dias encerrados com pelo menos um treino, mesmo nas semanas abaixo da meta.':'Sem sequência nos sete dias encerrados.'}</p></div>
-      </div>
-    </details>`;
 }
 // Describe a logging gap only when we can account for this week's groups.
 function leastRecentGroup(b){
@@ -277,33 +250,6 @@ function nextCard(next,alert,b){
   </details>`;
 }
 
-function volumeCard(v,start,end){
-  const weeks=v.weeks.map(w=>v.reference?{...w,kg:w.recordedKg,sets:w.recordedSets,partial:w.recordedPartial}:w);
-  const peak=Math.max(...weeks.map(w=>w.kg||0));
-  const n=v.normalized;
-  const sub=n?'Por série '+signed(n.percent)+'%':'Sem tendência';
-  return `<details class="tcVolume" data-disclosure="coach-volume">
-    <summary>${heading('Volume e sono',dates(start,end))}
-      ${v.reference?'<small>Volume registrado</small>':''}
-      <span class="tcTrend"><b>${sub}</b><span>${v.sleepTrend?'Sono '+signed(v.sleepMinutes)+' min/noite':''}</span></span>
-      ${v.interpretation?`<span class="tcReading">${esc(v.interpretation)}</span>`:''}
-      ${peak?`<span class="tcChart">${weeks.map(w=>`<span><b>${w.kg==null?'Sem dado':(w.kg<100?fmt(w.kg)+' kg':fmt(w.kg/1000)+' t')+(w.partial?'*':'')}</b>
-        <i>${w.kg==null?'':`<i style="height:${100*w.kg/peak}%"></i>`}</i>
-        <small>${date(w.end)}</small></span>`).join('')}</span>`:''}
-      <span class="tcCaption">${esc(v.comparison||v.reason)}${peak?' · fim da semana':''}</span>
-      ${weeks.some(w=>w.partial&&w.kg)?'<small>* Volume parcial</small>':''}
-      ${v.alert?`<span class="tcAlert">${esc(v.alert)}</span>`:v.sleepReason?`<small>${esc(v.sleepReason)}</small>`:''}
-    </summary>
-    <div class="tcMore">
-      ${n?`<p>Por série · ${fmt(n.before.perSet)} → ${fmt(n.after.perSet)} kg. Volume total ${signed(v.percent??v.referencePercent)}% · sessões de ${n.before.sessions} para ${n.after.sessions}. A soma varia com o número de séries e exercícios.</p>`:''}
-      ${weeks.map(w=>`<div class="tcLast"><span>${dates(w.start,w.end)}<small>${w.kg!=null?(v.reference?w.sets+' de '+countLabel(w.primary,'série'):countLabel(w.sets,'série'))+(w.partial?' · parcial':''):'Sem volume válido'}</small></span>
-        <b>${w.kg!=null?fmt(w.kg)+' kg':'—'}<small>${w.sleep==null?'Sem sono registrado':fmt(w.sleep)+' h · '+w.nights+'/7 noites'}</small></b></div>`).join('')}
-      <div data-reading-note><b>Volume e sono</b><p>Carga em kg × repetições completas. ${v.reference?'Inclui séries sem tipo e cargas anotadas sem estimar o total dos dois lados. Compara o volume anotado quando a cobertura chega a 70% em cada semana. Sem alerta de recuperação.':'Somente séries de trabalho com carga identificada.'} Exercícios diferentes podem alterar o total.</p>
-      <p>Variações abaixo de 5% no volume ou de 15 min no sono aparecem como estáveis. O sono exige pelo menos 5 noites por semana, nos mesmos dias e da mesma fonte. Este cruzamento não mede fadiga.</p></div>
-    </div>
-  </details>`;
-}
-
 // Keep the original arrays intact so the session reader can detect conflicting IDs.
 function trainingRows(data,today){
   return (Array.isArray(data.workouts)?data.workouts:[]).filter(w=>{
@@ -342,7 +288,7 @@ export function trainingAdvice(data={},status={},today){
   return {balance,liveGroups,next,progress,volume};
 }
 
-export function renderCoach(rows,data,status,today,weekText,sessionHTML){
+export function renderCoach(rows,data,status,today,sessionHTML=''){
   const {balance:b,liveGroups,next,progress:p,volume:v}=trainingAdvice(data,status,today);
   const w=rows[0],available=['workouts','exercises','sets'].every(k=>status[k]==='ready'&&Array.isArray(data[k]));
   const last=w&&sessionHTML?`<details class="tcLastSession" data-disclosure="coach-last-${esc(w.source_record_id)}" data-coach-latest>
@@ -351,8 +297,7 @@ export function renderCoach(rows,data,status,today,weekText,sessionHTML){
   </details>`:'';
   return `<div class="tcBoard">
     ${nextCard(next,v.alert,liveGroups)}
-    ${paceLine(b,today,weekText)}
     ${balanceCard(liveGroups)}
-    ${progressCard(p,v.weeks[0].start,b.end,available,v)}
+    ${progressCard(p,v.weeks[0].start,b.end,available)}
   </div>${last}<details data-reading-about data-disclosure="coach-about"><summary>Sobre estes dados</summary></details>`;
 }

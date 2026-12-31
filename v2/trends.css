@@ -1,0 +1,68 @@
+/* Six direct destinations, keeping the original one-tap Progress access. */
+@media(max-width:840px){
+ html body[data-product-route] #app.app #mobileNav.mobileNav{
+  grid-template-columns:minmax(44px,.83fr) 1.09fr 1fr 1.34fr 1.22fr minmax(44px,.75fr)!important;
+  column-gap:0!important;padding-inline:3px!important
+ }
+ html body[data-product-route] #app.app #mobileNav.mobileNav button[data-route]{
+  font-size:clamp(10px,2.85vw,12px)!important;padding-inline:0!important;min-height:44px;min-width:0
+ }
+}
+#app #screenHost .ltsTrends{
+ max-width:720px;margin:0 auto;display:grid;gap:11px;color:var(--hs-ink);font-variant-numeric:tabular-nums
+}
+#screenHost .trendTop,#screenHost .trendDates,#screenHost .trendOptions,#screenHost .trendChange,#screenHost .trendName{
+ display:flex;align-items:center
+}
+#screenHost .trendTop{justify-content:space-between;gap:6px}
+#screenHost .trendTop h1{font-size:clamp(24px,7vw,32px);line-height:1.2;font-weight:760;letter-spacing:-.05em;margin:0;color:var(--hs-ink)}
+#screenHost .trendOptions{border-radius:16px;background:#e1e8ec;padding:3px}
+#app #screenHost .trendOptions button{
+ display:block;padding:0 12px;border:0;min-height:44px;min-width:70px;margin:0;
+ font-size:14px;font-weight:650;border-radius:13px;background:transparent;color:#40576b;box-shadow:none
+}
+#app #screenHost .trendOptions button[aria-pressed=true]{background:#006e5c;color:#fff;box-shadow:0 1px 3px #112e3720}
+#screenHost .trendDates{gap:9px;font-size:14px;color:#485d70;margin:0 0 3px 1px;line-height:20px}
+#screenHost .trendDates b{color:var(--hs-ink);font-weight:680}
+#screenHost .trendDates span{font-size:13px}
+#screenHost .trendCards{display:grid;gap:10px}
+#screenHost .trendCard{
+ --ink:#007565;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 36%;gap:6px;
+ margin:0;background:white;border-radius:20px;padding:12px 16px;box-shadow:var(--hs-shadow)
+}
+#screenHost [data-trend-card=energy]{--ink:#bb5319}
+#screenHost [data-trend-card=weight]{--ink:#2369b3}
+#screenHost [data-trend-card=training]{--ink:#007886}
+#screenHost [data-trend-card=sleep]{--ink:#7350b6}
+#screenHost .trendReading{display:grid;gap:3px}
+#screenHost .trendName{gap:6px;line-height:19px}
+#screenHost .trendName svg{width:18px;height:18px;color:var(--ink)}
+#screenHost .trendName h2{margin:0;padding:0;font-size:15px;font-weight:660;color:#203a4a;letter-spacing:-.02em;line-height:inherit}
+#screenHost .trendName span,#screenHost .trendPlot span,#screenHost .trendChange{font-size:12px;line-height:17px;color:#506479}
+#screenHost .trendName span:before{content:'· ';font-weight:600}
+#screenHost [data-trend-value]{font-size:26px;line-height:31px;font-weight:740;letter-spacing:-.035em;color:#142b39}
+#screenHost [data-trend-value][data-number=""]{font-size:20px}
+#screenHost .trendChange{gap:7px;flex-wrap:wrap;row-gap:1px}
+#screenHost [data-trend-delta]{font-weight:660;color:var(--ink);font-size:13px;line-height:19px}
+#screenHost .trendPlot{display:grid;justify-items:end;gap:6px;align-self:end;min-width:0;color:var(--ink)}
+#screenHost .trendPlot svg{display:block;height:48px;width:100%;max-width:156px}
+#screenHost .trendPlot .trendEmpty{display:grid;align-items:center;height:48px}
+#screenHost .trendRule{font-size:13px;line-height:18px;color:#455b6d;margin:1px 3px}
+#screenHost .trendRule b{color:#203a4a;font-weight:660}
+@media(min-width:640px){
+ #screenHost .trendPlot svg{max-width:100%;height:68px}
+ #screenHost .trendCard{padding-inline:22px}
+}
+@media(max-width:360px){
+ #screenHost .trendCard{padding-inline:11px;grid-template-columns:minmax(0,1fr) 32%}
+ #app #screenHost .trendOptions button{font-size:13px;min-width:59px;padding-inline:7px}
+ #screenHost [data-trend-value]{font-size:23px}
+ #screenHost .trendChange,#screenHost .trendName span,#screenHost .trendPlot span{font-size:11px}
+ #screenHost .trendName{gap:4px}
+}
+@media(max-height:789px) and (max-width:840px){
+ #screenHost .trendCard{padding-block:8px}
+ #screenHost .trendCards{gap:7px}
+ #screenHost .trendReading{gap:1px}
+ #app #screenHost .ltsTrends{gap:7px}
+}

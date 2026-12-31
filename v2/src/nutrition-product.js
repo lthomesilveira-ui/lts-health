@@ -1,13 +1,10 @@
 import {nutritionWaterCard} from './week-view.js';
-import {renderNutritionVerdict,weekNotes} from './nutrition-verdict.js';
 import {dailyDecision} from './progress-home.js';
 import {diaryReadings} from './week-model.js';
 import {mealSlot} from './meal-blocks-model.js';
 import {mealJournal,mealActionButton,blockMacros} from './native-meal.js';
 import {quickMarkup,slots} from '../meal-pilot/meal-fast.js';
-import {diaryHydration} from './diary-hydration.js';
-import {state,esc,fmtNum,fmtDate,num,norm} from './core.js';
-import {homeCockpitModel,nutritionPanel,waterPanel} from './home-cockpit.js';
+import {state,esc,fmtNum,fmtDate,num} from './core.js';
 import {renderGoals,goalForDate,dailyReferences} from './personal-goals.js';
 import {nutritionPlanComparison} from './nutrition-plan-comparison.js';
 import {renderNutritionPlanComparison} from './nutrition-plan-view.js';
@@ -86,81 +83,25 @@ function renderArchiveDiary(a,goals){
   const conflicts=a.duplicates.length?'<p role="status">Há totais repetidos ou conflitantes para este dia. Eles ficam fora das médias; você pode conferir cada valor abaixo.</p>':'';
   const raw=a.dailyRecords.length>1?`<details data-disclosure="nutrition-archive-raw"><summary>Conferir os totais deste dia</summary>${a.dailyRecords.map(row=>`<p>${archiveFields.map(([key,label,unit])=>`${label}: ${originalValue(row[key],unit)}`).join(' · ')}${row.source_file?` · ${esc(row.source_file)}`:''}</p>`).join('')}</details>`:a.duplicates.length&&a.metricRecords.length?`<details data-disclosure="nutrition-archive-raw"><summary>Conferir os valores deste dia</summary>${a.metricRecords.map(row=>`<p>${esc(({dietary_energy_kcal:'Energia',dietary_protein_g:'Proteína',dietary_carbohydrates_g:'Carboidratos',dietary_carbs_g:'Carboidratos',dietary_fat_g:'Gorduras',dietary_fiber_g:'Fibra'})[row.metric_type]||row.metric_type)}: ${esc(row.value??'Não informado')} ${esc(row.unit||'')}${row.source_file?` · ${esc(row.source_file)}`:''}</p>`).join('')}</details>`:'';
   const meals=a.meals.length?`<div class="ltsNutritionMeals">${archiveMealBlocks(a.meals)}</div><p>Refeições deste diário e desta data. Entradas repetidas não são somadas.</p>`:`<p>${a.unavailable.includes('meals')?'Não foi possível carregar as refeições. Tente atualizar.':'Não há detalhes das refeições neste diário para esta data.'}</p>`;
-  return `${header}${warning}${alternate}${metrics}${conflicts}${raw}<h3>Refeições desse dia</h3>${meals}<details data-disclosure="nutrition-diary-about"><summary>Sobre estes dados</summary><p>Consulta de um dia, independente da janela de médias acima. ${esc(sourceDisplayNote(a.source))}</p><p>Dias sem registro não são consumo zero. Um total diário não confirma que todas as refeições foram registradas.</p></details>`;
-}
-
-// Keep the historical diary and its selected period independent from the
-// seven closed days. Read the latter through the same resolver as Hoje.
-function closedWeekSummary(week){
-  const readings=[['energy','Energia','kcal'],['protein','Proteína','g'],['water','Água','mL']].map(([key,label,unit])=>{
-    const m=week.metrics[key];
-    if(m.value==null&&m.incomplete)return '';
-    const hasPending=m.points.some(point=>point.ambiguous||point.mealPending||point.needsReview);
-    const result=m.value!=null?`${v(m.value,unit)} (${m.count}/${week.bounds.days} dias)`
-      :hasPending?'aguarda conferência':m.points.some(point=>point.partial)?'só registros parciais':'sem registro';
-    return `<span data-week-intake="${key}">${label} <b>${result}</b>${m.incomplete?' · parcial':''}</span>`;
-  }).filter(Boolean);
-  if(!readings.length)return '';
-  return `<p data-nutrition-week><b>Últimos 7 dias encerrados</b> · ${fmtDate(week.bounds.start)} a ${fmtDate(week.bounds.end)}<br>Médias diárias · ${readings.join(' · ')}</p>`;
-}
-
-function personalReferences(goal){
-  if(!goal)return '';
-  const values=[['calories_kcal','kcal'],['protein_g','g de proteína'],['water_ml','mL de água']]
-    .filter(([key])=>num(goal[key])>0).map(([key,unit])=>referenceValue(goal[key],unit));
-  return values.length?`<p data-intake-targets><b>Referências diárias desde ${fmtDate(goal.effective_from)}</b> · ${values.join(' · ')}</p>`:'';
-}
-
-function historicalIntake(period,week,controls){
-  const c=homeCockpitModel(state.data,state.domainStatus,period,state.ui,week.today),n=c.r.nutrition;
-  const comparisons=c.evo.insights.nutrition.rows.filter(r=>r.comparable);
-  const contrast=comparisons.length?`<section class="ltsCockpitPanel"><header><h2>Alimentação e dias de treino</h2></header><div class="ltsNutritionDiaryMetrics">${comparisons.map(r=>`<article><span>${esc(r.label)}</span><b>${v(r.withMean,r.unit)}</b><small>Nos dias com treino registrado</small><b>${v(r.withoutMean,r.unit)}</b><small>Nos dias sem treino registrado</small></article>`).join('')}</div><p>Mesma origem alimentar; ${esc(sourceDisplayLabel(n.source,n.sources))}. Comparações de dias encerrados, com ao menos 5 valores por grupo. Descrevem o registro; não provam efeito do treino nem adequação do plano.</p></section>`:'';
-  const latestWater=c.evo.latestWater,w=c.r.water;
-  const nutrients=[['Proteína','protein_g','g'],['Energia','calories_kcal','kcal']].map(([label,key,unit])=>{
-    const count=n.counts?.[key]||0,mean=count>=5,food=n.rows.findLast(row=>num(row[key])!=null);
-    return {label,unit,mean,amount:mean?n.means[key]:food?.[key],
-      caption:mean?`Média de ${count} dias`:food&&num(food[key])!=null?`${food.knownPartial?'Diário parcial':'Último diário'} · ${fmtDate(food.date)}`:'Sem registro no período'};
-  });
-  const historicalWater=!latestWater&&w.available?diaryHydration(state.data,state.domainStatus).rows.filter(row=>row.date<c.m.current.start&&(!state.ui.reviewWaterSource||norm(row.source)===state.ui.reviewWaterSource)).sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
-  const water={label:w.partial?'Água · parcial':'Água',unit:'mL',amount:c.evo.waterMean??latestWater?.value,
-    caption:c.evo.waterMean!=null?`Média de ${w.closedRows.length} dias · último registro em ${fmtDate(latestWater.date)}`:latestWater?`Último registro · ${fmtDate(latestWater.date)}`:historicalWater?`Último registro em ${fmtDate(historicalWater.date)} · ${sourceDisplayLabel(historicalWater.source)}`:'Sem registro no período'};
-  const nutrition=n.available?nutritionPanel(c,{inlineDetails:true})
-    :'<button type="button" data-home-refresh aria-label="Atualizar Consumo e plano alimentar">Tentar carregar a alimentação</button>';
-  const hydration=w.available?waterPanel(c,{inlineDetails:true})
-    :'<button type="button" data-home-refresh aria-label="Atualizar Água consumida">Tentar carregar a água</button>';
-  const visibleIntake=[...(w.available?[water]:[]),...(n.available?nutrients:[])];
-  const averages=nutrients.filter(r=>n.available&&r.mean&&r.amount!=null).map(r=>r.label.toLowerCase());
-  if(w.available&&c.evo.waterMean!=null)averages.push('água');
-  const insight=averages.length?'Há registros suficientes para calcular '+(averages.length===1?'a média':'as médias')+' de '+new Intl.ListFormat('pt-BR').format(averages)+'.':
-    !n.available&&!w.available?'Não foi possível carregar o período.':
-    visibleIntake.some(r=>r.amount!=null)?'Há registros isolados, sem base para uma média.':'Ainda não há registros neste período.';
-  const intake=`<h2 data-week-verdict>${esc(insight)}</h2>${controls}<section class="nutritionIntake" aria-label="Consumo no período">${visibleIntake.length?`<p>${fmtDate(c.m.current.start)} a ${fmtDate(c.m.current.end)}</p><dl>${visibleIntake.map(item=>`<div><dt>${esc(item.label)}</dt><dd>${num(item.amount)==null?'—':v(item.amount,item.unit)}<small>${esc(item.caption)}</small></dd></div>`).join('')}</dl>`:''}</section>`;
-  const panels=consult('period','Consumo e fontes do período',`<div class="ltsCockpitGrid nutrition">${nutrition}${hydration}</div>`)+
-    consult('compare-week','Semana e referências',closedWeekSummary(week)+personalReferences(c.evo.currentGoal));
-  const diagnostics=`<div class="ltsEvolutionDiagnostics"><p>Diário usado nas médias: ${esc(sourceDisplayLabel(n.source,n.sources))}. Último diário: ${n.rows.length?fmtDate(n.rows.at(-1).date):'nenhum'}. Dias ausentes não representam consumo zero. Dias com totais repetidos ou conflitantes ficam fora das comparações.</p><p>A água mostra o consumo registrado em cada data. Uma atualização não confirma que a sincronização continuará automaticamente.</p><button data-route="dados">Conferir integrações ↗</button></div>`;
-  return {intake,panels,contrast,diagnostics};
+  return `${header}${warning}${alternate}${metrics}${conflicts}${raw}<h3>Refeições desse dia</h3>${meals}<details data-disclosure="nutrition-diary-about"><summary>Sobre estes dados</summary><p>Consulta do dia e do diário selecionados. ${esc(sourceDisplayNote(a.source))}</p><p>Dias sem registro não são consumo zero. Um total diário não confirma que todas as refeições foram registradas.</p></details>`;
 }
 
 const consult=(name,label,html,open=false)=>html?`<details class="nvConsult" data-disclosure="nutrition-${name}"${open?' open':''}><summary>${label}</summary>${html}</details>`:'';
 
 export function renderProductNutrition(){
-  const period=state.ui.nutritionPeriod||'7';
   const week=diaryReadings(state.data,state.domainStatus);
   const goals=state.domainStatus.goals==='ready'?state.data.goals||[]:[];
-  const comparisonPeriod=state.ui.nutritionPlanPeriod||'7';
-  const planUi={...state.ui,dashboardCalendar:undefined,dashboardMode:'period',dashboardPeriod:comparisonPeriod};
-  const plan=nutritionPlanComparison(state.data,state.domainStatus,planUi,week.today,week.metrics);
-  const nutritionPlan=plan.plan?`<label class="nutritionPlanSource">Janela do comparativo<select id="nutritionPlanPeriodProduct" data-nutrition-plan-period>${[['7','Últimos 7 dias encerrados'],['30','30 dias'],['60','60 dias'],['90','90 dias'],['6m','6 meses'],['1y','1 ano']].map(([value,label])=>`<option value="${value}" ${value===comparisonPeriod?'selected':''}>${label}</option>`).join('')}</select></label>`+renderNutritionPlanComparison(plan,{expanded:true}):'';
+  // The diary compares an individual day to the documented plan.
+  // Period comparisons use the single calendar in Tendências.
+  const planUi={...state.ui,dashboardCalendar:undefined,dashboardMode:'day',dashboardDate:week.today};
+  const plan=nutritionPlanComparison(state.data,state.domainStatus,planUi,week.today);
+  const nutritionPlan=plan.plan?renderNutritionPlanComparison(plan,{expanded:true}):'';
   const archive=nutritionArchiveModel(state.data,state.domainStatus,state.ui,week.today);
   const diary=renderArchiveDiary(archive,goals);
   // Enter through Timeline or the source links with the selected diary open.
   // Subsequent updates retain the disclosure state through the shared shell.
   const openDiary=Boolean(state.ui.nutritionDate&&!globalThis.document?.querySelector?.('.ltsNutritionProduct'));
   const history=renderArchiveControls(archive)+`<section id="nutritionArchiveDiary" class="ltsCockpitPanel ltsNutritionDiary"><header><h2>Diário alimentar selecionado</h2></header>${diary}</section>`;
-  const controls=`<div class="ltsCockpitWindow"><div class="ltsHomePeriod" role="group" aria-label="Janela de análise">${[['7','7 dias'],['30','30 dias'],['90','90 dias'],['365','1 ano'],['all','Histórico']].map(([key,label])=>`<button type="button" data-nutrition-window data-period="${key}" aria-pressed="${period===key}">${label}</button>`).join('')}</div></div>`;
-  const {intake,panels='',contrast='',diagnostics=''}=period==='7'
-    ?{intake:renderNutritionVerdict(week,goals,state.domainStatus,plan.plan,controls)}
-    :historicalIntake(period,week,controls);
   const store={data:state.data,status:state.domainStatus};
   const points={energy:week.metrics.energy.today,protein:week.metrics.protein.today};
   const refs=dailyReferences(store,week.today),decision=dailyDecision(store,week,refs);
@@ -170,11 +111,9 @@ export function renderProductNutrition(){
     'O total soma as refeições registradas. Se os diários se sobrepõem, o mesmo lançamento entra uma vez.';
   const daySources=[...new Set([points.energy,points.protein,week.metrics.water.today]
     .map(p=>p?.source).filter(Boolean).map(s=>sourceDisplayLabel(s)))];
+  const origins=[...new Set(Object.values(refs.sources||{}).map(s=>s?.origin).filter(Boolean))];
   const note=daySources.length?'<p>Registros de hoje · '+esc(daySources.join(', '))+'</p>':'';
 
-  const trends=`<details class="nvConsult nvTrends" data-disclosure="nutrition-trends" data-nutrition-week>
-    <summary>Médias por período</summary>${intake}${panels}${consult('training','Alimentação e treino',contrast)}
-  </details>`;
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
   <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Mais opções')}</header>
   <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}</h2></div>
@@ -182,14 +121,12 @@ export function renderProductNutrition(){
   ${nutritionWaterCard(week,refs)}
   ${mealJournal(store,week.today,points,true,true)}
   <div class="nvDetails">
-    ${trends}
     ${consult('archive','Histórico alimentar',history,openDiary)}
     ${consult('document','Plano alimentar',nutritionPlan)}
     ${renderGoals()}
     <details class="nvConsult" data-disclosure="nutrition-about" data-reading-about><summary>Sobre estes dados</summary>
       ${note}<p>${journalNote}</p>
-      ${weekNotes(week,goals,state.domainStatus,plan.plan)}
-      ${diagnostics}
+      ${origins.length?'<p data-reference-origin>'+esc(origins.join(' · '))+'</p>':''}
       ${consult('water-history','Histórico de água',waterHistoryBySource(state.data,state.domainStatus))}
     </details>
   </div></section>`;

@@ -43,6 +43,7 @@ const routeReadySelectors=Object.freeze({
   hoje:'.ltsHomeReference',
   timeline:'.timelineSummary',
   treinos:'.ltsTrainingReference',
+  tendencias:'.ltsTrends',
   bio:'.ltsCompositionV2',
   nutricao:'.ltsNutritionProduct',
   saude:'.ltsLabsV2',
@@ -109,9 +110,9 @@ async function waitForRoute(route){
       const rect=button.getBoundingClientRect(),style=getComputedStyle(button);
       return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>=44&&rect.left>=-1&&rect.right<=window.innerWidth+1;
     });
-    const expectedMobileRoute=['hoje','nutricao','treinos','evolucao'].includes(value)?value:'mais';
+    const expectedMobileRoute=['hoje','nutricao','treinos','tendencias','evolucao'].includes(value)?value:'mais';
     const mobileActive=mobileButtons.filter(button=>button.classList.contains('active'));
-    const mobileShellReady=window.innerWidth>840||(mobileButtons.length===5&&mobileActive.length===1&&mobileActive[0].dataset.route===expectedMobileRoute);
+    const mobileShellReady=window.innerWidth>840||(mobileButtons.length===6&&mobileActive.length===1&&mobileActive[0].dataset.route===expectedMobileRoute);
     return location.hash===`#${value}`
       &&document.body.dataset.productRoute===value
       &&Boolean(document.querySelector('#screenHost h1'))
@@ -153,8 +154,8 @@ async function assertStableMobileShell(label){
     return{desktop:false,route:document.body.dataset.productRoute||'',viewportWidth:window.innerWidth,buttons,brand:compact?mark.closest('.brand').getAttribute('aria-label')||'':brand?.textContent?.trim()||'',routeActionVisible:visible(routeAction)};
   });
   if(result.desktop)return;
-  if(result.buttons.map(button=>button.route).join(',')!=='hoje,nutricao,treinos,evolucao,mais'||result.buttons.length!==5||result.buttons.some(button=>button.width<44||button.left< -1||button.right>result.viewportWidth+1))throw new Error(`${label}: mobile navigation is not fully settled ${JSON.stringify(result.buttons)}`);
-  const expected=['hoje','nutricao','treinos','evolucao'].includes(result.route)?result.route:'mais';
+  if(result.buttons.map(button=>button.route).join(',')!=='hoje,nutricao,treinos,tendencias,evolucao,mais'||result.buttons.length!==6||result.buttons.some(button=>button.width<44||button.left< -1||button.right>result.viewportWidth+1))throw new Error(`${label}: mobile navigation is not fully settled ${JSON.stringify(result.buttons)}`);
+  const expected=['hoje','nutricao','treinos','tendencias','evolucao'].includes(result.route)?result.route:'mais';
   const active=result.buttons.filter(button=>button.active);
   if(active.length!==1||active[0].route!==expected)throw new Error(`${label}: mobile navigation has competing or incorrect active destinations ${JSON.stringify({route:result.route,expected,active})}`);
   if(!result.brand.includes('LTS Health'))throw new Error(`${label}: mobile brand is not visible`);
@@ -648,10 +649,12 @@ try{
     title:document.querySelector('.ltsCompositionV2 h1')?.textContent?.trim()||'',
     metrics:document.querySelectorAll('.ltsCompositionMetrics .ltsCompositionMetric').length,
     tabs:document.querySelectorAll('[data-composition-metric]').length,
-    chart:Boolean(document.querySelector('.ltsCompositionChart')),
+    chart:Boolean(document.querySelector('[data-disclosure="measurement-records"]:not([open]) .ltsCompositionChart')),
+    redundant:Boolean(document.querySelector('.compositionMetricDelta,.ltsCompositionChange,[data-trend-card]')),
     trust:Boolean(document.querySelector('.ltsCompositionV2 [data-reading-about]'))
   }));
-  if(compositionState.title!=='Medições'||compositionState.metrics!==3||compositionState.tabs<3||!compositionState.chart||!compositionState.trust)throw new Error(`structural Composition missing: ${JSON.stringify(compositionState)}`);
+  if(compositionState.title!=='Medições'||compositionState.metrics!==3||compositionState.tabs<3||!compositionState.chart||!compositionState.trust||compositionState.redundant)throw new Error(`structural Composition missing: ${JSON.stringify(compositionState)}`);
+  await page.locator('[data-disclosure="measurement-records"] > summary').click();
   await page.locator('[data-composition-metric="weight_kg"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-composition-metric="weight_kg"]')?.classList.contains('active'));
   await assertNoHorizontalOverflow();
@@ -755,7 +758,7 @@ try{
     return {ids,count:data?.length||0};
   });
   if(!expectedBodyOriginals||expectedBodyOriginals.count!==2||expectedBodyOriginals.ids.length!==2)throw new Error('The latest body measurement did not resolve two distinct archived originals.');
-  await page.getByRole('button',{name:/^Detalhes da medição de /}).click();
+  await page.locator('.ltsCompositionHero').getByRole('button',{name:/^Detalhes da medição de /}).click();
   const bodyDetail=page.locator('.ltsCompositionV2[data-composition-view="detail"]');
   await bodyDetail.locator('[data-body-original]').first().waitFor({timeout:30000});
   const renderedOriginals=await bodyDetail.locator('[data-body-original]').evaluateAll(links=>links.map(a=>{

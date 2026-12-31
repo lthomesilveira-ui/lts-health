@@ -66,17 +66,20 @@ test('all markers add up, including an unclassified result and one count per cat
   assert.deepEqual(state.data,before);
 });
 
-test('the measurement headline carries the delta once, other origins and sessions stay folded',()=>{
+test('measurement and training keep operational details without automatic period summaries',()=>{
   const scale=(at,weight_kg)=>({source_record_id:at,measured_at:at,source:'Origem exemplo',device_name:'Balança',weight_kg});
   reset({body:[scale('2026-01-02',85),scale('2026-01-09',86)]});
   const before=structuredClone(state.data);
   state.ui={productCompositionPeriod:'all'};
   const body=renderProductComposition();
-  assert.equal((body.match(/class="compositionMetricDelta">\+1,0 kg/g)||[]).length,1);
+  assert.doesNotMatch(body,/compositionMetricDelta|ltsCompositionChange|data-disclosure="measurement-change"|data-trend-card/);
+  assert.match(body,/<details class="pgArchive" data-disclosure="measurement-records">/);
+  assert.match(body,/86,0 kg/);
   assert.match(body,/<details class="pgArchive lrCollection" data-disclosure="measurement-history">/);
   assert.match(body,/<details data-composition-overview data-reading-about/);
   assert.equal((body.match(/data-bio-conditions/g)||[]).length,1);
   const training=renderProductTraining();
+  assert.doesNotMatch(training,/data-coach-pace|data-coach-week|coach-consistency|coach-volume|v2TrainWeek|data-trend-card/);
   assert.match(training,/<details class="tcLastSession"[^>]+data-coach-latest>/);
   assert.match(training,/Local de teste/);
   assert.match(training,/<details data-reading-about data-disclosure="coach-about">/);
@@ -120,7 +123,8 @@ test('Treinos e Progresso incluem hoje nos grupos uma única vez e mantêm os pe
     {Costas:12,Bíceps:8,Ombros:4,Peito:6,Panturrilhas:0,Trapézio:0});
   assert.deepEqual(b.quietGroups,['Trapézio','Panturrilhas']);
   const training=renderCoach(data.workouts,data,status,today,'7 dias encerrados');
-  const groups=training.split('data-coach-groups')[1].split('</summary>')[0];
+  const groups=training.split('data-coach-groups')[1].split('</details>')[0];
+  assert.doesNotMatch(groups.split('</summary>')[0],/data-coach-live|tcMuscle/);
   assert.match(groups,/25\/03–31\/03 · inclui hoje/);
   assert.match(groups,/Costas<b>12<\/b>/);
   assert.match(groups,/Panturrilhas<b>0<\/b>/);

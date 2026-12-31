@@ -9,9 +9,10 @@ import {shareWeeklyStory,printCalendarReport,updateCalendarReportSelection} from
 import {userFacingError} from './user-facing-errors.js';
 import {bodyIntervalModel} from './body-interval-model.js';
 import {downloadReferencePeriodSummary} from './home-reference-experience.js';
-import {state,routes,fixtureMode,signIn,signOut,restoreSession,subscribeAuth,uploadFile,setGlobalPeriod} from './core.js';
+import {state,fixtureMode,signIn,signOut,restoreSession,subscribeAuth,uploadFile,setGlobalPeriod} from './core.js';
 import {bindSessionEditor,closeSessionEditor} from './session-edit.js';
 import {mealAction,closeMeal,syncMealSearch} from './native-meal.js';
+import {renderTrends} from './trends.js';
 import {ensureRouteData,refreshData,renderWithDiaries,diaryCommitted,watchDiaries} from './diary-history.js';
 import {loadInitialData,isRouteReady,downloadStructuredBackup} from './data-layer.js';
 import {renderBioHub} from './bio-screen.js';
@@ -93,8 +94,9 @@ async function loadCurrentRoute(){
   if(state.session?.user?.id!==owner)return;
   await ensureRouteData(state.route,setSync);scheduleRender();
 }
-const legacyScreenRenderers={bio:renderBioHub,treinos:renderTrainingScreen,evolucao:renderEvolutionHub,analise:renderAnalysisHub,tratamentos:renderTreatmentHub,saude:renderHealthHub,nutricao:renderNutritionHub,hoje:renderTodayHub,dados:renderDataHub,timeline:renderTimelineHub};
+const legacyScreenRenderers={tendencias:renderTrends,bio:renderBioHub,treinos:renderTrainingScreen,evolucao:renderEvolutionHub,analise:renderAnalysisHub,tratamentos:renderTreatmentHub,saude:renderHealthHub,nutricao:renderNutritionHub,hoje:renderTodayHub,dados:renderDataHub,timeline:renderTimelineHub};
 const screenRenderers=fixtureMode?legacyScreenRenderers:{...legacyScreenRenderers,evolucao:renderEvolutionOverview,bio:renderProductComposition,treinos:renderProductTraining,analise:renderRecoveryDepth,saude:renderProductLabs,nutricao:renderProductNutrition,hoje:renderProductHomeReference};
+const routes=new Set(Object.keys(screenRenderers));
 const $=id=>document.getElementById(id);
 let authSubscription=null;
 let renderQueued=false;
@@ -573,6 +575,13 @@ function bindStaticEvents(){
     const timelineJump=event.target.closest('[data-timeline-jump]');if(timelineJump){openTimelineTarget(timelineJump);return;}
     const entryButton=event.target.closest('[data-entry]');if(entryButton?.dataset.entry){openEntry(entryButton.dataset.entry,entryButton.dataset.workoutPlanId);return;}
     const evidenceButton=event.target.closest('[data-evidence-route]');if(evidenceButton){event.preventDefault();setRoute(evidenceButton.dataset.evidenceRoute,{replace:false});return;}
+    const trendPeriod=event.target.closest('button[data-trend-period]');
+    if(trendPeriod&&state.route==='tendencias'){
+      state.ui.trendPeriod=Number(trendPeriod.dataset.trendPeriod)===28?28:7;
+      render();
+      document.getElementById('trendPeriod'+state.ui.trendPeriod)?.focus({preventScroll:true});
+      return;
+    }
     const homePeriod=event.target.closest('button[data-home-period]');if(homePeriod){event.preventDefault();setGlobalPeriod(homePeriod.dataset.homePeriod);render();return;}
     const periodButton=event.target.closest('button[data-period]');if(periodButton){
       event.preventDefault();

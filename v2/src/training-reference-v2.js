@@ -10,7 +10,7 @@ import {trainingSetCounts,hasReportedMeasurementIssue,setStepLabel,formatReps} f
 import {trainingSessionSummary} from './training-session-summary.js';
 import {sessionPlace,dropAction} from './session-edit.js';
 import {sessionGroupChart,sessionHistoryChart} from './training-session-visuals.js';
-import {renderTrainingPlan,trainingWeekText} from './training-plan-view.js';
+import {renderTrainingPlan} from './training-plan-view.js';
 import {workoutPlanSource} from './writes.js';
 
 const safe=(value,fallback='—')=>value==null||value===''?fallback:value;
@@ -247,13 +247,12 @@ export function renderProductTraining(){
   const view=['summary','exercises','history','exercise','progress','plan'].includes(requested)?requested:'summary';
   const firstPage=view==='summary'&&requested!=='session'&&(!selected||selected===rows[0]);
   const heading=firstPage?'Treinos':view==='plan'?'Plano x realizado':view==='progress'?'Histórico por exercício':view==='history'?'Treinos':view==='exercise'?exerciseHistoryTitle():selected?safe(selected.workout_type,'Sessão'):'Treinos';
-  const subtitle=view==='summary'?trainingWeekText(state.data,state.domainStatus):view==='plan'?'Planeje suas sessões e consulte a comparação com o plano recebido.':view==='progress'?'Escolha um exercício para ver datas, cargas e repetições registradas.':view==='history'?'Busque qualquer sessão por ano, exercício ou local.':view==='exercise'?'Datas, cargas e repetições registradas por sessão.':selected?fmtDate(selected.workout_date):'Selecione uma sessão.';
   const returnRoute=state.ui.trainingReturnRoute==='analise'?'analise':'hoje';
   return `<section class="ltsTrainingV2 ltsTrainingReference" data-training-design="visual-session" ${firstPage?'data-training-coach':''} data-training-view="${view}" data-workout-id="${esc(selected?.source_record_id||'')}">
     <header class="ltsRefTrainHeader" ${firstPage&&returnRoute==='hoje'?'data-root-training':''}><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino">${glyph('<path d="M12 5v14M5 12h14"/>',17)} Registrar treino</button>
-    ${subtitle&&view==='summary'&&!firstPage?`<details class="v2TrainWeek"><summary>${esc(subtitle.split(' · ')[2]||subtitle)} · ${esc(subtitle.split(' · ')[1]||'')}</summary><p>${esc(subtitle)}</p></details>`:view==='exercises'?`<div class="sessionInfo"><time>${esc(subtitle)}</time>${selected?sessionPlace(selected):''}</div>`:''}</header>
+    ${view==='exercises'&&selected?`<div class="sessionInfo"><time>${esc(fmtDate(selected.workout_date))}</time>${sessionPlace(selected)}</div>`:''}</header>
     ${view==='exercise'?exerciseNav():tabs(view==='progress'?'history':view)}
-    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():firstPage?renderCoach(rows,state.data,state.domainStatus,today,subtitle,selected?summaryView(selected,true):''):selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Ainda não há treinos registrados.</div>'}
+    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():firstPage?renderCoach(rows,state.data,state.domainStatus,today,selected?summaryView(selected,true):''):selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Ainda não há treinos registrados.</div>'}
     ${['summary','exercises','history'].includes(view)&&!failed(state,'exercises')&&state.data.exercises?.length?'<button type="button" class="trainingRecords" data-depth-training-view="progress">Ver todos os registros <span aria-hidden="true">›</span></button>':''}</div>
   </section>`;
 }

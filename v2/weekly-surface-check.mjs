@@ -23,16 +23,22 @@ export async function checkWeeklyAgreement(page){
     return true;
   },null,{timeout:30000});
   await page.evaluate(()=>location.hash='nutricao');
-  await page.waitForSelector('[data-nutrition-week]',{timeout:60000});
-  const trends=page.locator('[data-disclosure="nutrition-trends"]');
-  if(!await trends.evaluate(el=>el.open))await trends.locator(':scope > summary').click();
+  await page.waitForSelector('[data-nutrition-verdict]',{timeout:60000});
   const nutrition=await page.evaluate(()=>{
-    const {series}=window.__closedWeek;
-    const text=document.querySelector('[data-nutrition-week]').textContent;
-    if(!document.querySelector('[data-nutrition-window][data-period="7"][aria-pressed="true"]')||!document.querySelector('[data-nutrition-verdict]')?.innerText)return false;
-    return series.every(s=>s==='Sem registro'||text.includes(s))&&!/\b[01]\/1\b|Sem meta neste dia/i.test(document.querySelector('#screenHost').innerText);
+    const host=document.querySelector('#screenHost');
+    return host.querySelector('[data-nutrition-verdict]')?.innerText.trim()&&!!host.querySelector('[data-nutrition-water]')&&
+      !host.querySelector('[data-nutrition-week],[data-nutrition-window],[data-disclosure="nutrition-trends"],[data-trend-card]')&&
+      !/\b[01]\/1\b|Sem meta neste dia/i.test(host.innerText);
   });
-  if(!nutrition)throw new Error('Nutrition disagrees with the daily diary. Private values withheld.');
+  if(!nutrition)throw new Error('Nutrition must keep the diary and omit trend summaries.');
+  const nav=page.viewportSize().width<=840?'#mobileNav':'#primaryNav';
+  await page.locator(nav+' [data-route="tendencias"]').click();
+  const weekPeriod=page.locator('[data-trend-period="7"]');
+  await weekPeriod.waitFor({timeout:60000});
+  if(await weekPeriod.getAttribute('aria-pressed')!=='true')await weekPeriod.click();
+  await page.waitForSelector('[data-trend-period="7"][aria-pressed="true"]',{timeout:60000});
+  const cards=await page.locator('.ltsTrends [data-trend-card]').evaluateAll(nodes=>nodes.map(n=>n.dataset.trendCard).sort());
+  if(cards.join(',')!=='energy,protein,sleep,training,weight')throw Error('Missing or duplicated metric on Trends.');
   await page.evaluate(()=>location.hash='analise');
   await page.waitForSelector('#calendarReport .ltsReportKpis',{timeout:60000});
   const agreement=await page.evaluate(()=>{
@@ -46,7 +52,7 @@ export async function checkWeeklyAgreement(page){
       actual.every((s,i)=>series[i]==='Sem registro'?['—','Sem média'].includes(s):series[i].split(' ')[0]===s.split(' ')[0]);
   });
   if(!agreement)throw new Error('Closed dates or averages disagree. Private values withheld.');
-  console.log('Daily balances visible, closed dates and food, protein and water averages agree on Hoje, Nutrition and Reports.');
+  console.log('Nutrition retains the diary, Trends has five unique metrics and closed averages agree on Hoje and Reports.');
 }
 
 // Compare only within the protected browser and return a boolean. The job log
@@ -63,6 +69,7 @@ export async function checkVerdicts(page,build){
     if(!ok)throw new Error('Missing or clipped opening verdict on '+route);
   };
   await ready('treinos','.ltsTrainingReference [data-coach-verdict]');
+  if(await page.locator('[data-coach-pace],[data-coach-week],[data-disclosure="coach-consistency"],[data-disclosure="coach-volume"],.v2TrainWeek,[data-trend-card]').count())throw Error('Training duplicates a trend summary.');
   const latest=page.locator('[data-coach-latest]');
   if(!await latest.evaluate(el=>el.open))await latest.locator(':scope > summary').click();
   await page.locator('[data-training-verdict]').first().waitFor();
@@ -84,9 +91,9 @@ export async function checkVerdicts(page,build){
     const suggestion=root.querySelector('[data-next-measurement] time');
     const from=suggestion?.parentElement.parentElement.innerText.match(/bioimpedância de (\d{2})\/(\d{2})\/(\d{4})/);
     return from&&Date.parse(suggestion.dateTime)-Date.parse([from[3],from[2],from[1]].join('-'))===28*86400000&&
-      !!root.querySelector('.compositionMetricDelta')&&/hidratação.*horário.*manhã.*jejum.*treinar/.test(text)&&
+      !root.querySelector('.compositionMetricDelta,.ltsCompositionChange,[data-trend-card]')&&!!root.querySelector('[data-disclosure="measurement-records"]')&&/hidratação.*horário.*manhã.*jejum.*treinar/.test(text)&&
       !/necessárias duas medições|Sem par comparável/.test(root.innerText);
-  }))throw Error('Composition pair, measurement context or suggested date missing.');
+  }))throw Error('Measurement records, context or suggested date missing, or duplicated trend found.');
   await ready('saude','#labVerdictTitle');
   if(!await page.evaluate(()=>{
     const overview=document.querySelector('.ltsLabVerdict'),marker=document.querySelector('.ltsLabsHero');
@@ -126,7 +133,7 @@ export async function checkVerdicts(page,build){
   }))throw Error('Source recency or follow-up actions missing, or water headline still visible.');
   const navigation=await page.evaluate(()=>{
     const keys=id=>[...document.querySelectorAll(id+' [data-route]')].map(b=>b.dataset.route);
-    return keys('#mobileNav').join(',')==='hoje,nutricao,treinos,evolucao,mais'&&
+    return keys('#mobileNav').join(',')==='hoje,nutricao,treinos,tendencias,evolucao,mais'&&
       keys('#moreSheet').join(',')==='bio,saude,analise,tratamentos,dados'&&
       document.querySelectorAll('#moreSheet .sheetPanel button:not(#closeMore)').length===5&&
       !!document.querySelector('#screenHost [data-all-records]');

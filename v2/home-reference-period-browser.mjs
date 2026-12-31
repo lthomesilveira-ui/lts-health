@@ -167,7 +167,7 @@ try{
       if(!sparse){const content=await page.locator('.healthMetricGrid,.healthGuidance,.healthContextGrid').evaluateAll(nodes=>nodes.map(node=>node.textContent.replace(/\s+/g,' ').trim()));if(label==='desktop')desktopContent=content;else assert.deepEqual(content,desktopContent,'every responsive size retains all values, sources, insights and domain context');}
       assert.deepEqual(await page.locator('[data-study-domain]').evaluateAll(nodes=>nodes.map(node=>node.dataset.studyDomain)),['training','labs','protocols','body']);
       await quality(page,`${name}/default`);
-      if(width<=840){assert.deepEqual(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.map(node=>node.dataset.route)),['hoje','nutricao','treinos','evolucao','mais']);assert.ok(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.every(node=>node.getBoundingClientRect().height>=44)));}
+      if(width<=840){assert.deepEqual(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.map(node=>node.dataset.route)),['hoje','nutricao','treinos','tendencias','evolucao','mais']);assert.ok(await page.locator('#mobileNav [data-route]').evaluateAll(nodes=>nodes.every(node=>node.getBoundingClientRect().height>=44)));}
       await capture(page,`${name}-period-7-top`);
       await openDetails(page,'[data-disclosure="cockpit-details"]');
       for(const [section,selector] of [['metrics','.healthMetricGrid'],['guidance','.healthGuidance'],['training','[data-study-domain="training"]'],['labs','[data-study-domain="labs"]'],['protocols','[data-study-domain="protocols"]'],['body','[data-study-domain="body"]']])await capture(page,`${name}-${section}`,selector);
@@ -252,7 +252,7 @@ try{
       await visitAndReturn(page,width,'treinos',page.locator('[data-study-domain="training"] [data-route="treinos"]').last(),{mode:'period',period:'90',sources:{water:sourceB}});
       // Body and labs have their own windows. Home must not truncate or overwrite them.
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="bio"]').click();}else await page.locator('#primaryNav [data-route="bio"]').click();
-      await page.waitForSelector('.ltsCompositionV2');
+      await page.waitForSelector('.ltsCompositionV2');await openDetails(page,'[data-disclosure="measurement-records"]');
       assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').getAttribute('aria-pressed'),'true','body defaults to its own recent year while Home remains 90 days');
       await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').click();
       assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').getAttribute('aria-pressed'),'true','the complete observed history remains an explicit choice');
@@ -266,7 +266,7 @@ try{
       assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'90','body 30 days must not change Home 90 days');
       await selectPeriod(page,'7');
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="bio"]').click();}else await page.locator('#primaryNav [data-route="bio"]').click();
-      await page.waitForSelector('.ltsCompositionV2');assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="30"]').getAttribute('aria-pressed'),'true','body keeps its selected window after Home changes to 7 days');
+      await page.waitForSelector('.ltsCompositionV2');await openDetails(page,'[data-disclosure="measurement-records"]');assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="30"]').getAttribute('aria-pressed'),'true','body keeps its selected window after Home changes to 7 days');
       assert.equal(await page.locator('.ltsCompositionChart circle').count(),sparse?1:2);
       await page.locator('.ltsCompositionV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'7');
       await selectPeriod(page,'90');
@@ -282,20 +282,22 @@ try{
       await selectPeriod(page,'90');
       if(width<=840){await page.locator('#mobileNav [data-route="nutricao"]').click();}else await page.locator('#primaryNav [data-route="nutricao"]').click();
       await page.waitForSelector('.ltsNutritionProduct');
-      assert.equal(await page.locator('[data-nutrition-window][data-period="7"]').getAttribute('aria-pressed'),'true','Nutrition opens on seven completed days independently of Home');
-      await openDetails(page,'[data-disclosure="nutrition-trends"]');
-      await page.locator('[data-nutrition-window][data-period="30"]').click();
-      await page.waitForSelector('[data-nutrition-window][data-period="30"][aria-pressed="true"]');
+      assert.equal(await page.locator('[data-nutrition-window],[data-disclosure="nutrition-trends"],[data-trend-card]').count(),0);
+      await page.locator((width<=840?'#mobileNav':'#primaryNav')+' [data-route="tendencias"]').click();
+      await page.waitForSelector('[data-trend-period="7"][aria-pressed="true"]');
+      await page.locator('[data-trend-period="28"]').click();
+      await page.waitForSelector('[data-trend-period="28"][aria-pressed="true"]');
+      assert.equal(await page.locator('[data-trend-card]').count(),5);
       await returnHome(page,width);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'90');
       // A calendar year is not always 365 days: unrelated domain selection must
       // not silently rewrite Home's separately selected 12-month calendar.
       await selectPeriod(page,'1y');
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="bio"]').click();}else await page.locator('#primaryNav [data-route="bio"]').click();
-      await page.waitForSelector('.ltsCompositionV2');await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').click();
+      await page.waitForSelector('.ltsCompositionV2');await openDetails(page,'[data-disclosure="measurement-records"]');await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').click();
       await page.locator('.ltsCompositionV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'1y','365-day domain window cannot redefine Home calendar-year bounds');
       await selectPeriod(page,'all');
       if(width<=840){await page.locator('#mobileNav [data-route="mais"]').click();await page.locator('#moreSheet [data-route="bio"]').click();}else await page.locator('#primaryNav [data-route="bio"]').click();
-      await page.waitForSelector('.ltsCompositionV2');assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').getAttribute('aria-pressed'),'true','Home history cannot reset an explicit 365-day body window');
+      await page.waitForSelector('.ltsCompositionV2');await openDetails(page,'[data-disclosure="measurement-records"]');assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').getAttribute('aria-pressed'),'true','Home history cannot reset an explicit 365-day body window');
       assert.equal(await page.locator('.ltsCompositionChart circle').count(),sparse?2:6);
       await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').click();assert.equal(await page.locator('.ltsCompositionChart circle').count(),sparse?2:7);
       await page.locator('.ltsCompositionV2>.ltsPageHeader .ltsBack').click();await stableHome(page);assert.equal(await page.locator('[data-dashboard-period]').inputValue(),'all');

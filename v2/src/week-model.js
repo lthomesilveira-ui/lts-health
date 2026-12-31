@@ -108,15 +108,18 @@ export function readings(store,period='7',today=localDay()){
 // Adapt the historical routes to the exact same ranking, overlap resolution
 // and denominators as Hoje. Synthetic archive rows already exist in mealEntries.
 export function diaryReadings(data,status,period='7',today=localDay()){
+  return readings(diaryStore(data,status),period,today);
+}
+export function diaryStore(data,status){
   const rows=data.sourceMetrics||[],daily={...data},health={...status};
   for(const [key,[,type]] of Object.entries(metrics)){
     daily[key]=rows.filter(r=>r.metric_type===type||key==='water'&&r.metric_type==='dietary_water_source_total_ml');
     health[key]=status.sourceMetrics;
   }
   daily.nutrition=(data.weekNutrition||data.nutrition||[]).filter(row=>!String(row.source_record_id||'').startsWith('native-food:'));
-  return readings({data:daily,status:health},period,today);
+  return {data:daily,status:health};
 }
-function uniqueSessions(rows){
+export function uniqueSessions(rows){
   const byId=new Map(),conflicts=new Set();
   for(const w of rows||[]){
     if(!w.source_record_id||!w.is_canonical||w.record_status==='quarantined')continue;

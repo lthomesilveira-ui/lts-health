@@ -151,23 +151,28 @@ async function runSurface(page,{label,mobile,appUrl,evidenceDir,owner,expectedBu
   },
   water:async()=>{
    await visit('nutricao');
-   await revealReading('nutrition-trends');
-   await activate(page.locator('.ltsHomePeriod [data-period="90"]'));
-   await page.waitForFunction(()=>{const {state}=window.__ownerBrowserAudit;return state.ui.nutritionPeriod==='90'&&document.querySelector('.ltsHomePeriod [data-period="90"]')?.getAttribute('aria-pressed')==='true';});
-   const periodDetails=page.locator('[data-disclosure="nutrition-period"]');
-   if(!await periodDetails.evaluate(el=>el.open))await activate(periodDetails.locator(':scope > summary'));
-   await page.getByRole('heading',{name:'Água consumida',exact:true}).waitFor();
+   await revealReading('nutrition-about');
+   await revealReading('nutrition-water-history');
+   const history=page.getByRole('region',{name:'Histórico de água por origem',exact:true});
+   await history.waitFor();
    const matches=await page.evaluate(async()=>{
-    const {state,fmtDate,fmtNum}=await import('./src/core.js'),{homeCockpitModel}=await import('./src/home-cockpit.js');
-    const c=homeCockpitModel(state.data,state.domainStatus,state.ui.nutritionPeriod||state.ui.analysisPeriod||'90',state.ui),last=c.evo.latestWater;
-    const panel=[...document.querySelectorAll('.ltsCockpitPanel')].find(node=>node.querySelector('h2')?.textContent==='Água consumida');
-    return {waterPanel:Boolean(panel),waterAvailable:Boolean(c.r.water.available),waterHistory:Boolean(last),
-     waterCaption:Boolean(last&&panel?.querySelector('.ltsCockpitCaption')?.textContent===`${fmtDate(last.date)} · consumo registrado`),
-     waterValue:Boolean(last&&panel?.textContent.includes(`${fmtNum(last.value,0)} mL`)),waterAbsence:Boolean(panel?.textContent.includes('dias ausentes não são zero')),
-     waterToday:Boolean(last&&(last.date>=c.m.today||!c.r.water.rows.some(row=>row.date===c.m.today)))};
+    const {state,fmtDate,fmtNum}=await import('./src/core.js');
+    const {originalMyFitnessPalWater,latestIPhoneWaterDate}=await import('./src/water-source-review.js');
+    const {diaryReadings}=await import('./src/week-model.js');
+    const rows=state.data.sourceMetrics||[],archive=rows.filter(originalMyFitnessPalWater);
+    const last=archive.sort((a,b)=>b.metric_date.localeCompare(a.metric_date))[0],phone=latestIPhoneWaterDate(rows);
+    const panel=document.querySelector('[aria-label="Histórico de água por origem"]');
+    const summary=panel?.querySelector('.ltsWaterArchiveSummary')?.innerText;
+    const water=diaryReadings(state.data,state.domainStatus).metrics.water.today;
+    const today=document.querySelector('[data-nutrition-water] .nvWaterSummary strong')?.innerText;
+    return {waterPanel:Boolean(panel),waterAvailable:state.domainStatus.sourceMetrics==='ready',waterHistory:Boolean(last&&summary),
+     waterCaption:Boolean(last&&summary?.includes(fmtDate(last.metric_date))&&(!phone||panel.innerText.includes(fmtDate(phone)))),
+     waterValue:Boolean(last&&summary?.includes(fmtNum(last.value,0)+' mL')),
+     waterAbsence:!document.querySelector('[data-disclosure="nutrition-period"],[data-disclosure="nutrition-trends"]'),
+     waterToday:Boolean(today&&(water.ambiguous?/Conciliar|Sem total confirmado/.test(today):water.value>0?today.includes(fmtNum(water.value,0)):/Sem registro|Sem total|indisponível/i.test(today)))};
    });
    requireCheck(Object.values(matches).every(value=>value===true),'water',matches);await geometry(page);
-   await page.getByRole('heading',{name:'Água consumida',exact:true}).scrollIntoViewIfNeeded();
+   await history.scrollIntoViewIfNeeded();
    await page.screenshot({path:`${evidenceDir}/owner-${label}-water-history.png`,fullPage:true});
   },
   receipts:async()=>{

@@ -98,7 +98,7 @@ globalThis.location={search:'?fixture=1'};
 const {state}=await import('../src/core.js');
 const {renderHealthDashboard}=await import('../src/health-dashboard.js');
 const {renderProductNutrition}=await import('../src/nutrition-product.js');
-test('Dashboard summary remains byte-identical; the new card follows insights and nutrition uses its own period',()=>{
+test('Dashboard summary remains byte-identical and nutrition compares the intended window',()=>{
   const{data,status}=fixture(),before=structuredClone(data),withPlan=renderHealthDashboard(data,status,dayUi,testToday);
   const withoutPlan=renderHealthDashboard({...data,nutritionPlans:[]},status,dayUi,testToday);
   const summary=html=>html.match(/<section class="healthMetricGrid\b[^"]*"[\s\S]*?<\/section>/)[0];
@@ -109,7 +109,11 @@ test('Dashboard summary remains byte-identical; the new card follows insights an
   const previous={data:state.data,domainStatus:state.domainStatus,ui:state.ui};
   try{
     state.data=data;state.domainStatus=status;state.ui={nutritionPeriod:'365',dashboardMode:'day',nutritionPlanRetrospective:true};
-    const html=renderProductNutrition();assert.match(html,/data-nutrition-plan/);assert.match(html,/médias por dia observado/);
+    const html=renderProductNutrition();assert.match(html,/data-nutrition-plan/);
+    if(import.meta.url.includes('/v2/')){
+      assert.equal((html.match(/Valor registrado no dia/g)||[]).length,6);
+      assert.doesNotMatch(html,/médias por dia observado|nutritionPlanPeriodProduct|data-nutrition-window/);
+    }else assert.match(html,/médias por dia observado/);
     assert.equal(state.ui.dashboardMode,'day','nutrition-route calendar adaptation never changes the dashboard choice');
   }finally{Object.assign(state,previous);}
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');

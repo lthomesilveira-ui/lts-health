@@ -149,7 +149,10 @@ try{
   await page.locator('#productLabQuery').fill('Marcador 22');assert.equal(await page.locator('#productLabMarkerSelect option').count(),2);await page.locator('[data-lab-marker="marcador 22"]').click();await overflow(page);
   if(label!=='small')await page.screenshot({path:`${dir}/synthetic-${label}-labs.png`});
 
-  await goto(page,'bio','[data-composition-overview]');
+  await goto(page,'bio','[data-disclosure="measurement-records"] > summary');
+  assert.equal(await page.locator('.compositionMetricDelta,.ltsCompositionChange,[data-disclosure="measurement-change"]').count(),0);
+  assert.equal(await page.locator('#productCompositionTrend').isVisible(),false);
+  await revealReading(page,'measurement-records');
   assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').getAttribute('aria-pressed'),'true','Composition opens its own recent-year default independently of Home');
   assert.equal(await page.locator('.ltsCompositionChart circle').count(),0,'older observations are not substituted into the recent window');
   await revealReading(page,'measurements-about');
@@ -166,17 +169,20 @@ try{
   assert.equal(await page.locator('.ltsCompositionChart circle.selected title').textContent(),'10/01/2024: 30,0 kg','selected point binds that date to the original observed value');
   assert.equal(await page.locator('.ltsCompositionChart .ltsPointReadout p[role="status"] b').innerText(),'30,0 kg');
   assert.equal(await page.locator('.ltsCompositionChart .ltsPointReadout p[role="status"] span').innerText(),'Teste','selected point exposes its original source, not an invented device');
-  const pointDetail=page.locator('.ltsCompositionV2>[data-depth-composition-record]');
+  const pointDetail=page.locator('#productCompositionTrend [data-depth-composition-record]');
   assert.match(await pointDetail.innerText(),/10\/01\/2024/,'the contextual detail action follows the explicitly selected point');
   await pointDetail.click();await page.waitForSelector('[data-composition-view="detail"]');
   assert.match(await page.locator('.ltsHistoryContext').innerText(),/10\/01\/2024/);
   await revealReading(page,'measurement-source');
   assert.equal(await page.locator('[data-disclosure="measurement-source"] b').first().innerText(),'Teste','detail keeps the selected point source');
   await page.locator('[data-depth-composition-back]').last().click();
+  await revealReading(page,'measurement-records');
   assert.equal(await page.locator('#productCompositionPoint').inputValue(),'9','return keeps the selected chart point');
   await page.locator('#productCompositionPoint').focus();await page.locator('#productCompositionPoint').press('ArrowDown');
   assert.equal(await page.locator('#productCompositionPoint').evaluate(el=>el===document.activeElement),true,'historical measurement selector retains keyboard focus');
   await page.locator('[data-composition-metric="weight_kg"]').click();assert.equal(await page.locator('[data-composition-metric="weight_kg"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.ltsCompositionChart .ltsDepthPlot').count(),0,'weight lookup is a raw record, not a trend');
+  assert.equal(await page.locator('#productCompositionPoint option').count(),30);
   await revealReading(page,'measurement-history');
   const ids=[];for(let i=0;i<4;i++){ids.push(...await page.locator('.ltsCompositionHistoryList [data-depth-composition-record]').evaluateAll(es=>es.map(e=>e.dataset.depthCompositionRecord)));if(i<3)await page.locator('[data-depth-page="productCompositionPage"]').last().click();}
   assert.equal(new Set(ids).size,30,'all body records past former 8 cap');await page.locator('.ltsCompositionHistoryList [data-depth-composition-record]').last().click();
@@ -188,14 +194,17 @@ try{
   if(label!=='small')await page.screenshot({path:`${dir}/synthetic-${label}-measurement.png`});
   await page.locator('[data-depth-composition-back]').last().click();assert.equal(await page.locator('.ltsCompositionHistoryList [data-depth-composition-record]').last().getAttribute('data-depth-composition-record'),'b-0');
   assert.equal(await page.locator('[data-disclosure="product-composition-compare"]').count(),0,'all-source observed history does not offer cross-source comparisons');
+  await revealReading(page,'measurement-records');
   await page.locator('#productCompositionSource').selectOption({label:'Teste'});
+  assert.equal(await page.locator('#productCompositionPoint option').count(),28,'all original weights remain available by date');
+  await page.locator('[data-composition-metric="fat_mass_kg"]').click();
   assert.equal(await page.locator('.ltsCompositionChart circle').count(),28,'all model-unknown observations remain visible');
   assert.equal(await page.locator('.ltsCompositionChart .ltsDepthLine').count(),0,'unknown model cannot create a connected line');
   assert.equal(await page.locator('[data-disclosure="product-composition-compare"]').count(),0,'unknown model cannot create an automatic difference');
   await page.locator('#productCompositionSource').selectOption({label:'Modelo sintético de teste'});
   assert.equal(await page.locator('.ltsCompositionChart circle').count(),2,'the documented synthetic cohort is separate');
   assert.equal(await page.locator('.ltsCompositionChart .ltsDepthLine').count(),1);
-  const selectedDetail=page.locator('.ltsCompositionV2>[data-depth-composition-record]');
+  const selectedDetail=page.locator('#productCompositionTrend [data-depth-composition-record]');
   assert.equal(await selectedDetail.getAttribute('data-depth-composition-record'),'b-1','the contextual detail action follows the selected source');
   assert.match(await selectedDetail.innerText(),/02\/01\/2024/,'the contextual detail action names the selected measurement date');
   await selectedDetail.click();await page.waitForSelector('[data-composition-view="detail"]');
@@ -203,8 +212,8 @@ try{
   await revealReading(page,'measurement-source');
   assert.equal(await page.locator('[data-disclosure="measurement-source"] b').first().innerText(),'Modelo sintético de teste','detail keeps the selected source');
   await page.locator('[data-depth-composition-back]').last().click();
-  assert.equal(await page.locator('#productCompositionSource option:checked').innerText(),'Modelo sintético de teste','return keeps the selected source');
-  await revealReading(page,'measurement-change');
+  await revealReading(page,'measurement-records');
+  assert.equal(await page.locator('#productCompositionSource option:checked').textContent(),'Modelo sintético de teste','return keeps the selected source');
   await page.locator('[data-disclosure="product-composition-compare"] summary').click();await page.locator('#productCompareA').selectOption('b-0');await page.locator('#productCompareB').selectOption('b-1');assert.ok(await page.locator('[data-disclosure="product-composition-compare"]').getAttribute('open')!==null);
   assert.match(await page.locator('[data-disclosure="product-composition-compare"]').innerText(),/Peso\s*\+1,0 kg/,'positive control compares only the two documented records');await overflow(page);
 

@@ -86,7 +86,8 @@ try{
   }
   if(!sparse){
    const areas=[
-    ['nutricao','.nutritionIntake','.nutritionIntake','.ltsNutritionArchive'],
+    origin.pathname==='/v2/'?['nutricao','[data-nutrition-verdict]','[data-nutrition-verdict]','.ltsNutritionArchive']:
+      ['nutricao','.nutritionIntake','.nutritionIntake','.ltsNutritionArchive'],
     ['timeline','#timelineDomain','.timelineGroups','.timelineAreaTotals'],
     origin.pathname==='/v2/'?['tratamentos','[data-protocol-verdict]','[data-protocol-verdict]','.protocolSummaryGrid']:
       ['tratamentos','[data-latest-applications]','[data-latest-applications]','.protocolSummaryGrid'],
@@ -104,8 +105,8 @@ try{
      if(route==='nutricao'){
        assert.ok(await page.locator('[data-nutrition-verdict]').isVisible());
        assert.equal(await page.locator('[data-meal-block]').count(),4);
-       assert.equal(await page.locator('.nutritionIntake').isVisible(),false);
-       await open('nutrition-trends');
+       assert.equal(await page.locator('.nutritionIntake,[data-disclosure="nutrition-trends"],[data-trend-card]').count(),0);
+       assert.ok(await page.locator('[data-nutrition-water]').isVisible());
      }
      if(route==='analise'){
        assert.equal(await page.locator('[data-period-summary] [data-report-kpi]').count(),4);
@@ -134,13 +135,18 @@ try{
      // comparison controls. The documented-plan suite covers the other case.
      if(origin.pathname==='/v2/')assert.equal(await page.locator('.nutritionPlanSource').count(),0);
      if(origin.pathname==='/v2/'){
-      assert.equal(await page.locator('[data-nutrition-window][data-period="7"]').getAttribute('aria-pressed'),'true');
-      assert.ok(await page.locator('[data-nutrition-verdict]').isVisible());
-      assert.deepEqual(await page.locator('.nutritionIntake [data-week-intake]').evaluateAll(rows=>rows.map(row=>row.dataset.weekIntake)),['energy','protein','water']);
-      for(const label of ['Energia','Proteína','Água'])assert.ok((await page.locator('.nutritionIntake').innerText()).includes(label));
-     }else assert.deepEqual(await page.locator('.nutritionIntake dt').allTextContents(),['Água','Proteína','Energia']);
-     await page.locator('[data-period="30"]').click();
-     await page.waitForFunction(()=>document.querySelector('.ltsNutritionProduct [data-period="30"]')?.getAttribute('aria-pressed')==='true');
+      assert.equal(await page.locator('[data-nutrition-window],[data-week-intake]').count(),0);
+      assert.ok(await page.locator('[data-fast-search]').isVisible());
+      await page.locator((width<=840?'#mobileNav':'#primaryNav')+' [data-route="tendencias"]').click();
+      await page.waitForSelector('[data-trend-period="7"][aria-pressed="true"]');
+      assert.equal(await page.locator('[data-trend-card]').count(),5);
+      await page.locator('[data-trend-period="28"]').click();
+      await page.waitForSelector('[data-trend-period="28"][aria-pressed="true"]');
+     }else{
+      assert.deepEqual(await page.locator('.nutritionIntake dt').allTextContents(),['Água','Proteína','Energia']);
+      await page.locator('[data-period="30"]').click();
+      await page.waitForFunction(()=>document.querySelector('.ltsNutritionProduct [data-period="30"]')?.getAttribute('aria-pressed')==='true');
+     }
     }
     if(route==='tratamentos'&&origin.pathname==='/v2/'){
      assert.ok(await page.locator('[data-protocol-verdict]').innerText());

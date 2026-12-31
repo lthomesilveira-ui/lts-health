@@ -1,8 +1,8 @@
 import {bioNote,nextMeasurement} from './body-guidance.js';
 import {selectedCalendar} from './home-period-model.js';
 import {state,esc,fmtDate,fmtNum,num,norm,countLabel} from './core.js';
-import {validDay,rowKey,pageOf,pager,years,yearFilter,seriesWindow,periodControl,pointChart,emptyCard,errorCard,failed,valueText,differenceText} from './history-tools.js';
-import {localHealthDay,bodySourceLabel,bodyMetricSeries,bodyEvidenceCohort,contextChart} from './health-context.js';
+import {validDay,rowKey,pageOf,pager,years,yearFilter,periodControl,pointChart,emptyCard,errorCard,failed,valueText,differenceText} from './history-tools.js';
+import {localHealthDay,bodySourceLabel,bodyEvidenceCohort} from './health-context.js';
 import {renderBodyOriginals} from './body-original-link.js';
 import {progressPhotosControl} from './progress-photos.js';
 
@@ -16,10 +16,7 @@ const identity=bodyEvidenceCohort;
 const unknown=new Set(['unknown','unknown model','unknown source','not informed','not provided','not available','not recorded','unspecified','não especificado','nao especificado','não informado','não informada','não disponível','origem não informada','modelo não informado','desconhecido','desconhecida','n/a','na','null','none','—','-'].map(norm));
 const known=v=>typeof v==='string'&&Boolean(norm(v)&&!unknown.has(norm(v))&&!/^(unknown(?: |$)|nao (?:informad|identificad|registrad)|sem informacao|unreported$|not documented$)/.test(norm(v)));
 const documentedSeries=rows=>rows.length>1&&rows.every(r=>known(r.device_name)&&known(r.source)&&norm(r.device_name)===norm(rows[0].device_name)&&norm(r.source)===norm(rows[0].source));
-const sourceDisplay=row=>{
-  const raw=String(row?.source_name||row?.source||row?.source_family||'').trim();
-  return bodySourceLabel(row);
-};
+const sourceDisplay=bodySourceLabel;
 export function compositionModel(){
   const all=(state.data.body||[]).map((r,i)=>({...r,__key:rowKey(r,i)})).sort((a,b)=>String(a.measured_at||'').localeCompare(String(b.measured_at||'')));
   const counts=new Map();for(const row of all){const d=validDay(row.measured_at);if(d)counts.set(d,(counts.get(d)||0)+1);}
@@ -37,13 +34,11 @@ export function compositionModel(){
   for(const row of all)row.__linkable=all.filter(other=>other.__key===row.__key).length===1;
   return{all,windowRows,bounds,counts,unique,latest,origins,source,series,period,recent,year,history,record};
 }
-const metricTile=(label,value,unit,change)=>`<div class="ltsCompositionMetric"><span>${esc(label)}</span><b>${num(value)==null?'—':fmtNum(value,1)}${num(value)==null?'':` <small>${esc(unit)}</small>`}</b>${change?`<small class="compositionMetricDelta">${esc(change)}</small>`:''}</div>`;
-function header(detail=false,verdict='Medições do histórico corporal'){
-  const line=typeof verdict==='string'?esc(verdict):
-    `${esc(verdict.label)} <span class="compositionMetricDelta">${esc(verdict.delta)}</span> desde ${esc(verdict.date)}`;
+const metricTile=(label,value,unit)=>`<div class="ltsCompositionMetric"><span>${esc(label)}</span><b>${num(value)==null?'—':fmtNum(value,1)}${num(value)==null?'':` <small>${esc(unit)}</small>`}</b></div>`;
+function header(detail=false){
   return `<header class="ltsPageHeader"><h1 tabindex="-1" id="productCompositionTitle">${detail?'Detalhes da medição':'Medições'}</h1>
     <button class="ltsRoundAction" data-entry="body" aria-label="Registrar bioimpedância">+</button>
-    <p>${detail?'Valores registrados e análise segmentar':line}</p>
+    <p>${detail?'Valores registrados e análise segmentar':'Registre ou consulte uma medição corporal.'}</p>
     ${detail?'<button class="ltsBack" data-depth-composition-back>‹ Voltar ao histórico</button>':'<button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button>'}</header>`;
 }
 function detailValue(label, value, unit='', digits=1, maxDigits=digits){
@@ -92,44 +87,56 @@ function comparison(model){
   return `<details class="ltsCompareDisclosure" data-disclosure="product-composition-compare"><summary>Comparar duas medições desta origem</summary><div class="ltsFilters">${select('productCompareA','De',a)}${select('productCompareB','Até',b)}</div>${a.__key===b.__key?emptyCard('Escolha duas medições diferentes.'):validDay(a.measured_at)>validDay(b.measured_at)?emptyCard('A data inicial precisa vir antes da data final.'):`<div class="ltsDetailGrid">${Object.entries(compositionMetrics).map(([key,meta])=>`<div><span>${esc(meta.label)}</span><b>${esc(differenceText(b[key],a[key],meta.deltaUnit||meta.unit))}</b></div>`).join('')}</div>`}</details>`;
 }
 
+function detailsButton(record){
+  return record?`<button type="button" class="ltsDepthLink" data-depth-composition-record="${esc(record.__key)}" ${record.__linkable?'':'disabled title="Identidade documental ambígua"'}>Detalhes da medição de ${esc(fmtDate(record.measured_at))} ›</button>`:'';
+}
+
+// Look up a recorded weight by date and source. Only Tendências aggregates
+// weight across periods. Composition-specific measures retain their raw plot.
+function weightRecord(rows,selected){
+  if(!rows.length)return emptyCard('Nenhum peso registrado nesta seleção.');
+  return `<div class="ltsPointReadout"><label class="ltsField">Data da medição<select id="productCompositionPoint" data-depth-field="productCompositionPoint">${rows.map((r,i)=>`<option value="${i}" ${r===selected?'selected':''}>${esc(fmtDate(r.measured_at))}</option>`).join('')}</select></label>
+    <p role="status"><b>${esc(valueText(selected.weight_kg,'kg'))}</b><span>${esc(sourceDisplay(selected))}</span></p></div>`;
+}
+
 export function renderProductComposition(){
   const photos=progressPhotosControl();
   if(failed(state,'body'))return `<section class="ltsCompositionV2 bodyVisual">${header()}${photos}${errorCard('As medições corporais não carregaram agora.')}</section>`;
   const m=compositionModel();
   if(m.record)return renderRecordDetail(m);
   if(!m.all.length)return `<section class="ltsCompositionV2 bodyVisual">${header()}${photos}${emptyCard('Registre sua primeira medição com o botão +.')}</section>`;
+  const today=localHealthDay();
+  const newest=m.all.findLast(r=>validDay(r.measured_at)&&validDay(r.measured_at)<=today);
+  const last=newest&&m.counts.get(validDay(newest.measured_at))===1?newest:null;
   const metric=compositionMetrics[state.ui.productCompositionMetric]?state.ui.productCompositionMetric:'body_fat_pct',meta=compositionMetrics[metric];
   const observed=m.windowRows.filter(r=>m.source==='all'||identity(r)===m.source);
-  const newest=observed.at(-1),last=newest&&m.counts.get(validDay(newest.measured_at))===1?newest:null;
-  const previous=last&&observed.findLast(row=>validDay(row.measured_at)<validDay(last.measured_at)&&identity(row)===identity(last));
-  const baseline=previous&&m.counts.get(validDay(previous.measured_at))===1&&documentedSeries([previous,last])?previous:null;
-  const changedKey=baseline&&['body_fat_pct','skeletal_muscle_mass_kg','weight_kg'].find(key=>num(last[key])!=null&&num(baseline[key])!=null);
-  const verdict=changedKey
-    ?{label:compositionMetrics[changedKey].label,delta:num(last[changedKey])===num(baseline[changedKey])?'sem mudança':differenceText(last[changedKey],baseline[changedKey],compositionMetrics[changedKey].deltaUnit||'kg'),date:fmtDate(baseline.measured_at)}
-    :last?'Registre outra medição no mesmo aparelho para comparar.':newest?'Confira os registros da última data.':'Sem medição no período selecionado.';
-  const measuredTile=(label,key,unit)=>{
-    const change=key!==changedKey&&baseline&&num(baseline[key])!=null&&num(last[key])!=null?differenceText(last[key],baseline[key],compositionMetrics[key].deltaUnit||unit):'';
-    return metricTile(label,last[key],unit,change);
-  };
-  const first=m.recent[0],end=m.recent.at(-1),originName=m.source==='all'?'Todas as origens, sem comparação entre elas':m.origins.find(([key])=>key===m.source)?.[1]||'Origem não informada';
-  const chartRows=observed.filter(r=>num(r[metric])!=null).sort((a,b)=>validDay(a.measured_at).localeCompare(validDay(b.measured_at)));
+  const originName=m.source==='all'?'Todas as origens, sem comparação entre elas':m.origins.find(([key])=>key===m.source)?.[1]||'Origem não informada';
+  const chartRows=observed.filter(r=>['string','number'].includes(typeof r[metric])&&num(r[metric])!=null);
   const pointIndex=state.ui.productCompositionPoint;
   const selectedPoint=pointIndex!=null&&/^\d+$/.test(String(pointIndex))?chartRows[Number(pointIndex)]||null:null;
-  const detailRecord=selectedPoint||(m.source==='all'?last:end);
-  return `<section class="ltsCompositionV2 bodyVisual" data-composition-view="overview">${header(false,verdict)}
-    ${last?`<section class="ltsCompositionHero ltsCompositionHeroCompact"><div class="ltsCompositionHeroTop"><div><span>Última medição</span><small>${esc(fmtDate(last.measured_at))}</small></div></div><div class="ltsCompositionMetrics">${measuredTile('Peso','weight_kg','kg')}${measuredTile('Gordura','body_fat_pct','%')}${measuredTile('Músculo','skeletal_muscle_mass_kg','kg')}</div></section>`:emptyCard('Sem medição única na data mais recente desta seleção. O histórico completo continua disponível abaixo.')}
-    <section class="ltsSection ltsCompositionTrend" id="productCompositionTrend"><div class="ltsCompositionTabs" role="group" aria-label="Métrica de composição">${Object.entries(compositionMetrics).map(([key,v])=>`<button type="button" data-composition-metric="${key}" class="${key===metric?'active':''}" aria-pressed="${key===metric}">${key==='body_fat_pct'?'Gordura %':esc(v.short)}</button>`).join('')}</div><div class="bodySurface"><h2 tabindex="-1">${esc(meta.label)} <small>· ${esc(meta.unit)}</small></h2><div class="ltsCompositionChart"${last&&chartRows.at(-1)===last&&(!selectedPoint||selectedPoint===last)&&['body_fat_pct','weight_kg','skeletal_muscle_mass_kg'].includes(metric)?' data-value-in-hero':''}>${pointChart(observed.map(r=>({date:r.measured_at,value:r[metric],context:sourceDisplay(r)})),{unit:meta.unit,label:meta.label,scope:'productComposition',selected:state.ui.productCompositionPoint,connect:m.source!=='all'&&observed.length===m.recent.length&&documentedSeries(m.recent)})}</div>${periodControl('productCompositionPeriod',m.period).replace('Todo o histórico','Tudo')}</div><label class="ltsField ltsSourceSelect">Origem da série<select id="productCompositionSource" data-depth-field="productCompositionSource"><option value="all" ${m.source==='all'?'selected':''}>Todas as origens · pontos separados</option>${m.origins.map(([key,label])=>`<option value="${esc(key)}" ${key===m.source?'selected':''}>${esc(label)}</option>`).join('')}</select></label></section>
-    ${nextMeasurement(m.all,localHealthDay())}
-    ${detailRecord?`<button class="ltsDepthLink" data-depth-composition-record="${esc(detailRecord.__key)}" ${detailRecord.__linkable?'':'disabled title="Identidade documental ambígua"'}>Detalhes da medição de ${esc(fmtDate(detailRecord.measured_at))} ›</button>`:""}
-
-    ${m.source==='all'&&baseline?'':`<details class="pgArchive" data-disclosure="measurement-change"><summary>Comparar medições</summary><section class="ltsSection ltsCompositionChange"><div class="ltsSectionHead"><div><span>Período selecionado</span><h2>Diferenças na origem selecionada</h2></div></div><div class="ltsCompositionChangeCard">${m.source!=='all'&&m.recent.length>1&&documentedSeries(m.recent)?`<p>${esc(fmtDate(first.measured_at))} → ${esc(fmtDate(end.measured_at))} · ${esc(originName)}</p><div class="ltsCompositionChangeGrid">${['body_fat_pct','skeletal_muscle_mass_kg','weight_kg'].map(key=>`<div><span>${esc(compositionMetrics[key].label)}</span><b>${esc(differenceText(end[key],first[key],compositionMetrics[key].deltaUnit||compositionMetrics[key].unit))}</b></div>`).join('')}</div>`:baseline?'<p>O topo compara as duas últimas medições compatíveis. O restante do período inclui modelos ou origens diferentes.</p>':'<p>Sem par comparável nesta seleção. Confira as datas, a origem e o modelo do aparelho no histórico.</p>'}</div>${comparison(m)}</section></details>`}
-
+  const detailRecord=selectedPoint||chartRows.at(-1);
+  const readout=metric==='weight_kg'?weightRecord(chartRows,detailRecord):
+    pointChart(observed.map(r=>({date:r.measured_at,value:r[metric],context:sourceDisplay(r)})),{unit:meta.unit,label:meta.label,scope:'productComposition',selected:pointIndex,connect:m.source!=='all'&&observed.length===m.recent.length&&documentedSeries(m.recent)});
+  return `<section class="ltsCompositionV2 bodyVisual" data-composition-view="overview">${header()}
+    ${last?`<section class="ltsCompositionHero ltsCompositionHeroCompact"><div class="ltsCompositionHeroTop"><div><span>Última medição</span><small>${esc(fmtDate(last.measured_at))}</small></div></div>
+      <div class="ltsCompositionMetrics">${metricTile('Peso',last.weight_kg,'kg')}${metricTile('Gordura',last.body_fat_pct,'%')}${metricTile('Músculo',last.skeletal_muscle_mass_kg,'kg')}</div>
+      ${detailsButton(last)}</section>`:emptyCard('Sem medição única na data mais recente. Confira os registros no histórico.')}
+    ${nextMeasurement(m.all,today)}
+    ${photos}
     <details class="pgArchive lrCollection" data-disclosure="measurement-history"><summary data-ux-scroll="productCompositionHistory">Histórico completo</summary>
-    <section class="ltsSection ltsCompositionHistory" id="productCompositionHistory"><div class="ltsSectionHead"><div><span>Consultar</span><h2 tabindex="-1">Histórico completo</h2></div><small>${m.all.length} medições preservadas</small></div>${yearFilter('productCompositionYear',m.year,years(m.all,'measured_at'))}<div class="ltsCompositionHistoryList" data-composition-history-total="${m.history.total}">${m.history.rows.map(r=>`<button type="button" class="ltsCompositionHistoryRow" data-depth-composition-record="${esc(r.__key)}" ${r.__linkable?'':'disabled title="Identidade documental ambígua"'}><time>${esc(fmtDate(r.measured_at))}</time><div><b>${num(r.weight_kg)==null?'Medição corporal':`${fmtNum(r.weight_kg,1)} kg`}</b><small>${num(r.body_fat_pct)!=null?`${fmtNum(r.body_fat_pct,1)}% gordura`:'Gordura não informada'}${m.counts.get(validDay(r.measured_at))>1?' · data com múltiplos registros':''}</small></div><span>${esc(sourceDisplay(r))} ›</span></button>`).join('')||emptyCard('Nenhuma medição corresponde ao ano escolhido.')}</div>${pager(m.history,'productCompositionPage')}</section></details>
-    ${photos}<section class="ltsCompositionTrust"><span>i</span><details data-composition-overview data-reading-about data-disclosure="measurements-about"><summary>Sobre estes dados</summary>
+    <section class="ltsSection ltsCompositionHistory" id="productCompositionHistory"><div class="ltsSectionHead"><div><span>Consultar</span><h2 tabindex="-1">Histórico completo</h2></div><small>${countLabel(m.all.length,'medição preservada','medições preservadas')}</small></div>${yearFilter('productCompositionYear',m.year,years(m.all,'measured_at'))}<div class="ltsCompositionHistoryList" data-composition-history-total="${m.history.total}">${m.history.rows.map(r=>`<button type="button" class="ltsCompositionHistoryRow" data-depth-composition-record="${esc(r.__key)}" ${r.__linkable?'':'disabled title="Identidade documental ambígua"'}><time>${esc(fmtDate(r.measured_at))}</time><div><b>${num(r.weight_kg)==null?'Medição corporal':`${fmtNum(r.weight_kg,1)} kg`}</b><small>${num(r.body_fat_pct)!=null?`${fmtNum(r.body_fat_pct,1)}% gordura`:'Gordura não informada'}${m.counts.get(validDay(r.measured_at))>1?' · data com múltiplos registros':''}</small></div><span>${esc(sourceDisplay(r))} ›</span></button>`).join('')||emptyCard('Nenhuma medição corresponde ao ano escolhido.')}</div>${pager(m.history,'productCompositionPage')}</section></details>
+    <details class="pgArchive" data-disclosure="measurement-records"><summary>Consultar por data e origem</summary>
+      <section class="ltsSection ltsCompositionTrend" id="productCompositionTrend">
+        <label class="ltsField ltsSourceSelect">Origem da medição<select id="productCompositionSource" data-depth-field="productCompositionSource"><option value="all" ${m.source==='all'?'selected':''}>Todas as origens</option>${m.origins.map(([key,label])=>`<option value="${esc(key)}" ${key===m.source?'selected':''}>${esc(label)}</option>`).join('')}</select></label>
+        <div class="ltsCompositionTabs" role="group" aria-label="Métrica de composição">${Object.entries(compositionMetrics).map(([key,v])=>`<button type="button" data-composition-metric="${key}" class="${key===metric?'active':''}" aria-pressed="${key===metric}">${key==='body_fat_pct'?'Gordura %':esc(v.short)}</button>`).join('')}</div>
+        <div class="bodySurface"><h2 tabindex="-1">${esc(meta.label)} <small>· ${esc(meta.unit)}</small></h2><div class="ltsCompositionChart">${readout}</div>${periodControl('productCompositionPeriod',m.period).replace('Todo o histórico','Tudo')}</div>
+        ${detailsButton(detailRecord)}
+        ${comparison(m)||'<p>Para comparar duas medições, selecione uma origem com registros do mesmo aparelho em datas distintas.</p>'}
+      </section>
+    </details>
+    <section class="ltsCompositionTrust"><span>i</span><details data-composition-overview data-reading-about data-disclosure="measurements-about"><summary>Sobre estes dados</summary>
       ${last?`<p>${esc(sourceDisplay(last))} · ${esc(fmtDate(last.measured_at))}</p>${bioNote}`:''}
-      ${baseline?`<p class="compositionBaseline">Comparação com ${esc(fmtDate(baseline.measured_at))} · mesmo modelo e origem.</p>`:''}
-      <p>${m.all.length} medições no histórico · ${m.windowRows.length} nesta janela</p><p>O período de Medições é independente da Visão geral.</p>
+      <p>${countLabel(m.all.length,'medição','medições')} no histórico · ${m.windowRows.length} nesta janela</p><p>A consulta por data e origem é independente da Visão geral. A última medição permanece no topo.</p>
       <p>${countLabel(chartRows.length,'valor registrado','valores registrados')} · ${esc(originName)}. De ${esc(fmtDate(m.bounds.start))} a ${esc(fmtDate(m.bounds.end))}. Datas ausentes ficam em branco.</p>
       <p>As curvas exigem datas sem conflito e um mesmo aparelho e origem. As medidas por região precisam pertencer à medição selecionada.</p></details></section>
   </section>`;

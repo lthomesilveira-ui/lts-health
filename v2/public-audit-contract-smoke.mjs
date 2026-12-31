@@ -79,13 +79,15 @@ assert.match(physicalIphoneCss,/@media \(max-width: 840px\) and \(max-height: 70
 assert.match(realAuth,/locator\('\.ltsNutritionDiary'\)\.scrollIntoViewIfNeeded\(\)/);
 assert.doesNotMatch(realAuth,/locator\('\.nutritionMonth'\)(?:\.first\(\))?\.scrollIntoViewIfNeeded\(\)/);
 assert.match(realAuth,/document\.body\.dataset\.productRoute===value/);
-assert.match(realAuth,/mobileButtons\.length===5/);
+assert.match(realAuth,/mobileButtons\.length===6/);
 assert.match(realAuth,/mobile navigation has competing or incorrect active destinations/);
 assert.match(realAuth,/page\.locator\(direct\)\.click\(\)/);
 assert.match(realAuth,/page\.locator\(more\)\.click\(\)/);
 assert.match(realAuth,/#moreSheet:not\(\.hidden\)/);
 assert.doesNotMatch(realAuth,/page\.evaluate\(value=>\{location\.hash=/);
-assert.match(realAuth,/dados:'\[data-review-inbox\]'/);
+assert.match(realAuth,/dados:'\[data-freshness\]'/);
+assert.match(realAuth,/tendencias:'\.ltsTrends'/);
+assert.match(realAuth,/hoje,nutricao,treinos,tendencias,evolucao,mais/);
 assert.match(realAuth,/Boolean\(document\.querySelector\(readySelector\)\)/);
 assert.match(realAuth,/!document\.querySelector\('#screenHost \.loadingState'\)/);
 assert.match(realAuth,/assertStableMobileShell\('mobile Timeline'\)/);

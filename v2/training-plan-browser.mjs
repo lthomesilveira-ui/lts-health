@@ -13,20 +13,19 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'}),page=await context.newPage(),errors=[],external=[],openedOriginals=[];
   await context.addInitScript(today=>{const NativeDate=Date;window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[today+'T12:00:00Z']));}static now(){return new NativeDate(today+'T12:00:00Z').getTime();}};},PLAN_TODAY);
   const f=syntheticPlanData(),trainingId='libfile_'+'0'.repeat(31)+'1',nutritionId='libfile_'+'0'.repeat(31)+'2';f.data.trainingPlans[0].source_record_id=`library:${trainingId}:training-plan`;f.data.trainingPlans[0].training_plan.source_record_id=f.data.trainingPlans[0].source_record_id;const db=languageDatabase(f.data);db.health_documents.push(...f.data.trainingPlans,...f.data.treatmentStatuses,syntheticNutritionPlanRow('2026-01-25',`library:${nutritionId}:nutrition-plan`));
-  db.health_daily_nutrition=Array.from({length:7},(_,i)=>({source_record_id:'synthetic-food-'+i,nutrition_date:new Date(Date.parse('2026-01-26T12:00:00Z')+i*86400000).toISOString().slice(0,10),source:'Synthetic food',calories_kcal:1800+i*20,protein_g:100+i,carbs_g:200,fat_g:50,fiber_g:20}));
+  db.health_daily_nutrition=Array.from({length:8},(_,i)=>({source_record_id:'synthetic-food-'+i,nutrition_date:new Date(Date.parse('2026-01-26T12:00:00Z')+i*86400000).toISOString().slice(0,10),source:'Synthetic food',calories_kcal:1800+i*20,protein_g:100+i,carbs_g:200,fat_g:50,fiber_g:20}));
   const sdk=sourceWindowService(db);page.on('pageerror',e=>errors.push(e.message));
   await context.route('**/*',r=>{const q=r.request(),u=new URL(q.url());if(u.hostname==='cdn.jsdelivr.net'&&['/npm/@supabase/supabase-js@2','/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'].includes(u.pathname)&&q.method()==='GET')return r.fulfill({contentType:'application/javascript',body:sdk});if(u.origin==='https://chatgpt.com'&&u.pathname==='/library'&&q.method()==='GET'&&[trainingId,nutritionId].includes(u.searchParams.get('file_id'))&&u.searchParams.get('account_id')==='personal'){assert.equal(q.headers().referer,undefined,'no private app referrer');assert.deepEqual([...u.searchParams.keys()].sort(),['account_id','file_id']);openedOriginals.push(u.searchParams.get('file_id'));return r.fulfill({contentType:'text/html',body:'<title>Synthetic original</title><p>Test document destination</p>'});} if(u.origin===origin.origin&&['GET','HEAD'].includes(q.method()))return r.continue();external.push({method:q.method(),path:u.pathname});return r.abort();});
   const navigate=async route=>{const direct=page.locator(`${width>840?'#primaryNav':'#mobileNav'} [data-route="${route}"]`);if(await direct.count())await direct.click();else{await page.locator('#mobileNav [data-route="mais"]').click();await page.locator(`#moreSheet [data-route="${route}"]`).click();}};
   const fit=async()=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no document overflow');assert.ok(await page.locator('.planReview,.nutritionPlanCard').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'cards fit');};
   const openOriginal=async(kind,id)=>{const link=page.locator(`[data-plan-original="${kind}"]`);assert.equal(await link.count(),1);assert.equal(await link.getAttribute('href'),`https://chatgpt.com/library?file_id=${id}&account_id=personal`);assert.equal(await link.getAttribute('target'),'_blank');assert.equal(await link.getAttribute('rel'),'noopener noreferrer');assert.equal(await link.getAttribute('referrerpolicy'),'no-referrer');assert.ok(await link.isVisible());const box=await link.boundingBox();assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width+1,'original link is touchable and contained');const [popup]=await Promise.all([context.waitForEvent('page'),link.click()]);await popup.waitForLoadState('domcontentloaded');assert.equal(await popup.title(),'Synthetic original');assert.equal(await popup.evaluate(()=>window.opener),null,'external destination has no opener');await popup.close();};
   await page.goto(base+'#treinos');await page.waitForSelector('.ltsRefTrainPrimaryTabs');
+  assert.equal(await page.locator('[data-coach-live]').isVisible(),false);
+  await page.locator('[data-coach-groups] > summary').click();
   await page.locator('[data-coach-live]').waitFor();
   assert.match(await page.locator('[data-coach-live]').innerText(),/27\/01.*02\/02.*inclui hoje/);
-  await page.locator('[data-disclosure="coach-about"]>summary').click();
-  await page.locator('[data-coach-week]').waitFor();
   const weekText='Últimos 7 dias encerrados · 26/01 a 01/02/2026';
-  await page.waitForFunction(()=>document.querySelector('[data-coach-week]')?.innerText.includes('Plano recebido prevê'));
-  assert.equal(await page.locator('[data-coach-week]').innerText(),weekText+' · 1 sessão em 1 dia · Plano recebido prevê 3 sessões por semana');
+  assert.equal(await page.locator('[data-coach-week],[data-coach-pace],.v2TrainWeek').count(),0);
   await page.locator('[data-depth-training-view="plan"]').click();await page.waitForSelector('[data-training-plan-state="ready"]');
   await openOriginal('training-plan',trainingId);
   assert.equal(await page.locator('.planReviewExercise').count(),2);assert.match(await page.locator('.planReviewExercise').first().innerText(),/2 séries de trabalho/);assert.match(await page.locator('.planReviewExercise').first().innerText(),/10 · 6/);
@@ -34,6 +33,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.planReviewExercise').first().scrollIntoViewIfNeeded();await page.screenshot({path:`${dir}/${engine}-${width}-plan-recorded.png`,fullPage:true});
   const weekPicker=page.locator('#trainingPlanWeek'),weekCard=page.locator('[data-training-plan-state] .planReviewFacts article').first();
   assert.equal(await weekPicker.inputValue(),'');
+  assert.match(await weekCard.innerText(),/1 sessão em 1 dia[\s\S]*3 sessões por semana/);
   assert.ok((await weekCard.innerText()).includes(weekText));
   await weekPicker.selectOption('2026-02-02');
   assert.match(await weekCard.innerText(),/Semana de calendário · 02\/02 a 08\/02\/2026[\s\S]*Sem registro/);
@@ -49,12 +49,14 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForSelector('[data-current-treatment-status="ready"]');assert.equal(await page.locator('.currentTreatmentStatus .planReviewFacts article').count(),3);assert.match(await page.locator('.currentTreatmentStatus').innerText(),/ainda não iniciadas/);assert.match(await page.locator('.currentTreatmentStatus').innerText(),/não registra uma aplicação hoje/);await fit();await page.screenshot({path:`${dir}/${engine}-${width}-status.png`,fullPage:true});
   await navigate('nutricao');
   await page.locator('[data-disclosure="nutrition-document"]>summary').click();
-  await page.waitForSelector('.nutritionPlanExpanded');assert.equal(await page.locator('#nutritionPlanPeriodProduct').inputValue(),'7');assert.equal(await page.locator('[data-plan-metric]').count(),6);assert.ok(await page.locator('[data-plan-metric="protein_g"]').isVisible());assert.equal(await page.locator('[data-nutrition-plan]').getAttribute('data-plan-state'),'ready');
+  await page.waitForSelector('.nutritionPlanExpanded');assert.equal(await page.locator('#nutritionPlanPeriodProduct,[data-nutrition-window]').count(),0);assert.equal(await page.locator('[data-plan-metric]').count(),6);assert.ok(await page.locator('[data-plan-metric="protein_g"]').isVisible());assert.equal(await page.locator('[data-nutrition-plan]').getAttribute('data-plan-state'),'ready');
   await page.evaluate(()=>{document.getElementById('screenHost').scrollTop=0;});await page.screenshot({path:`${dir}/${engine}-${width}-nutrition-entry.png`,fullPage:true});
   await openOriginal('nutrition-plan',nutritionId);
-  await page.locator('#nutritionPlanPeriodProduct').selectOption('30');await page.locator('[data-plan-retrospective="true"]').click();await page.waitForSelector('[data-plan-state="ready"]');assert.match(await page.locator('[data-nutrition-plan]').innerText(),/não indica adesão passada/);await page.locator('#nutritionPlanPeriodProduct').selectOption('7');await fit();await page.screenshot({path:`${dir}/${engine}-${width}-nutrition.png`,fullPage:true});
+  assert.match(await page.locator('[data-plan-metric="protein_g"]').innerText(),/107 g[\s\S]*Valor registrado no dia/);
+  assert.doesNotMatch(await page.locator('[data-nutrition-plan]').innerText(),/Média dos dias observados/);
+  await fit();await page.screenshot({path:`${dir}/${engine}-${width}-nutrition.png`,fullPage:true});
   const proof=await page.evaluate(()=>({writes:window.__historyQA?.writes||[],overflow:document.documentElement.scrollWidth>innerWidth}));assert.deepEqual(proof.writes,[]);assert.deepEqual(external,[]);assert.deepEqual(openedOriginals,[trainingId,nutritionId]);assert.deepEqual(errors,[]);assert.equal(proof.overflow,false);
-  results.push({engine,width,height,trainingPlan:true,explicitMapping:true,unknownPhasePreserved:true,failedSetsWithheld:true,ownerStatement:true,nutritionVisible:true,privateOriginalLinks:true,originalOpenerAndReferrerIsolated:true,retrospectiveOptIn:true,zeroWrites:true});await context.close();
+  results.push({engine,width,height,trainingPlan:true,explicitMapping:true,unknownPhasePreserved:true,failedSetsWithheld:true,ownerStatement:true,nutritionVisible:true,privateOriginalLinks:true,originalOpenerAndReferrerIsolated:true,dailyNutritionOnly:true,zeroWrites:true});await context.close();
  }}finally{await browser.close();writeFileSync(dir+'/results.json',JSON.stringify(results,null,2));}
 }
-console.log('Training plan story passed in Chromium/WebKit at320/393/1440: actual routing, temporary mapping, failed reads, current-use statement, visible nutrition comparison, historical opt-in and zero writes.');
+console.log('Training plan story passed in Chromium/WebKit at320/393/1440: actual routing, temporary mapping, failed reads, current-use statement, daily nutrition comparison without repeated period controls and zero writes.');

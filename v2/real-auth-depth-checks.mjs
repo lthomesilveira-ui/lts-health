@@ -122,6 +122,7 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
   await noOverflow();await page.evaluate(()=>document.querySelector('#screenHost').scrollTo(0,0));await assertStableMobileShell('mobile Labs full history');await page.screenshot({path:`${evidenceDir}/mobile-labs-full-history.png`});
 
   await goto('bio','.ltsCompositionV2 .ltsCompositionHero');
+  await revealReading(page,'measurement-records');
   await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').click();
   await revealReading(page,'measurement-history');
   const bodyIds=[];

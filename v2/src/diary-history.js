@@ -6,7 +6,7 @@ import {recheckWeekDiary} from './week-data.js';
 import {waterScope} from './native-water-model.js';
 import {mealDays,mealFields,withMeals} from './native-meal-model.js';
 
-const routes=new Set(['nutricao','analise','hoje','evolucao']);
+const routes=new Set(['nutricao','tendencias','analise','hoje','evolucao']);
 const projections={
   waterEntries:['health_water_diary','entry_id,entry_date,kind,volume_ml,created_at'],
   mealEntries:['health_meal_diary',mealFields]
@@ -129,7 +129,7 @@ async function withHistory(route,progress,force){
   // reloadRoute resets domainStatus synchronously; capture it afterwards.
   const base=(force?reloadRoute:loadRoute)(route,progress);
   if(fixtureMode||!owner||(!routes.has(route)&&route!=='dados'))return base;
-  const keys=route==='dados'?['waterEntries']:Object.keys(projections);
+  const keys=route==='dados'?['waterEntries']:route==='tendencias'?['mealEntries']:Object.keys(projections);
   await Promise.all([base,...keys.map(key=>readDiary(key,owner,force))]);
   if(route==='analise'&&owner===state.session?.user?.id)await loadReportMeals(owner);
   if(keys.some(key=>state.domainStatus[key]==='error'))progress?.('Atualização parcial');

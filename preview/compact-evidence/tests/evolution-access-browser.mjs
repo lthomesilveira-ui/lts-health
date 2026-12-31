@@ -7,6 +7,7 @@ import {evolutionAccessFixture,TODAY} from './evolution-access-fixture.mjs';
 const base=process.env.LTS_HEALTH_BASE_URL||'http://127.0.0.1:4173/preview/compact-evidence/';
 const origin=new URL(base);assert.ok(['127.0.0.1','localhost','[::1]'].includes(origin.hostname));
 assert.ok(['/preview/compact-evidence/','/v2/'].includes(origin.pathname));assert.equal(origin.search,'');
+const integrated=origin.pathname==='/v2/';
 const f=evolutionAccessFixture(),tables={body:'health_body_composition',labs:'health_lab_results',workouts:'health_workouts',exercises:'health_workout_exercises',sets:'health_workout_sets',nutrition:'health_daily_nutrition',goals:'health_personal_goals',docs:'health_documents'};
 const db=Object.fromEntries(Object.entries(tables).map(([key,table])=>[table,f.data[key]]));
 const sdk=`window.__changesQA={writes:[],calls:[]};window.supabase={createClient:()=>({
@@ -60,6 +61,13 @@ try{
   assert.match(await page.locator('.ltsEvolutionReading').innerText(),/01\/09\/2026/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Evolution has no horizontal overflow');await page.screenshot({path:`${directory}/evolution-${width}.png`});
   await page.locator('.ltsEvolutionAccess [data-route="bio"],.pgMeasurements [data-route="bio"]').click();await page.waitForSelector('[data-composition-overview]');
+  if(integrated){
+    assert.equal(await page.locator('#productCompositionTrend').isVisible(),false);
+    assert.equal(await page.locator('.compositionMetricDelta,.ltsCompositionChange,[data-trend-card]').count(),0);
+    assert.ok(await page.locator('.ltsCompositionHero [data-depth-composition-record]').isVisible());
+    await page.locator('[data-disclosure="measurement-records"] > summary').click();
+    await page.locator('.ltsCompositionTrend svg').scrollIntoViewIfNeeded();
+  }
   assert.match(await page.locator('[data-composition-overview]').textContent(),/41 medições no histórico · 40 nesta janela/);
   assert.equal(await page.locator('[data-depth-period="productCompositionPeriod"][data-value="365"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#productCompositionSource').inputValue(),'all');assert.equal(await page.locator('.ltsCompositionTrend circle').count(),40);assert.equal(await page.locator('.ltsCompositionTrend .ltsDepthLine').count(),0);
@@ -72,7 +80,7 @@ try{
   if(width<=360)assert.ok(await page.locator('#productCompositionTitle').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'narrow-screen Composition title remains complete');
   const compositionGeometry=await page.locator('.ltsCompositionTrend svg').evaluate(el=>{const r=el.getBoundingClientRect(),n=document.querySelector('#mobileNav')?.getBoundingClientRect(),bottom=n&&n.height>0?n.top:innerHeight;return{kind:'composition',top:r.top,bottom:r.bottom,height:r.height,visible:Math.max(0,Math.min(r.bottom,bottom)-Math.max(0,r.top))};});geometry.push({width,...compositionGeometry});writeFileSync(`${directory}/geometry.json`,JSON.stringify(geometry,null,2));
   await page.screenshot({path:`${directory}/composition-entry-${width}.png`});
-  assert.ok(compositionGeometry.top<=450&&compositionGeometry.visible>=150,'Composition starts with a useful recorded chart, not a viewport of context');
+  assert.ok(compositionGeometry.top<=450&&compositionGeometry.visible>=150,'Composition record chart is readable when accessed');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Composition controls and values do not overflow');
   await page.locator('[data-depth-period="productCompositionPeriod"][data-value="all"]').click();
   assert.match(await page.locator('[data-composition-overview]').textContent(),/41 medições no histórico · 41 nesta janela/);assert.equal(await page.locator('.ltsCompositionTrend circle').count(),41);assert.equal(await page.locator('.ltsCompositionTrend .ltsDepthLine').count(),0);
@@ -81,6 +89,8 @@ try{
   await page.locator('#productCompositionHistory [data-depth-composition-record="observed-40"]').click();await page.waitForSelector('[data-composition-view="detail"]');assert.match(await page.locator('.ltsHistoryContext').innerText(),/01\/09\/2026/);assert.match(await page.locator('.ltsRecordDetails').first().innerText(),/86,0 kg/);
   assert.ok(await page.locator('.ltsCompositionV2 .ltsDetailGrid span,.ltsCompositionV2 .ltsHistoryContext,.ltsCompositionV2 .ltsHistoryContext b').evaluateAll(nodes=>nodes.every(el=>parseFloat(getComputedStyle(el).fontSize)>=14)),'measurement detail retains readable names, date and source');
   await page.locator('[data-depth-composition-back]').first().click();await page.waitForSelector('[data-composition-overview]');
+  if(integrated&&!await page.locator('[data-disclosure="measurement-records"]').evaluate(el=>el.open))
+    await page.locator('[data-disclosure="measurement-records"] > summary').click();
   await page.locator('[data-depth-period="productCompositionPeriod"][data-value="30"]').click();
   await page.locator('[data-route="evolucao"]:visible').first().click();await page.waitForSelector('.ltsEvolutionOverview');
   await page.locator('[data-evolution-training]').first().click();await page.waitForSelector('.ltsExerciseDirectory');assert.match(await page.locator('.ltsExerciseDirectory').innerText(),/2 exercícios/);

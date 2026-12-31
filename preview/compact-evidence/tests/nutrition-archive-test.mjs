@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {nutritionArchiveModel,nutritionArchiveSelection,nutritionArchiveSourceKey,nutritionArchiveSourceLabel,nutritionTimelineSelection} from '../src/nutrition-archive.js';
 globalThis.location={search:'?fixture=1'};
+// The integration job copies this test into v2 alongside its own src/ tree.
+const integrated=new URL('../',import.meta.url).pathname.endsWith('/v2/');
+const archiveNote=integrated?/Consulta do dia e do diário selecionados/:/Consulta de um dia, independente da janela de médias acima/;
 const {state}=await import('../src/core.js');
 const {renderProductNutrition}=await import('../src/nutrition-product.js');
 const {renderTimelineHub}=await import('../src/timeline-screen.js');
@@ -26,13 +29,22 @@ function diary(html){return html.match(/<section id="nutritionArchiveDiary"[\s\S
 test('Nutrition and water context links target native local disclosures; failed domains offer refresh',async()=>{
   const data=fixture(),ui={reportNutritionSource:oldKey,nutritionDate:'2017-02-06'},before=structuredClone({data,ui});
   const html=render(data,ui);
-  for(const kind of ['nutrition','water']){
-    assert.ok(html.includes(`data-report-section="home-${kind}-detail"`));
-    assert.ok(html.includes(`<summary id="home-${kind}-detail">Sobre estes dados</summary>`));
-  }
   const unavailable=render(data,ui,{...status,nutrition:'error',sourceMetrics:'error',metrics:'error'});
-  assert.match(unavailable,/data-home-refresh aria-label="Atualizar Consumo e plano alimentar"/);
-  assert.match(unavailable,/data-home-refresh aria-label="Atualizar Água consumida"/);
+  if(integrated){
+    assert.match(html,/data-disclosure="nutrition-about"/);
+    assert.match(html,/data-disclosure="nutrition-diary-about"/);
+    assert.match(html,/data-nutrition-water/);
+    assert.doesNotMatch(html,/data-nutrition-window|data-disclosure="nutrition-trends"|janela de médias acima/);
+    assert.match(unavailable,/data-reload-water>Recarregar água/);
+    assert.match(unavailable,/Parte do histórico não carregou. Tente atualizar/);
+  }else{
+    for(const kind of ['nutrition','water']){
+      assert.ok(html.includes(`data-report-section="home-${kind}-detail"`));
+      assert.ok(html.includes(`<summary id="home-${kind}-detail">Sobre estes dados</summary>`));
+    }
+    assert.match(unavailable,/data-home-refresh aria-label="Atualizar Consumo e plano alimentar"/);
+    assert.match(unavailable,/data-home-refresh aria-label="Atualizar Água consumida"/);
+  }
   assert.doesNotMatch(unavailable,/data-report-section="home-(?:nutrition|water)-detail"/);
   const {homeCockpitModel,nutritionPanel,waterPanel}=await import('../src/home-cockpit.js');
   const c=homeCockpitModel(data,status,'30',ui,today);
@@ -46,7 +58,7 @@ test('All-history source/year/month/day access reaches 2017 and 2023 outside a 3
   assert.equal(a.date,'2017-02-06');assert.equal(a.food.protein_g,100);assert.equal(a.firstDate,'2017-02-06');assert.deepEqual(a.years,['2023','2017']);
   assert.equal(a.meals.length,1);assert.equal(a.meals[0].meal_name,'Synthetic historical lunch');
   const html=render(data,ui);assert.match(diary(html),/Synthetic historical lunch/);assert.doesNotMatch(diary(html),/Wrong source meal/);
-  assert.match(html,/independente da janela de médias acima/);assert.match(html,/id="nutritionArchiveYear"/);assert.match(html,/data-nutrition-archive-date="2017-02-06"/);
+  assert.match(html,archiveNote);assert.match(html,/id="nutritionArchiveYear"/);assert.match(html,/data-nutrition-archive-date="2017-02-06"/);
   const yearUi={...ui,...nutritionArchiveSelection(a,'year','2023')},year=nutritionArchiveModel(data,status,yearUi,today);
   assert.equal(year.date,'2023-04-19');assert.equal(year.meals[0].meal_name,'Synthetic second lunch');
   assert.deepEqual({data,ui},original);
@@ -136,7 +148,7 @@ test('Raw duplicate daily records preserve original fractional scalars without r
   data.nutrition.push({...data.nutrition[0],source_record_id:'fraction-duplicate',calories_kcal:2100.0875,protein_g:'100.3750'});
   const html=render(data,{reportNutritionSource:oldKey,nutritionDate:'2017-02-06'}),raw=diary(html).match(/<details data-disclosure="nutrition-archive-raw">[\s\S]*?<\/details>/)[0];
   assert.match(raw,/Energia: 2100\.0750 kcal/);assert.match(raw,/Proteína: 100\.125 g/);assert.match(raw,/Energia: 2100\.0875 kcal/);assert.match(raw,/Proteína: 100\.3750 g/);
-  assert.match(html,/Histórico alimentar salvo/);assert.match(diary(html),/Consulta de um dia, independente da janela de médias acima/);assert.doesNotMatch(html,/Histórico alimentar completo|Dia do arquivo completo/);
+  assert.match(html,/Histórico alimentar salvo/);assert.match(diary(html),archiveNote);assert.doesNotMatch(html,/Histórico alimentar completo|Dia do arquivo completo/);
   data.nutrition[0].calories_kcal='<synthetic-value>';
   const escaped=diary(render(data,{reportNutritionSource:oldKey,nutritionDate:'2017-02-06'}));assert.match(escaped,/&lt;synthetic-value&gt; kcal/);assert.doesNotMatch(escaped,/<synthetic-value>/);
 });
