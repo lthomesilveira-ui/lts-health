@@ -8,7 +8,7 @@ const timeline=await readFile('v2/src/timeline-screen.js','utf8');
 const dataScreen=await readFile('v2/src/data-screen.js','utf8');
 
 const srcNames=await readdir('v2/src');
-const presentationNames=srcNames.filter(name=>name.endsWith('-screen.js')||['main.js','entry.js','source-status.js','health-dashboard.js','health-dashboard-guidance.js','calendar-report-view.js','dashboard-changes.js','evolution-overview.js','evolution-body-chart.js','source-window-view.js','composition-layout-v2.js','training-history.js','training-reference-v2.js','training-load-qualifier.js','labs-layout-v2.js','fleury-preview.js'].includes(name));
+const presentationNames=srcNames.filter(name=>name.endsWith('-screen.js')||['polar-readings.js','polar-connection.js','main.js','entry.js','source-status.js','health-dashboard.js','health-dashboard-guidance.js','calendar-report-view.js','dashboard-changes.js','evolution-overview.js','evolution-body-chart.js','source-window-view.js','composition-layout-v2.js','training-history.js','training-reference-v2.js','training-load-qualifier.js','labs-layout-v2.js','fleury-preview.js'].includes(name));
 const presentationFiles=await Promise.all(presentationNames.map(async name=>[name,await readFile(join('v2/src',name),'utf8')]));
 for(const[name,content]of presentationFiles){
   if(/\b(?:row|record|upload|item)\.source_payload\b/.test(content))throw new Error(`raw source_payload entered presentation data access: ${name}`);
@@ -51,15 +51,21 @@ for(const forbidden of ['storage_path','user_id'])if(uploadProjection.split(',')
 
 const sourceMetricProjection=dataLayer.match(/sourceMetrics:\(\)=>fetchAll\('health_source_daily_metrics','([^']+)'/)?.[1]||'';
 if(!sourceMetricProjection)throw new Error('source metrics projection missing');
-const allowedSourceMetric=['source_record_id','metric_date','metric_type','value','unit','source_name','source_family','canonical_status','confidence','source_file','updated_at','nutrition_review:source_payload->nutrition_review','known_partial:source_payload->partial_day'];
+const allowedSourceMetric=['source_record_id','metric_date','metric_type','value','unit','source_name','source_family','canonical_status','confidence','source_file','updated_at','nutrition_review:source_payload->nutrition_review','known_partial:source_payload->partial_day',
+  'sample_count:source_payload->sample_count','flow_sync:source_payload->>flow_last_sync',
+  'report_closed:source_payload->report_date_closed','components_summed:source_payload->components_summed',
+  'flow_date:source_payload->>local_date'];
 if(JSON.stringify(sourceMetricProjection.split(','))!==JSON.stringify(allowedSourceMetric))throw new Error('source metric projection drifted beyond approved bounded fields');
 if(/health_source_daily_metrics','\*'/.test(dataLayer))throw new Error('source metrics use wildcard projection');
 if(!dataLayer.includes("dados:['nutrition','meals','activity','metrics','sourceMetrics','labs','docs','uploads','previews','quality','treatments','regimens','polarSessions']"))throw new Error('Data route no longer owns all structured provenance/context domains');
 if(!dataLayer.includes("analise:['nutrition','metrics','sourceMetrics','labs','treatments','regimens','polarSessions','goals','waterReferences','nutritionPlans']"))throw new Error('Insights no longer loads preserved source and protocol context');
 const polarProjection=dataLayer.match(/polarSessions:\(\)=>fetchAll\('health_polar_sessions','([^']+)'/)?.[1]||'';
-const allowedPolarFields=['source_record_id','workout_date','recorded_start','session_name','duration_minutes','heart_rate_avg','heart_rate_max','source_name','recorded_stop:source_payload->>recorded_stop','recorded_calories:source_payload->session_calories_kcal'];
+const allowedPolarFields=['source_record_id','updated_at','workout_date','recorded_start','session_name','duration_minutes','heart_rate_avg','heart_rate_max','source_name','recorded_stop:source_payload->>recorded_stop','recorded_calories:source_payload->session_calories_kcal'];
 if(JSON.stringify(polarProjection.split(','))!==JSON.stringify(allowedPolarFields))throw new Error('Polar session projection exceeded its bounded device fields');
-if(/health_polar_(connections|oauth_states)/.test(dataLayer+core))throw new Error('service-only credentials entered client table access');
+const polarConnection=await readFile('v2/src/polar-connection.js','utf8');
+const checks=[...polarConnection.matchAll(/\.from\('health_polar_total_sync_status'\)([^;]+)/g)];
+if(checks.length!==1||!/^\.select\('status,checked_at'\)\s*\.eq\('user_id',owner\)\.abortSignal\(controller.signal\)\.maybeSingle\(\)$/.test(checks[0][1]))throw new Error('Flow diary status must be a scoped read of result and timestamp only');
+if(/health_polar_(connections|oauth_states)/.test(dataLayer+core+polarConnection))throw new Error('service-only credentials entered client table access');
 if(!dataLayer.includes("hoje:['nutrition','meals','metrics','sourceMetrics','labs','docs','uploads','treatments','regimens','goals','waterReferences','nutritionPlans','polarSessions']"))throw new Error('Cockpit no longer loads protocol context on first open');
 if(!dataLayer.includes("tratamentos:['treatments','regimens','docs','nutritionPlans','treatmentStatuses','protocolIntervals']"))throw new Error('Protocol route no longer loads events, source documents and the separate owner statement together');
 if(!/treinos:\[[^\]]*'trainingPlans'/.test(dataLayer))throw new Error('Training route no longer waits for its private documentary reference');

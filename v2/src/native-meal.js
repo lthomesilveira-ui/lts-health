@@ -95,11 +95,11 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
     <p>${day.choice?'Total selecionado':'Escolha qual registro usar hoje.'}</p>
     <div class="mealChoices"><button data-meal-choice="use_native" data-date="${date}" aria-pressed="${chosen==='use_native'}" ${disabled}>LTS${chosen==='use_native'?'':' · '+number(total.kcal)+' kcal'}</button>
     <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${chosen==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value==null?' indisponível':chosen==='use_imported'?'':' · '+number(imported.value)+' kcal'}</button></div>`:'';
-  const line=row=>row.imported
+  const line=(row,subtotalShown=false)=>row.imported
     ?row.slot?'':'<small data-meal-import>'+esc(row.label)+'</small>'
     :`<div data-meal-row>${row.items.map((x,i)=>`<div class="mealFood">
       <details data-disclosure="meal-${esc(row.id)}-${i}">
-        <summary><span><b>${esc(x.food)}</b><small>${esc(amountText(x))} · ${number(x.kcal)} kcal</small></span></summary>
+        <summary><span><b>${esc(x.food)}</b><small>${esc(amountText(x))}${subtotalShown?'':' · '+number(x.kcal)+' kcal'}</small></span></summary>
         <small>${macros(x)}</small>
         <small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small>
         <small>Registro${row.recorded?' · '+esc(clock(row.recorded)):''}${row.photoUsed?' · Registro com foto':''}</small>
@@ -113,6 +113,8 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
     const subtotal=totals?.kcal!=null?`<b data-subtotal="${totals.kcal}">${number(totals.kcal)} kcal</b>`:'<span class="mbEmpty">—</span>';
     const add=allowAdd&&slot?`<button type="button" data-meal-add="${slot}" aria-label="Adicionar alimento em ${esc(label)}" ${disabled}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`:'';
     const fold=single&&totals?.kcal!=null;
+    // A one-food meal already displays the same value in its heading.
+    const sameAmount=!fold&&rows.length===1&&rows[0].items?.length===1&&totals?.kcal===rows[0].items[0].kcal;
     return `<section class="mbGroup" data-meal-block="${slot||'unknown'}" aria-label="${esc(label)}">
       ${fold?`<div class="mbSingle">
         <details data-disclosure="meal-subtotal-${esc(date)}-${slot||'other'}">
@@ -120,7 +122,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
           <div class="mbAmounts">${subtotal}${blockMacros(totals)}</div>
         </details>${add}</div>`:
         `<div class="mbHeader"><h3>${esc(label)}</h3>${subtotal}${add}</div>${blockMacros(totals)}`}
-      ${[...rows].sort((a,b)=>String(b.recorded).localeCompare(String(a.recorded))).map(line).join('')}
+      ${[...rows].sort((a,b)=>String(b.recorded).localeCompare(String(a.recorded))).map(row=>line(row,sameAmount)).join('')}
     </section>`;
   };
   const canRestore=mealCorrectionDate()===date;
@@ -142,7 +144,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
     ${day?.invalid?'<p>Confira o lançamento incompleto.</p>':''}
     ${blocks.map(group).join('')}
     ${excludedNative.length?`<details class="mbInactive"><summary>LTS · fora do total selecionado</summary>
-      ${[...new Set(excludedNative.map(r=>r.slot))].map(slot=>'<b>'+esc(slots[slot]||'Sem categoria')+'</b>'+excludedNative.filter(r=>r.slot===slot).map(line).join('')).join('')}${undo}</details>`:''}
+      ${[...new Set(excludedNative.map(r=>r.slot))].map(slot=>'<b>'+esc(slots[slot]||'Sem categoria')+'</b>'+excludedNative.filter(r=>r.slot===slot).map(row=>line(row)).join('')).join('')}${undo}</details>`:''}
   </section>`;
 }
 

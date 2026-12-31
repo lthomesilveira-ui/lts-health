@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const db={};
 // Authenticated synthetic transport. All unrecognized reads and every write fail closed.
-const tables=['health_water_diary','health_personal_goals','health_polar_sessions','health_body_composition','health_segmental_composition','health_workouts','health_workout_source_evidence','health_workout_exercises','health_workout_sets','health_lab_results','health_documents','health_medication_events','health_medication_regimens','health_uploads','health_ingestion_previews','health_data_quality_issues','health_daily_nutrition','health_nutrition_meals','health_activity_records','health_metrics','health_source_daily_metrics'];
+const tables=['health_polar_total_sync_status','health_water_diary','health_personal_goals','health_polar_sessions','health_body_composition','health_segmental_composition','health_workouts','health_workout_source_evidence','health_workout_exercises','health_workout_sets','health_lab_results','health_documents','health_medication_events','health_medication_regimens','health_uploads','health_ingestion_previews','health_data_quality_issues','health_daily_nutrition','health_nutrition_meals','health_activity_records','health_metrics','health_source_daily_metrics'];
 function installService(db,tables){
  window.__qaDb=db;window.__qaDenied=[];window.__qaCalls=[];window.__qaSession={user:{id:'synthetic-evidence-owner'}};
  window.__qaHaeStatus={configured:false,received:false};
@@ -12,13 +12,14 @@ function installService(db,tables){
   if(!tables.includes(table))return deny('unrecognized table '+table);
   let start=0,end=999,projection='*';const filters=[],orders=[];
   const read=()=>{
+   if(table==='health_polar_total_sync_status'&&(projection!=='status,checked_at'||!filters.some(([k,v])=>k==='user_id'&&v===window.__qaSession?.user?.id)))return deny('unscoped diary check');
    window.__qaCalls.push({table,projection});
    if(!window.__qaSession)return failure('Synthetic session expired');
    if(window.__qaFailProjection&&projection.includes(window.__qaFailProjection))return failure('Synthetic domain read failure');
    const rows=(window.__qaDb[table]||[]).filter(row=>filters.every(([key,value])=>row[key]===value)).slice().sort((a,b)=>{for(const[key,asc]of orders){const c=String(a[key]??'').localeCompare(String(b[key]??''));if(c)return asc?c:-c;}return 0;});
    return {data:structuredClone(rows.slice(start,end+1)),error:null};
   };
-  const q={select(value){projection=value;return q;},eq(key,value){filters.push([key,value]);return q;},is(key,value){filters.push([key,value]);return q;},range(a,b){start=a;end=b;return q;},order(key,options={}){orders.push([key,options.ascending!==false]);return q;},limit(n){end=start+n-1;return q;},
+  const q={abortSignal(){return q;},select(value){projection=value;return q;},eq(key,value){filters.push([key,value]);return q;},is(key,value){filters.push([key,value]);return q;},range(a,b){start=a;end=b;return q;},order(key,options={}){orders.push([key,options.ascending!==false]);return q;},limit(n){end=start+n-1;return q;},
    async maybeSingle(){const r=read();return r.error?r:r.data.length>1?failure('Multiple rows'):{data:r.data[0]||null,error:null};},
    then(resolve,reject){return Promise.resolve(read()).then(resolve,reject);}};
   for(const action of ['insert','update','upsert','delete'])q[action]=()=>deny(table+' '+action);
@@ -105,6 +106,7 @@ try{
     const calls=await page.evaluate(()=>window.__qaCalls.filter(call=>call.name));
     assert.ok(calls.some(call=>call.name==='health-auto-export-connection'&&call.action==='status'));
     assert.ok(calls.every(call=>call.action==='status'),'only read-only connection status is invoked');
+    assert.ok(await page.evaluate(()=>window.__qaCalls.some(c=>c.table==='health_polar_total_sync_status')),'the independent Flow diary check was read');
     assert.deepEqual(await page.evaluate(()=>window.__qaDenied),[]);
     // Auth revocation must erase account state and hide the authenticated screen.
     await page.evaluate(()=>{window.__qaSession=null;window.__qaAuthCallback('SIGNED_OUT',null);});
