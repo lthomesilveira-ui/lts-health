@@ -7,7 +7,7 @@ const {state}=await import('./src/core.js');
 const {renderProductNutrition}=await import('./src/nutrition-product.js');
 const {nutritionPlanComparison}=await import('./src/nutrition-plan-comparison.js');
 const {renderNutritionPlanComparison}=await import('./src/nutrition-plan-view.js');
-const {localDay,shift,readings}=await import('./src/week-model.js');
+const {localDay,shift,readings,diaryReadings}=await import('./src/week-model.js');
 
 const today=localDay(),day=offset=>shift(today,offset);
 function setup(){
@@ -25,29 +25,41 @@ function setup(){
     notes:JSON.stringify({type:'historical_protocol',documented_on:day(-9),current_validity:'unconfirmed',source:'synthetic'})},
     {effective_from:today,calories_kcal:2350,protein_g:165.5,water_ml:2650}];
 }
-const weekHtml=html=>html.match(/<p data-nutrition-week>[\s\S]*?<\/p>/)?.[0]||'';
+const obsolete=/data-nutrition-week|data-nutrition-window|nutrition-trends|data-week-intake|data-week-verdict|nutritionPlanPeriodProduct|data-trend-card/;
+const planMetric=(html,key)=>html.match(new RegExp('data-plan-metric="'+key+'"[\\s\\S]*?</small>'))?.[0]||'';
 const archivedDay=html=>html.match(/<section id="nutritionArchiveDiary"[\s\S]*?<\/section>/)?.[0]||'';
 const fmt=iso=>iso.split('-').reverse().join('/');
 
-test('Closed weekly means use the Hoje resolver, including origin precedence, partial days and native water',()=>{
+test('The diary resolver still agrees with Hoje on sources, partial days and native water',()=>{
   setup();
   const initial=structuredClone(state.data);
-  const html=renderProductNutrition(),weekly=weekHtml(html);
+  const weekly=diaryReadings(state.data,state.domainStatus,'7',today);
   const home=readings({data:{...initial,protein:initial.sourceMetrics},status:{...state.domainStatus,energy:'ready',protein:'ready',water:'ready'}},'7',today);
-  assert.equal(home.metrics.protein.value,130);
-  assert.ok(weekly.includes(fmt(day(-7))+' a '+fmt(day(-1))));
-  assert.match(weekly,/Últimos 7 dias encerrados/);
-  assert.match(weekly,/Proteína <b>130 g \(2\/7 dias\)/);
-  assert.match(weekly,/Água <b>250 mL \(1\/7 dias\)/);
-  assert.match(weekly,/Energia <b>1\.800 kcal \(2\/7 dias\)/);
-  assert.match(html,/data-period="90" aria-pressed="true"/);
+  assert.deepEqual([weekly.bounds.start,weekly.bounds.end,weekly.bounds.days],[day(-7),day(-1),7]);
+  for(const [key,value,count] of [['protein',130,2],['water',250,1],['energy',1800,2]]){
+    assert.equal(weekly.metrics[key].value,home.metrics[key].value);
+    assert.deepEqual([weekly.metrics[key].value,weekly.metrics[key].count],[value,count]);
+  }
+  assert.deepEqual(initial,state.data);
+});
+
+test('Nutrition keeps the plan on today even with stale historical period filters',()=>{
+  setup();
+  Object.assign(state.ui,{dashboardMode:'period',dashboardPeriod:'30',dashboardDate:day(-7),nutritionPlanPeriod:'30'});
+  const initial=structuredClone(state.data),html=renderProductNutrition();
+  assert.doesNotMatch(html,obsolete);
+  assert.ok(html.includes(fmt(today)+' · hoje parcial'));
+  assert.match(planMetric(html,'protein_g'),/>45 g<\/b><span>Valor registrado no dia/);
+  assert.match(planMetric(html,'calories_kcal'),/>850 kcal<\/b>/);
+  assert.match(planMetric(html,'water_ml'),/Sem registro hoje/);
+  assert.doesNotMatch(html,/médias por dia observado|Médias por período/);
   assert.deepEqual(initial,state.data);
 });
 
 test('Personal references keep their precision, date and scope, independently of archival plans',()=>{
   setup();
   const html=renderProductNutrition();
-  assert.match(html,/165,5 g de proteína/);
+  assert.match(html,/data-nutrition-verdict>Faltam cerca de 121 g de proteína/);
   assert.match(archivedDay(html),/Meta vigente: 165,5 g/);
   assert.doesNotMatch(html,/Sem meta neste dia|Vigência (atual |das metas )?não confirmada/i);
   state.ui.nutritionDate=day(-1);
@@ -58,7 +70,8 @@ test('Unavailable sources do not show cached means or independent empty panels',
   setup();
   Object.assign(state.domainStatus,{nutrition:'error',sourceMetrics:'error',nutritionPlans:'error'});
   const html=renderProductNutrition();
-  assert.doesNotMatch(weekHtml(html),/130 g|1\.800 kcal/);
+  assert.doesNotMatch(html,obsolete);
+  assert.doesNotMatch(html,/130 g|1\.800 kcal/);
   assert.doesNotMatch(html,/Fonte indisponível|data-nutrition-plan|Diário indisponível nesta atualização/);
 });
 
@@ -73,21 +86,29 @@ test('Daily plan views use words for coverage, including absent values',()=>{
   }
 });
 
-test('The weekly document comparison follows Hoje by default and respects explicit source filters and date gates',()=>{
+test('The weekly plan model respects diary precedence, explicit source filters and date gates',()=>{
   setup();
-  const planMetric=(html,key)=>html.match(new RegExp('data-plan-metric="'+key+'"[\\s\\S]*?</small>'))?.[0]||'';
-  const html=renderProductNutrition();
+  // This period comparison remains testable independently of the daily screen.
+  const weeklyPlan=()=>{
+    const week=diaryReadings(state.data,state.domainStatus,'7',today);
+    const model=nutritionPlanComparison(state.data,state.domainStatus,{...state.ui,dashboardMode:'period',dashboardPeriod:'7'},today,week.metrics);
+    return renderNutritionPlanComparison(model);
+  };
+  const html=weeklyPlan();
   assert.match(planMetric(html,'protein_g'),/>130 g<\/b>/);
   assert.match(planMetric(html,'water_ml'),/>250 mL<\/b>/);
   assert.match(html,/Energia e proteína no diário consolidado/);
   state.ui.nutritionPlanFoodSource='Synthetic food origin';
-  assert.match(planMetric(renderProductNutrition(),'protein_g'),/>115 g<\/b>/);
+  assert.match(planMetric(weeklyPlan(),'protein_g'),/>115 g<\/b>/);
+  assert.match(planMetric(renderProductNutrition(),'protein_g'),/>45 g<\/b>/);
   state.ui.nutritionPlanFoodSource='missing';
-  assert.doesNotMatch(planMetric(renderProductNutrition(),'protein_g'),/>130 g<\/b>/);
+  assert.doesNotMatch(planMetric(weeklyPlan(),'protein_g'),/>130 g<\/b>/);
+  assert.doesNotMatch(planMetric(renderProductNutrition(),'protein_g'),/>45 g<\/b>/);
   state.ui.nutritionPlanFoodSource='';
   const row=state.data.nutritionPlans[0];
   row.document_date=row.nutrition_plan.documented_on=row.nutrition_plan.received_on=today;
-  const blocked=renderProductNutrition();
+  const blocked=weeklyPlan();
   assert.match(blocked,/data-plan-state="retrospective_required"/);
   assert.doesNotMatch(planMetric(blocked,'protein_g'),/>130 g<\/b>/);
+  assert.match(renderProductNutrition(),/data-plan-state="ready"/);
 });
