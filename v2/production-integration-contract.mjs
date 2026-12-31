@@ -65,7 +65,7 @@ const reviewedProduction=new Map([
  ['home-period-model.js','8f1277b3bd089329a37b37f4101b2e69bc0949494a9e95a16a944454b637e858'],
  ['integrated-review.js','0d58702d1bbe3ef1f327f76076ba13d5f71a7c8463075d8c61cedcea4369e101'],
  ['main.js','263bb233a1e3f926e9678add520db97a397d198db446894def2ea3a7975e8110'],
- ['nutrition-product.js','94c6d854d19e33f94c80a37462dbaa23cbc15cc4d2286dfb6deb16bf7500e876'],
+ ['nutrition-product.js','7b435461155141c1cca582c8186499da65a0442e2601f3643003b1da6a6dbbef'],
  ['product-layout-runtime.js','9a53e9765bd07f30ff06b39829d527aaa0ec29a95869ac861d49a4d149277b78'],
  ['reports-model.js','633864276599853b347e8b4da125d8f6a834af756bd41e33883419596d807847'],
  ['reports-screen.js','cb6b52b034b69b407729ce24a48854b629069dba969ae47159482e70413603b2'],

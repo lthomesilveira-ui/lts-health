@@ -287,6 +287,21 @@ export function populateQuick(root,index,onPick){
  };
  show();
 }
+// Keep capture controls outside both the results and the scrolling shortcuts.
+// The inline search opens the editor. An open draft handles its own actions.
+function searchTools(inDialog){
+ const camera='<path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="4"/>';
+ const image='<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 17 4-4 3 3 4-5 6 6"/>';
+ const code='<path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M6 8v8m3-8v8m4-8v8m2-8v8m3-8v8"/>';
+ const button=(attr,label,icon)=>`<button type="button" ${attr} ${inDialog?'':'disabled'}>
+   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</button>`;
+ return `<div class="mfCapture" role="group" aria-label="Adicionar alimento">
+   ${button(inDialog?'data-camera-toggle':'data-snap-meal','Foto',camera)}
+   ${button('data-image-toggle','Imagem',image)}
+   ${button(inDialog?'data-code-toggle':'data-scan-meal','Código de barras',code)}
+   ${inDialog?'':'<input hidden type="file" accept="image/*" data-food-image>'}
+ </div>`;
+}
 export function quickMarkup(inDialog=false){
  const list=inDialog?'mealMatches':'nutritionMatches';
  return `<div class="mealFast">
@@ -294,8 +309,9 @@ export function quickMarkup(inDialog=false){
    <div class="mfField">
     ${inDialog?'':'<select data-fast-slot aria-label="Adicionar em">'+Object.entries(slots).map(([k,label])=>'<option value="'+k+'" '+(k===localSlot()?'selected':'')+'>'+label+'</option>').join('')+'</select>'}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-    <input type="search" ${inDialog?'data-food-query':'data-fast-search'} autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="search" aria-label="Buscar alimento" placeholder="${inDialog?'Buscar outro alimento':'Buscar alimento, ex. arroz'}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}">
+    <input type="search" ${inDialog?'data-food-query':'data-fast-search'} autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="search" aria-label="Buscar alimento" placeholder="${inDialog?'Buscar outro alimento':'Buscar alimento'}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}">
    </div>
+   ${searchTools(inDialog)}
    <div id="${list}" data-food-list role="listbox" aria-label="Alimentos" hidden></div>
    <div class="mfStrip" data-combos></div>
    <div class="mfStrip" data-quick-foods></div>

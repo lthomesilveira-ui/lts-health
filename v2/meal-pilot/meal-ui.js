@@ -162,7 +162,7 @@ function fitToScreen(dialog){
 
 // The camera shutter and gallery explicitly describe automatic analysis.
 // The manual editor keeps its separate opt-in and never sends a preview.
-export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false}){
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null}){
  const recent=portionHistory(history),usualGrams=personalPortions(history);
  const dialog=document.createElement('dialog');
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
@@ -172,16 +172,16 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   <div class="meal-scroll">
    ${fastIndex?quickMarkup(true)+`<div data-slot role="group" aria-label="Refeição">${Object.entries(slots).map(([key,label])=>'<button type="button" data-slot-pick="'+key+'">'+(key==='breakfast'?'Café':label)+'</button>').join('')}</div>
    <div data-cart></div>`:''}
-   <div class="meal-pair mfTools">
+   <div class="meal-pair mfTools" ${fastIndex?'hidden':''}>
     <label class="meal-file">Tirar foto<input type="file" accept="image/*" capture="environment" data-photo="camera"></label>
     <label class="meal-file">Escolher foto<input type="file" accept="image/*" data-photo="gallery"></label>
-    ${fastIndex?'<button data-code-toggle type="button" aria-haspopup="dialog">Código de barras</button>':''}
    </div>
-   <div data-origin><p>Fotografe um prato por vez. A foto fica aqui até você autorizar o envio.</p>
+   <div data-origin><p>${fastIndex?'Foto envia a captura ao Groq. Imagem permite revisar antes do envio.':'Fotografe um prato por vez. A foto fica aqui até você autorizar o envio.'}</p>
     <button type="button" data-configure ${vision?'':'hidden'}>Configurar IA gratuita</button>
    </div>
    <div data-photo-row><div data-preview></div><button hidden type="button" data-remove-photo>Remover foto</button></div>
    <div data-vision hidden>
+    <button type="button" data-back-search>Voltar à busca</button>
     <p data-check role="status" aria-atomic="true"></p>
     <div data-permission hidden>
      <p>Ao analisar, você envia a foto reduzida ao Groq pelo Supabase. Use apenas uma conta Free sem pagamento.</p>
@@ -231,22 +231,29 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(!Object.hasOwn(slots,value))return;
   slot=value;
   for(const row of container.children)row.updateUsual?.();
-  find('header h2').textContent=dialog.dataset.snapStage==='review'?'Confira a refeição':slots[slot];
+  updateHeading();
   title.placeholder='Nome, ex. '+slots[slot];
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.setAttribute('aria-pressed',String(b.dataset.slotPick===slot));
  }
  pin.onchange=()=>{title.hidden=!pin.checked;if(pin.checked)title.focus();};
  let url=null,photoUsed=false,busy=false,submitted=null,analysis=null,checking=null,decodeTimer;
- let disposeCamera,openScanner,instant=false;
+ let disposeCamera,openCamera,openScanner,instant=false;
  const scroll=find('.meal-scroll');
+ function updateHeading(){
+  if(fastIndex)find('header h2').textContent=dialog.dataset.snapStage==='review'?'Confira a refeição':
+   !url&&!container.children.length?'Buscar alimento':slots[slot];
+ }
+ function captureBusy(value){
+  for(const button of dialog.querySelectorAll('.mfCapture button'))button.disabled=value||busy||!!submitted;
+ }
  function setStage(stage){
   if(stage)dialog.dataset.snapStage=stage;
   else delete dialog.dataset.snapStage;
+  updateHeading();
   scroll.scrollTop=0;
  }
  function showReview(){
   setStage('review');
-  find('header h2').textContent='Confira a refeição';
   check.textContent='Porções estimadas. Toque no item para ajustar.';
   find('[data-slot]').after(panel,find('[data-cart]'),find('.mealFast'),find('[data-cancel-swap]'));
   scroll.scrollTop=0;
@@ -278,7 +285,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   // their status. Otherwise a successful analysis can scroll past the items.
   const search=find('.mealFast');
   if(search&&search.previousElementSibling!==suggestions)
-   search.before(find('.mfTools'),find('[data-origin]'),find('[data-photo-row]'),panel,suggestions);
+   search.before(find('[data-origin]'),find('[data-photo-row]'),panel,suggestions);
  }
  function photoMessage(message,action=''){
   panel.hidden=false;
@@ -303,23 +310,26 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   analyze.textContent='Tentar de novo com Groq Free';
   photoMessage(message+(checkingStatus&&photoUsed?' A foto ficou no aparelho.':''),choose?'choose':recheck?'check':'manual');
  }
- find('[data-photo-manual]').onclick=()=>{
-  if(busy||submitted||analysis)return;
-  if(instant){releasePhoto();setStage('');chooseSlot(slot);}
+ function returnToSearch(){
   const query=find('[data-food-query]');
   if(query){
-   if(replacing)cancelSwap();
    // Keep the live search, existing quantities and meal slot together even
    // when the editor was opened from the photo-first shortcut.
    find('[data-slot]').after(find('.mealFast'),find('[data-cancel-swap]'),find('[data-cart]'));
    query.focus({preventScroll:true});
-   query.scrollIntoView({block:'start'});
+   scroll.scrollTop=0;
    return;
   }
   const row=[...container.children].find(empty)||(!add.disabled&&addRow());
   if(row){row.querySelector('[name=food]').focus();row.scrollIntoView({block:'start'});}
   else status.textContent='Limite de 40 alimentos por refeição.';
+ }
+ find('[data-photo-manual]').onclick=()=>{
+  if(busy||submitted||analysis)return;
+  if(instant)releasePhoto();
+  returnToSearch();
  };
+ find('[data-back-search]').onclick=()=>{releasePhoto();returnToSearch();};
  function releasePhoto(){
   clearTimeout(decodeTimer);
   checking?.abort();checking=null;
@@ -331,6 +341,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   analyze.disabled=false;analyze.textContent='Analisar com Groq Free';setup.hidden=setup.open=false;
   if(url)URL.revokeObjectURL(url);
   url=null;photoUsed=false;instant=false;setStage('');
+  captureBusy(false);
   preview.replaceChildren();suggestions.replaceChildren();
   find('[data-remove-photo]').hidden=true;
   for(const input of dialog.querySelectorAll('[data-photo]'))input.value='';
@@ -364,6 +375,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   }catch{target.removeAttribute('data-projection');target.textContent='Complete os alimentos para ver o total.';}
  }
  function renumber(){
+  updateHeading();
   [...container.children].forEach((row,index)=>row.querySelector('strong').textContent=row.hasAttribute('data-compact')?row.querySelector('[name=food]').value:'Alimento '+(index+1));
   add.disabled=container.children.length>=40;
   favorite.hidden=!fastIndex||!container.children.length;
@@ -416,7 +428,10 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    const options=foodOptions(item),needsSize=item.confidence!=='alta'||options.length>0;
    // In the direct flow the user can confirm all *displayed* model
    // suggestions together. Never resolve a generic cut or sausage for them.
-   const named=instant?foodQuestion(item.food)?.guess:null;
+   // Another image can switch the dialog mode. Each existing row keeps
+   // its own portion checks and its own expand/collapse behavior.
+   const quickCapture=instant;
+   const named=quickCapture?foodQuestion(item.food)?.guess:null;
    let chosen=named,reviewed=!needsSize;
    row.setAttribute('data-photo-item','');
    review.hidden=!needsSize;
@@ -430,8 +445,8 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     for(const b of kinds.children)b.setAttribute('aria-pressed',String(chosen===b.dataset.kind));
     status.textContent='';
    }
-   row.pendingReview=()=>options.length&&!chosen?'food':!instant&&!reviewed?'grams':null;
-   if(instant){
+   row.pendingReview=()=>options.length&&!chosen?'food':!quickCapture&&!reviewed?'grams':null;
+   if(quickCapture){
     const edit=document.createElement('button');
     edit.type='button';edit.dataset.snapEdit='';
     edit.innerHTML='<span><b></b><small></small></span><span class="snapQty"></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -547,7 +562,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   }
   row.setItem=setItem;
   swap.onclick=()=>{
-   if(fastIndex&&(row.hasAttribute('data-quick-row')||instant)){
+   if(fastIndex&&(row.hasAttribute('data-quick-row')||row.snapUpdate)){
     find('[data-bar-more]')?.click();
     replacing=row;
     const q=find('[data-food-query]');
@@ -654,6 +669,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   }
   checking?.abort();
   const req=checking=new AbortController();
+  captureBusy(true);
   permission.hidden=key.hidden=true;
   analyze.textContent='Analisar com Groq Free';
   photoMessage('Verificando a chave do Groq…');
@@ -676,6 +692,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   finally{
    if(req===checking){
     checking=null;
+    captureBusy(false);
     if(auto===true&&instant&&photoUsed&&!permission.hidden)void runAnalysis();
    }
   }
@@ -685,6 +702,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(!photoUsed||!vision||analysis||checking||busy||submitted||permission.hidden)return;
   photoFirst();
   const req=analysis=new AbortController();
+  captureBusy(true);
   if(instant)setStage('loading');
   analyze.disabled=save.disabled=add.disabled=container.inert=usuals.inert=suggestions.inert=true;
   setup.open=false;photoMessage('Identificando alimentos…');status.textContent='';
@@ -714,6 +732,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   finally{
    if(req===analysis){
     analysis=null;analyze.disabled=save.disabled=container.inert=usuals.inert=suggestions.inert=false;
+    captureBusy(false);
     renumber();
     if(instant){
      if(dialog.dataset.snapStage!=='review')setStage('error');
@@ -791,7 +810,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   let source;
   try{source=URL.createObjectURL(file);}catch{return invalidPhoto('Não foi possível abrir a foto. Tente uma imagem em JPEG ou PNG.');}
   const img=document.createElement('img');
-  url=source;img.alt='Foto da refeição para conferência';
+  url=source;updateHeading();img.alt='Foto da refeição para conferência';
   find('[data-origin]').hidden=true;
   photoMessage('Abrindo a foto…');
   decodeTimer=setTimeout(()=>{if(url===source&&!photoUsed)invalidPhoto('Demorou demais para abrir a foto. Tente uma imagem menor.');},15000);
@@ -808,7 +827,10 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   img.onerror=()=>{if(url===source)invalidPhoto('Não foi possível abrir a foto neste aparelho. Tente uma imagem em JPEG ou PNG.');};
   preview.append(img);find('[data-remove-photo]').hidden=false;img.src=source;
  }
- find('[data-remove-photo]').onclick=releasePhoto;
+ find('[data-remove-photo]').onclick=()=>{
+  releasePhoto();
+  if(fastIndex)returnToSearch();
+ };
  add.onclick=()=>addRow().scrollIntoView({block:'start'});
  const detach=fitToScreen(dialog);
  // The application may dismiss on sign-out even during an outstanding write.
@@ -817,7 +839,13 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   disposeCamera?.();disposeCode?.();detach();releasePhoto();dialog.close();dialog.remove();
  }
  find('[data-close]').onclick=close;
- dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy)close();});
+ dialog.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if(busy)return;
+  const back=find('[data-snap-close],[data-barcode-close]')||find('[data-back-search]');
+  if(back?.getClientRects().length)back.click();
+  else close();
+ });
  form.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&event.target.matches('input:not([type=file])')){
    event.preventDefault();event.target.blur();
@@ -838,7 +866,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   }
   if(url&&!photoUsed){status.textContent='Aguarde a foto abrir ou remova a foto.';return;}
   try{
-   submitted??={entry_id:crypto.randomUUID(),slot,shortcut:pin.checked?(title.value.trim()||slots[slot]):null,...mealDraft(readRows(),{photoUsed})};
+   submitted??={entry_id:crypto.randomUUID(),slot,shortcut:pin.checked?(title.value.trim()||slots[slot]):null,...mealDraft(readRows(),{photoUsed:photoUsed||!!container.querySelector('[data-photo-item]')})};
    busy=true;
    for(const el of form.elements)el.disabled=true;
    status.textContent='Salvando…';
@@ -860,7 +888,29 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  }
  if(fastIndex){
   const cart=find('[data-cart]'),scroller=find('.meal-scroll'),search=find('.mealFast'),q=find('[data-food-query]');
-  const toggle=find('[data-code-toggle]');
+  const toggle=find('[data-code-toggle]'),camera=find('[data-camera-toggle]'),gallery=find('[data-image-toggle]');
+  openCamera=direct=>{
+    if(busy||submitted||analysis||checking||disposeCode||disposeCamera)return;
+    explicitSlot=true;
+    if(!direct&&!navigator.mediaDevices?.getUserMedia){find('[data-photo=camera]').click();return;}
+    // Hide the form, keeping the slot, query, edited portions and rows intact.
+    const restore=()=>{
+      disposeCamera?.();disposeCamera=null;
+      dialog.setAttribute('aria-label','Registrar refeição');
+      camera.focus({preventScroll:true});
+    };
+    dialog.setAttribute('aria-label','Foto da refeição');
+    disposeCamera=startMealCamera(dialog,{
+      close:direct?close:restore,
+      manual:()=>{restore();q.focus({preventScroll:true});},
+      receive:file=>{restore();receivePhoto(file,true);}
+    });
+  };
+  camera.onclick=()=>openCamera(false);
+  gallery.onclick=()=>{
+    explicitSlot=true;
+    find('[data-photo=gallery]').click();
+  };
   const cancel=document.createElement('button');
   cancel.type='button';cancel.textContent='Cancelar troca';cancel.hidden=true;cancel.dataset.cancelSwap='';
   cancel.onclick=cancelSwap;
@@ -874,19 +924,19 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     dialog.setAttribute('aria-label','Registrar refeição');
   }
   openScanner=direct=>{
-    if(disposeCode||busy||analysis||checking||submitted)return;
+    if(disposeCode||disposeCamera||busy||analysis||checking||submitted)return;
+    explicitSlot=true;
     dialog.setAttribute('aria-label','Código de barras');
     disposeCode=mountBarcode(dialog,{
       close:()=>{if(direct)close();else{endScan();toggle.focus({preventScroll:true});}},
       manual:name=>{
         endScan();
         scroller.prepend(find('[data-slot]'),search,cancel);
-        q.value=name;q.dispatchEvent(new Event('input',{bubbles:true}));
+        if(name){q.value=name;q.dispatchEvent(new Event('input',{bubbles:true}));}
         scroller.scrollTop=0;q.focus({preventScroll:true});q.select();
       },
       pick:item=>{
         endScan();
-        q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));
         pick({item});
         if(direct){
           dialog.dataset.barReview='';
@@ -896,6 +946,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
           find('[data-slot]').after(cart,more,search,cancel);
         }
         scroller.scrollTop=0;
+        if(!direct&&q.value)cart.scrollIntoView({block:'nearest'});
         save.focus({preventScroll:true});
       }
     });
@@ -927,13 +978,12 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(initial)pick(initial);
   renumber();
   if(!initial)q.placeholder='Buscar alimento, ex. arroz';
-  if(capture)photoFirst();
+  if(capture&&!initialImage)photoFirst();
  }else addRow();
  document.body.append(dialog);dialog.showModal();
  if(quickCode&&fastIndex)openScanner(true);
- else if(quickPhoto&&fastIndex){
-  disposeCamera=startMealCamera(dialog,{close,receive:file=>receivePhoto(file,true),
-    manual:()=>find('[data-photo-manual]').click()});
- }else if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});
+ else if(quickPhoto&&fastIndex)openCamera(true);
+ else if(initialImage)receivePhoto(initialImage,false);
+ else if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});
  return {dialog,close};
 }
