@@ -40,11 +40,11 @@ test('local fallback handles rotation, mirrors, imperfect scale and unreadable l
 });
 test('a known portion rescales amounts. Fiber can be unknown or zero',()=>{
   const result=productPortion({product:p},ean);
-  assert.deepEqual(result,{food:'Produto de teste · Teste',barcode:ean,grams:50,kcal:175,protein:10,carbs:22.5,fat:5});
+  assert.deepEqual(result,{food:'Produto de teste',barcode:ean,grams:50,kcal:175,protein:10,carbs:22.5,fat:5});
   const fallback={...p,serving_size:null,nutriments:{...p.nutriments,fiber_100g:0}};
   assert.equal(productPortion({product:fallback},ean).fiber,0);
   assert.equal(productPortion({product:fallback},ean).grams,100);
-  for(const v of [{code:short},{serving_size:'0,2 L'},{quantity:'500ml'},{nutrition_data_per:'100 ml'},{nutriments:{...p.nutriments,proteins_100g:null}}])
+  for(const v of [{code:short},{serving_size:'0,2 L',product_quantity_unit:'g'},{quantity:'500ml'},{nutrition_data_per:'100 ml'},{nutriments:{...p.nutriments,proteins_100g:null}}])
     assert.equal(productPortion({product:{...p,...v}},ean),null);
 });
 test('invalid input stays local and the lookup sends only public parameters plus code',async t=>{
@@ -63,4 +63,21 @@ test('invalid input stays local and the lookup sends only public parameters plus
   await assert.rejects(queryBarcode(ean),/missing/);
   fetch.mock.mockImplementation(async()=>new Response(null,{status:429}));
   await assert.rejects(queryBarcode(ean),/unavailable/);
+});
+
+test('liquids retain mL, including zeros, absent serving and decimal liters',()=>{
+  const drink={...p,quantity:'2l',nutrition_data_per:'100ml',serving_size:'1 copo (0,2 L)',
+    nutriments:{'energy-kcal_100g':44,proteins_100g:0,carbohydrates_100g:11,fat_100g:0}};
+  const result=productPortion({product:drink},ean);
+  assert.deepEqual(result,{food:'Produto de teste',barcode:ean,unitOnly:true,unitLabel:'mL',unitCount:200,kcal:88,protein:0,carbs:22,fat:0});
+  assert.equal(productPortion({product:{...drink,serving_size:''}},ean).unitCount,100);
+  assert.equal(productPortion({product:{...drink,serving_size:'50 g'}},ean),null);
+  const serving={...drink,nutriments:{'energy-kcal_serving':88,proteins_serving:0,carbohydrates_serving:22,fat_serving:0}};
+  assert.deepEqual(productPortion({product:serving},ean),result);
+  assert.equal(productPortion({product:{...serving,serving_size:''}},ean),null);
+});
+test('incomplete products retain a matching safe name for search and never fill missing macros',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>Response.json({product:{...p,nutriments:{}},status:1}));
+  await assert.rejects(queryBarcode(ean),{message:'incomplete',food:'Produto de teste'});
+  await assert.rejects(queryBarcode(short),{message:'incomplete',food:''});
 });

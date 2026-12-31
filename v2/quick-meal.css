@@ -93,7 +93,7 @@ body dialog.ltsMealPilot .snapButtons [data-snap-shutter]{
 body dialog.ltsMealPilot .snapButtons [data-snap-shutter]:active{transform:scale(.95)}
 body dialog.ltsMealPilot .snapButtons [data-snap-fallback]{background:#e2fbef!important;color:#075145!important;border-radius:14px;padding:5px;text-align:center}
 body dialog.ltsMealPilot .snapCamera [hidden]{display:none!important}
-body dialog.ltsMealPilot[data-snap-stage] :is([data-origin],[data-suggestions],[data-usuals],.mfTools,[data-code-panel]){display:none!important}
+body dialog.ltsMealPilot[data-snap-stage] :is([data-origin],[data-suggestions],[data-usuals],.mfTools){display:none!important}
 body dialog.ltsMealPilot:is([data-snap-stage=loading],[data-snap-stage=error]) .meal-scroll>:not([data-photo-row],[data-vision],[data-slot]),
 body dialog.ltsMealPilot:is([data-snap-stage=loading],[data-snap-stage=error]) .meal-confirm,
 body dialog.ltsMealPilot[data-snap-stage=loading] :is([data-permission],[data-setup],[data-remove-photo]){display:none!important}
@@ -127,3 +127,45 @@ body dialog.ltsMealPilot [data-snap-open] .meal-row button{flex:1;background:#f1
 body dialog.ltsMealPilot[data-snap-stage=review] [data-totals] b{font:720 24px/1.4 system-ui;letter-spacing:-.55px;margin-bottom:4px}
 body dialog.ltsMealPilot[data-snap-stage=review] .meal-confirm{padding-top:11px}
 body dialog.ltsMealPilot[data-snap-stage=review] .meal-confirm button{border-radius:15px;background:#007452!important;min-height:49px}
+
+/* Live EAN reader. Only the scanner is visible until a product is ready. */
+body dialog.ltsMealPilot .mealBarcode{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+body dialog.ltsMealPilot .mealBarcode [data-barcode-close]{width:44px;border:0;border-radius:50%;font:500 25px/1 system-ui}
+body dialog.ltsMealPilot .barBody{display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto;overscroll-behavior:contain}
+body dialog.ltsMealPilot .barBody>*{flex:none}
+body dialog.ltsMealPilot .barView{
+ position:relative;border-radius:16px;overflow:hidden;background:#102a26;width:100%;
+ height:clamp(138px,32dvh,300px)
+}
+body dialog.ltsMealPilot .barView video{display:block;width:100%;height:100%;object-fit:cover}
+body dialog.ltsMealPilot .barFrame{
+ position:absolute;inset:24% 7%;border:2px solid white;border-radius:12px;box-shadow:0 0 0 500px #001d264d
+}
+body dialog.ltsMealPilot .barFrame::after{
+ content:"";position:absolute;left:5%;right:5%;top:50%;height:2px;border-radius:1px;
+ background:#3effbe;box-shadow:0 0 6px #004128
+}
+body dialog.ltsMealPilot .mealBarcode [data-barcode-status]{font:600 16px/1.4 system-ui;color:#193936;margin:0;text-align:center}
+body dialog.ltsMealPilot .mealBarcode [data-barcode-manual]{background:#007458!important;color:white!important;border:none;min-height:48px}
+body dialog.ltsMealPilot .barPair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+body dialog.ltsMealPilot .barPair input{height:46px;border:1px solid #adcbc4;border-radius:10px;padding:8px;width:100%;font:16px system-ui;background:white;color:#132f2c}
+body dialog.ltsMealPilot .barOptions{display:flex;gap:8px}
+body dialog.ltsMealPilot .barOptions>*{flex:1;text-align:center}
+body dialog.ltsMealPilot .mealBarcode small{color:#45645f;font:13px/1.45 system-ui}
+body dialog.ltsMealPilot .mealBarcode a{color:#006759}
+body dialog.ltsMealPilot[data-bar-review] [data-quick-row] strong{overflow-wrap:anywhere;font-size:17px!important}
+body dialog.ltsMealPilot[data-bar-review] [data-quick-row] [data-confidence]{margin:4px 0 9px;color:#486660}
+body dialog.ltsMealPilot[data-bar-review] .meal-confirm button{border-radius:15px;background:#007452!important;min-height:49px}
+
+body dialog.ltsMealPilot[data-bar-review] .meal-scroll>:not([data-slot],[data-cart],[data-bar-more]){display:none!important}
+body dialog.ltsMealPilot[data-bar-review] [data-bar-more]{width:100%;border:0;margin:5px 0}
+body dialog.ltsMealPilot[data-bar-review] .meal-row{flex-wrap:wrap}
+body dialog.ltsMealPilot[data-bar-review] .meal-row strong{flex-basis:100%;padding-top:6px}
+body dialog.ltsMealPilot[data-bar-review] .meal-row button{font-weight:550}
+body dialog.ltsMealPilot[data-bar-review] .meal-confirm{padding:14px}
+body dialog.ltsMealPilot[data-bar-review] .meal-confirm [data-projection] b{font-size:23px}
+body dialog.ltsMealPilot[data-bar-review] .meal-confirm [data-projection] span{margin:6px 0 13px}
+@media(max-height:620px){
+ body dialog.ltsMealPilot[data-bar-review] .meal-confirm{padding:8px 12px}
+ body dialog.ltsMealPilot[data-bar-review] .meal-confirm [data-projection] span{margin:2px 0 6px}
+}

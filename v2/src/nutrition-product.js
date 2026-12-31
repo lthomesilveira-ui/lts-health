@@ -176,7 +176,7 @@ export function renderProductNutrition(){
     <summary>Médias por período</summary>${intake}${panels}${consult('training','Alimentação e treino',contrast)}
   </details>`;
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
-  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div><div class="snapTools">${mealActionButton(store,'Foto ou código')}${snapMealButton(store)}</div></header>
+  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Mais opções')}${snapMealButton(store)}</header>
   <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}</h2></div>
   ${quickMarkup()}
   ${nutritionWaterCard(week,refs)}

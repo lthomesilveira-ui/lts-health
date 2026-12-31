@@ -221,10 +221,9 @@ try{
   await dialog.locator('[data-code-toggle]').tap();
   await dialog.locator('[data-barcode-input]').fill('4006381333931');assert.equal(lookups,0);
   await dialog.locator('[data-barcode-search]').tap();
-  await dialog.locator('[data-barcode-pick]').waitFor();
-  await capture('codigo');
-  await dialog.locator('[data-barcode-pick]').tap();
+  await dialog.locator('[data-items] section').first().waitFor();
   await checkCart(1);assert.equal(lookups,1);
+  await capture('codigo');
   assert.match(await dialog.locator('[data-totals]').innerText(),/175 kcal/);
   await dialog.locator('[data-close]').tap();
   await page.goto(base+'#hoje');await page.locator('.dayIntake [data-meal-open]:enabled').first().tap();

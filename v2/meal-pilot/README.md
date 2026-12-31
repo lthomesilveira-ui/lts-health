@@ -45,7 +45,7 @@ primeiro envio autorizado verifica se a chave é aceita pelo provedor.
 
 ## Foto no Groq Free
 
-1. Entre em **Nutrição → ícone de código de barras → Configurar IA gratuita**.
+1. Entre em **Nutrição → Mais opções → Configurar IA gratuita**.
    Toque em **Copiar nome**. Esse nome é exclusivo da conta e não é a chave.
 2. Em uma organização [Groq Free](https://console.groq.com/keys) sem pagamento,
    crie uma chave. Ative [Zero Data Retention](https://console.groq.com/settings/data-controls).
@@ -121,9 +121,31 @@ com a energia e a proteína do dia. Se só existir um total diário ou houver
 conflito, a pessoa pode escolher o diário do dia e os dois não são somados.
 Uma escolha explícita prevalece.
 
-Para embalagens, a foto do código é lida no aparelho. Só a confirmação da
-consulta envia o código de barras ao Open Food Facts. Sem cobertura, use a
-busca local ou registre os valores da embalagem.
+## Código de barras
+
+Em **Hoje** ou **Nutrição**, toque em **Código de barras** e centralize
+o código na câmera. Com permissão concedida, duas leituras iguais válidas
+acionam a consulta. Confirme o nome, o horário, a porção e os nutrientes do
+rótulo. Toque em **Confirmar refeição** para salvar. Só essa ação grava
+no diário. É possível escolher uma foto ou digitar o número.
+
+A câmera e a foto do código são processadas no aparelho. Só os dígitos
+validados seguem para o [Open Food Facts](https://world.openfoodfacts.org/data)
+(ODbL). Os valores do catálogo podem divergir de outras versões do rótulo.
+A porção usa g ou mL, sem converter volume em massa. Se o rótulo não
+informar o tamanho da porção, ajuste a referência de 100 g ou 100 mL.
+**Buscar por nome** abre a busca local mesmo sem câmera, sem conexão com
+o catálogo, sem produto ou com tabela incompleta. A busca preserva o nome
+quando disponível e permite cadastrar os dados à mão.
+
+O teste de navegador usa um vídeo de barras EAN e um diário em memória.
+Para usar a consulta pública real em vez de respostas locais, acrescente
+`--live` a `meal-barcode-browser.mjs`. Para verificar o pacote do Pages,
+defina `LTS_BARCODE_BUILD` com o caminho absoluto da pasta compilada.
+
+    node v2/meal-pilot/meal-barcode.test.mjs
+    node v2/meal-pilot/meal-barcode-browser.mjs
+    node v2/meal-pilot/meal-barcode-live.test.mjs --live
 
 Teste isolado de 390 px com Playwright a partir da raiz do repositório
 

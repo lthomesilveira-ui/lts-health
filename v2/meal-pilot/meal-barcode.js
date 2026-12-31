@@ -1,5 +1,4 @@
-// Camera images never leave the browser. A separate action can look up
-// the reviewed digits. Neither a scan nor a lookup writes a diary entry.
+// Video frames stay on the device. Only validated digits are looked up.
 export function validBarcode(code){
   if(typeof code!=='string'||!/^\d+$/.test(code)||![8,12,13,14].includes(code.length)||/^0+$/.test(code))return false;
   let sum=0;
@@ -127,31 +126,54 @@ async function readPhoto(file){
 
 const asNumber=n=>typeof n==='number'?n:typeof n==='string'&&/^\d+([.,]\d+)?$/.test(n.trim())?Number(n.replace(',','.')):NaN;
 const round=n=>Math.round(n*10)/10;
-const liquid=/\b(?:ml|cl|dl|l|litros?|mililitros?)\b/i;
 const label=s=>typeof s==='string'?s.replace(/\s+/g,' ').trim():'';
+function productName(p){
+  const name=label(p?.product_name_pt)||label(p?.product_name);
+  if(!name||/[<>\p{C}]/u.test(name))return '';
+  const brand=label(p.brands).split(',')[0].trim();
+  return (brand&&!/[<>\p{C}]/u.test(brand)&&!name.toLowerCase().includes(brand.toLowerCase())?
+    name+' · '+brand:name).slice(0,140);
+}
+function matches(p,code,barcode){
+  const found=p?.code||code;
+  return !!p&&validBarcode(barcode)&&validBarcode(found)&&found.padStart(14,'0')===barcode.padStart(14,'0');
+}
+function measure(raw){
+  const text=label(raw).toLowerCase();
+  const m=text.match(/(?:^|[^a-z\d.,])(\d+(?:[.,]\d+)?\s*)?(ml|cl|dl|l|litros?|mililitros?|g|kg|gramas?)\b/);
+  if(!m)return null;
+  const unit=m[2],volume=!/^(kg|g|gramas?)$/.test(unit);
+  const factor=/^(l|litros?|kg)$/.test(unit)?1000:unit==='cl'?10:unit==='dl'?100:1;
+  return {volume,amount:asNumber(m[1]?.trim())*factor};
+}
 
-// Use a portion in grams only when the source actually supplies grams.
-// Missing macros and amounts per 100 mL must never turn into grams or zeros.
+// OFF uses *_100g for both 100 g and 100 mL. Keep the actual label unit
+// through the diary and portion editor. Never assume a density of 1 g/mL.
 export function productPortion(response,barcode){
-  const p=response?.product,n=p?.nutriments;
-  const found=p?.code||response?.code;
-  if(!validBarcode(barcode)||!validBarcode(found)||found.padStart(14,'0')!==barcode.padStart(14,'0')||!n)return null;
-  if(p.no_nutrition_data==='on'||[p.product_quantity_unit,p.serving_quantity_unit,p.nutrition_data_per,
-      p.quantity,p.serving_size].some(s=>liquid.test(label(s).replace(/\d/g,' '))))return null;
-  const food=label(p.product_name_pt)||label(p.product_name);
-  if(!food||/[<>\p{C}]/u.test(food))return null;
-  const portion=label(p.serving_size).match(/(?:^|[ (])(\d+(?:[.,]\d+)?)\s*g\b/i);
-  const g=label(p.serving_quantity_unit).toLowerCase()==='g'?asNumber(p.serving_quantity):asNumber(portion?.[1]);
-  const grams=g>=1&&g<=2000?round(g):100;
-  const item={barcode,food:[food,label(p.brands).split(',')[0]].filter(Boolean).join(' · ').slice(0,140),grams};
+  const p=response?.product,n=p?.nutriments,food=productName(p);
+  if(!matches(p,response?.code,barcode)||!n||!food||p.no_nutrition_data==='on')return null;
+  const packaged=measure(p.quantity),packUnit=measure(p.product_quantity_unit);
+  const printed=measure(p.serving_size);
+  const structured=measure(String(p.serving_quantity??'')+' '+label(p.serving_quantity_unit));
+  const basis=measure(p.nutrition_data_per);
+  const units=[printed,structured,packaged,packUnit,basis].filter(Boolean);
+  const volume=units[0]?.volume??false;
+  if(units.some(m=>m.volume!==volume))return null;
+  const serving=printed?.amount>0?printed.amount:structured?.amount;
+  const known=serving>=1&&serving<=2000;
+  const amount=known?round(serving):100;
+  const item={barcode,food,...(volume?{unitOnly:true,unitLabel:'mL',unitCount:amount}:{grams:amount})};
   for(const [key,field] of Object.entries({kcal:'energy-kcal',protein:'proteins',carbs:'carbohydrates',fat:'fat',fiber:'fiber'})){
-    const raw=n[field+'_100g'];
-    if((raw==null||raw==='')&&key==='fiber')continue;
-    const value=asNumber(raw);
-    if(!Number.isFinite(value)||value<0||value>(key==='kcal'?950:100))return null;
-    item[key]=round(value*grams/100);
+    const per100=(volume?n[field+'_100ml']:null)??n[field+'_100g'];
+    const available=per100!=null&&per100!=='';
+    const value=available?asNumber(per100):known?asNumber(n[field+'_serving'])*100/amount:NaN;
+    if(!Number.isFinite(value)||value<0||value>(key==='kcal'?950:100)){
+      if(key==='fiber')continue;
+      return null;
+    }
+    item[key]=round(value*amount/100);
   }
-  if(item.protein+item.fat+item.carbs>grams*1.05+1)return null;
+  if(item.protein+item.fat+item.carbs>amount*1.05+1)return null;
   return item;
 }
 
@@ -169,77 +191,161 @@ export async function queryBarcode(code,signal){
   const result=await res.json();
   if(result?.status===0||!result?.product)throw Error('missing');
   const item=productPortion(result,code);
-  if(!item)throw Error('incomplete');
+  if(!item)throw Object.assign(Error('incomplete'),{food:matches(result.product,result.code,code)?productName(result.product):''});
   return item;
 }
 
-export function mountBarcode(container,onPick){
-  const root=document.createElement('div');
+// Keep a single frame in flight. A second matching frame protects against
+// accidental reads while focusing. No frames or diary data go to the catalog.
+export function mountBarcode(dialog,{pick,manual,close}){
+  const root=document.createElement('div'),form=dialog.querySelector('form');
   root.className='mealBarcode';
-  root.innerHTML=`<style>
-   .mealBarcode{display:grid;gap:8px;padding:6px 0;max-width:100%;color:#163630}
-   .mealBarcode .barPair{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px}
-   .mealBarcode .barPair input{display:block;height:44px;margin-top:4px;border:1px solid #b9cfcb;border-radius:10px;padding:8px;width:100%;font:16px system-ui}
-   .mealBarcode :is(small,label){font:13px/1.4 system-ui;color:#385a55}
-   .mealBarcode label.meal-file{display:grid;place-items:center;font-size:15px;font-weight:600;color:#00685e}
-   .mealBarcode [data-barcode-status]:empty{display:none}
-   .mealBarcode a{color:#00685e}.mealBarcode [data-barcode-pick]{overflow-wrap:anywhere;text-align:left}
-  </style>
-  <label class="meal-file">Fotografar código<input type="file" accept="image/*" capture="environment" data-barcode-photo></label>
-  <div class="barPair"><label>Número do código<input type="text" data-barcode-input inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Digite ou fotografe"></label>
-  <button type="button" data-barcode-search>Consultar</button></div>
-  <small>Ao consultar, só o código vai para o Open Food Facts. A foto fica no aparelho.</small>
-  <small role="status" data-barcode-status></small>
-  <button type="button" data-barcode-pick hidden></button>
-  <small>Fonte · <a target="_blank" rel="noopener noreferrer" href="https://world.openfoodfacts.org/data">Open Food Facts · ODbL</a></small>`;
-  container.replaceChildren(root);
+  root.innerHTML=`
+    <header><h2>Código de barras</h2><button type="button" data-barcode-close aria-label="Fechar leitor">×</button></header>
+    <div class="barBody">
+      <div class="barView"><video muted autoplay playsinline aria-label="Câmera do leitor"></video><div class="barFrame"></div></div>
+      <p role="status" aria-live="polite" data-barcode-status></p>
+      <button type="button" data-barcode-manual>Buscar por nome</button>
+      <div class="barPair">
+        <input type="text" data-barcode-input inputmode="numeric" enterkeyhint="search" aria-label="Número do código" maxlength="24" autocomplete="off" placeholder="Digite o código">
+        <button type="button" data-barcode-search>Consultar</button>
+      </div>
+      <div class="barOptions">
+        <button type="button" data-barcode-retry hidden>Abrir câmera</button>
+        <label class="meal-file">Escolher foto<input type="file" accept="image/*" data-barcode-photo></label>
+      </div>
+      <small>A imagem fica no aparelho. Só o código é consultado automaticamente no
+      <a target="_blank" rel="noopener noreferrer" href="https://world.openfoodfacts.org/data">Open Food Facts · ODbL</a>.</small>
+    </div>`;
   const el=name=>root.querySelector('[data-barcode-'+name+']');
-  const field=el('input'),photo=el('photo'),search=el('search'),status=el('status'),pick=el('pick');
-  let generation=0,request=null,item=null;
+  const field=el('input'),photo=el('photo'),search=el('search'),status=el('status'),retry=el('retry');
+  const video=root.querySelector('video'),view=root.querySelector('.barView');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
+  let generation=0,stream,request,timer,frame,disposed=false,food='',reading=false;
+  form.hidden=true;dialog.append(root);
+  const active=id=>!disposed&&id===generation&&dialog.isConnected;
   function reset(){
-    generation++;request?.abort();request=null;item=null;
-    pick.hidden=true;pick.textContent='';status.textContent='';search.disabled=false;
+    generation++;clearTimeout(timer);clearTimeout(frame);
+    request?.abort();request=null;reading=false;
+    stream?.getTracks().forEach(track=>track.stop());
+    stream=null;video.srcObject=null;view.hidden=true;retry.hidden=false;
+    search.disabled=false;status.textContent='';food='';
   }
+  function stopWith(message){
+    reset();status.textContent=message;
+  }
+  function pause(){
+    if(reading)stopWith('Leitura pausada. Abra a câmera para continuar.');
+  }
+  function visibility(){if(document.hidden)pause();}
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('pagehide',pause);
+  function dispose(){
+    if(disposed)return;
+    disposed=true;reset();canvas.width=canvas.height=0;
+    document.removeEventListener('visibilitychange',visibility);
+    window.removeEventListener('pagehide',pause);
+    root.remove();form.hidden=false;
+  }
+  async function lookup(code){
+    reset();field.value=code;
+    if(!validBarcode(code)){status.textContent='Confira os 8, 12, 13 ou 14 dígitos do código.';field.focus();return;}
+    const id=generation,controller=request=new AbortController();
+    timer=setTimeout(()=>controller.abort(),10000);
+    field.blur();search.disabled=true;status.textContent='Consultando '+code+'…';
+    let item;
+    try{
+      item=await queryBarcode(code,controller.signal);
+    }catch(error){
+      if(!active(id))return;
+      food=error.food||'';
+      status.textContent=error.message==='missing'?'Produto não encontrado. Busque pelo nome.':
+        error.message==='incomplete'?(food?food+' · ':'')+'Tabela nutricional incompleta. Busque pelo nome ou use o rótulo.':
+        'Consulta indisponível. Tente novamente ou busque pelo nome.';
+      return;
+    }finally{
+      if(active(id)){clearTimeout(timer);request=null;search.disabled=false;}
+    }
+    if(active(id))pick(item);
+  }
+  async function start(){
+    reset();field.value='';
+    if(!navigator.mediaDevices?.getUserMedia||!ctx){
+      status.textContent='Câmera indisponível. Digite o código ou busque pelo nome.';return;
+    }
+    reading=true;retry.hidden=true;view.hidden=false;
+    status.textContent='Abrindo a câmera…';
+    const id=generation;
+    timer=setTimeout(()=>{if(active(id))stopWith('Não consegui ler. Tente de novo com mais luz ou digite o código.');},30000);
+    try{
+      const feed=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+        facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}
+      }});
+      if(!active(id)||document.hidden){feed.getTracks().forEach(t=>t.stop());return;}
+      stream=feed;
+      stream.getVideoTracks()[0]?.addEventListener('ended',()=>{
+        if(active(id))stopWith('Câmera interrompida. Abra novamente ou digite o código.');
+      },{once:true});
+      video.muted=true;video.srcObject=feed;await video.play();
+      if(!active(id))return;
+      status.textContent='Centralize as barras e mantenha o celular firme.';
+    }catch(error){
+      if(active(id))stopWith(error.name==='NotAllowedError'?'Câmera sem permissão. Digite o código ou busque pelo nome.':
+        'Não foi possível abrir a câmera. Digite o código ou busque pelo nome.');
+      return;
+    }
+    let detector=null,last=null;
+    if(globalThis.BarcodeDetector){
+      try{
+        const formats=(await BarcodeDetector.getSupportedFormats()).filter(f=>['ean_8','ean_13','upc_a'].includes(f));
+        if(formats.length)detector=new BarcodeDetector({formats});
+      }catch{/* Local decoder handles partial implementations. */}
+    }
+    async function scan(){
+      if(!active(id))return;
+      if(document.hidden){pause();return;}
+      if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+        const w=video.videoWidth,h=video.videoHeight;
+        // Match the object-fit:cover preview, with margin around the guides.
+        const ratio=view.clientWidth/(view.clientHeight||1)||1.5;
+        const sw=Math.min(w,h*ratio),sh=Math.min(h,w/ratio),scale=Math.min(1,960/Math.max(sw,sh));
+        const width=Math.round(sw*scale),height=Math.round(sh*scale);
+        if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+        try{
+          ctx.drawImage(video,(w-sw)/2,(h-sh)/2,sw,sh,0,0,width,height);
+          let codes=[];
+          if(detector){
+            try{codes=[...new Set((await detector.detect(canvas)).map(r=>r.rawValue).filter(validBarcode))];}
+            catch{detector=null;}
+          }
+          if(!active(id))return;
+          const code=codes.length?codes.length===1?codes[0]:null:scanBarcodePixels(ctx.getImageData(0,0,width,height));
+          if(code&&code===last){void lookup(code);return;}
+          last=code;
+        }catch{last=null;}
+      }
+      if(active(id))frame=setTimeout(scan,180);
+    }
+    void scan();
+  }
+  el('close').onclick=close;
+  el('manual').onclick=()=>manual(food);
+  field.onfocus=()=>{if(reading)reset();};
   field.oninput=reset;
-  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();field.blur();}};
+  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search.click();}};
+  search.onclick=()=>lookup(field.value.replace(/[\s-]/g,''));
+  retry.onclick=start;
+  photo.onclick=reset;
   photo.onchange=async()=>{
     const file=photo.files[0];photo.value='';
     if(!file)return;
     reset();field.value='';search.disabled=true;status.textContent='Lendo no aparelho…';
-    const current=generation,code=await readPhoto(file).catch(()=>null);
-    if(generation!==current)return;
-    search.disabled=false;field.value=code||'';
-    status.textContent=code?'Confira os números antes de consultar.':'Não consegui ler. Fotografe de frente ou digite os números.';
+    const id=generation,code=await readPhoto(file).catch(()=>null);
+    if(!active(id))return;
+    if(code)void lookup(code);
+    else stopWith('Não consegui ler a foto. Digite o código ou busque pelo nome.');
   };
-  search.onclick=async()=>{
-    if(search.disabled)return;
-    reset();
-    const code=field.value.replace(/[\s-]/g,'');
-    if(!validBarcode(code)){status.textContent='Confira o código de 8, 12, 13 ou 14 dígitos.';field.focus();return;}
-    const current=generation,controller=request=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),10000);
-    search.disabled=true;status.textContent='Consultando o produto…';
-    try{
-      const result=await queryBarcode(code,controller.signal);
-      if(current!==generation)return;
-      item=result;
-      const fmt=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:1});
-      status.textContent='Confira o rótulo e ajuste a porção depois de adicionar.';
-      pick.textContent='+ '+result.food+' · '+fmt(result.grams)+' g · '+fmt(result.kcal)+' kcal · '+fmt(result.protein)+' g de proteína';
-      pick.hidden=false;
-    }catch(error){
-      if(current!==generation)return;
-      status.textContent=error.message==='missing'?'Produto não encontrado. Busque pelo nome ou preencha à mão.':
-        error.message==='incomplete'?'Sem dados completos em gramas. Use a tabela da embalagem.':
-        'Consulta indisponível. Tente novamente ou use o rótulo.';
-    }finally{
-      clearTimeout(timeout);
-      if(current===generation){request=null;search.disabled=false;}
-    }
-  };
-  pick.onclick=()=>{
-    if(!item||pick.hidden)return;
-    const value=item;reset();field.value='';onPick(value);
-  };
-  return ()=>{reset();root.remove();};
+  el('close').focus({preventScroll:true});
+  void start();
+  return dispose;
 }
