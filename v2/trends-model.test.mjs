@@ -6,6 +6,7 @@ import {trendCalendar,trendsModel} from './src/trends-model.js';
 
 const today='2026-12-31';
 const status=Object.fromEntries(['nutrition','sourceMetrics','meals','mealEntries','workouts','body'].map(k=>[k,'ready']));
+const kg=(measured_at,weight_kg,device_name='Balança A')=>({measured_at,weight_kg,device_name,source:'Balança sintética'});
 const session=(workout_date,id)=>({workout_date,is_canonical:true,source_record_id:id});
 const fixture=()=>{
   const data={nutrition:[],sourceMetrics:[],body:[],meals:[],workouts:[],mealEntries:[]};
@@ -15,7 +16,7 @@ const fixture=()=>{
       calories_kcal:inRange?2000+age:9900,protein_g:inRange?120-age:900});
     data.sourceMetrics.push({metric_date:date,metric_type:'sleep_duration_h',unit:'h',value:!inRange?23:age<=7?8:7,
       source_name:'Relógio',source_record_id:'night'+age,canonical_status:'canonical'});
-    data.body.push({measured_at:date,weight_kg:inRange?80+age:200});
+    if(age!==0)data.body.push(kg(date,inRange?80+age:200));
     data.workouts.push(session(date,'w'+age));
   }
   return data;
@@ -34,7 +35,7 @@ test('SP midnight, leap day, adjacent windows, no rolling over to today',()=>{
     assert.equal(new Set(previous.dates.concat(current.dates)).size,n*2);
   }
 });
-for(const n of [7,28])test(n+' days for each series, identical denominator before and after, unrounded deltas',()=>{
+for(const n of [7,28])test(n+' days with complete coverage and unrounded deltas',()=>{
   const data=fixture(),copy=structuredClone(data);
   const {cards}=trendsModel(data,status,String(n),today);
   assert.deepEqual(cards.map(c=>c.key),['energy','protein','weight','training','sleep']);
@@ -49,7 +50,7 @@ for(const n of [7,28])test(n+' days for each series, identical denominator befor
   assert.deepEqual(cards.map(c=>c.delta),[-n,n,-n,0,7/n]);
   assert.deepEqual(data,copy);
 });
-test('a missing or conflicting day is a gap, never a zero or a new divisor',()=>{
+test('an ambiguous day stays a gap, with no imputation for meals or sleep',()=>{
   const data=fixture();
   data.nutrition.find(r=>r.nutrition_date==='2026-12-28').known_partial=true;
   data.nutrition=data.nutrition.filter(r=>r.nutrition_date!=='2026-12-26');
@@ -61,7 +62,8 @@ test('a missing or conflicting day is a gap, never a zero or a new divisor',()=>
   assert.equal(current.value,10020);
   assert.equal(delta,null);
   assert.equal(card(data,'sleep').current.records,6);
-  assert.equal(card(data,'sleep').delta,null);
+  assert.equal(card(data,'sleep').current.value,8);
+  assert.equal(card(data,'sleep').delta,1);
   const noPrior=fixture();
   noPrior.nutrition.pop();
   noPrior.nutrition=noPrior.nutrition.filter(r=>r.nutrition_date!=='2026-12-17');
@@ -86,15 +88,19 @@ test('workouts are canonical unique sessions, not active days; failed reads neve
     assert.equal(result.delta,null);
   }
 });
-test('no extrapolation of sparse or conflicting weights across the two windows',()=>{
-  const data={body:[{measured_at:'2026-12-23',weight_kg:81},{measured_at:'2026-12-24',weight_kg:80},
+test('previous weight remains visible as history only, conflicting weights do not fill gaps',()=>{
+  const data={body:[kg('2026-12-23',81),kg('2026-12-24',80),
     {measured_at:'2026-12-30',weight_kg:70},{measured_at:'2026-12-30',weight_kg:85}]};
   const result=card(data,'weight');
   assert.equal(result.current.lastDate,'2026-12-24');
   assert.equal(result.current.records,1);
   assert.equal(result.delta,-1);
   data.body.splice(1);
-  assert.equal(card(data,'weight').current.value,null);
+  const old=card(data,'weight');
+  assert.equal(old.current.value,81);
+  assert.equal(old.current.outside,true);
+  assert.ok(old.current.values.every(v=>v===null));
+  assert.equal(old.delta,null);
 });
 test('native diary projection is counted once, unconfirmed overlaps stay out of means',()=>{
   const data=fixture(),date='2026-12-30';
@@ -105,3 +111,108 @@ test('native diary projection is counted once, unconfirmed overlaps stay out of 
   assert.equal(card(withMeals(data),'energy').current.values.at(-1),400);
   assert.equal(card(withMeals(data),'protein').current.values.at(-1),40);
 });
+
+for(const days of [7,28]){
+  const find=(data,key)=>trendsModel(data,status,days,today).cards.find(c=>c.key===key);
+  const night=(age,value,props={})=>({source_record_id:'night-'+age,metric_date:shift(today,-age),
+    metric_type:'sleep_duration_h',unit:'h',value,canonical_status:'candidate',source_name:'Relógio',...props});
+  const block=(start,n,value)=>Array.from({length:n},(_,i)=>night(start+i,value));
+  const sleep=(curr,prev)=>find({sourceMetrics:[...curr,...prev]},'sleep');
+  test(days+'d sleep mean uses observed nights in both windows, even if coverage differs',()=>{
+    for(const [a,b] of [[days,days],[days-2,days],[days,days-1],[days-2,days-1]]){
+      const current=block(1,a,7),previous=block(1+days,b,6);
+      current[0].value=8.5;
+      previous[0].value=6.5;
+      const result=sleep(current,previous);
+      assert.equal(result.current.mode,'nightly');
+      assert.equal(result.current.records,a);
+      assert.equal(result.previous.records,b);
+      assert.equal(result.current.value,(7*a+1.5)/a);
+      assert.equal(result.previous.value,(6*b+.5)/b);
+      assert.equal(result.delta,(7*a+1.5)/a-(6*b+.5)/b);
+      assert.equal(result.current.values.filter(x=>x===null).length,days-a);
+    }
+  });
+  test(days+'d sleep excludes invalid nights and duplicate imports, zero nights never imply zero sleep',()=>{
+    const current=[night(0,11),night(1,6),night(1,6),night(2,8),night(3,5,{known_partial:true}),
+      night(4,0),night(5,26),night(6,9,{canonical_status:'held'}),night(7,7,{unit:'min'})];
+    const result=sleep(current,[]);
+    assert.equal(result.current.records,2);
+    assert.equal(result.current.value,7);
+    assert.equal(result.previous.value,null);
+    assert.equal(result.delta,null);
+    const missing=sleep([],block(days+1,days-2,7));
+    assert.equal(missing.current.value,null);
+    assert.equal(missing.previous.value,7);
+    assert.equal(missing.delta,null);
+    assert.equal(sleep([],[]).current.records,0);
+  });
+  test(days+'d weight records age without plotting earlier measurements or inventing a delta',()=>{
+    const result=body=>find({body},'weight');
+    const prior=kg(shift(today,-days-1),98.5),latest=kg(shift(today,-days),97.8);
+    const inside=result([latest,prior]);
+    assert.equal(inside.current.lastDate,latest.measured_at);
+    assert.equal(inside.current.age,days);
+    assert.equal(inside.current.value,97.8);
+    assert.equal(inside.current.outside,false);
+    assert.equal(inside.delta,97.8-98.5);
+    for(const before of [{...prior,device_name:'Outro'},{...prior,source:'Outro'},{...prior,device_name:'unknown'}]){
+      const reading=result([before,latest]);
+      assert.equal(reading.current.value,97.8);
+      assert.equal(reading.delta,null);
+    }
+    assert.equal(result([latest]).delta,null);
+    const outside=result([prior]);
+    assert.equal(outside.current.age,days+1);
+    assert.equal(outside.current.outside,true);
+    assert.equal(outside.current.value,98.5);
+    assert.equal(outside.current.records,0);
+    assert.equal(outside.delta,null);
+    const older=result([kg('2026-09-01',98.2),kg('2027-01-01',99),kg('2026-12-09',0),kg('2026-11-31',52)]);
+    assert.equal(older.current.value,98.2);
+    assert.equal(older.current.age,121);
+    assert.equal(older.current.outside,true);
+    assert.equal(older.delta,null);
+    assert.ok(older.current.values.every(v=>v===null));
+    const known=result([kg('2026-12-11',97.8),kg('2026-11-29',98.5)]);
+    assert.equal(known.current.value,97.8);
+    assert.equal(known.current.age,20);
+    assert.equal(known.current.outside,days===7);
+    assert.equal(known.delta,days===7?null:97.8-98.5);
+    assert.equal(result([]).current.value,null);
+    const fresh=result([prior,latest,kg(today,98)]);
+    assert.equal(fresh.current.age,0);
+    assert.equal(fresh.current.outside,true);
+    assert.equal(fresh.delta,null);
+  });
+  test(days+'d training includes both endpoints exactly once and matches Treinos > Sessões',async()=>{
+    globalThis.location={search:'?fixture=1'};
+    const {visibleRowsForDomain}=await import('./src/data-layer.js');
+    const {state}=await import('./src/core.js');
+    const {trainingHistoryModel}=await import('./src/training-history.js');
+    const {current,previous}=trendCalendar(days,today);
+    const rows=[
+      session(shift(previous.start,-1),'old'),session(previous.start,'first'),session(previous.end,'last'),
+      session(current.start,'left'),session(current.end,'right'),session(current.end,'right'),session(current.end,'other'),
+      session(today,'still-open'),session(shift(today,1),'future'),{...session(current.start,'mirror'),is_canonical:false},
+      {...session(current.start,'conflict'),location:'A'},{...session(current.start,'conflict'),location:'B'},
+      ...['deleted','cancelled','canceled','quarantined'].map(record_status=>({...session(previous.end,record_status),record_status}))
+    ];
+    const training=find({workouts:rows},'training');
+    assert.deepEqual([training.current.value,training.current.records,training.previous.value,training.delta],[3,2,2,1]);
+    assert.equal(training.current.values[0],1);
+    assert.equal(training.current.values.at(-1),2);
+    assert.equal(training.previous.values[0],1);
+    assert.equal(training.previous.values.at(-1),1);
+    const original=state.data;
+    try{
+      state.data={workouts:visibleRowsForDomain('workouts',rows),exercises:[],sets:[]};
+      const {all}=trainingHistoryModel();
+      for(const [bounds,item] of [[previous,training.previous],[current,training.current]]){
+        const subset=all.filter(r=>r.workout_date>=bounds.start&&r.workout_date<=bounds.end);
+        assert.equal(subset.length,item.value);
+        assert.equal(new Set(subset.map(w=>w.workout_date)).size,item.records);
+      }
+    }finally{state.data=original;}
+  });
+}

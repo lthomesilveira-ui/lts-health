@@ -32,12 +32,19 @@ assert.match(appleSync,/sourceFamily==='apple_activity_summary'&&canonicalActivi
 assert.match(appleSync,/apple_export:\$\{sourceFamily\}:\$\{metric\}:\$\{d\}:\$\{md5\(sourceName\)\}/,'historical source identity must preserve source family/name separation');
 
 assert.match(dataLayer,/timeline:\['nutrition','activity','metrics','sourceMetrics','labs','docs','treatments'\]/,'Timeline must stage source-preserving metrics explicitly');
-assert.match(dataLayer,/if\(key==='workouts'\)return rows\.filter\(row=>row\?\.is_canonical===true&&row\?\.record_status!=='quarantined'\)/,'training UI must require explicit canonical status through the centralized domain boundary');
+assert.match(dataLayer,/if\(key==='workouts'\)return uniqueSessions\(rows\)/,'training UI uses the same session boundary as Tendências');
+const {uniqueSessions}=await import('./src/week-model.js');
+const exercise={source_record_id:'one',workout_date:'2026-12-01',is_canonical:true,record_status:'validated'};
+assert.deepEqual(uniqueSessions([exercise, {...exercise},
+  ...[false,null,undefined,1].map((is_canonical,i)=>({...exercise,is_canonical,source_record_id:'candidate-'+i})),
+  ...['quarantined','deleted','cancelled','canceled'].map(record_status=>({...exercise,record_status,source_record_id:record_status}))
+]),[exercise],'only explicitly canonical, non-quarantined sessions are visible, once per ID');
 assert.match(timeline,/preservedStatuses=new Set\(\['candidate','held'\]\)/,'Timeline source evidence must require an explicit preserved status');
 assert.match(timeline,/if\(type\.startsWith\('sleep_'\)\)return'Sono em conferência'/,'sleep source evidence must stay in its own review domain');
 assert.match(timeline,/if\(domain==='Sono em conferência'\)return'Sono registrado'/,'sleep source evidence must keep a distinct user-facing title');
 assert.match(timeline,/rawSource=row\.source_name\|\|row\.source_family/,'Timeline must preserve source identity for review evidence');
-assert.match(timeline,/Registros desta origem aguardam conferência\. Permanecem separados/,'review evidence must be visibly separated from confirmed data');
+assert.match(timeline,/reviewNote:'Permanecem separados das outras versões/,'unconfirmed records must retain their review note');
+assert.match(timeline,/Registros em conferência\. \$\{esc\(reviewNote\)\}/,'the review note must be visible');
 assert.match(timeline,/dietary_water_ml:'Água'/,'water evidence must have an explicit label');
 assert.match(timeline,/if\(\['dietary_water_ml','dietary_water_source_total_ml','dietary_water_source_event_ml'\]\.includes\(type\)\)return`\$\{fmtNum\(value,0\)\} mL`/,'water evidence must render in milliliters');
 assert.match(timeline,/if\(\['dietary_water_ml','dietary_water_source_total_ml','dietary_water_source_event_ml'\]\.includes\(type\)\)return'Hidratação em conferência'/,'water evidence must remain a distinct hydration review domain');

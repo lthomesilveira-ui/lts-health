@@ -66,3 +66,39 @@
  #screenHost .trendReading{gap:1px}
  #app #screenHost .ltsTrends{gap:7px}
 }
+
+/* Weight is a dated observation, never a forward-filled chart. */
+#screenHost .trendChange [data-trend-delta]:empty{display:none}
+#screenHost [data-outside-window] .trendPlot{align-self:center}
+#screenHost .trendPlot .trendStale{
+ color:#854503;background:#fff1d7;border:1px solid #f5d7a0;border-radius:10px;
+ text-align:center;padding:5px 8px;font-size:12px;font-weight:650
+}
+#screenHost [data-trend-card=weight] .trendName span{white-space:nowrap}
+#screenHost [data-trend-card=sleep]{row-gap:4px}
+#screenHost [data-trend-card=sleep] .trendChange{grid-column:1/-1;gap:10px;row-gap:2px}
+#screenHost [data-trend-card=sleep] .trendPlot{align-self:center;gap:0}
+#screenHost [data-trend-card=sleep] .trendPlot svg,
+#screenHost [data-trend-card=sleep] .trendEmpty{height:36px}
+#screenHost [data-different-coverage] .trendPlot span:not(.trendEmpty){
+ color:#63409d;background:#f1ecfa;font-weight:650;border-radius:8px;padding:1px 6px
+}
+#screenHost .trendCard [data-disclosure=trend-sessions]{
+ grid-column:1/-1;border:0;background:none;margin:0;padding:0;box-shadow:none
+}
+#screenHost .trendCard [data-disclosure=trend-sessions]>summary{
+ display:grid;grid-template-columns:minmax(0,1fr) 36%;align-items:center;gap:6px;
+ margin:0;padding:0;list-style:none;border:0;cursor:pointer;color:inherit;font-weight:400
+}
+#screenHost .trendCard summary::after,#screenHost .trendCard summary::-webkit-details-marker{display:none}
+#screenHost .trendCard summary .trendName span{color:var(--ink);font-weight:650}
+#screenHost .trendCard details[open] .trendName span{display:none}
+#screenHost .trendBreakdown{display:grid;gap:12px;padding-top:13px;font-size:14px;line-height:1.45}
+#screenHost .trendBreakdown>div{border-top:1px solid #dbe5ea;padding-top:10px;display:grid;gap:3px}
+#screenHost .trendBreakdown b{font-size:14px;color:var(--ink)}
+#screenHost .trendBreakdown p,#screenHost .trendBreakdown small{margin:0;font-size:13px;color:#465c6d;line-height:1.55}
+@media(max-width:360px){
+ #screenHost .trendCard [data-disclosure=trend-sessions]>summary{grid-template-columns:minmax(0,1fr) 32%}
+ #screenHost [data-trend-card=weight] .trendName{flex-wrap:wrap}
+ #screenHost [data-trend-card=sleep] .trendChange{gap:5px}
+}

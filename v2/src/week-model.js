@@ -122,7 +122,10 @@ export function diaryStore(data,status){
 export function uniqueSessions(rows){
   const byId=new Map(),conflicts=new Set();
   for(const w of rows||[]){
-    if(!w.source_record_id||!w.is_canonical||w.record_status==='quarantined')continue;
+    if(w?.is_canonical!==true||typeof w.source_record_id!=='string'||!w.source_record_id.trim()||
+      typeof w.workout_date!=='string'||!w.workout_date)continue;
+    if(/^(quarantined|cancelled|canceled|deleted|excluded|voided)$/i.test(w.record_status)||
+      w.deleted_at||w.cancelled_at||w.canceled_at)continue;
     const id=w.source_record_id;
     if(byId.has(id)&&JSON.stringify(byId.get(id))!==JSON.stringify(w))conflicts.add(id);
     byId.set(id,w);

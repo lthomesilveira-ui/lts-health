@@ -4,7 +4,7 @@ import {stableAppleMetricTypes,isAppleSource,isAppleActivitySummarySource,isMyFi
 import {visibleWorkoutEvidence,decorateWorkoutProvenance} from './workout-evidence.js';
 import {nutritionWithAutoExport} from './health-auto-export-data.js';
 import {reviewMfpDiary} from './mfp-diary-review.js';
-import {localDay} from './week-model.js';
+import {localDay,uniqueSessions} from './week-model.js';
 import {trainingPlanProjection,treatmentStatusProjection} from './documented-training-plan.js';
 import {bodyOriginalDocumentColumns} from './body-original-link.js';
 import {labOriginalColumns,labOriginalDocumentColumns,attachLabOriginals} from './lab-original-link.js';
@@ -121,7 +121,7 @@ export function visibleRowsForDomain(key,rows=[]){
     return isAppleActivitySummarySource(row)&&stableAppleMetricTypes.has(row?.metric_type);
   });
   if(key==='nutrition')return nutritionWithAutoExport(rows,rows.filter(row=>!isMyFitnessPalViaApple(row)));
-  if(key==='workouts')return rows.filter(row=>row?.is_canonical===true&&row?.record_status!=='quarantined');
+  if(key==='workouts')return uniqueSessions(rows);
   return rows;
 }
 

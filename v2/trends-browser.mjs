@@ -17,11 +17,11 @@ const build=(await readFile(path.join(src,'index.html'),'utf8')).match(/name="lt
 const engine=process.env.LTS_MEAL_BROWSER==='webkit'?webkit:chromium;
 const width=Number(process.env.LTS_TEST_WIDTH||390),height=width===320?568:width===375?667:844;
 const now='2026-12-31T12:00:00-03:00',timezoneId='America/Sao_Paulo';
-const log={build,base,engine:engine.name(),width,height,now,timezoneId,synthetic:true,
+const log={build,base,engine:engine.name(),width,height,now,timezoneId,synthetic:true,scenario:'Dados sintéticos · noites parciais e pesagem em 11/12',
  assets:{},periods:{},operations:[],errors:[],blocked:[]};
 
-// Eight closed weeks ending on Dec 30. Each seven-day offset vector has zero
-// sum, so the expected averages below do not depend on application code.
+// Eight fictional closed weeks ending on Dec 30. All dates are test fixtures.
+// Expected averages and deltas are independent of the app's calendar code.
 const db={
  health_daily_nutrition:[],health_source_daily_metrics:[],health_body_composition:[],
  health_workouts:[],health_workout_exercises:[],health_workout_sets:[],
@@ -32,29 +32,36 @@ const db={
  health_water_diary:[{entry_id:'day-water',entry_date:'2026-12-31',kind:'drink',volume_ml:1400,scope:'live',user_id:'synthetic-review-user'}]
 };
 const weeks=[
- // kcal, protein, closing kg, sleep minutes, training days
- [2500,151,100.4,393,'0100100'], [2560,163,100.2,425,'1010010'],
- [2430,165,100.4,403,'1101010'], [2510,165,99.9,423,'0101001'],
- [2350,173,99.7,432,'0110101'],  [2420,175,99.5,438,'1101101'],
- [2300,179,99.1,440,'1010010'],  [2370,189,98.7,458,'1101011']
+ // kcal, protein, sleep in tenths of an hour (null = absent), workout days
+ [2500,151,[65,71,null,70,68,64,70],'1001010'],
+ [2560,163,[68,66,73,64,null,69,68],'1000010'],
+ [2430,165,[73,69,64,71,68,63,null],'0101000'],
+ [2510,165,[71,null,63,73,65,69,67],'0102001'],
+ [2350,173,[69,76,79,null,72,74,null],'1101010'],
+ [2420,175,[null,80,70,78,71,null,68],'1010101'],
+ [2300,179,[70,75,67,69,null,72,73],'0010000'],
+ [2370,189,[70,77,null,73,78,null,72],'1101001']
 ];
+const weights={'2026-11-29':98.5,'2026-12-03':98.3,'2026-12-06':98.0,'2026-12-09':98.1,'2026-12-11':97.8};
 for(let i=0;i<56;i++){
  const w=Math.floor(i/7),d=i%7;
  const date=new Date(Date.UTC(2026,11,i-25,12)).toISOString().slice(0,10);
- const [kcal,protein,weight,minutes,sessions]=weeks[w];
+ const [kcal,protein,sleep,sessions]=weeks[w];
  const offset=(values,step=1)=>values[(d+step*(7-w))%7];
  db.health_daily_nutrition.push({source_record_id:'food-'+i,nutrition_date:date,source:'Diário',
   calories_kcal:kcal+offset([-80,150,60,-180,20,-60,90]),protein_g:protein+offset([-14,-5,8,2,-7,4,12],2)});
- db.health_source_daily_metrics.push({source_record_id:'sleep-'+i,metric_date:date,source_name:'Relógio',
+ if(sleep[d]!=null)db.health_source_daily_metrics.push({source_record_id:'sleep-'+i,metric_date:date,source_name:'Relógio',
   source_family:'watch',canonical_status:'canonical',metric_type:'sleep_duration_h',unit:'h',
-  value:(minutes+offset([-22,6,-12,23,9,-17,13],3))/60});
- const kg=Number((weight+[0.5,0.3,0.4,0.1,-0.1,0.2,0][d]).toFixed(1));
- db.health_body_composition.push({source_record_id:'body-'+i,measured_at:date,weight_kg:kg,body_fat_pct:19.2,
+  value:sleep[d]/10});
+ const kg=weights[date];
+ if(kg!=null)db.health_body_composition.push({source_record_id:'body-'+i,measured_at:date,weight_kg:kg,body_fat_pct:19.2,
   skeletal_muscle_mass_kg:45.5,fat_mass_kg:Number((kg*0.192).toFixed(1)),device_name:'Balança',source:'Bioimpedância'});
  if(sessions[d]==='0')continue;
  const workout_source_record_id='workout-'+i,workout_date=date;
  db.health_workouts.push({source_record_id:workout_source_record_id,workout_date,workout_type:'Musculação',
-  is_canonical:true,location:'Academia Central',source:'Diário'});
+  is_canonical:true,record_status:'validated',location:'Academia Central',source:'Diário'});
+ if(sessions[d]==='2')db.health_workouts.push({...db.health_workouts.at(-1),
+  source_record_id:workout_source_record_id+'-extra',workout_type:'Corrida'});
  ['Supino reto','Remada baixa','Leg press'].forEach((exercise,j)=>{
   const exercise_source_record_id='exercise-'+i+'-'+j;
   db.health_workout_exercises.push({workout_date,workout_source_record_id,source_record_id:exercise_source_record_id,
@@ -66,38 +73,45 @@ for(let i=0;i<56;i++){
 }
 const expected={
  7:{current:['2026-12-24','2026-12-30'],previous:['2026-12-17','2026-12-23'],
-  energy:[2370,70],protein:[189,10],weight:[98.7,-0.4],training:[5,2],sleep:[458/60,18/60]},
+  energy:[2370,70],protein:[189,10],weight:[97.8,null],training:[4,3],sleep:[7.4,0.3],nights:[5,6],weights:0},
  28:{current:['2026-12-03','2026-12-30'],previous:['2026-11-05','2026-12-02'],
-  energy:[2360,-140],protein:[179,18],weight:[98.7,-1.2],training:[17,5],sleep:[442/60,31/60]}
+  energy:[2360,-140],protein:[179,18],weight:[97.8,-0.7],training:[13,2],sleep:[7.3,0.5],nights:[21,24],weights:4}
 };
 
-const sdk=reviewService(db);
 const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined,
  ...(live&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})});
-const context=await browser.newContext({...devices['iPhone 13'],viewport:{width,height},screen:{width,height},
- locale:'pt-BR',timezoneId,serviceWorkers:'block'});
-await context.route('**/*',async route=>{
- const req=route.request(),url=new URL(req.url());
- if(req.method()==='GET'){
-  if(url.pathname.endsWith('/supabase.js')&&(url.href.startsWith(base)||url.origin==='https://cdn.jsdelivr.net'))
-   return route.fulfill({body:sdk,contentType:'application/javascript'});
-  if(url.href.startsWith(base)){
-   if(live)return route.continue();
-   const file=path.resolve(root,url.pathname.slice(4)||'index.html');
-   if(file.startsWith(root+path.sep))return route.fulfill({path:file});
-  }
- }
- log.blocked.push(req.method()+' '+url.pathname);return route.abort();
-});
-const page=await context.newPage();
-page.setDefaultTimeout(15000);
-page.on('pageerror',e=>log.errors.push(e.message));
+// WebKit may reuse the previous document's preloaded SDK on reload. Give each
+// synthetic history its own storage, mock transport and browser context.
 const assets=[];
-page.on('response',r=>{
- const url=new URL(r.url());
- if(!url.href.startsWith(base)||!/\/(release\/(health\.js|health\.css|week\.js)|src\/core\.js)$/.test(url.pathname))return;
- assets.push(r.body().then(bytes=>{log.assets[path.basename(url.pathname)]={status:r.status(),url:url.href,sha256:createHash('sha256').update(bytes).digest('hex')};}));
-});
+async function openSession(fixture,recordAssets=false){
+ const sdk=reviewService(fixture);
+ const context=await browser.newContext({...devices['iPhone 13'],viewport:{width,height},screen:{width,height},
+  locale:'pt-BR',timezoneId,serviceWorkers:'block'});
+ await context.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(req.method()==='GET'){
+   if(url.pathname.endsWith('/supabase.js')&&(url.href.startsWith(base)||url.origin==='https://cdn.jsdelivr.net'))
+    return route.fulfill({body:sdk,contentType:'application/javascript',headers:{'cache-control':'no-store'}});
+   if(url.href.startsWith(base)){
+    if(live)return route.continue();
+    const file=path.resolve(root,url.pathname.slice(4)||'index.html');
+    if(file.startsWith(root+path.sep))return route.fulfill({path:file});
+   }
+  }
+  log.blocked.push(req.method()+' '+url.pathname);return route.abort();
+ });
+ const page=await context.newPage();
+ page.setDefaultTimeout(15000);
+ page.on('pageerror',e=>log.errors.push(e.message));
+ page.on('response',r=>{
+  const url=new URL(r.url());
+  if(!recordAssets||!url.href.startsWith(base)||!/\/(release\/(health\.js|health\.css|week\.js)|src\/core\.js)$/.test(url.pathname))return;
+  assets.push(r.body().then(bytes=>{log.assets[path.basename(url.pathname)]={status:r.status(),url:url.href,sha256:createHash('sha256').update(bytes).digest('hex')};}));
+ });
+ await page.clock.setFixedTime(new Date(now));
+ return {context,page,host:page.locator('#screenHost')};
+}
+let {context,page,host}=await openSession(db,true);
 const shot=async name=>{if(dir)await page.screenshot({path:path.join(dir,name+'.png'),scale:'css',animations:'disabled'});};
 const settled=()=>page.evaluate(async()=>{
  await document.fonts.ready;
@@ -105,10 +119,8 @@ const settled=()=>page.evaluate(async()=>{
 });
 const nav=route=>page.locator('#mobileNav button[data-route="'+route+'"]');
 const period=n=>page.locator('button[data-trend-period="'+n+'"]');
-const host=page.locator('#screenHost');
 const names={energy:'Calorias',protein:'Proteína',weight:'Peso',training:'Treinos',sleep:'Sono'};
-const reading=(key,value)=>key==='sleep'?Math.floor(value)+'h'+String(Math.round(value*60)%60).padStart(2,'0'):
- value.toLocaleString('pt-BR',{minimumFractionDigits:key==='weight'?1:0});
+const reading=(key,value)=>value.toLocaleString('pt-BR',{minimumFractionDigits:['weight','sleep'].includes(key)?1:0,maximumFractionDigits:1});
 const near=(actual,number,label)=>assert.ok(actual!==null&&actual!==''&&Math.abs(Number(actual)-number)<1e-6,label+' '+actual+' ≠ '+number);
 const short=iso=>iso.slice(8)+'/'+iso.slice(5,7);
 const checksum=async()=>createHash('sha256').update(await page.evaluate(()=>JSON.stringify(window.__reviewDb))).digest('hex');
@@ -141,36 +153,97 @@ async function checkPeriod(n){
   const card=host.locator('[data-trend-card="'+key+'"]');
   assert.equal(await card.locator('h2').innerText(),name);
   const chart=card.locator('svg[data-trend-chart]');
-  assert.ok(await chart.isVisible(),key+' sparkline');
-  const labels=await chart.getAttribute('aria-label');
-  assert.deepEqual(labels.match(/\d\d\/\d\d/g),db.health_daily_nutrition.slice(-n).map(r=>short(r.nutrition_date)),key+' chart dates');
-  const count=key==='training'?await chart.locator('rect').count():
-   (await chart.locator('path[stroke]').getAttribute('d')).match(/[ML]/g).length;
-  assert.equal(count,n,key+' plotted days');
+  const points=key==='weight'?sample.weights:key==='sleep'?sample.nights[0]:n;
+  const text=await card.innerText();
+  if(points){
+   assert.ok(await chart.isVisible(),key+' sparkline');
+   const labels=await chart.getAttribute('aria-label');
+   assert.deepEqual(labels.match(/\d\d\/\d\d/g),db.health_daily_nutrition.slice(-n).map(r=>short(r.nutrition_date)),key+' chart dates');
+   const count=key==='training'?await chart.locator('rect').count():
+    (await chart.locator('path[stroke]').getAttribute('d')).match(/[ML]/g).length;
+   assert.equal(count,points,key+' plotted days');
+   if(key==='sleep'||key==='weight')assert.equal((labels.match(/sem registro/g)||[]).length,n-points);
+  }else assert.equal(await chart.count(),0,key+' no artificial points');
   const bounds=await card.evaluate(el=>{
-   const r=el.getBoundingClientRect(),svg=el.querySelector('svg[data-trend-chart]'),box=svg.getBBox();
+   const r=el.getBoundingClientRect(),box=el.querySelector('svg[data-trend-chart]')?.getBBox();
    return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,
-    chartWidth:box.width,chartHeight:box.height,visible:el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
+    chartWidth:box?.width||0,chartHeight:box?.height||0,visible:el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
   });
-  assert.ok(bounds.chartWidth>0&&bounds.chartHeight>0,key+' empty trend');
+  if(points)assert.ok(bounds.chartWidth>0&&bounds.chartHeight>0,key+' empty trend');
   assert.ok(bounds.left>=0&&bounds.right<=width+1,key+' clipped');
   if(height===844)assert.ok(bounds.visible&&bounds.top>=0&&bounds.bottom<=ui.navTop+1,key+' below fold '+JSON.stringify(bounds));
   const [value,delta]=sample[key];
-  const coverage=await card.locator('.trendPlot span').innerText();
-  assert.equal(coverage,key==='training'?value+'/'+n+' dias ativos':n+'/'+n+' dias');
+  const coverage=await card.locator('.trendPlot').innerText();
+  if(key==='sleep'){
+   assert.ok(coverage.includes(sample.nights[0]+'/'+n+' noites'),coverage);
+   assert.doesNotMatch(text,/total parcial/i);
+   assert.equal(await card.getAttribute('data-different-coverage'),'');
+  }else if(key==='weight'){
+   assert.match(text,/11\/12/);
+   assert.match(text,/há 20 dias/);
+   assert.doesNotMatch(text,/sem dados|sem registro/i);
+   if(!points){
+    assert.match(text,/Fora do período/);
+    assert.match(text,/Sem comparação/);
+   }else assert.doesNotMatch(text,/Fora do período/);
+  }else {
+   assert.ok(coverage.includes(key==='training'?value+'/'+n+' dias ativos':n+'/'+n+' dias'),coverage);
+  }
   const current=card.locator('[data-trend-value]'),change=card.locator('[data-trend-delta]');
   near(await current.getAttribute('data-number'),value,key+' value');
-  near(await change.getAttribute('data-number'),delta,key+' delta');
-  assert.ok(await current.isVisible()&&await change.isVisible());
+  assert.ok(await current.isVisible());
   const shown=await current.innerText(),difference=await change.innerText();
-  const prior=await card.locator('.trendChange span:last-child').innerText();
-  const signed=(delta<0?'−':'+')+Math.abs(key==='sleep'?Math.round(delta*60):delta).toLocaleString('pt-BR');
+  const prior=await card.locator('.trendChange').innerText();
   assert.ok(shown.replace(/\s/g,'').startsWith(reading(key,value)),key+' '+shown);
-  assert.ok(prior.replace(/\s/g,'').startsWith('Antes'+reading(key,value-delta)),key+' '+prior);
-  assert.ok(difference.replace(/\s/g,'').startsWith('Δ'+signed),key+' '+difference+' expected '+signed);
-  result.cards[key]={name,value,delta,shown,difference,prior,coverage,bounds,plottedDays:count};
+  if(delta==null){
+   assert.equal(await change.getAttribute('data-number'),'');
+   assert.doesNotMatch(text,/Δ/);
+  }else{
+   const signed=(delta<0?'−':'+')+reading(key,Math.abs(delta));
+   near(await change.getAttribute('data-number'),delta,key+' delta');
+   assert.ok(await change.isVisible());
+   assert.ok(prior.replace(/\s/g,'').includes('Antes'+reading(key,value-delta)),key+' '+prior);
+   assert.ok(difference.replace(/\s/g,'').startsWith('Δ'+signed),key+' '+difference+' expected '+signed);
+   if(key==='sleep'){
+    assert.equal(shown.replace(/\s/g,''),reading(key,value)+'h/noite');
+    assert.equal(difference.replace(/\s/g,''),'Δ'+signed+'h/noite');
+    assert.ok(prior.includes(sample.nights[1]+'/'+n+' noites'),prior);
+    assert.ok(prior.replace(/\s/g,'').includes('Antes'+reading(key,value-delta)+'h/noite'),prior);
+   }
+  }
+  result.cards[key]={name,value,delta,shown,difference,prior,coverage,bounds,plottedDays:points,text};
  }
  await shot(n+'dias');
+ const details=host.locator('details[data-disclosure="trend-sessions"]'),summary=details.locator('summary');
+ await summary.tap();
+ await details.locator('.trendBreakdown').waitFor();
+ await settled();
+ await details.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const groups=details.locator('.trendBreakdown > div');
+ assert.equal(await groups.count(),2);
+ const breakdown=[];
+ for(const [i,dates] of [sample.current,sample.previous].entries()){
+  const block=groups.nth(i),sessions=db.health_workouts.filter(r=>r.workout_date>=dates[0]&&r.workout_date<=dates[1]);
+  const byDay=new Map();
+  for(const {workout_date:date} of sessions)byDay.set(date,(byDay.get(date)||0)+1);
+  const dayList=[...byDay].map(([date,count])=>short(date)+(count>1?' ×'+count:''));
+  const title=await block.locator('b').innerText();
+  assert.ok(title.startsWith(i?'Anterior':'Atual'));
+  assert.deepEqual(title.match(/\d\d\/\d\d/g),dates.map(short));
+  const totals=await block.locator('span').innerText();
+  assert.equal(totals,sessions.length+(sessions.length===1?' sessão':' sessões')+' em '+byDay.size+(byDay.size===1?' dia':' dias'));
+  assert.equal(await block.locator('p').innerText(),dayList.join(' · '));
+  breakdown.push({title,totals,syntheticDates:dayList});
+ }
+ const box=await details.locator('.trendBreakdown').boundingBox();
+ if(height===844)assert.ok(box.y>0&&box.y+box.height<=ui.navTop+1,'training details clipped');
+ result.sessionBreakdown=breakdown;
+ if(n===28)await shot('synthetic-sessions-28');
+ await summary.tap();
+ assert.equal(await details.evaluate(el=>el.open),false);
+ assert.equal(await period(n).getAttribute('aria-pressed'),'true');
+ await host.evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
+ await settled();
 }
 
 async function checkOperation(route,name,rootSelector,action,retained,removed){
@@ -189,8 +262,100 @@ async function checkOperation(route,name,rootSelector,action,retained,removed){
  log.operations.push({name,route,action,retained,absent,text:await host.innerText()});
  await shot(name);
 }
+// Cross-check each synthetic session against the two visible history pages.
+// Two distinct sessions on one day must not be collapsed to a training day.
+async function checkHistory(){
+ await host.locator('#training-tab-history').tap();
+ const history=host.locator('.ltsTrainingHistory');
+ await history.locator('[data-training-total="24"]').waitFor();
+ const rows=()=>history.locator('[data-depth-workout]').evaluateAll(els=>els.map(el=>({
+  id:el.dataset.depthWorkout,date:el.querySelector('time').innerText.split('/').reverse().join('-')
+ })));
+ const first=await rows();
+ await history.locator('button[data-page="2"]').tap();
+ await history.locator('button[data-page="1"]:enabled').waitFor();
+ const all=first.concat(await rows());
+ const signature=row=>row.date+' '+row.id;
+ assert.deepEqual(all.map(signature).sort(),db.health_workouts.map(r=>r.workout_date+' '+r.source_record_id).sort());
+ log.syntheticHistory={};
+ for(const n of [7,28]){
+  const {training,current,previous}=expected[n];
+  const count=([start,end])=>{
+   const list=all.filter(r=>r.date>=start&&r.date<=end);
+   return {sessions:list.length,days:new Set(list.map(r=>r.date)).size};
+  };
+  const counts={current:count(current),previous:count(previous)};
+  assert.equal(counts.current.sessions,training[0]);
+  assert.equal(counts.previous.sessions,training[0]-training[1]);
+  assert.equal(counts.previous.days,n===28?10:1);
+  assert.equal(counts.current.days,n===28?13:4);
+  log.syntheticHistory[n]=counts;
+ }
+}
+
+async function checkEdgeCases(){
+ log.matrix=[];
+ for(const n of [7,28])for(const scenario of ['complete','empty','previous-partial']){
+  const full=scenario==='complete',empty=scenario==='empty';
+  // Two adjacent N-day blocks. Nights are distinct from days without readings.
+  const dates=db.health_daily_nutrition.slice(-2*n).map(r=>r.nutrition_date);
+  const nights=empty?[]:dates.flatMap((date,i)=>!full&&i===2?[]:[{
+   ...db.health_source_daily_metrics[0],source_record_id:'night-'+date,metric_date:date,value:i<n?6.8:7.2
+  }]);
+  const kg=(date,value)=>({...db.health_body_composition[0],source_record_id:'body-'+date,measured_at:date,weight_kg:value});
+  const body=empty?[]:full?[kg(dates[n-1],98.4),kg(dates.at(-1),98.1)]:[kg('2026-11-29',98.5)];
+  await context.close();
+  ({context,page,host}=await openSession({...db,health_source_daily_metrics:nights,health_body_composition:body}));
+  await page.goto(base+'#tendencias',{timeout:60000});
+  assert.equal(await page.locator('meta[name=lts-build]').getAttribute('content'),build);
+  await host.locator('[data-trend-card=energy] [data-trend-value][data-number]:not([data-number=""])').waitFor();
+  if(n===28)await period(28).tap();
+  await host.locator('button[data-trend-period="'+n+'"][aria-pressed=true]').waitFor();
+  await settled();
+  const before=await checksum();
+  const sleep=host.locator('[data-trend-card=sleep]'),weight=host.locator('[data-trend-card=weight]');
+  const value=card=>card.locator('[data-trend-value]').getAttribute('data-number');
+  const delta=card=>card.locator('[data-trend-delta]').getAttribute('data-number');
+  const sleepText=await sleep.innerText(),weightText=await weight.innerText();
+  assert.doesNotMatch(sleepText,/total parcial/i);
+  if(empty){
+   for(const card of [sleep,weight]){
+    assert.equal(await value(card),'');
+    assert.equal(await delta(card),'');
+    assert.match(await card.innerText(),/Sem registro/);
+    assert.equal(await card.locator('[data-trend-chart]').count(),0);
+   }
+   assert.match(sleepText,new RegExp('0/'+n+' noites'));
+  }else{
+   near(await value(sleep),7.2,'sleep');
+   near(await delta(sleep),0.4,'sleep delta');
+   assert.ok((await sleep.locator('.trendPlot').innerText()).includes(n+'/'+n+' noites'));
+   const prior=await sleep.locator('.trendChange').innerText();
+   assert.ok(prior.includes((full?n:n-1)+'/'+n+' noites'),prior);
+   assert.match(prior,/Antes\s*6,8\s*h\/noite/);
+   if(full){
+    near(await value(weight),98.1,'weight');
+    near(await delta(weight),-0.3,'weight delta');
+    assert.match(weightText,/30\/12/);
+    assert.doesNotMatch(weightText,/Fora do período/);
+   }else{
+    near(await value(weight),98.5,'historical weight');
+    assert.equal(await delta(weight),'');
+    assert.match(weightText,/29\/11/);
+    assert.match(weightText,/há 32 dias/);
+    assert.match(weightText,/Fora do período/);
+    assert.match(weightText,/Sem comparação/);
+    assert.doesNotMatch(weightText,/Δ|Sem dados|Sem registro/i);
+    assert.equal(await weight.locator('[data-trend-chart]').count(),0);
+   }
+  }
+  await shot('synthetic-'+scenario+'-'+n);
+  assert.equal(before,await checksum());
+  assert.deepEqual(await page.evaluate(()=>[window.__reviewDenied,window.__reviewWrites]),[[],[]]);
+  log.matrix.push({scenario,days:n,synthetic:true,sleepText,weightText,writes:0});
+ }
+}
 try{
- await page.clock.setFixedTime(new Date(now));
  const response=await page.goto(base+'#hoje',{timeout:60000});
  assert.equal(response.status(),200);
  assert.equal(await page.locator('meta[name=lts-build]').getAttribute('content'),build);
@@ -223,6 +388,7 @@ try{
   ['[data-coach-next]','[data-coach-latest]','[data-depth-training-view=history]'],
   ['[data-coach-pace]','[data-coach-week]','[data-disclosure=coach-volume]','.v2TrainWeek',
    '[data-coach-groups] summary [data-coach-live]','[data-coach-verdict] .tcAnswer']);
+ await checkHistory();
  await checkOperation('bio','Medicoes','.ltsCompositionV2','[data-entry=body]',
   ['.ltsCompositionMetrics','[data-progress-photos]','[data-disclosure=measurement-history]'],
   ['.compositionMetricDelta','.ltsCompositionChange','[data-disclosure=measurement-change]']);
@@ -231,6 +397,7 @@ try{
  assert.equal(log.fixtureBefore,log.fixtureAfter,'fixture mutation');
  assert.equal(log.writes,0);
  assert.deepEqual(await page.evaluate(()=>window.__reviewDenied),[]);
+ if(process.argv.includes('--matrix'))await checkEdgeCases();
  assert.deepEqual(log.errors,[]);assert.deepEqual(log.blocked,[]);
  await Promise.all(assets);
  if(live)for(const key of ['health.js','health.css','week.js','core.js']){
