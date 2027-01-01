@@ -126,3 +126,16 @@ html body #app #screenHost .wkHome .closedEnergy{
  html body #app #screenHost .wkHome .energyPair .closedEnergy{margin-top:5px;padding:4px 0;min-height:44px}
  #app #screenHost .wkHome .energyPair .dayEnergy .dayKcalRow .dayKcalCell{gap:1px;padding-block:2px}
 }
+
+/* Keep today's weight above the fixed tab bar on shorter iPhone viewports. */
+@media(max-height:700px) and (max-width:500px){
+ html body #app #screenHost .wkHome:has(.energyPair) .dayActivity :is(.wkLink,.dayWeight){
+   padding-block:1px;min-height:44px
+ }
+ html body #app #screenHost .wkHome .energyPair .dayKcalNote{margin-bottom:3px}
+ html body #app #screenHost .wkHome .energyPair .netActions small,
+ html body #app #screenHost .wkHome .energyPair .netMeaning{margin-top:2px}
+ html body #app #screenHost .wkHome .energyPair .closedEnergy>span{gap:2px}
+ html body #app #screenHost .wkHome .energyPair .closedEnergy{margin-top:3px;padding-block:3px}
+ html body #app #screenHost .wkHome .dayIntake:has(.energyPair){padding-block:4px}
+}
