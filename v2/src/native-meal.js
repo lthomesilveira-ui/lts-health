@@ -1,3 +1,4 @@
+import {personalFoods} from '../meal-pilot/quick-food.js';
 import {state,sb,esc,fmtNum,fmtDate} from './core.js';
 import {localDay} from './week-model.js';
 import {mealBlocks} from './meal-blocks-model.js';
@@ -6,8 +7,12 @@ import {mealVision} from '../meal-pilot/meal-api.js';
 import {openFoodEdit} from '../meal-pilot/meal-edit.js';
 import {mealDraft} from '../meal-pilot/meal-model.js';
 import {openMealPilot} from '../meal-pilot/meal-ui.js';
-
 import {quickIndex,liveMeals,populateQuick,amountText,slots} from '../meal-pilot/meal-fast.js';
+
+const myFoods=owner=>personalFoods(owner,()=>state.session?.user?.id);
+function foodIndex(owner,history,payload,date){
+ return quickIndex(history,{...payload,customFoods:myFoods(owner).read()},date);
+}
 
 let collection=null;
 function suggestions(owner){
@@ -48,7 +53,7 @@ export function syncMealSearch(host,draft){
   if(draft)q.value=draft.text;
   function connect(payload){
     if(!root.isConnected||state.session?.user?.id!==owner)return;
-    const index=quickIndex(state.data.mealEntries,payload,localDay());
+    const index=foodIndex(owner,state.data.mealEntries,payload,localDay());
     if(target&&!(mealTarget?.owner===owner&&mealTarget.date===localDay())){
       target.value=index.next;
       if(hint){
@@ -59,7 +64,8 @@ export function syncMealSearch(host,draft){
     populateQuick(root,index,pick=>{
       if(!open.isConnected||state.session?.user?.id!==owner||open.disabled)return;
       open.mealPick=pick;
-      try{open.click();}finally{delete open.mealPick;}
+      if(pick.create)open.refreshFoods=()=>connect(cache.data);
+      try{open.click();}finally{delete open.mealPick;delete open.refreshFoods;}
     });
   }
   const first=cache.data;
@@ -240,10 +246,10 @@ export async function mealAction(button,refresh,redraw){
     const cache=suggestions(owner);
     let current,indexData;
     const lookup=()=>{
-      if(current!==cache.data){current=cache.data;indexData=quickIndex(history,current,date);}
+      if(current!==cache.data){current=cache.data;indexData=foodIndex(owner,history,current,date);}
       return indexData;
     };
-    modal=openFoodEdit({entry,index,store,lookup,commit:({changes,restore,deleting})=>
+    modal=openFoodEdit({entry,index,store,lookup,library:myFoods(owner),onCreate:()=>{current=null;redraw();},commit:({changes,restore,deleting})=>
       saveRevision(owner,changes,{owner,origin:date,date:changes.at(-1).entry_date,restore,deleting},refresh,redraw)});
     return;
   }
@@ -257,10 +263,10 @@ export async function mealAction(button,refresh,redraw){
     const initialImage=button.mealImage;
     const inline=(quickPhoto||quickCode||initialImage)&&button.closest('.ltsNutritionProduct');
     const initialSlot=button.dataset.mealAdd||explicitlyChosen||(inline&&inline.querySelector('[data-fast-slot]')?.value)||null;
-    modal=openMealPilot({quickPhoto,quickCode,initialImage,initialSlot,initialDate:date,
-      indexForDay:day=>quickIndex(history,cache.data,day),
-      history:liveMeals(history).filter(m=>m.entry_date<=date&&!m.items[0]?.mealMacrosOnly),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
-      loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?quickIndex(history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
+    modal=openMealPilot({library:myFoods(owner),onCreate:button.refreshFoods||redraw,quickPhoto,quickCode,initialImage,initialSlot,initialDate:date,
+      indexForDay:day=>foodIndex(owner,history,cache.data,day),
+      history:liveMeals(history).filter(m=>m.entry_date<=date&&!m.items[0]?.mealMacrosOnly),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:foodIndex(owner,history,cache.data,date),
+      loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?foodIndex(owner,history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
       const reviewed=mealDraft(draft.items,{photoUsed:draft.photoUsed});
       reviewed.items[0].mealRecordedAt=draft.recordedAt;
       await save(owner,{entry_id:draft.entry_id,entry_date:draft.entry_date,kind:'meal',meal_slot:draft.slot,shortcut_name:draft.shortcut||null,items:reviewed.items,photo_used:reviewed.photoUsed},refresh);

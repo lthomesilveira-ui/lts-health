@@ -1,4 +1,6 @@
 import {brFoods} from './br-foods.js';
+import {asDrink,beverageFoods,isMl} from './food-portions.js';
+import {catalogGroup,historyGroup,customGroup,matchingItem,searchable,equivalentKey,drinkKey,matchFoods} from './food-matches.js';
 import {portionKey} from './meal-photo-review.js';
 import {foodKey,portionHistory} from './meal-portions.js';
 import {mealDraft,validateItem,mealRecordedAt} from './meal-model.js';
@@ -29,8 +31,9 @@ export function liveMeals(history=[]){
  }
  return [...rows.values()].sort((a,b)=>b.entry_date.localeCompare(a.entry_date)||String(b.created_at).localeCompare(String(a.created_at)));
 }
-const dataFor=item=>({...item,key:foodKey(item.food),keywords:foodKey([item.food,...(item.aliases||[]),item.barcode].join(' '))});
-const base=brFoods.map(dataFor);
+const dataFor=item=>matchingItem(item,historyGroup);
+const base=[...brFoods.map(i=>asDrink(i)||i),...beverageFoods].map(i=>matchingItem(i,catalogGroup));
+const catalogRecords=base.map(i=>searchable(i,shortcutFood));
 const identity=i=>(i.key||foodKey(i.food))+'|'+(i.grams?'g':'unit:'+foodKey(i.unitLabel));
 const byFrequent=(a,b)=>b.count-a.count||(b.last||'').localeCompare(a.last||'');
 const comboKey=m=>JSON.stringify([m.slot,m.items.map(i=>JSON.stringify([
@@ -165,27 +168,39 @@ export function quickIndex(history=[],payload={},today,now=new Date()){
   if(old?.last>f.last)f.last=old.last;
   foods.set(identity(f),{...f,count:f.count+(old?.count||0),keywords:f.keywords+' '+(old?.keywords||'')});
  }
- const frequent=[...foods.values()].sort(byFrequent);
+ // Build presentation rows independently of the original diary. A historical
+ // drink must carry a known volume. A gram weight alone is not a volume.
+ const known=new Map(),barcodes=new Map(),undimensioned=[];
+ for(const original of foods.values()){
+  const drink=asDrink(original);
+  if(original.barcode)barcodes.set(original.barcode,drink||original);
+  if(!drink){undimensioned.push(original);continue;}
+  const f=drink===original?original:{...dataFor(drink),keywords:original.keywords};
+  const id=isMl(f)?equivalentKey(f,shortcutFood):identity(f);
+  const old=known.get(id);
+  if(!old){known.set(id,f);continue;}
+  const latest=(old.last||'')<(f.last||'')?f:old;
+  known.set(id,{...latest,keywords:old.keywords+' '+f.keywords,count:old.count+f.count});
+ }
+ const frequent=[...known.values()].sort(byFrequent);
  const byDate=frequent.filter(i=>i.last).sort((a,b)=>b.last.localeCompare(a.last)||byFrequent(a,b));
  const recent=byDate.slice(0,6);
- const candidates=[...frequent,...base];
+ const personal=[];
+ if(Array.isArray(payload?.customFoods))for(const item of payload.customFoods){
+  try{
+   const checked=normalize(item);
+   if(!checked.mealMacrosOnly)personal.push(matchingItem({...checked,source:'Pessoal'},customGroup));
+  }catch{}
+ }
+ // Preserve a lookup by brand or barcode when the only recorded serving
+ // has no reliable volume. Don't mix gram records into a drink search.
+ const legacy=undimensioned.filter(i=>!known.has('ml|'+drinkKey(i.key)));
+ const recordsForSearch=[...personal,...frequent,...legacy].map(i=>searchable(i,shortcutFood)).concat(catalogRecords);
  function search(q,limit=16){
   const value=foodKey(q);
   if(!value)return frequent.length?frequent.slice(0,limit):base.slice(0,limit);
-  const terms=value.split(' ');
-  const found=[];
-  for(const f of candidates){
-   if(!terms.every(k=>f.keywords.includes(k)))continue;
-   const exact=f.key===value,atStart=f.key.startsWith(value)||f.barcode===value||f.aliases?.some(a=>foodKey(a)===value);
-   const words=terms.every(k=>(' '+f.keywords).includes(' '+k));
-   const score=(exact?120:atStart?65:words?40:0)+(f.source!=='TACO'?28:0);
-   found.push({score,f});
-  }
-  const picked=new Set();
-  return found.sort((a,b)=>b.score-a.score).filter(({f})=>{
-   const k=f.grams&&shortcutFood(f.food)==='arroz branco'?'arroz branco|g':identity(f);
-   if(picked.has(k))return false;picked.add(k);return true;
-  }).slice(0,limit).map(({f})=>f);
+  if(barcodes.has(value))return [barcodes.get(value)].slice(0,limit);
+  return matchFoods(recordsForSearch,value,limit);
  }
  const more=[];
  for(const m of [newest,...all]){
@@ -252,26 +267,32 @@ export function populateQuick(root,index,onPick){
  archive.replaceChildren();
  picker.ontoggle=()=>{if(picker.open&&!archive.childElementCount)archive.append(...extra.map(comboButton));};
  if(picker.open)picker.ontoggle();
+ const tools=root.querySelector('[data-find-actions]'),create=tools.querySelector('[data-food-manual]');
+ create.onclick=()=>{if(q.value.trim())onPick({create:q.value.trim().slice(0,140)},create);};
  let cursor=-1;
  function show(){
    cursor=-1;list.replaceChildren();
    const typed=q.value.trim().length>0;
    root.toggleAttribute('data-querying',typed);
-   list.hidden=!typed;q.setAttribute('aria-expanded',String(typed));
+   tools.hidden=list.hidden=!typed;q.setAttribute('aria-expanded',String(typed));
    q.removeAttribute('aria-activedescendant');
    if(!typed)return;
    const hits=index.search(q.value);
+   tools.querySelector('[role=status]').textContent=hits.length===0?'Sem resultados':hits.length===1?'1 resultado':hits.length+' resultados';
+   let last;
    for(const [k,i] of hits.entries()){
+     if(i.group&&i.group!==last){
+      const heading=make('div',i.group);
+      heading.dataset.foodGroup='';heading.setAttribute('role','presentation');
+      list.append(heading);last=i.group;
+     }
      const b=button('food-pick',el=>{q.value='';show();onPick({item:i},el);});
      b.setAttribute('role','option');b.id=list.id+'-'+k;
-     const title=make('b',i.food),size=make('small',amountText(i)+' · '+i.source);
+     const origin=i.source==='MFP'?'MyFitnessPal':i.source==='LTS'?'LTS Health':i.source;
+     const title=make('b',i.food),size=make('small',amountText(i)+' · '+origin);
      const stats=make('span',macroText(i)),plus=make('i','+');
      plus.setAttribute('aria-hidden','true');b.append(title,size,stats,plus);
      list.append(b);
-   }
-   if(!hits.length){
-    const add=button('food-manual',el=>{const manual=q.value.trim().slice(0,140);q.value='';show();onPick({manual},el);});
-    add.textContent='Cadastrar “'+q.value.slice(0,45)+'” à mão';list.append(add);
    }
    list.scrollTop=0;
  }
@@ -280,7 +301,8 @@ export function populateQuick(root,index,onPick){
    if(!['ArrowUp','ArrowDown','Enter','Escape'].includes(e.key)||e.isComposing||list.hidden)return;
    e.preventDefault();e.stopPropagation();
    if(e.key==='Escape'){q.value='';show();return;}
-   const rows=[...list.children];
+   const rows=[...list.querySelectorAll('button[data-food-pick]')];
+   if(!rows.length){if(e.key==='Enter')create.click();return;}
    if(e.key==='Enter'){rows[Math.max(0,cursor)]?.click();return;}
    cursor=(cursor+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length;
    rows.forEach((b,i)=>b.setAttribute('aria-selected',String(cursor===i)));
@@ -313,6 +335,7 @@ export function quickMarkup(inDialog=false){
     <input type="search" ${inDialog?'data-food-query':'data-fast-search'} autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" enterkeyhint="search" aria-label="Buscar alimento" placeholder="${inDialog?'Buscar outro alimento':'Buscar alimento'}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}">
    </div>
    ${searchTools(inDialog)}
+   <div data-find-actions hidden><span role="status" aria-live="polite"></span><button type="button" data-food-manual>Criar alimento rápido</button></div>
    <div id="${list}" data-food-list role="listbox" aria-label="Alimentos" hidden></div>
    <div class="mfStrip" data-combos></div>
    <div class="mfStrip" data-quick-foods></div>

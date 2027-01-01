@@ -1,3 +1,5 @@
+import {renderPortions} from './food-portions.js';
+import {openQuickFood} from './quick-food.js';
 // Local editor for one item inside one immutable native meal. No writes here.
 import {validateItem,mealDraft,nutrients,mealRecordedAt,mealWhen,mealDay,mealTime} from './meal-model.js';
 import {amountText,slots,n,mealDateFields} from './meal-fast.js';
@@ -96,7 +98,7 @@ export function projectedFood(store,entry,index,replacement,when={}){
   return {item:replacement,meal,day:model.totals,excluded:others.length>0};
 }
 
-export function openFoodEdit({entry,index,store,lookup,commit}){
+export function openFoodEdit({entry,index,store,lookup,commit,library,onCreate}){
   const original=editableItem(entry.items[index]);
   let basis=original,preview=null,locked=false,pending=null;
   const dialog=document.createElement('dialog');
@@ -109,6 +111,7 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
       <small data-edit-move hidden></small>
       <div class="editName"><strong></strong><button type="button" data-edit-swap aria-expanded="false">Trocar</button></div>
       <div data-swap-panel hidden><input data-food-query type="search" autocomplete="off" placeholder="Buscar outro alimento" aria-label="Buscar outro alimento">
+        <button type="button" data-food-manual hidden>Criar alimento rápido</button>
         <div data-edit-options></div>
       </div>
       <div class="editAmount">
@@ -120,6 +123,7 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
         </div>
         <label class="editMass">Peso em gramas<input data-edit-grams inputmode="decimal" maxlength="12" autocomplete="off"></label>
       </div>
+      <div data-food-portions hidden></div>
       <label class="mealProteinTotal" hidden>Proteína total do registro (g)
         <input data-edit-protein inputmode="decimal" maxlength="10" autocomplete="off">
       </label>
@@ -168,6 +172,7 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
     el.setAttribute('data-edit-'+scope+'-kcal',value??'');
     el.textContent=value==null?'—':fmt(value)+' kcal';
   };
+  let updatePortions;
   function project(byGrams=false){
     const v=parse(byGrams?grams.value:amount.value);
     preview=resizeFood(basis,v,byGrams);
@@ -175,6 +180,7 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
       if(byGrams)amount.value=preview?present(preview.unitCount):'';
       else grams.value=preview?present(preview.grams):'';
     }
+    updatePortions?.();
     minus.disabled=!preview||parse(amount.value)<=step();
     plus.disabled=!preview||parse(amount.value)+step()>10000;
     let when,error='';
@@ -213,11 +219,18 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
       /^ml$/i.test(basis.unitLabel)?'Volume em mL':'Quantidade · '+(basis.unitLabel||'unidades');
     mass.hidden=!(basis.unitCount&&basis.grams);
     amount.value=present(basis.unitCount||basis.grams);
+    updatePortions=renderPortions(get('[data-food-portions]'),basis,mass.hidden?amount:grams);
     project();
   }
   function showResults(){
     choices.replaceChildren();
+    get('[data-food-manual]').hidden=!library||!query.value.trim();
+    let group;
     for(const item of lookup().search(query.value,12)){
+      if(item.group&&item.group!==group){
+        const label=document.createElement('div');label.dataset.foodGroup='';label.textContent=item.group;
+        choices.append(label);group=item.group;
+      }
       const b=document.createElement('button'),small=document.createElement('small');
       b.type='button';b.dataset.foodPick='';
       b.textContent=item.food;
@@ -237,6 +250,9 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
     else choices.replaceChildren();
     project();
   }
+  get('[data-food-manual]').onclick=()=>openQuickFood(dialog,query.value,library,item=>{
+    toggle(false);presentFood(item);get('.editContent').scrollTop=0;onCreate?.();
+  });
   swap.onclick=()=>toggle(panel.hidden);query.oninput=showResults;
   query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();choices.querySelector('button')?.click();}};
   for(const field of [date,time,totalProtein])field.oninput=field.onchange=()=>project();
@@ -251,7 +267,7 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
   }
   function close(){
     if(!dialog.isConnected)return;
-    dialog.close();dialog.remove();
+    dialog.quickCreator?.remove();dialog.close();dialog.remove();
   }
   cancel.onclick=()=>{if(!locked)close();};
   dialog.oncancel=e=>{e.preventDefault();if(!locked){if(panel.hidden)close();else toggle(false);}};

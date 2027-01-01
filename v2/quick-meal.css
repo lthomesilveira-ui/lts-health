@@ -303,3 +303,56 @@ body dialog.mealEdit [data-edit-move]{
 }
 body dialog.mealEdit .mealProteinTotal{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 body dialog.mealEdit .mealProteinTotal input{width:95px;height:44px}
+
+/* Keep catalog information and the local create action visible while typing. */
+body :is(#app #screenHost .ltsNutritionProduct,dialog.mfEditor) .mealFast [data-find-actions]{
+ display:flex;gap:4px;justify-content:space-between;align-items:center;color:#486260;font:550 13px/1.3 system-ui
+}
+body :is(#app #screenHost .ltsNutritionProduct,dialog.mfEditor,dialog.mealEdit) button[data-food-manual]{
+ background:#dcf3eb!important;color:#006456!important;border:0!important;border-radius:12px!important;
+ padding:7px 11px!important;display:flex!important;align-items:center;justify-content:center;
+ font:650 14px/1.2 system-ui!important;width:auto!important;min-height:44px!important;box-shadow:none!important
+}
+body :is(#app #screenHost .ltsNutritionProduct,dialog.mfEditor,dialog.mealEdit) button[data-food-manual][hidden]{display:none!important}
+body :is(#app #screenHost .ltsNutritionProduct,dialog.mfEditor,dialog.mealEdit) [data-food-group]{
+ color:#006858!important;font:650 13px/1.2 system-ui!important;
+ padding:10px 0 6px;border-bottom:1px solid #d7e6e1;letter-spacing:.01em
+}
+body dialog.mfEditor .mealFast [data-food-list]:empty{display:none!important}
+body dialog.mealEdit [data-food-manual]{margin:6px 0 4px auto}
+html body :is(dialog.ltsMealPilot,dialog.mealEdit) .foodPortions:not([hidden]){
+ display:flex;flex-wrap:wrap;gap:5px;margin:5px 0;
+}
+html body :is(dialog.ltsMealPilot,dialog.mealEdit) .foodPortions button{
+ flex:1 0 21%;display:flex!important;align-items:center;justify-content:center;
+ font:600 13px/1.25 system-ui!important;color:#075f53!important;border:1px solid #c6dfd8!important;
+ background:#edf7f4!important;border-radius:11px!important;padding:6px 3px!important;min-height:44px!important;
+ margin:0!important;width:auto!important;min-width:0!important;box-shadow:none!important;white-space:normal
+}
+html body :is(dialog.ltsMealPilot,dialog.mealEdit) .foodPortions button.namedPortion{flex-basis:43%}
+html body :is(dialog.ltsMealPilot,dialog.mealEdit) .foodPortions button[aria-pressed=true]{color:white!important;background:#006b5c!important;border-color:#006b5c!important}
+body dialog[data-fast-create]{
+ margin:auto;padding:0;position:fixed;inset:0;border:0;border-radius:22px;
+ background:white;color:#112f30;box-shadow:0 20px 60px #0d24292e;
+ width:min(440px,calc(100vw - 24px));max-width:none;max-height:92dvh;overflow:hidden;
+ font:500 15px/1.4 system-ui;box-sizing:border-box
+}
+body dialog[data-fast-create]::backdrop{background:#10293288}
+body dialog[data-fast-create] *{box-sizing:border-box;min-width:0;letter-spacing:normal}
+body dialog[data-fast-create] form{margin:0;display:flex;flex-direction:column;max-height:92dvh}
+body dialog[data-fast-create] :is(header,footer){position:static;display:flex;align-items:center;justify-content:space-between;background:white;padding:12px 16px;gap:10px}
+body dialog[data-fast-create] header{border-bottom:1px solid #e2eae8}
+body dialog[data-fast-create] h2{color:#102f32;margin:0;font:700 19px/1.2 system-ui}
+body dialog[data-fast-create] button{border:0;background:#e9f5f1;color:#006759;min-height:46px;border-radius:14px;padding:10px 14px;font:650 15px/1.3 system-ui;cursor:pointer}
+body dialog[data-fast-create] header button{font:500 24px/1 system-ui;border-radius:50%;min-height:44px;width:44px;padding:0}
+body dialog[data-fast-create] .fcBody{display:grid;gap:14px;padding:16px 18px;overflow:auto;overscroll-behavior:contain}
+body dialog[data-fast-create] .fcGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body dialog[data-fast-create] label{display:grid;gap:6px;color:#334f50;font:550 14px/1.2 system-ui;text-align:left}
+body dialog[data-fast-create] :is(input,select){display:block;margin:0;background:white;width:100%;height:46px;border:1px solid #b5cfca;color:#123d3a;padding:7px 9px;border-radius:11px;font:500 16px/1.25 system-ui}
+body dialog[data-fast-create] :is(input,select):focus{outline:2px solid #0c806a;outline-offset:-1px}
+body dialog[data-fast-create] small{font:450 13px/1.4 system-ui;color:#506563}
+body dialog[data-fast-create] p{color:#00685b;font:650 15px/1.35 system-ui;margin:2px 0 0}
+body dialog[data-fast-create] [role=alert]{color:#903617;font-size:14px}
+body dialog[data-fast-create] [role=alert]:empty{display:none}
+body dialog[data-fast-create] footer{border-top:1px solid #e2eae8}
+body dialog[data-fast-create] [type=submit]{flex:1;background:#00695c;color:white}

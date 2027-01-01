@@ -1,3 +1,5 @@
+import {isMl,renderPortions} from './food-portions.js';
+import {openQuickFood} from './quick-food.js';
 import {startMealCamera} from './quick-camera.js';
 import {foodOptions,foodQuestion,personalPortions,photoSizes} from './meal-photo-review.js';
 import {portionHistory,resizePortion} from './meal-portions.js';
@@ -162,7 +164,7 @@ function fitToScreen(dialog){
 
 // The camera shutter and gallery explicitly describe automatic analysis.
 // The manual editor keeps its separate opt-in and never sends a preview.
-export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null,initialDate=mealDay(),indexForDay=null}){
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null,initialDate=mealDay(),indexForDay=null,library=null,onCreate=null}){
  const recent=portionHistory(history),usualGrams=personalPortions(history);
  const dialog=document.createElement('dialog');
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
@@ -215,7 +217,8 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     <p>“Sua porção” usa a mediana de até nove porções confirmadas no seu diário. Damos preferência à mesma refeição. Seu histórico fica fora da análise do Groq.</p>
     <p>P, M e G são opções de ajuste ao redor da estimativa visual. A faixa é aproximada. Digite o peso se souber.</p>
     <p>Nas trocas de carne, usamos valores aproximados da TACO e da TBCA/USP. O corte e o preparo podem mudar os nutrientes.</p>
-    <p>As calorias e os nutrientes variam com a porção em gramas. Ajuste os campos pelo rótulo ou inclua o óleo e o molho como outros alimentos.</p>
+    <p>As bebidas da TBCA usam medidas caseiras aproximadas. As vitaminas de leite integral variam com as frutas e o açúcar. A mista leva banana, mamão e maçã. As bebidas da TACO usam a aproximação de 100 g para 100 ml. Confira o rótulo.</p>
+    <p>As calorias e os nutrientes variam com a porção em gramas ou ml. Ajuste os campos pelo rótulo ou inclua o óleo e o molho como outros alimentos.</p>
     <a target="_blank" rel="noopener noreferrer" href="${reference}">Tabela TACO da Unicamp, 4ª edição</a></details>
   </div>
   <footer class="meal-confirm">
@@ -410,6 +413,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     <div data-sizes role="group" aria-label="Qual foi a porção?"></div>
    </div>
    <div class="meal-pair">${numberField('grams','Porção (g)')}${numberField('unitCount','Unidades')}</div>
+   <div data-food-portions hidden></div>
    <button type="button" data-usual hidden></button>
    <button type="button" data-more aria-expanded="false" hidden>Conferir nutrientes</button>
    <div data-macros>
@@ -422,9 +426,10 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   const el=selector=>row.querySelector(selector),input=name=>el('[name='+name+']');
   const select=el('select'),grams=input('grams'),units=input('unitCount'),recalculate=el('[data-estimate]');
   const confidence=el('[data-confidence]'),more=el('[data-more]'),swap=el('[data-swap]'),source=el('[data-source]'),usual=el('[data-usual]');
-  let base=null;
+  let base=null,updatePortions;
   const review=el('[data-review]'),sizes=el('[data-sizes]'),kinds=el('[data-kinds]'),ref=el('[data-food-source]');
   function resetReview(){
+   updatePortions=null;el('[data-food-portions]').hidden=true;
    review.hidden=usual.hidden=ref.hidden=true;
    more.before(usual);
    row.removeAttribute('data-photo-item');
@@ -551,7 +556,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    row.meta={unitOnly:!!item.unitOnly,unitLabel:item.unitLabel,barcode:item.barcode};
    input('food').value=item.food;grams.value=item.grams??'';units.value=item.unitCount??'';
    grams.required=!item.unitOnly;grams.parentElement.hidden=!!item.unitOnly;
-   units.required=!!item.unitOnly;units.parentElement.firstChild.textContent=item.unitLabel==='mL'?'Porção (mL)':item.unitLabel||'Unidades';
+   units.required=!!item.unitOnly;units.parentElement.firstChild.textContent=isMl(item)?'Porção (ml)':item.unitLabel||'Unidades';
    units.parentElement.hidden=mode==='quick'&&!item.unitCount;
    row.toggleAttribute('data-quick-row',mode==='quick');
    for(const k of ['portion','oil','sauce'])input(k).checked=mode==='quick'?!!item.uncertainty?.[k]:true;
@@ -566,6 +571,9 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    if(mode==='quick'&&item.barcode){
      confidence.hidden=false;
      confidence.textContent='Open Food Facts · '+item.barcode+' · Confira o rótulo';
+   }
+   if(mode==='quick'){
+    updatePortions=renderPortions(el('[data-food-portions]'),item,isMl(item)?units:grams);
    }
    if(mode==='ia')startReview(item);
    totals();
@@ -629,8 +637,8 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    const item=resizePortion(base,base.grams*n/base.unitCount);
    grams.value=item?.grams??'';fill(item);
   };
-  units.onchange=anchor;
-  units.onblur=()=>{if(!units.value)anchor();};
+  units.onchange=()=>{if(!base?.unitCount)anchor();};
+  units.onblur=()=>{if(!units.value&&!base?.unitOnly)anchor();};
   input('food').oninput=()=>{
    usual.hidden=true;confidence.hidden=!base;
    if(base)confidence.textContent='Nome editado. Confira se os nutrientes ainda correspondem ao alimento.';
@@ -646,7 +654,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   };
   row.addEventListener('input',event=>{
    if(event.target===grams||event.target===units&&base?.unitCount&&Number(decimal(units.value))>0)row.reviewWeight?.();
-   status.textContent='';updateMore();totals();
+   updatePortions?.();status.textContent='';updateMore();totals();
   });
   container.append(row);renumber();return row;
  }
@@ -846,7 +854,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  // The application may dismiss on sign-out even during an outstanding write.
  function close(){
   if(!dialog.isConnected)return;
-  disposeCamera?.();disposeCode?.();detach();releasePhoto();dialog.close();dialog.remove();
+  dialog.quickCreator?.remove();disposeCamera?.();disposeCode?.();detach();releasePhoto();dialog.close();dialog.remove();
  }
  find('[data-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{
@@ -962,8 +970,20 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     });
   };
   toggle.onclick=()=>openScanner(false);
-  function pick({item,combo,manual}){
+  function pick({item,combo,manual,create}){
    if(busy||analysis||submitted)return;
+   if(create){
+     if(add.disabled&&!replacing){status.textContent='Limite de 40 alimentos por refeição.';return;}
+     explicitSlot=true;
+     q.value=create;q.dispatchEvent(new Event('input',{bubbles:true}));
+     openQuickFood(dialog,create,library,record=>{
+       q.value='';
+       if(indexForDay)populateQuick(search,indexForDay(date.value||initialDate),pick);
+       else q.dispatchEvent(new Event('input',{bubbles:true}));
+       pick({item:record});onCreate?.();
+     });
+     return;
+   }
    if(combo){
      if(container.children.length||combo.items.length>40)return;
      if(!explicitSlot)chooseSlot(combo.slot);
@@ -992,13 +1012,17 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    if(!explicitSlot&&!container.children.length&&!url&&!q.value)chooseSlot(index.next);
    populateQuick(search,index,pick);
   });
-  if(initial)pick(initial);
+  if(initial&&!initial.create)pick(initial);
   renumber();
   if(!initial)q.placeholder='Buscar alimento, ex. arroz';
   if(capture&&!initialImage)photoFirst();
  }else addRow();
  document.body.append(dialog);dialog.showModal();
- if(quickCode&&fastIndex)openScanner(true);
+ if(initial?.create&&fastIndex){
+  find('[data-food-query]').value=initial.create;
+  find('[data-food-query]').dispatchEvent(new Event('input',{bubbles:true}));
+  find('[data-food-manual]').click();
+ }else if(quickCode&&fastIndex)openScanner(true);
  else if(quickPhoto&&fastIndex)openCamera(true);
  else if(initialImage)receivePhoto(initialImage,false);
  else if(fastIndex&&!initial&&!capture)find('[data-food-query]').focus({preventScroll:true});

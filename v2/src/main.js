@@ -163,6 +163,8 @@ function settleRouteScroll(route){
 }
 
 function setRoute(route,{replace=true}={}){
+  if(route==='nutricao'&&location.hash==='#buscar-alimento'&&!fixtureMode)pendingFoodSearch=true;
+  else if(route!=='nutricao')pendingFoodSearch=false;
   if(route==='mais'){$('moreSheet').classList.remove('hidden');return;}
   if(!routes.has(route))route='hoje';
   if(!fixtureMode&&route==='nutricao')state.ui.nutritionPeriod='7';
@@ -193,11 +195,13 @@ function setRoute(route,{replace=true}={}){
   if(!weeklyRoute()||!returnContext)settleRouteScroll(route);
 }
 
+let pendingFoodSearch=false;
 function linkedDiaryDay(){
   const day=location.hash.startsWith('#hoje/')&&location.hash.slice(6);
   return validDiaryDay(day)?day:null;
 }
 function routeFromLocation(){
+  if(location.hash==='#buscar-alimento'&&!fixtureMode)return 'nutricao';
   if(linkedDiaryDay())return 'hoje';
   const hash=location.hash.replace(/^#/,'');if(routes.has(hash))return hash;
   try{const saved=localStorage.getItem('lts-health-v2-route');if(routes.has(saved))return saved;}catch{}
@@ -316,7 +320,18 @@ function render(){
   const draft=query?{text:query.value,focus:query===document.activeElement,pos:query.selectionStart}:null;
   try{
     host.innerHTML=renderWithDiaries(renderer);host.dataset.productLayoutRoute=state.route;
-    if(state.route==='nutricao'&&!fixtureMode)syncMealSearch(host,draft);
+    if(state.route==='nutricao'&&!fixtureMode){
+      syncMealSearch(host,draft);
+      if(pendingFoodSearch&&state.session){
+        const opener=host.querySelector('[data-meal-open]:enabled');
+        if(opener){
+          pendingFoodSearch=false;
+          // Skip the photo-first variant of the Nutrition options button.
+          opener.mealPick={};
+          try{opener.click();}finally{delete opener.mealPick;}
+        }
+      }
+    }
   }
   catch(error){console.error(error);host.innerHTML='<div class="errorState"><b>Não foi possível abrir esta área.</b><span>Os outros dados continuam disponíveis. Tente atualizar ou abra outra aba.</span></div>';}
   if(state.route==='dados'&&dataInstallHelp)host.append(dataInstallHelp);
@@ -784,7 +799,7 @@ function bindStaticEvents(){
     }
     setRoute(routeFromLocation());
   });
-  window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route||linkedDiaryDay())setRoute(route);});
+  window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route||linkedDiaryDay()||location.hash==='#buscar-alimento')setRoute(route);});
   window.addEventListener('online',()=>setSync(state.loaded?'Online':'Conectado'));
   window.addEventListener('offline',()=>setSync('Sem conexão'));
   window.matchMedia('(max-width:840px)').addEventListener('change',()=>{

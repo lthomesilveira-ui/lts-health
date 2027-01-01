@@ -30,8 +30,10 @@ html body #app #screenHost .pastDay .diaryActions button:last-child,html body #a
 #app #screenHost .pastDay .diaryWorkout [data-edit-session]{color:#006854;font-weight:650}
 #app #screenHost .wkDays button.openDiaryDay{grid-column:1/-1;margin:4px 0;font-size:14px}
 @media(max-width:355px){
- html body #app #screenHost .wkHome .dayHeading .snapTools button span{display:none}
- html body #app #screenHost .wkHome .dayHeading .snapTools{max-width:114px}
+ html body #app #screenHost .wkHome .dayHeading .snapTools button span{display:block;white-space:normal;line-height:1.1}
+ html body #app #screenHost .wkHome .dayHeading .snapTools{max-width:196px}
+ html body #app #screenHost .wkHome .dayHeading .snapTools button{padding:3px;font-size:11px!important;min-width:0;gap:3px}
+ html body #app #screenHost .wkHome .dayHeading .snapTools svg{width:16px;height:16px}
  #app #screenHost .diaryNav{grid-template-columns:44px minmax(0,1fr) 44px 52px}
 }
 html body #app #screenHost .wkHome .pastDay .dayIntake .diaryActions button[data-meal-open]{
@@ -40,9 +42,6 @@ html body #app #screenHost .wkHome .pastDay .dayIntake .diaryActions button[data
 }
 html body #app #screenHost .wkHome .pastDay .dayIntake .diaryActions button[data-entry]{grid-area:auto;width:100%}
 html body #app #screenHost .wkHome .dayHeading .snapTools{grid-template-columns:.94fr 1.2fr}
-@media(max-width:355px){
- html body #app #screenHost .wkHome .dayHeading .snapTools{grid-template-columns:1fr 1fr}
-}
 /* Keep the last metric above the tab bar on short phones. */
 @media(max-height:700px) and (max-width:500px){
   html body #app #screenHost .wkHome .dayIntro{margin-bottom:3px!important}
