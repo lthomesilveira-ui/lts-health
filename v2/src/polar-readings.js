@@ -18,13 +18,13 @@ export function polarTotalRows(rows){
     .map(r=>r.report_closed===false?{...r,known_partial:true}:r);
 }
 const diaryMessages={
-  authorization_error:'Erro na autorização do diário Polar Flow',
-  login_required:'O diário Polar Flow pede login',
-  source_unavailable:'Diário Polar Flow indisponível',
+  authorization_error:'Erro na autorização do Polar · reconecte em Dados e fontes',
+  login_required:'Última consulta web sem sessão',
+  source_unavailable:'Polar indisponível · nova tentativa automática',
   date_mismatch:'Data ou leitura divergente no diário',
-  no_reading:'Diário sem total confirmado',
+  no_reading:'Polar sem total confirmado',
   save_error:'Falha ao salvar o gasto no Health',
-  partial:'Conferência diária incompleta',
+  partial:'Polar consultado · leitura incompleta',
   ok:'Conferência diária concluída',
   unavailable:'Falha ao consultar a rotina diária'
 };
@@ -81,6 +81,6 @@ export function polarReadings(data,status,s,today=localDay()){
       !error&&!points.some(r=>r.date===today&&r.value>0)&&'Hoje · saldo pendente',
       s?.diary?.status==='ok'?daily:null
     ],error||(s?.diary?.status!=='ok'&&daily)||(!daily&&'Sem confirmação da rotina diária'))}
-    <footer>Horários de São Paulo. O diário do Flow fornece o total. A consulta horária cobre passos, treinos e sono.</footer>
+    <footer>Horários de São Paulo. O total vem do resumo de atividade da Polar a cada 30 minutos. A consulta horária cobre passos, treinos e sono.</footer>
   </section>`;
 }

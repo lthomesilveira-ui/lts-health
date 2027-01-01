@@ -61,23 +61,45 @@ function gapLabel(target,v,unit){
 // Polar reports a daily total separately from activity and individual sessions.
 // Use the normal source ranking/conflict rules within that feed only. Today's
 // observations are marked partial simply because the day is still open.
-export function energyBalance(store,week,refs){
-  const {today,metrics:{energy}}=week,point=energy.today;
+export function energyBalance(store,week,refs={},date=week.today){
+  const {today,metrics:{energy}}=week,closed=date<today;
+  // The open point is partial by definition. For an earlier date use the
+  // closed series, where "partial" still means that information is missing.
+  const point=(closed?energy.points?.find(p=>p.date===date):energy.today)||{};
   const goal=refs.targets?.calories_kcal??null;
-  const eaten=point.date===today&&!point.ambiguous&&point.value!=null?Math.round(point.value):null;
-  const confirmed=eaten!=null&&energy.status==='ready'&&!energy.incomplete&&!point.mealPending;
-  const candidates=store.status.total==='ready'?polarTotalRows(store.data.total||[]).filter(row=>row.metric_date===today):[];
-  const polar=dailyPoints('total',{data:{total:candidates}},today).get(today);
-  const spent=polar?.value>0?Math.round(polar.value):null;
+  const eaten=point.date===date&&!point.ambiguous&&point.value!=null?Math.round(point.value):null;
+  const confirmed=eaten!=null&&energy.status==='ready'&&!energy.incomplete&&!point.mealPending&&
+    !point.incomplete&&(!closed||!point.partial);
+  const candidates=store.status.total==='ready'?polarTotalRows(store.data.total||[]).filter(row=>
+    row.metric_date===date&&(!closed||row.report_closed===true&&!row.known_partial)):[];
+  const polar=dailyPoints('total',{data:{total:candidates}},today).get(date);
+  const spent=polar?.value>0&&(!closed||!polar.partial)?Math.round(polar.value):null;
   const balance=confirmed&&spent!=null?eaten-spent:null;
   // A device sync time is not the database import time. Only show the
   // timestamp belonging to the chosen source on this local day.
   const row=spent!=null&&candidates.find(r=>r.source_record_id===polar.id&&Number(r.value)===polar.value);
   const stamp=row?.flow_sync;
   const sync=typeof stamp==='string'&&/(Z|[+-]\d{2}:\d{2})$/.test(stamp)?new Date(stamp):null;
-  const through=sync&&Number.isFinite(+sync)&&localDay(sync)===today?
+  const through=sync&&Number.isFinite(+sync)&&localDay(sync)===date?
     new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(sync):'';
   return {eaten,goal,spent,balance,confirmed,through,partial:row?.known_partial===true,conflict:!!polar?.ambiguous};
+}
+const netValue=v=>v==null?'Pendente':(v>0?'+':v<0?'−':'')+num(Math.abs(v));
+function closedEnergy(store,week,date,link){
+  const {eaten,spent,balance,confirmed,conflict}=energyBalance(store,week,{},date);
+  if(link&&eaten==null&&spent==null)return '';
+  const amount=eaten==null?'—':num(eaten);
+  const intake='<span data-net="intake">'+amount+'</span>';
+  const cell=(key,label,value)=>'<span class="netMetric"><span>'+label+'</span><b data-net="'+key+'"'+
+    (value==='Pendente'?' class="waiting"':'')+'>'+value+'</b></span>';
+  const content='<span class="netDate"><span>Polar</span><b>'+short(date)+(link?' ›':'')+'</b></span>'+
+    '<span class="netMetric"><span>Comeu'+(eaten!=null&&!confirmed?' · parcial':'')+'</span>'+
+    (link?'<b>'+intake+'</b>':'<b data-day-total="energy">'+intake+(eaten==null?'':' <small>kcal</small>')+'</b>')+'</span>'+
+    cell('spent','Gastou',spent==null?'Pendente':num(spent))+cell('balance','Saldo',netValue(balance));
+  const attrs='class="closedEnergy" data-net-date="'+date+'"';
+  const row=link?'<button type="button" '+attrs+' data-diary-open="'+date+'" title="Abrir diário de '+fmtDate(date)+'">'+content+'</button>':
+    '<div '+attrs+' role="group" aria-label="Energia em kcal de '+fmtDate(date)+'">'+content+'</div>';
+  return row+(!link&&conflict?'<p role="status">Totais do Polar divergem. Confira a atividade antes de calcular o saldo.</p>':'');
 }
 function energyCard(store,week,refs,headline){
   const m=week.metrics.energy;
@@ -85,24 +107,29 @@ function energyCard(store,week,refs,headline){
   if(m.incomplete&&eaten==null&&spent==null)return '';
 
   const printed=v=>v==null?'—':num(v);
-  const value=balance==null?'Pendente':(balance>0?'+':balance<0?'−':'')+num(Math.abs(balance));
-  const source=spent==null?'':through?'Polar · parcial até '+through:partial?'Polar · estimativa parcial':'Gasto estimado pelo relógio Polar';
+  const source=spent==null?'Polar · aguardando atividade':through?'Polar · parcial até '+through:partial?'Polar · estimativa parcial':'Gasto estimado pelo relógio Polar';
   const diagnostic=diaryStatus(state.polarConnection);
   const meaning=balance==null?'':'Saldo parcial · Comeu − gastou · '+(balance>0?'superávit':balance<0?'déficit':'equilíbrio');
   const missing=conflict?'Totais do Polar divergem':store.status.total==='error'?'Falha ao ler o Polar':
     store.status.total!=='ready'?'Consultando o Polar…':'Falta o gasto total do Polar';
   const secondPair=spent==null
-    ?'<span class="netHelp"><b>'+missing+'</b><span>Saldo pendente · Como sincronizar ›</span></span>'
-    :column('spent','Gastou','~'+num(spent))+column('balance','Saldo',value);
+    ?'<span class="netHelp"><span class="netStatus">'+missing+'</span>'+
+      column('spent','Gastou','Pendente','span')+column('balance','Saldo','pendente','span')+'</span>'
+    :column('spent','Gastou','~'+num(spent))+column('balance','Saldo',netValue(balance));
   const verdict=confirmed?(goal>0&&headline!=='energy'?gapLabel(goal,eaten,'kcal'):''):
     m.today.ambiguous||m.today.mealPending?'Confira o diário':m.incomplete?'Total parcial':'Sem registro';
-  function column(key,label,n,tag='b'){return `<span class="dayKcalCell" data-kcal="${key}"><span>${label}</span><${tag}>${n}</${tag}></span>`; }
-  return button('metric',`<span class="dayKcalNote"><span>Energia · kcal${previewTag(refs,'calories_kcal')}</span><span>${source}</span></span>`+
-    '<span class="dayKcalRow">'+column('intake','Comeu',printed(eaten),'strong')+
-    column('goal','Meta',printed(goal))+secondPair+'</span>'+
+  function column(key,label,n,tag='b'){
+    return '<span class="dayKcalCell" data-kcal="'+key+'"><span>'+label+'</span><'+tag+
+      ' data-net="'+key+'"'+(n.toLowerCase()==='pendente'?' class="waiting"':'')+'>'+n+'</'+tag+'></span>';
+  }
+  const today=button('metric','<span class="dayKcalNote"><span>Energia · kcal'+previewTag(refs,'calories_kcal')+'</span><span>'+(conflict||store.status.total!=='ready'?missing:source)+'</span></span>'+
+    '<span class="dayKcalRow" data-net-date="'+week.today+'">'+column('intake','Comeu',printed(eaten),'strong')+
+    (goal!=null?column('goal','Meta',printed(goal)):'')+secondPair+'</span>'+
     (goal>0&&confirmed?indicator(100*eaten/goal):'')+
-    (verdict?'<small class="wkGap">'+verdict+'</small>':'')+
+    '<span class="netActions">'+(spent==null?'<small>'+(verdict?'· ':'')+'Como sincronizar ›</small>':'')+
+    (verdict?'<small class="wkGap">'+verdict+'</small>':'')+'</span>'+
     (meaning?'<small class="netMeaning">'+meaning+'</small>':spent==null&&diagnostic&&state.polarConnection.diary.status!=='ok'?'<small class="netMeaning">'+esc(diagnostic)+'</small>':''),'today-energy','wkCard dayEnergy');
+  return '<div class="energyPair">'+today+closedEnergy(store,week,shift(week.today,-1),true)+'</div>';
 }
 function dailyValue(m,refs,point=m.today,headline){
   const unit=metrics[m.key][2],target=refs.targets?.[metrics[m.key][3]||'water_ml'];
@@ -171,7 +198,8 @@ function daySelector(date,today){
     <button type="button" data-diary-today ${current?'disabled':''}>Hoje</button>
   </div>`;
 }
-function pastDay(store,date,today){
+function pastDay(store,date,today,rangeWeek){
+  const closedWeek=date>=rangeWeek.bounds.start?rangeWeek:readings(store,'7',shift(date,1));
   const week=readings(store,'7',date),day=training(store,{start:date,end:date,days:1});
   const cell=(label,key,value)=>{
     const metric=week.metrics[key];
@@ -185,8 +213,8 @@ function pastDay(store,date,today){
   return `<div class="dayIntro"><header class="dayHeading"><h1>Diário</h1>${snapMealButton(store)}</header></div>
     ${daySelector(date,today)}${syncNotice(store)}
     <section class="pastDay" data-diary-view="${date}">
+      ${closedEnergy(store,closedWeek,date,false)}
       <div class="dayFigures" aria-label="Totais do dia">
-        ${cell('Calorias','energy',amount('energy')!=null?num(amount('energy'))+' kcal':null)}
         ${cell('Proteína','protein',amount('protein')!=null?fmtNum(amount('protein'),0,1)+' g':null)}
         ${cell('Treinos','workouts',workoutReady?sessions.length:null)}
       </div>
@@ -349,14 +377,16 @@ function metricDetail(m,store,period,open,week){
   let help='';
   if(open&&m.key==='energy'){
     const net=energyBalance(store,week,dailyReferences(store,week.today));
-    const flow='https://flow.polar.com/diary/activity/'+week.today.split('-').reverse().join('.');
+    const issue=state.polarConnection?.diary?.status!=='ok'&&diaryStatus(state.polarConnection);
     const reason=net.spent==null?(net.conflict?'Há totais diferentes no Polar. Confira o dia antes de comparar.':
-      'Saldo pendente. '+esc(diaryStatus(state.polarConnection)||'O Health confere o gasto na rotina diária.')):
+      'Saldo pendente. '+(issue?esc(issue):'O gasto diário ainda não está disponível.')):
       !net.confirmed?'O gasto do Polar já chegou. Confira o diário de refeições para calcular o saldo.':
-      'Saldo parcial. Do que você comeu hoje, descontamos o gasto total estimado pelo relógio'+(net.through?' até '+net.through:'')+'.';
-    help='<section class="netSteps"><h2>Saldo de hoje</h2><p>'+reason+
-      '</p><p>Usamos o total de calorias do Polar Flow. Passos e treino não são somados à parte. A meta de alimentação não muda.</p>'+
-      '<button type="button" data-route="dados">Ver leituras do Polar ›</button><a href="'+flow+'" target="_blank" rel="noopener noreferrer">Conferir o dia no Polar Flow ›</a></section>';
+      'Saldo parcial. Do que você comeu hoje, descontamos o gasto total informado pelo Polar'+(net.through?' até '+net.through:'')+'.';
+    const sync=net.spent==null?'<p>Abra o app Polar Flow e sincronize o relógio. Em Atividade, confira se já aparece o gasto de hoje.</p>'+
+      '<p>O Health tenta consultar o Polar a cada 30 minutos. Sem um gasto diário válido, o saldo continua pendente.</p>':'';
+    help='<section class="netSteps"><h2>Saldo de hoje</h2><p>'+reason+'</p>'+sync+
+      '<p>Usamos o gasto total do Polar, que inclui o basal e a atividade. Passos e treinos não são somados à parte. A meta de alimentação não muda.</p>'+
+      '<button type="button" data-route="dados">Ver leituras do Polar ›</button></section>';
   }
   return back()+title(metrics[m.key][0],extra)+help+food+(open?'':periodSelect(period))+(m.key==='water'?(open?waterJournal(store,week):m.points.filter(p=>p.needsReview).map(p=>waterJournal(store,week,p.date,false)).join('')):'')+
     (m.key==='water'&&!open?waterReload(m):'')+
@@ -387,7 +417,7 @@ function dayNotes(store,week,refs){
     const target=refs.sources?.[metrics[key][3]||'water_ml']?.origin;
     return '<p><b>'+esc(metrics[key][0])+'</b> · '+esc(source)+(point.updated?' · '+stamp(point.updated):'')+(target?'<br>'+esc(target):'')+(note&&key==='energy'?'<br>'+note:'')+'</p>';
   });
-  return readings.join('')+'<p>A meta de ingestão já considera o gasto médio e não aumenta com o treino. O saldo de hoje é o que você comeu menos o gasto total estimado pelo Polar. O saldo só aparece com os dois valores.</p>'+'<p>Os saldos seguem os lançamentos de hoje. Um campo vazio não significa consumo zero. Os dias anteriores ficam no histórico.</p>';
+  return readings.join('')+'<p>A meta de ingestão já considera o gasto médio e não aumenta com o treino. O saldo é o que você comeu menos o gasto total informado pelo Polar. Só aparece com os dois valores.</p>'+'<p>Hoje o saldo é parcial. Para os dias anteriores, aguardamos um gasto diário fechado. Um campo vazio não significa consumo zero.</p>';
 }
 export function renderWeek(){
   const store=state.week?.owner===state.session?.user?.id&&state.week||{data:{},status:{},readAt:{}};
@@ -396,7 +426,7 @@ export function renderWeek(){
   const week=readings(store,selected,today),t=training(store,week.bounds),dayBounds={start:today,end:today,days:1},day=training(store,dayBounds);
   let html='';
   if(!pane.kind&&state.ui.diaryDay&&state.ui.diaryDay<today){
-    html=pastDay(store,state.ui.diaryDay,today);
+    html=pastDay(store,state.ui.diaryDay,today,week);
   }else if(pane.kind==='group'){
     const g=t.groups.find(x=>x.key===pane.id);
     html=back()+title(g?.label||'Grupo treinado',range(week.bounds));
