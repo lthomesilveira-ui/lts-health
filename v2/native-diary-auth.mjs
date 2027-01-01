@@ -28,7 +28,7 @@ export async function checkTodayFrame(page,expectedBuild){
   await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(true)))));
   const result=await page.evaluate(async build=>{
     await document.fonts.ready;
-    const selectors=['.wkWaterHead strong','[data-week-id=today-energy] strong','[data-week-id=today-protein] strong','[data-current-training] strong','[data-current-weight]'];
+    const selectors=['.diaryNav','.wkWaterHead strong','[data-week-id=today-energy] strong','[data-week-id=today-protein] strong','[data-current-training] strong','[data-current-weight]'];
     const bottom=Math.min(innerHeight,document.querySelector('#mobileNav')?.getBoundingClientRect().top||innerHeight);
     const host=document.querySelector('#screenHost');
     const fits=selectors.map(selector=>{
@@ -44,8 +44,8 @@ export async function checkTodayFrame(page,expectedBuild){
     return {heading,build:document.querySelector('meta[name=lts-build]')?.content===build,fits,
       overflow:host.scrollWidth>host.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
   },expectedBuild);
-  if(!result.fits.every(Boolean)||result.overflow)console.log('Today frame geometry only',JSON.stringify(await page.evaluate(()=>[innerWidth,innerHeight,...['#mobileNav','.dayIntro','.pgDaily','.dayIntake','.dayActivity','[data-current-weight]'].map(s=>{const r=document.querySelector(s)?.getBoundingClientRect();return [s,Math.round(r?.top),Math.round(r?.bottom)];})])));
-  assert.deepEqual(result,{heading:true,build:true,fits:[true,true,true,true,true],overflow:false});
+  if(!result.fits.every(Boolean)||result.overflow)console.log('Today frame geometry only',JSON.stringify(await page.evaluate(()=>[innerWidth,innerHeight,...['#mobileNav','.dayIntro','.diaryNav','.pgDaily','.dayIntake','.dayActivity','[data-current-weight]'].map(s=>{const r=document.querySelector(s)?.getBoundingClientRect();return [s,Math.round(r?.top),Math.round(r?.bottom)];})])));
+  assert.deepEqual(result,{heading:true,build:true,fits:[true,true,true,true,true,true],overflow:false});
 }
 
 export async function checkWorkComparisons(page){

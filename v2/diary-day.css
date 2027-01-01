@@ -43,3 +43,8 @@ html body #app #screenHost .wkHome .dayHeading .snapTools{grid-template-columns:
 @media(max-width:355px){
  html body #app #screenHost .wkHome .dayHeading .snapTools{grid-template-columns:1fr 1fr}
 }
+/* Keep the last metric above the tab bar on short phones. */
+@media(max-height:700px) and (max-width:500px){
+  html body #app #screenHost .wkHome .dayIntro{margin-bottom:3px!important}
+  html body #app #screenHost .wkHome .diaryNav{padding-block:0;margin-bottom:4px}
+}
