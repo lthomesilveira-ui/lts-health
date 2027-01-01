@@ -313,7 +313,9 @@ async function waterFailures(page){
   assert.equal(await water.locator('.wkWaterWeekly').count(),0,'An incomplete, empty week is hidden. Today is not a closed day.');
   await water.locator('summary').first().tap();
   const row=water.locator('.wkDrink').first();
-  await row.locator('input').fill('350');
+  const recordedDay=await page.evaluate(()=>window.__diaryTest.snapshot().water[0].entry_date);
+  assert.equal(await row.locator('input[type=date][data-water-day]').inputValue(),recordedDay);
+  await row.locator('input[type=number]').fill('350');
   await row.locator('[data-water-action=correct]').tap();
   await total(850);
   await row.locator('[data-water-action=undo]').tap();
