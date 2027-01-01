@@ -72,4 +72,36 @@ begin
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000052',true);
  begin perform public.health_edit_session_detail(wid,null,'{"location":"Sala B"}','{"location":"other"}');raise exception 'cross-account change';exception when others then if sqlerrm<>'session_unavailable' then raise;end if;end;
 end $check$;
+create table public.health_workout_source_evidence (
+ user_id uuid,workout_source_record_id text,workout_date date,
+ foreign key(user_id,workout_source_record_id) references public.health_workouts);
+\ir ../migrations/20270101121548_workout_day_time.sql
+do $move$
+declare
+ p jsonb:='{"entry_id":"00000000-0000-4000-8000-000000000061","workout_date":"2024-03-07","workout_type":"Synthetic","start_clock":"12:30","exercises":[{"name":"A","sets":[{"weight":20,"reps":8}]}]}';
+ prev jsonb:='{"workout_date":"2024-03-07","reported_start_clock":"12:30","location":null}';
+ wanted jsonb:='{"workout_date":"2024-03-06","reported_start_clock":"14:45","location":"Test"}';
+ create_receipt jsonb; edited jsonb; wid text;
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000062',true);
+ create_receipt:=public.health_log_structured_workout(p);
+ wid:=create_receipt->>'source_record_id';
+ insert into public.health_workout_source_evidence values(auth.uid(),wid,'2024-03-07');
+ edited:=public.health_edit_session_day(wid,prev,wanted);
+ if not edited @> wanted or edited->>'source_record_id' is distinct from wid
+   or public.health_edit_session_day(wid,prev,wanted) is distinct from edited
+   or public.health_log_structured_workout(p) is distinct from create_receipt then
+   raise exception 'non-idempotent session day edit';
+ end if;
+ if (select count(*) from public.health_workouts where user_id=auth.uid())<>1
+   or not exists(select from public.health_workouts where source_record_id=wid and workout_date='2024-03-06' and source_payload->>'reported_start_clock'='14:45' and location='Test')
+   or not exists(select from public.health_workout_exercises where workout_source_record_id=wid and workout_date='2024-03-06')
+   or not exists(select from public.health_workout_sets where workout_source_record_id=wid and workout_date='2024-03-06' and weight=20 and reps_numeric=8)
+   or not exists(select from public.health_workout_source_evidence where workout_source_record_id=wid and workout_date='2024-03-06')
+   then raise exception 'missing or duplicated workout details after move'; end if;
+ begin perform public.health_edit_session_day(wid,prev,prev);raise exception 'stale date accepted';exception when others then if sqlerrm<>'session_changed' then raise;end if;end;
+ begin perform public.health_edit_session_day(wid,wanted,prev||'{"workout_date":"9999-12-31"}');raise exception 'future date accepted';exception when others then if sqlerrm<>'invalid_workout_date' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000063',true);
+ begin perform public.health_edit_session_day(wid,wanted,prev);raise exception 'another owner moved a session';exception when others then if sqlerrm<>'session_unavailable' then raise;end if;end;
+end $move$;
 rollback;

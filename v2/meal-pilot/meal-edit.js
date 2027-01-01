@@ -1,6 +1,6 @@
 // Local editor for one item inside one immutable native meal. No writes here.
-import {validateItem,mealDraft,nutrients,mealRecordedAt} from './meal-model.js';
-import {amountText,slots,n} from './meal-fast.js';
+import {validateItem,mealDraft,nutrients,mealRecordedAt,mealWhen,mealDay,mealTime} from './meal-model.js';
+import {amountText,slots,n,mealDateFields} from './meal-fast.js';
 import {mealBlocks} from '../src/meal-blocks-model.js';
 
 const round=(v,k=10)=>Math.round((v+Number.EPSILON)*k)/k;
@@ -36,45 +36,63 @@ export function resizeFood(original,amount,byGrams=false){
   try{return editableItem(item);}catch{return null;}
 }
 
-// All rows use the same column set for PostgREST's single INSERT statement.
-// The unique reverse_meal_once index rejects two concurrent edits of a row.
-export function revisedMeal(entry,index,replacement){
-  if(entry.kind!=='meal'||!Number.isInteger(index)||!entry.items?.[index])throw Error('item');
+function replacementItems(entry,index,replacement,mealProtein){
   const updated=entry.items.slice();
   if(replacement===null)updated.splice(index,1);
   else updated[index]=editableItem(replacement);
+  if(updated.length&&entry.items[0].mealMacrosOnly){
+    // Only the total is known. A changed portion cannot tell us how much
+    // protein to subtract from the total; keep the explicit, editable figure.
+    if(replacement!==null)updated[index]={...updated[index],mealMacrosOnly:true,protein:null,carbs:null,fat:null};
+    updated[0]={...updated[0],mealProtein:mealProtein??entry.items[0].mealProtein};
+  }
   if(updated.length)mealDraft(updated);
+  return updated;
+}
+
+// All rows use the same column set for PostgREST's single INSERT statement.
+// The unique reverse_meal_once index rejects two concurrent edits of a row.
+export function revisedMeal(entry,index,replacement,when={}){
+  if(entry.kind!=='meal'||!Number.isInteger(index)||!entry.items?.[index])throw Error('item');
+  const updated=replacementItems(entry,index,replacement,when.mealProtein);
   const recordedAt=mealRecordedAt(entry);
-  const stamped=items=>recordedAt?[{...items[0],mealRecordedAt:recordedAt},...items.slice(1)]:items;
+  const destination=when.entry_date??entry.entry_date;
+  // Undo targets the original date. The inverse operation must undo on the
+  // new date before re-creating the original meal on the original day.
+  const stamped=(items,at)=>at===undefined?items:[{...items[0],mealRecordedAt:at},...items.slice(1)];
   const original={
     entry_date:entry.entry_date,kind:'meal',meal_slot:entry.meal_slot??null,
-    shortcut_name:entry.shortcut_name??null,items:stamped(entry.items),photo_used:!!entry.photo_used,reverses:null
+    shortcut_name:entry.shortcut_name??null,items:stamped(entry.items,recordedAt),photo_used:!!entry.photo_used,reverses:null
   };
-  const reverse=id=>({entry_id:crypto.randomUUID(),entry_date:entry.entry_date,kind:'undo',
-    meal_slot:null,shortcut_name:null,items:[],photo_used:false,reverses:id});
-  const changes=[reverse(entry.entry_id)],restore=[];
+  const reverse=source=>({entry_id:crypto.randomUUID(),entry_date:source.entry_date,kind:'undo',
+    meal_slot:null,shortcut_name:null,items:[],photo_used:false,reverses:source.entry_id});
+  const changes=[reverse(entry)],restore=[];
   if(updated.length){
-    const next={...original,entry_id:crypto.randomUUID(),items:stamped(updated)};
+    const timestamp=Object.hasOwn(when,'recordedAt')?when.recordedAt:
+      destination===entry.entry_date?recordedAt:mealWhen(destination,mealTime(recordedAt)).recordedAt;
+    const next={...original,entry_id:crypto.randomUUID(),entry_date:destination,items:stamped(updated,timestamp)};
     changes.push(next);
-    restore.push(reverse(next.entry_id));
+    restore.push(reverse(next));
   }
   restore.push({...original,entry_id:crypto.randomUUID()});
   return {changes,restore};
 }
 
-export function projectedFood(store,entry,index,replacement){
-  const date=entry.entry_date;
-  const items=entry.items.slice();
-  items[index]=replacement;
-  const mealEntries=store.data.mealEntries.filter(r=>r.entry_date===date).map(r=>
-    r.entry_id===entry.entry_id?{...r,items}:r);
+export function projectedFood(store,entry,index,replacement,when={}){
+  const date=when.entry_date??entry.entry_date;
+  const items=replacementItems(entry,index,replacement,when.mealProtein);
+  const bounds=store.diaryBounds;
+  if(bounds&&(date<bounds.start||date>bounds.end))return {item:replacement,outside:true};
+  const mealEntries=store.data.mealEntries.filter(r=>r.entry_date===date&&r.entry_id!==entry.entry_id);
+  mealEntries.push({...entry,entry_date:date,items});
   const model=mealBlocks({data:{...store.data,mealEntries},status:store.status},date);
   const block=model.blocks.find(b=>b.rows.some(r=>r.id===entry.entry_id));
   if(block)return {item:replacement,meal:block.totals,day:model.totals};
   // When the user explicitly chose MFP, native corrections do not modify
   // the selected imported daily total.
   const others=model.excludedNative.filter(m=>m.slot===(entry.meal_slot||null));
-  const meal=others.length?Object.fromEntries(nutrients.map(k=>[k,round(others.reduce((sum,m)=>sum+m.totals[k],0))])):null;
+  const meal=others.length?Object.fromEntries(nutrients.map(k=>[k,
+    others.every(m=>m.totals[k]!=null)?round(others.reduce((sum,m)=>sum+m.totals[k],0)):null])):null;
   return {item:replacement,meal,day:model.totals,excluded:others.length>0};
 }
 
@@ -87,6 +105,8 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
   dialog.innerHTML=`
     <header><h2 id="editFoodTitle">Editar alimento</h2><button type="button" data-edit-close aria-label="Fechar">×</button></header>
     <div class="editContent">
+      ${mealDateFields}
+      <small data-edit-move hidden></small>
       <div class="editName"><strong></strong><button type="button" data-edit-swap aria-expanded="false">Trocar</button></div>
       <div data-swap-panel hidden><input data-food-query type="search" autocomplete="off" placeholder="Buscar outro alimento" aria-label="Buscar outro alimento">
         <div data-edit-options></div>
@@ -100,6 +120,9 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
         </div>
         <label class="editMass">Peso em gramas<input data-edit-grams inputmode="decimal" maxlength="12" autocomplete="off"></label>
       </div>
+      <label class="mealProteinTotal" hidden>Proteína total do registro (g)
+        <input data-edit-protein inputmode="decimal" maxlength="10" autocomplete="off">
+      </label>
       <div class="editNutrition" aria-live="polite">
         <div class="editTotals"><span>Alimento</span><strong data-edit-item-kcal></strong></div>
         <div class="editMacros"></div>
@@ -112,6 +135,27 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
     </div>
     <footer><p role="alert"></p><div><button type="button" data-edit-delete>Excluir</button><button type="button" data-edit-save>Salvar</button></div></footer>`;
   const get=s=>dialog.querySelector(s);
+  const date=get('[data-meal-date]'),time=get('[data-meal-time]'),move=get('[data-edit-move]');
+  date.max=mealDay();
+  date.value=entry.entry_date;
+  const recorded=mealRecordedAt(entry),originalTime=mealTime(recorded);
+  time.value=originalTime;
+  const totalProtein=get('[data-edit-protein]');
+  const onlyTotal=entry.items[0].mealMacrosOnly===true;
+  if(onlyTotal){
+    totalProtein.parentElement.hidden=false;
+    totalProtein.value=String(entry.items[0].mealProtein).replace('.',',');
+  }
+  function options(){
+    const when=mealWhen(date.value,time.value);
+    if(date.value===entry.entry_date&&time.value===originalTime)when.recordedAt=recorded;
+    if(onlyTotal){
+      const g=parse(totalProtein.value);
+      if(!Number.isFinite(g)||g<0||g>10000)throw Error('Confira a proteína total da refeição.');
+      when.mealProtein=g;
+    }
+    return when;
+  }
   const amount=get('[data-edit-amount]'),grams=get('[data-edit-grams]'),mass=get('.editMass');
   const save=get('[data-edit-save]'),remove=get('[data-edit-delete]'),cancel=get('[data-edit-close]');
   const minus=get('[data-edit-minus]'),plus=get('[data-edit-plus]'),swap=get('[data-edit-swap]');
@@ -133,7 +177,12 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
     }
     minus.disabled=!preview||parse(amount.value)<=step();
     plus.disabled=!preview||parse(amount.value)+step()>10000;
-    const updated=preview&&projectedFood(store(),entry,index,preview);
+    let when,error='';
+    try{when=options();}catch(e){error=e.message;}
+    const moving=when&&when.entry_date!==entry.entry_date;
+    move.hidden=!moving;
+    move.textContent=moving?'A data muda para todo o registro ('+entry.items.length+(entry.items.length===1?' alimento).':' alimentos).'):'';
+    const updated=preview&&when&&projectedFood(store(),entry,index,preview,when);
     total('item',preview?.kcal);
     total('meal',updated?.meal?.kcal);
     total('day',updated?.day?.kcal);
@@ -146,12 +195,16 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
     const macros=get('.editMacros');macros.replaceChildren();
     for(const [key,label] of [['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']]){
       const col=document.createElement('span'),value=document.createElement('b');
-      col.textContent=label;value.textContent=preview?fmt(preview[key])+' g':'—';col.append(value);macros.append(col);
+      col.textContent=label;value.textContent=!onlyTotal&&preview?.[key]!=null?fmt(preview[key])+' g':'—';col.append(value);macros.append(col);
     }
     get('[data-edit-slot]').textContent=slots[entry.meal_slot]||'Sem categoria';
-    hint.textContent=updated?.excluded?'O dia usa o diário importado.':'';
-    alert.textContent=preview?'':'Informe uma quantidade válida acima de zero.';
-    save.disabled=!preview||JSON.stringify(preview)===JSON.stringify(original)||!panel.hidden;
+    hint.textContent=updated?.outside?'Abra o dia de destino após salvar para conferir o total.':
+      updated?.excluded?'O dia usa o diário importado.':
+      onlyTotal?'A proteína é do registro inteiro. Confira o total se mudar a porção.':'';
+    alert.textContent=error||(preview?'':'Informe uma quantidade válida acima de zero.');
+    const metadata=moving||time.value!==originalTime||onlyTotal&&when?.mealProtein!==entry.items[0].mealProtein;
+    save.disabled=!preview||!when||!panel.hidden||(!metadata&&JSON.stringify(preview)===JSON.stringify(original));
+    remove.disabled=!panel.hidden||!when||!!moving;
   }
   function presentFood(item){
     basis=editableItem(item);
@@ -186,6 +239,7 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
   }
   swap.onclick=()=>toggle(panel.hidden);query.oninput=showResults;
   query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();choices.querySelector('button')?.click();}};
+  for(const field of [date,time,totalProtein])field.oninput=field.onchange=()=>project();
   amount.oninput=()=>project();
   grams.oninput=()=>project(true);
   for(const input of [amount,grams]){
@@ -203,7 +257,8 @@ export function openFoodEdit({entry,index,store,lookup,commit}){
   dialog.oncancel=e=>{e.preventDefault();if(!locked){if(panel.hidden)close();else toggle(false);}};
   async function confirm(deleting){
     if(locked||(!deleting&&!preview)||!panel.hidden)return;
-    pending??={...revisedMeal(entry,index,deleting?null:preview),deleting};
+    try{pending??={...revisedMeal(entry,index,deleting?null:preview,options()),deleting};}
+    catch(error){alert.textContent=error.message;return;}
     locked=true;
     for(const field of dialog.querySelectorAll('button,input'))field.disabled=true;
     alert.textContent='Salvando…';

@@ -11,7 +11,7 @@ const projection={
   meals:['health_nutrition_meals','meal_date','source_record_id,meal_date,meal_name,calories_kcal,protein_g,carbs_g,fat_g,fiber_g,source,record_status'],
   mealEntries:['health_meal_diary','entry_date',mealFields],
   waterEntries:['health_water_diary','entry_date','entry_id,entry_date,kind,volume_ml,created_at'],
-  workouts:['health_workouts','workout_date','source_record_id,workout_date,workout_type,location,is_canonical,record_status,created_at,source,calories_kcal,heart_rate_avg,heart_rate_max,raw_exercises,measurement_issue_reported:source_payload->measurement_issue_reported,polar_measurement_issue_reported:source_payload->polar->measurement_issue_reported,polar_reliability:source_payload->>polar_reliability,energy_kind:source_payload->>energy_kind'],
+  workouts:['health_workouts','workout_date','source_record_id,workout_date,workout_type,location,reported_start_clock:source_payload->>reported_start_clock,is_canonical,record_status,created_at,source,calories_kcal,heart_rate_avg,heart_rate_max,raw_exercises,measurement_issue_reported:source_payload->measurement_issue_reported,polar_measurement_issue_reported:source_payload->polar->measurement_issue_reported,polar_reliability:source_payload->>polar_reliability,energy_kind:source_payload->>energy_kind'],
   exercises:['health_workout_exercises','workout_date','source_record_id,workout_source_record_id,workout_date,order_index,exercise,machine,muscle_group,source,notes,source_text,primary_group:source_payload->>primary_muscle_group,secondary_groups:source_payload->secondary_muscle_groups,variation:source_payload->>variation,variant:source_payload->>variant'],
   sets:['health_workout_sets','workout_date','source_record_id,workout_source_record_id,exercise_source_record_id,workout_date,set_index,phase,weight,weight_unit,weight_is_approximate:source_payload->weight_approximate,reps_numeric,reps_raw,failure,near_failure,technique,notes,source,source_text,side:source_payload->>side,both_sides:source_payload->both_sides,reps_convention:source_payload->>reps_convention,load_convention:source_payload->>load_convention,rir:source_payload->rir,rir_min:source_payload->rir_min,rir_max:source_payload->rir_max,rest_seconds:source_payload->rest_seconds,rest_pause_seconds:source_payload->rest_pause_seconds'],
   nutrition:['health_daily_nutrition','nutrition_date','source_record_id,nutrition_date,source,source_file,confidence,calories_kcal,protein_g,water_ml,created_at,known_partial:source_payload->partial_day'],
@@ -36,10 +36,14 @@ export async function primeWeek(){
   if(startEpoch!==epoch||state.session||active||!data.session?.user?.id)return;
   await loadWeek(null,'7',{owner:data.session.user.id});
 }
-export function clearWeek(){epoch++;active=null;state.week=null;state.ui.weekPane=null;state.ui.weekPeriod='7';}
+export function clearWeek(){epoch++;active=null;state.week=null;state.ui.diaryDay=null;state.ui.weekPane=null;state.ui.weekPeriod='7';}
 export async function loadWeek(redraw,period='7',{refresh=false,consult=false,session=false,owner=state.session?.user?.id}={}){
   if(!owner)return;
-  const today=localDay(),cal=calendar(period,today),start=[cal.previousBounds.start,shift(today,-28)].sort()[0];
+  // Keep yesterday instant. Older diary dates use a bounded window around
+  // the chosen day, never a multi-year fetch or a stale response from today.
+  const current=localDay(),selection=state.ui.diaryDay;
+  const today=selection&&selection<shift(current,-28)?selection:current;
+  const cal=calendar(period,today),start=[cal.previousBounds.start,shift(today,-28)].sort()[0];
   const scope=waterScope(location.search);
   const signature=[owner,start,today,consult,scope].join('/');
   if(active?.signature===signature&&!refresh){
@@ -47,7 +51,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
     return session?active.expand():active.done;
   }
   const old=state.week;
-  const store={owner,signature,data:{},status:{},readAt:{}};
+  const store={owner,signature,diaryBounds:{start,end:today},data:{},status:{},readAt:{}};
   // Keep the last good result visible during the same account/window refresh.
   if(old?.signature===signature){Object.assign(store.data,old.data);Object.assign(store.readAt,old.readAt);}
   state.week=store;
@@ -58,7 +62,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
   const revisions=new Map();
   // A suspended iPhone tab can resume on another local day. Rebuild the
   // window in that case, otherwise the old upper bound excludes new entries.
-  task.recheck=key=>localDay()===today?read(key,false,true,true):
+  task.recheck=key=>localDay()===current?read(key,false,true,true):
     loadWeek(task.redraw,period,{consult,session,owner});
   async function read(key,allDates=false,retry=true,background=false){
     const revision=Symbol();

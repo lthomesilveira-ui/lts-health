@@ -136,3 +136,11 @@ export function mixedWaterObservations(observations,bounds){
  if(!visible.some(row=>row.dailySource==='LTS Health')||!visible.some(row=>row.dailySource!=='LTS Health'))return [];
  return daily;
 }
+
+// Calendar dates are stored directly. created_at remains the server's audit
+// timestamp; it is never used as a proxy for the user's day of consumption.
+export function waterDate(date,today){
+ if(typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date)||date<'0001-01-01'||date>today||
+    !Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw new Error('invalid_date');
+ return date;
+}

@@ -11,11 +11,11 @@ const shell=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta
 <script type="module">
 window.calls=[];
 window.supabase={createClient:()=>({rpc:async(name,args)=>{
-  if(name!=='health_edit_session_detail')throw Error('Unexpected request');
+  if(name!==(args.p_set_id?'health_edit_session_detail':'health_edit_session_day'))throw Error('Unexpected request');
   calls.push(args);
   if(window.fail)return {error:{message:'synthetic failure'}};
   const p=args.p_after;
-  return {data:args.p_set_id?{ok:true,...p,reps_raw:String(p.reps_numeric)}:{ok:true,location:p.location||null}};
+  return {data:args.p_set_id?{ok:true,...p,reps_raw:String(p.reps_numeric)}:{ok:true,...p,source_record_id:args.p_workout_id}};
 }})};
 const {state}=await import('./src/core.js');
 const {renderProductTraining}=await import('./src/training-reference-v2.js');
@@ -91,12 +91,12 @@ try{
     await page.evaluate(()=>{window.fail=true});
     await save();
     await dialog.getByText(/Atualize a sessão/).waitFor();
-    assert.equal(await page.locator('.sessionPlace').innerText(),'Academia de teste');
+    assert.equal(await page.locator('[data-session-place-value]').innerText(),'Academia de teste');
     await page.evaluate(()=>{window.fail=false});
     await save();
-    assert.equal(await page.locator('.sessionPlace').innerText(),'Sala A');
+    assert.equal(await page.locator('[data-session-place-value]').innerText(),'Sala A');
     await show('session');
-    assert.equal(await page.locator('.sessionPlace').innerText(),'Sala A');
+    assert.equal(await page.locator('[data-session-place-value]').innerText(),'Sala A');
     await show('history');
     assert.match(await page.locator('.ltsWorkoutList').innerText(),/Sala A/);
     assert.equal(await page.evaluate(()=>calls.length),3);

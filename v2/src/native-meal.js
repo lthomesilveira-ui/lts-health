@@ -69,7 +69,7 @@ export function syncMealSearch(host,draft){
 }
 
 const number=value=>fmtNum(value,0,0);
-const macros=t=>number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura'+(Number.isFinite(t.fiber)?' · '+number(t.fiber)+' g de fibra':'');
+const macros=t=>t.mealMacrosOnly?'Proteína informada apenas no total da refeição.':number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura'+(Number.isFinite(t.fiber)?' · '+number(t.fiber)+' g de fibra':'');
 export function blockMacros(t,compact=false){
   if(!t)return '';
   return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].slice(compact?1:0).map(([key,label])=>
@@ -102,7 +102,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
   const merged=points.energy?.mealMerged;
   const chosen=day?.choice||'use_native';
   const choices=total&&!merged&&(hasImport||day.choice)&&points.energy?`
-    <p>${day.choice?'Total selecionado':'Escolha qual registro usar hoje.'}</p>
+    <p>${day.choice?'Total selecionado':'Escolha qual registro usar.'}</p>
     <div class="mealChoices"><button data-meal-choice="use_native" data-date="${date}" aria-pressed="${chosen==='use_native'}" ${disabled}>LTS${chosen==='use_native'?'':' · '+number(total.kcal)+' kcal'}</button>
     <button data-meal-choice="use_imported" data-date="${date}" aria-pressed="${chosen==='use_imported'}" ${imported?.value==null?'disabled':disabled}>Importado${imported?.value==null?' indisponível':chosen==='use_imported'?'':' · '+number(imported.value)+' kcal'}</button></div>`:'';
   const line=(row,subtotalShown=false)=>row.imported
@@ -135,14 +135,15 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
       ${[...rows].sort((a,b)=>String(b.recorded).localeCompare(String(a.recorded))).map(row=>line(row,sameAmount)).join('')}
     </section>`;
   };
-  const canRestore=mealCorrectionDate()===date;
-  const receipt=canRestore?`<div class="mealReceipt" role="status"><span>${correction.deleting?'Alimento excluído':'Alteração salva'}</span>
+  const moved=correction?.owner===state.session?.user?.id&&correction&&correction.origin!==correction.date;
+  const canRestore=mealCorrectionDate()===date||moved&&correction.origin===date;
+  const receipt=canRestore?`<div class="mealReceipt" role="status"><span>${moved?'Refeição movida para '+fmtDate(correction.date):correction.deleting?'Alimento excluído':'Alteração salva'}</span>
     <button type="button" data-meal-restore="${correction.restore.at(-1).entry_id}" ${disabled}>Desfazer</button></div>`:'';
   const undo=allowAdd&&rows.length&&!canRestore?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' último':''}</button>`:'';
   const compact=shownAbove&&totals?.kcal!=null&&!model.mismatch&&model.aggregate.kcal!=null;
   const control=excludedNative.length?'':undo;
-  return `<section class="nativeDiary mbDiary" data-meal-diary${compact?' data-meal-kcal="'+totals.kcal+'"':''}>
-    <div class="mealTop"><b>${allowAdd?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):compact?control:''}</div>
+  return `<section class="nativeDiary mbDiary" data-journal-date="${esc(date)}" data-meal-diary${compact?' data-meal-kcal="'+totals.kcal+'"':''}>
+    <div class="mealTop"><b>${allowAdd&&date===localDay()?'Refeições de hoje':'Refeições · '+fmtDate(date)}</b>${allowAdd&&!separateAction?mealActionButton(store):compact?control:''}</div>
     ${receipt}
     ${message&&messageOwner===state.session?.user?.id?`<p role="status">${esc(message)}</p>`:''}
     ${status==='error'?'<p>Diário indisponível. Atualize antes de registrar.</p>':''}
@@ -168,6 +169,8 @@ async function save(owner,entry,refresh){
     if(error)throw error;
     if(state.session?.user?.id!==owner)return;
     if(entry.kind==='meal'||entry.kind==='undo')correction=null;
+    const viewed=state.route==='hoje'&&state.ui.diaryDay||localDay();
+    if(entry.kind==='meal'&&entry.entry_date!==viewed)message='Refeição salva em '+fmtDate(entry.entry_date)+'.';
     if(entry.kind==='meal'&&entry.entry_date===localDay()){
       // The optional invitation must never change a confirmed save into a retry.
       try{document.dispatchEvent(new CustomEvent('lts-water-invite',{detail:'meal'}));}catch{}
@@ -177,8 +180,11 @@ async function save(owner,entry,refresh){
   }finally{writing=false;clearTimeout(timer);}
 }
 
-function editStore(owner){
-  if(state.route==='nutricao')return {data:state.data,status:state.domainStatus};
+function editStore(owner,date){
+  const archive={data:state.data,status:state.domainStatus};
+  if(state.route==='nutricao'||state.domainStatus.mealEntries==='ready'&&
+    (!state.week||state.week.owner!==owner||state.week.status.mealEntries!=='ready'||
+      date&&state.data.mealEntries?.some(row=>row.entry_date===date)))return archive;
   if(state.week?.owner===owner)return state.week;
   return {data:{mealEntries:[]},status:{}};
 }
@@ -228,39 +234,42 @@ export async function mealAction(button,refresh,redraw){
   }
   if(button.dataset.mealEdit){
     const id=button.dataset.mealEdit,date=button.dataset.date,index=Number(button.dataset.item);
-    const store=()=>editStore(owner),history=store().data.mealEntries||[];
+    const store=()=>editStore(owner,date),history=store().data.mealEntries||[];
     const entry=history.find(r=>r.entry_date===date&&r.entry_id===id&&r.kind==='meal');
     if(!entry?.items?.[index]||!mealDays(history).get(date)?.rows.has(id))return;
     const cache=suggestions(owner);
     let current,indexData;
     const lookup=()=>{
-      if(current!==cache.data){current=cache.data;indexData=quickIndex(history,current,localDay());}
+      if(current!==cache.data){current=cache.data;indexData=quickIndex(history,current,date);}
       return indexData;
     };
     modal=openFoodEdit({entry,index,store,lookup,commit:({changes,restore,deleting})=>
-      saveRevision(owner,changes,{owner,date,restore,deleting},refresh,redraw)});
+      saveRevision(owner,changes,{owner,origin:date,date:changes.at(-1).entry_date,restore,deleting},refresh,redraw)});
     return;
   }
   const quickPhoto=button.hasAttribute('data-snap-meal'),quickCode=button.hasAttribute('data-scan-meal');
   if(quickCode||quickPhoto||button.hasAttribute('data-meal-open')||button.hasAttribute('data-meal-add')){
-    const date=localDay();
-    const history=state.route==='nutricao'?state.data.mealEntries:
-      state.week?.owner===owner?state.week.data.mealEntries:[];
+    const date=button.dataset.date||button.closest('[data-journal-date]')?.dataset.journalDate||
+      (state.route==='hoje'&&state.ui.diaryDay)||localDay();
+    const history=editStore(owner,date).data.mealEntries||[];
     const cache=suggestions(owner);
     const explicitlyChosen=state.route==='nutricao'&&mealTarget?.owner===owner&&mealTarget.date===date?mealTarget.slot:null;
     const initialImage=button.mealImage;
     const inline=(quickPhoto||quickCode||initialImage)&&button.closest('.ltsNutritionProduct');
     const initialSlot=button.dataset.mealAdd||explicitlyChosen||(inline&&inline.querySelector('[data-fast-slot]')?.value)||null;
-    modal=openMealPilot({quickPhoto,quickCode,initialImage,initialSlot,history:liveMeals(history||[]),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
+    modal=openMealPilot({quickPhoto,quickCode,initialImage,initialSlot,initialDate:date,
+      indexForDay:day=>quickIndex(history,cache.data,day),
+      history:liveMeals(history).filter(m=>m.entry_date<=date&&!m.items[0]?.mealMacrosOnly),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:quickIndex(history,cache.data,date),
       loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?quickIndex(history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
       const reviewed=mealDraft(draft.items,{photoUsed:draft.photoUsed});
-      await save(owner,{entry_id:draft.entry_id,entry_date:date,kind:'meal',meal_slot:draft.slot,shortcut_name:draft.shortcut||null,items:reviewed.items,photo_used:reviewed.photoUsed},refresh);
+      reviewed.items[0].mealRecordedAt=draft.recordedAt;
+      await save(owner,{entry_id:draft.entry_id,entry_date:draft.entry_date,kind:'meal',meal_slot:draft.slot,shortcut_name:draft.shortcut||null,items:reviewed.items,photo_used:reviewed.photoUsed},refresh);
       if(state.session?.user?.id===owner){mealTarget=null;requestAnimationFrame(redraw);}
     }});
   }else if(button.dataset.mealUndo){
     const date=button.dataset.date,id=button.dataset.mealUndo;
-    const entries=state.route==='nutricao'?state.data.mealEntries:state.week?.owner===owner?state.week.data.mealEntries:[];
-    if(date!==localDay()||!mealDays(entries).get(date)?.meals.some(m=>m.id===id))return;
+    const entries=editStore(owner,date).data.mealEntries;
+    if(date>localDay()||!mealDays(entries).get(date)?.meals.some(m=>m.id===id))return;
     try{
       const done=save(owner,{entry_id:crypto.randomUUID(),entry_date:date,kind:'undo',reverses:id,items:[],photo_used:false},refresh);
       redraw();await done;

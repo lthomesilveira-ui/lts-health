@@ -126,3 +126,76 @@ test('edits and restores preserve the original time in the diary and meal sugges
     assert.equal(liveMeals(rows)[0].items[0].mealRecordedAt,undefined);
   }
 });
+
+test('a date-only move reverses the source, shows the destination preview and restores both',()=>{
+  const target='2026-12-29',earlier={...snack,entry_id:crypto.randomUUID(),entry_date:target};
+  const source={...lunch,created_at:date+'T12:04:00-03:00'};
+  const input=[source,snack,earlier];
+  const when={entry_date:target,recordedAt:target+'T12:04:00-03:00'};
+  const preview=projectedFood(store(input),source,0,eggs,when);
+  const {changes,restore}=revisedMeal(source,0,eggs,when);
+  assert.deepEqual(changes.map(e=>e.entry_date),[date,target]);
+  assert.deepEqual(restore.map(e=>e.entry_date),[target,date]);
+  const read=mealDays([...input,...changes,...changes]);
+  assert.equal(read.get(date).totals.kcal,98);
+  assert.equal(read.get(target).totals.kcal,653);
+  assert.equal(read.get(target).totals.kcal,preview.day.kcal);
+  assert.equal(read.get(target).meals.find(m=>m.slot==='lunch').recorded,when.recordedAt);
+  const restored=mealDays([...input,...changes,...restore]);
+  assert.deepEqual(restored.get(date).totals,mealDays(input).get(date).totals);
+  assert.deepEqual(restored.get(target).totals,mealDays(input).get(target).totals);
+});
+
+test('a single reported protein total survives moves without allocating macros to foods',async()=>{
+  const {mealBlocks}=await import('../src/meal-blocks-model.js');
+  const {dailyPoints}=await import('../src/week-model.js');
+  const {quickIndex}=await import('./meal-fast.js');
+  const meal={...lunch,meal_slot:'dinner',created_at:'2027-01-01T14:00:00Z',items:[
+    {...rice,mealProtein:26,mealRecordedAt:null},{...soda}
+  ].map(i=>({...i,mealMacrosOnly:true,protein:null,carbs:null,fat:null}))};
+  const data=store([snack,meal]);
+  assert.equal(day(data.data.mealEntries).totals.protein,27.3);
+  const recorded=day(data.data.mealEntries).meals.find(m=>m.slot==='dinner');
+  assert.equal(recorded.recorded,null);
+  assert.equal(recorded.totals.kcal,282);
+  assert.equal(recorded.totals.protein,26);
+  assert.equal(recorded.totals.carbs,null);
+  assert.equal(recorded.totals.fat,null);
+  assert.equal(recorded.items[1].unitCount,350);
+  assert.equal(recorded.items[1].grams,null);
+  assert.ok(recorded.items.every(i=>i.protein===null));
+  assert.equal(mealBlocks(data,date).totals.protein,27.3);
+  assert.equal(dailyPoints('protein',data,date).get(date).value,27.3);
+  assert.equal(dailyPoints('energy',data,date).get(date).value,380);
+  const when={entry_date:'2026-12-20',recordedAt:null};
+  const {changes}=revisedMeal(meal,1,meal.items[1],when);
+  const moved=mealDays([meal,...changes]).get(when.entry_date).meals[0];
+  assert.deepEqual(moved.totals,recorded.totals);
+  assert.equal(moved.recorded,null);
+  const removed=revisedMeal(meal,0,null,{mealProtein:4});
+  assert.equal(day([meal,...removed.changes]).totals.protein,4);
+  assert.equal(day([meal,...removed.changes,...removed.restore]).totals.protein,26);
+  const resized=resizeFood(meal.items[0],150);
+  assert.equal(projectedFood(data,meal,0,resized,{mealProtein:28}).meal.protein,28);
+  assert.equal(quickIndex([meal],{},date).combos.length,0,'cannot suggest incomplete per-food macros');
+});
+
+test('date and optional time use São Paulo calendar, including the UTC rollover',async()=>{
+  const {mealWhen,mealDay,mealTime}=await import('./meal-model.js');
+  assert.equal(mealDay('2027-01-01T02:59:59Z'),'2026-12-31');
+  assert.equal(mealDay('2027-01-01T03:00:00Z'),'2027-01-01');
+  assert.equal(mealTime('2027-01-01T02:54:00Z'),'23:54');
+  assert.equal(mealWhen(date,'',date).recordedAt,null);
+  assert.equal(mealWhen(date,'23:54',date).recordedAt,date+'T23:54:00-03:00');
+  assert.equal(mealWhen('2018-12-31','22:31',date).recordedAt,'2018-12-31T22:31:00-02:00');
+  assert.throws(()=>mealWhen('2027-01-01','',date));
+  assert.throws(()=>mealWhen('2026-02-31','',date));
+  assert.throws(()=>mealWhen(date,'25:67',date));
+});
+
+test('a destination outside the loaded days never gets a made-up preview total',()=>{
+  const fixture={...store([lunch]),diaryBounds:{start:'2026-12-01',end:date}};
+  const target=projectedFood(fixture,lunch,0,eggs,{entry_date:'2025-01-02'});
+  assert.equal(target.outside,true);
+  assert.equal(target.day,undefined);
+});

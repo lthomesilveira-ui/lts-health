@@ -53,7 +53,7 @@ export function portionHistory(rows,keyOf=foodKey){
   if(!Array.isArray(rows))return [];
   const entries=new Map(),conflicts=new Set();
   for(const row of rows){
-    if(row?.kind!=='meal'||!row.entry_id||row.voided||row.confirmed===false||row.pending||row.draft)continue;
+    if(row?.kind!=='meal'||row.items?.[0]?.mealMacrosOnly||!row.entry_id||row.voided||row.confirmed===false||row.pending||row.draft)continue;
     const date=row.entry_date;
     if(!/^\d{4}-\d\d-\d\d$/.test(date))continue;
     const day=Date.parse(date);

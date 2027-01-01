@@ -2,6 +2,7 @@ import {saveBodyRecord,saveWorkout,saveWorkoutPlan,workoutPlanSource,saveMyFitne
 import {parseMyFitnessPalWaterExport} from './mfp-water-transfer.js';
 import {countLabel,esc,state} from './core.js';
 import {initWorkoutComposer,workoutComposerFields,workoutComposerReview,workoutSubmitExtras} from './workout-entry-ui.js';
+import {localDay} from './week-model.js';
 
 const $=id=>document.getElementById(id);
 let refreshCallback=async()=>{};
@@ -66,12 +67,15 @@ function exerciseCard(){
 
 function workoutForm(){
   exerciseCounter=0;
+  const current=localDay(),day=state.route==='hoje'&&state.ui.diaryDay||current;
   return `<form id="workoutEntryForm" class="entryForm">
+    <div class="workoutWhen">
+      <label>Data<input name="workout_date" type="date" value="${esc(day)}" max="${current}" required></label>
+      <label>Início<input type="time" name="start_clock"></label>
+    </div>
     ${workoutComposerFields()}
     <div class="entryGrid cols3">
-      <label>Data<input name="workout_date" type="date" value="${today()}" required></label>
       <label>Treino<input name="workout_type" required value="Treino de força" maxlength="150"></label>
-      <label>Início<input type="time" name="start_clock"></label>
       <label>Local<input name="location" placeholder="Academia ou unidade"></label>
       <label>Duração (min)<input name="duration_minutes" inputmode="decimal"></label>
       <label>Calorias<input name="calories_kcal" inputmode="decimal"></label>
@@ -190,6 +194,7 @@ const validationMessages={
   workout_review_required:'Revise a ficha antes de salvar.',
   workout_text_too_long:'O relato pode ter até 16.000 caracteres.',
   workout_entry_changed:'Esta ficha já foi salva. Feche o formulário e consulte o histórico.',
+  invalid_workout_date:'Escolha hoje ou uma data passada.',
   too_many_workout_items:'Use até 99 exercícios e até 99 séries por exercício.',
   workout_fields_required:'Informe data, tipo de treino e pelo menos um exercício com série.',
   workout_effort_out_of_range:'Informe um número inteiro de 0 a 10 para o esforço percebido.',
@@ -291,7 +296,10 @@ export function setupEntryController({onSaved}={}){
         importResult=await importMyFitnessPalWaterExport(pendingWaterImport,{onProgress:({imported,total})=>{msg.textContent=`Importando ${imported.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} datas…`;}});
       }
       else {
-        const saved=await saveWorkout({...collectWorkout(form),...workoutSubmitExtras(form)});
+        const draft={...collectWorkout(form),...workoutSubmitExtras(form)};
+        if(!draft.workout_date||draft.workout_date>localDay())throw new Error('invalid_workout_date');
+        const saved=await saveWorkout(draft);
+        if(saved?.ok!==true||!saved.source_record_id)throw new Error('missing_workout_receipt');
         if(saved?.source_record_id){state.ui.openWorkout=saved.source_record_id;state.ui.productTrainingView='session';}
       }
     }catch(error){

@@ -2,10 +2,10 @@ import {startMealCamera} from './quick-camera.js';
 import {foodOptions,foodQuestion,personalPortions,photoSizes} from './meal-photo-review.js';
 import {portionHistory,resizePortion} from './meal-portions.js';
 import {photoCopy} from './meal-api.js';
-import {catalog,estimate,fiberEstimate,mealDraft,nutrients,reference} from './meal-model.js';
+import {catalog,estimate,fiberEstimate,mealDraft,nutrients,reference,mealDay,mealTime,mealWhen} from './meal-model.js';
 import {suggestFromPhoto} from './meal-vision.js';
 
-import {quickMarkup,populateQuick,localSlot,slots,shortcutFood} from './meal-fast.js';
+import {quickMarkup,populateQuick,localSlot,slots,shortcutFood,mealDateFields} from './meal-fast.js';
 import {mountBarcode} from './meal-barcode.js';
 
 const labels={kcal:'Calorias (kcal)',protein:'Proteína (g)',carbs:'Carboidratos (g)',fat:'Gorduras (g)',fiber:'Fibra (g)'};
@@ -162,7 +162,7 @@ function fitToScreen(dialog){
 
 // The camera shutter and gallery explicitly describe automatic analysis.
 // The manual editor keeps its separate opt-in and never sends a preview.
-export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null}){
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null,initialDate=mealDay(),indexForDay=null}){
  const recent=portionHistory(history),usualGrams=personalPortions(history);
  const dialog=document.createElement('dialog');
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
@@ -170,6 +170,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  dialog.innerHTML=`<style>${styles}</style><form autocomplete="off">
   <header><h2>Registrar refeição</h2><button type="button" data-close aria-label="Fechar">×</button></header>
   <div class="meal-scroll">
+   ${mealDateFields}
    ${fastIndex?quickMarkup(true)+`<div data-slot role="group" aria-label="Refeição">${Object.entries(slots).map(([key,label])=>'<button type="button" data-slot-pick="'+key+'">'+(key==='breakfast'?'Café':label)+'</button>').join('')}</div>
    <div data-cart></div>`:''}
    <div class="meal-pair mfTools" ${fastIndex?'hidden':''}>
@@ -222,6 +223,15 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    <button type="submit">Confirmar refeição</button>
   </footer></form>`;
  const find=selector=>dialog.querySelector(selector);
+ const date=find('[data-meal-date]'),time=find('[data-meal-time]');
+ date.max=mealDay();
+ date.value=initialDate;
+ time.value=date.value===date.max?mealTime(new Date()):'';
+ let chosenTime=false;
+ time.oninput=()=>{chosenTime=true;};
+ date.onchange=()=>{
+  if(!chosenTime)time.value=date.value===date.max?mealTime(new Date()):'';
+ };
  const form=find('form'),container=find('[data-items]'),status=find('[data-status]'),preview=find('[data-preview]');
  const suggestions=find('[data-suggestions]'),save=find('[type=submit]'),add=find('[data-add]');
  const pin=find('[data-pin]'),title=find('[data-pin-name]'),favorite=find('[data-favorite]');
@@ -866,7 +876,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   }
   if(url&&!photoUsed){status.textContent='Aguarde a foto abrir ou remova a foto.';return;}
   try{
-   submitted??={entry_id:crypto.randomUUID(),slot,shortcut:pin.checked?(title.value.trim()||slots[slot]):null,...mealDraft(readRows(),{photoUsed:photoUsed||!!container.querySelector('[data-photo-item]')})};
+   submitted??={entry_id:crypto.randomUUID(),...mealWhen(date.value,time.value),slot,shortcut:pin.checked?(title.value.trim()||slots[slot]):null,...mealDraft(readRows(),{photoUsed:photoUsed||!!container.querySelector('[data-photo-item]')})};
    busy=true;
    for(const el of form.elements)el.disabled=true;
    status.textContent='Salvando…';
@@ -915,7 +925,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   cancel.type='button';cancel.textContent='Cancelar troca';cancel.hidden=true;cancel.dataset.cancelSwap='';
   cancel.onclick=cancelSwap;
   search.after(cancel);
-  scroller.prepend(find('[data-slot]'));
+  scroller.prepend(find('.mealWhen'),find('[data-slot]'));
   cart.append(container,favorite);
   chooseSlot(slot);
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.onclick=()=>{if(busy||submitted)return;explicitSlot=true;chooseSlot(b.dataset.slotPick);};
@@ -931,7 +941,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
       close:()=>{if(direct)close();else{endScan();toggle.focus({preventScroll:true});}},
       manual:name=>{
         endScan();
-        scroller.prepend(find('[data-slot]'),search,cancel);
+        scroller.prepend(find('.mealWhen'),find('[data-slot]'),search,cancel);
         if(name){q.value=name;q.dispatchEvent(new Event('input',{bubbles:true}));}
         scroller.scrollTop=0;q.focus({preventScroll:true});q.select();
       },
@@ -970,8 +980,15 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    scroller.scrollTop=0;
   }
   populateQuick(search,fastIndex,pick);
+  if(indexForDay)date.addEventListener('change',()=>{
+   if(!date.value||!date.validity.valid||busy||submitted)return;
+   const index=indexForDay(date.value);
+   if(!explicitSlot&&!container.children.length&&!url&&!q.value)chooseSlot(index.next);
+   populateQuick(search,index,pick);
+  });
   loadedIndex?.then(index=>{
    if(!index||!dialog.isConnected||submitted)return;
+   if(indexForDay&&date.value&&date.validity.valid&&date.value!==initialDate)index=indexForDay(date.value);
    if(!explicitSlot&&!container.children.length&&!url&&!q.value)chooseSlot(index.next);
    populateQuick(search,index,pick);
   });

@@ -66,9 +66,17 @@ function addExercise(form,record,hooks){
  }
  return card;
 }
+// Hoje can be the first route opened, before the archive is loaded. Include
+// both projections by ID so the separate-session confirmation works there.
+function knownWorkouts(){
+ const rows=new Map();
+ for(const data of [state.data,state.week?.owner===state.session?.user?.id?state.week?.data:null])
+  for(const w of data?.workouts||[])rows.set(w.source_record_id,w);
+ return [...rows.values()];
+}
 function sameDay(form){
  const date=field(form,'workout_date').value;
- return (state.data.workouts||[]).filter(w=>w.is_canonical===true&&w.record_status!=='quarantined'&&w.workout_date===date);
+ return knownWorkouts().filter(w=>w.is_canonical===true&&w.record_status!=='quarantined'&&w.workout_date===date);
 }
 function polarClock(stamp){
  const time=String(stamp||'').match(/^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})(?::(\d{2}))?/);
@@ -114,7 +122,8 @@ export function workoutSubmitExtras(form){
  return {entry_id:d.id, original_text:d.blocks.join('\n\n')||null,text_only:d.textOnly};
 }
 export function initWorkoutComposer(form,hooks){
- const d={id:crypto.randomUUID(),blocks:[],unknown:[],reviewed:false,textOnly:false,catalog:workoutCatalog(state.data.workouts,state.data.exercises),choices:[]};
+ const weekly=state.week?.owner===state.session?.user?.id?state.week?.data:null;
+ const d={id:crypto.randomUUID(),blocks:[],unknown:[],reviewed:false,textOnly:false,catalog:workoutCatalog(knownWorkouts(),state.data.exercises?.length?state.data.exercises:weekly?.exercises),choices:[]};
  drafts.set(form,d);showChoices(form,'');dayMessage(form);
  form.addEventListener('input',e=>{
    if(e.target.name==='exercise_search'){showChoices(form,e.target.value);return;}

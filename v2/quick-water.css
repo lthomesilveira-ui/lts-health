@@ -215,7 +215,7 @@ html body #app #quickWater [data-water-status]{font-variant-numeric:tabular-nums
   display:flex;align-items:center;grid-row:3;grid-column:1/-1;
   margin:var(--flow) calc(18% + 5px) 0 calc(26% + 5px);gap:5px
 }
-#app #screenHost .wkHome .dayIntake button[data-meal-open]{width:26%;grid-row:3}
+#app #screenHost .wkHome .dayIntake>button[data-meal-open]{width:26%;grid-row:3}
 #app #screenHost .wkHome .dayIntake .wkWater>details{grid-row:3}
 #app #screenHost .wkHome .dayIntake .wkWater>details>summary{width:18%}
 #app #screenHost .wkHome .dayIntake .wkWaterPresets button{
@@ -245,7 +245,7 @@ body #app #screenHost .wkWater .wkWaterPresets button[data-water-value="700"]{
   #app #screenHost .wkHome .dayIntake .wkWaterPresets{
     margin-inline:calc(25% + 3px) calc(18% + 3px);gap:3px
   }
-  #app #screenHost .wkHome .dayIntake button[data-meal-open]{width:25%;font-size:12px}
+  #app #screenHost .wkHome .dayIntake>button[data-meal-open]{width:25%;font-size:12px}
   #app #screenHost .wkHome .dayIntake .wkWaterPresets button,
   body #app #screenHost .nvWater .nvWaterButtons button{font-size:12px!important}
   #app #screenHost .wkHome .dayIntake .wkWater>details>summary{font-size:12px}
@@ -260,3 +260,38 @@ body #app #screenHost .wkWater .wkWaterPresets button[data-water-value="700"]{
   #quickWaterNotice [data-quick-prompt]{gap:3px}
   #quickWaterNotice [data-quick-prompt] button{padding-inline:4px!important}
 }
+
+/* Keep the civil date and the volume in the same draft through redraws. */
+#screenHost .wkWater .wkWaterEdit.wkWaterDated{flex-wrap:wrap;gap:8px}
+#screenHost .wkWater .wkWaterDated .wkWaterDate,
+#quickWaterPanel [data-quick-form] label.wkWaterDate{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ flex:1 0 100%;min-width:0;max-width:100%;margin:0;
+ color:var(--hs-muted);font:600 14px/1.25 var(--hs-font)
+}
+#quickWaterPanel [data-quick-form] label.wkWaterDate{margin-bottom:12px}
+#screenHost .wkWater .wkWaterDated input[type=date],#quickWaterPanel #qwDate{
+ flex:0 1 162px;min-width:132px;max-width:100%;min-height:44px;
+ border:1px solid var(--hs-line);background:var(--hs-paper);color:var(--hs-ink);
+ font:550 16px/1.2 var(--hs-font);border-radius:12px;padding:8px;box-sizing:border-box
+}
+#screenHost .wkWater .wkWaterDated input[type=number]{flex:1 1 80px;min-width:70px}
+#screenHost .wkWater .wkWaterDated button{min-height:44px}
+#screenHost .wkWater .wkDrink>span{display:block;margin:6px 0;color:var(--hs-muted);font-size:13px}
+#screenHost .wkWater .wkWaterDated [data-water-action=correct]{color:var(--hs-accent)}
+#quickWaterPanel [hidden]{display:none!important}
+
+/* On a historical day the meal and workout actions have their own row. */
+#app #screenHost .pastDay .dayIntake .wkWater{
+ display:grid;grid-template-columns:minmax(0,1fr);align-items:start;row-gap:2px
+}
+#app #screenHost .pastDay .dayIntake .wkWater>.wkWaterHead{grid-area:1/1}
+#app #screenHost .wkHome .pastDay .dayIntake .wkWater>.wkWaterPresets{
+ grid-area:2/1;margin:9px calc(24% + 6px) 0 0
+}
+#app #screenHost .wkHome .pastDay .dayIntake .wkWater>details{
+ grid-area:2/1;margin:9px 0 0
+}
+#app #screenHost .wkHome .pastDay .dayIntake .wkWater>details>summary{width:24%}
+#app #screenHost .pastDay .dayIntake .wkWater>.wkUndo{justify-self:end}
+#app #screenHost .pastDay .dayIntake .wkWater:has(>details[open])>.wkUndo{display:none}

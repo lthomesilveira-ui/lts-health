@@ -95,7 +95,8 @@ function groupedMeals(meals){
 }
 
 export function quickIndex(history=[],payload={},today,now=new Date()){
- const yday=dayBefore(today),rows=liveMeals(history).filter(r=>r.entry_date<=today);
+ // Foods with only a shared protein total have no individual macro profile to copy.
+ const yday=dayBefore(today),rows=liveMeals(history).filter(r=>r.entry_date<=today&&!r.items[0]?.mealMacrosOnly);
  const choices=new Map(),daysWithMeals=new Set(rows.map(r=>r.entry_date));
  for(const e of history){
   if(!confirmed(e)||!daysWithMeals.has(e.entry_date)||!['use_native','use_imported'].includes(e.kind))continue;
@@ -318,3 +319,9 @@ export function quickMarkup(inDialog=false){
    <details data-more-meals hidden><summary>Outras refeições</summary><div class="mfStrip"></div></details>
  </div>`;
 }
+
+// Both dialogs use identical, natively accessible day and local-time controls.
+export const mealDateFields=`<div class="mealWhen">
+ <label>Data da refeição<input aria-label="Data da refeição" type="date" required data-meal-date></label>
+ <label>Hora (opcional)<input aria-label="Hora da refeição" type="time" data-meal-time></label>
+</div>`;

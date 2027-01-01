@@ -50,12 +50,13 @@ export function validateItem(row){
  if(!food||food.length>140||(!unitOnly&&!(grams>0)))throw Error("Informe alimento e porção.");
  const macros=Object.fromEntries(nutrients.map(k=>[k,number(row[k],k==="kcal"?20000:10000)]));
  // Missing is not zero. Explicit zero is accepted.
- if(nutrients.some(k=>macros[k]==null))throw Error("Revise calorias e os três macros antes de salvar.");
+ const reported=row.mealMacrosOnly===true&&['protein','carbs','fat'].every(k=>row[k]===null);
+ if(macros.kcal==null||(!reported&&nutrients.some(k=>macros[k]==null)))throw Error("Revise calorias e os três macros antes de salvar.");
  if(!absent(row.fiber)){
   macros.fiber=number(row.fiber,10000);
   if(macros.fiber==null)throw Error("Confira a quantidade de fibra.");
  }
- const portion={};
+ const portion=reported?{mealMacrosOnly:true}:{};
  if(!absent(row.unitCount)){
   portion.unitCount=number(row.unitCount,10000);
   if(!(portion.unitCount>0))throw Error("Confira o número de unidades.");
@@ -69,7 +70,17 @@ export function validateItem(row){
 export function mealDraft(items,{photoUsed=false}={}){
  if(!Array.isArray(items)||items.length<1||items.length>40)throw Error("Registre pelo menos um alimento.");
  const checked=items.map(validateItem);
- const totals=Object.fromEntries(nutrients.map(k=>[k,round(checked.reduce((s,x)=>s+x[k],0))]));
+ // An explicitly reported meal total is never distributed between its foods.
+ // Reject mixed records so a partial amount cannot silently become a total.
+ const reported=checked.some(i=>i.mealMacrosOnly);
+ const totalProtein=number(items[0].mealProtein,10000);
+ if(reported){
+  if(totalProtein==null||!checked.every(i=>i.mealMacrosOnly)||items.slice(1).some(i=>i.mealProtein!=null))
+    throw Error("Informe a proteína total da refeição.");
+  checked[0].mealProtein=totalProtein;
+ }
+ const totals=Object.fromEntries(nutrients.map(k=>[k,checked.every(x=>x[k]!=null)?round(checked.reduce((s,x)=>s+x[k],0)):null]));
+ if(reported)totals.protein=totalProtein;
  addFiber(totals,checked);
  return {items:checked,totals,photoUsed:!!photoUsed,method:"user-reviewed-estimate"};
 }
@@ -95,5 +106,28 @@ export function reconcileMealDay(rows,date,imported,choice=null){
 // revisions. validateItem strips it from suggestions and repeated meals.
 export function mealRecordedAt(row){
  const at=row.items?.[0]?.mealRecordedAt;
+ if(at===null)return null;
  return typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(at)&&Number.isFinite(Date.parse(at))?at:row.created_at;
+}
+
+// The diary date is a local calendar date, never a UTC slice of created_at.
+// The time is optional: an entry added later need not have a known meal time.
+const zone='America/Sao_Paulo';
+const dayFmt=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
+const timeFmt=new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const mealDay=(instant=new Date())=>dayFmt.format(new Date(instant));
+export const mealTime=instant=>instant!=null&&Number.isFinite(+new Date(instant))?timeFmt.format(new Date(instant)):'';
+export function mealWhen(date,time,today=mealDay()){
+ if(!/^\d{4}-\d\d-\d\d$/.test(date)||date>today||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
+   throw Error('Escolha hoje ou uma data anterior.');
+ if(!time)return {entry_date:date,recordedAt:null};
+ if(/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){
+  // São Paulo used summer time in earlier years. Require a local round trip
+  // to reject a nonexistent wall-clock time on an old transition day.
+  for(const offset of ['-03:00','-02:00']){
+   const instant=date+'T'+time+':00'+offset;
+   if(mealDay(instant)===date&&mealTime(instant)===time)return {entry_date:date,recordedAt:instant};
+  }
+ }
+ throw Error('Confira o horário da refeição em São Paulo.');
 }

@@ -77,7 +77,7 @@ export async function verifyNativeWaterMobile(mobilePage,appUrl,supabaseUrl,supa
     await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('750')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='correction-open';await water.locator('summary').click();
     const row=water.locator('.wkDrink').filter({has:mobilePage.locator('input[value="500"]')});
-    stage='correction-input';const correctionId=await row.locator('[data-water-action="correct"]').getAttribute('data-water-id');await row.locator('input').fill('350');
+    stage='correction-input';const correctionId=await row.locator('[data-water-action="correct"]').getAttribute('data-water-id');await row.locator('input[type=number]').fill('350');
     stage='correction-save';await water.locator('[data-water-action="correct"][data-water-id="'+correctionId+'"]').click();
     stage='correction-confirm';await mobilePage.waitForFunction(()=>document.querySelector('.wkWaterHead strong').textContent.includes('600')&&!document.querySelector('[data-water-action="add"]').disabled);
     stage='persistence';await mobilePage.reload({waitUntil:'domcontentloaded'});

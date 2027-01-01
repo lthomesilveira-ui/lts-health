@@ -13,7 +13,7 @@ const {openEntry,setupEntryController}=await import('/src/entry.js');setupEntryC
 const server=http.createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/'){res.setHeader('content-type','text/html; charset=utf-8');res.end(shell);return;}
-  if(!/^\/(?:src\/[A-Za-z0-9-]+\.js|entry\.css|session-edit\.css)$/.test(path)){res.writeHead(404).end();return;}
+  if(!/^\/(?:src\/[A-Za-z0-9-]+\.js|meal-pilot\/meal-model\.js|entry\.css|session-edit\.css)$/.test(path)){res.writeHead(404).end();return;}
   try{res.setHeader('content-type',path.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('.'+path,root)));}
   catch{res.writeHead(404).end();}
 });

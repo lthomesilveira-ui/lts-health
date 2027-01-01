@@ -13,7 +13,7 @@ import {labResultText} from './labs-layout-v2.js';
 import {state,esc,fmtDate,fmtNum} from './core.js';
 import {comparableLoad,dailyPoints,localDay,metrics,periods,readings,readingsForRecovery,shift,training} from './week-model.js';
 import {trainingSessionSummary} from './training-session-summary.js';
-import {sessionPlace,dropAction} from './session-edit.js';
+import {sessionPlace,dropAction,canEditSession} from './session-edit.js';
 import {hasReportedMeasurementIssue,isSetExtension,setStepLabel,formatReps} from './training-session.js';
 
 const short=d=>d?fmtDate(d).slice(0,5):'';
@@ -160,8 +160,46 @@ function dailyActivity(store,day,weight){
       ${weight?icon('arrow'):'<span class="dayRegister" aria-hidden="true">+</span>'}</button>
   </section>`;
 }
+function daySelector(date,today){
+  const current=date===today;
+  return `<div class="diaryNav" role="group" aria-label="Navegar pelo diário">
+    <button type="button" data-diary-step="-1" aria-label="Dia anterior" ${date==='0001-01-01'?'disabled':''}>${icon('arrow')}</button>
+    <label><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+      <time aria-live="polite" datetime="${date}">${fmtDate(date)}</time>
+      <input type="date" required data-diary-date value="${date}" min="0001-01-01" max="${today}" aria-label="Escolher dia do diário"></label>
+    <button type="button" data-diary-step="1" aria-label="Dia seguinte" ${current?'disabled':''}>${icon('arrow')}</button>
+    <button type="button" data-diary-today ${current?'disabled':''}>Hoje</button>
+  </div>`;
+}
+function pastDay(store,date,today){
+  const week=readings(store,'7',date),day=training(store,{start:date,end:date,days:1});
+  const cell=(label,key,value)=>{
+    const metric=week.metrics[key];
+    const p=metric?.today;
+    const note=metric?.incomplete||p?.mealPending||p?.incomplete?'Parcial':label;
+    return `<div><span>${label}</span><b data-day-total="${key}">${value??'—'}</b>${value==null?`<small>${p?.ambiguous?'Conciliar':empty(metric?.status||store.status.workouts)}</small>`:note!==label?'<small>Parcial</small>':''}</div>`;
+  };
+  const amount=k=>week.metrics[k].today.value;
+  const workoutReady=store.status.workouts==='ready';
+  const sessions=workoutReady?day.sessions:[];
+  return `<div class="dayIntro"><header class="dayHeading"><h1>Diário</h1>${snapMealButton(store)}</header></div>
+    ${daySelector(date,today)}${syncNotice(store)}
+    <section class="pastDay" data-diary-view="${date}">
+      <div class="dayFigures" aria-label="Totais do dia">
+        ${cell('Calorias','energy',amount('energy')!=null?num(amount('energy'))+' kcal':null)}
+        ${cell('Proteína','protein',amount('protein')!=null?fmtNum(amount('protein'),0,1)+' g':null)}
+        ${cell('Treinos','workouts',workoutReady?sessions.length:null)}
+      </div>
+      <div class="dayIntake wkToday">
+        <div class="diaryActions">${mealActionButton(store)}<button type="button" data-entry="workout">+ Treino</button></div>
+        ${waterJournal(store,week,date,true)}
+      </div>
+      ${sessions.map(w=>`<div class="diaryWorkout">${button('session',icon('training')+'<span>'+esc(w.workout_type||'Treino')+'<small>'+esc([w.reported_start_clock,w.location].filter(Boolean).join(' · ')||'Ver ficha')+'</small></span>',w.source_record_id)}${canEditSession(w)?`<button type="button" data-edit-session="${esc(w.source_record_id)}">Editar treino</button>`:''}</div>`).join('')}
+      ${foodDay(store,week,date,true)}
+    </section>`;
+}
 function currentHeading(today,store){
-  return '<header class="dayHeading"><h1>Hoje</h1><time datetime="'+today+'">'+fmtDate(today)+'</time>'+snapMealButton(store)+'</header>';
+  return '<header class="dayHeading"><h1>Hoje</h1>'+snapMealButton(store)+'</header>';
 }
 function foodDay(store,week,date=week.today,separateAction=false){
   const point=key=>date===week.today?week.metrics[key].today:week.metrics[key].points.find(p=>p.date===date);
@@ -172,9 +210,9 @@ function foodDay(store,week,date=week.today,separateAction=false){
 function waterToday(m,refs){
   if(m.status==='error'&&!(m.today.value>0))return '<strong role="status">Total indisponível</strong>';
   if(!m.status)return '<strong>Buscando registro…</strong>';
-  const reading=dailyValue(m,refs)||'<strong>Sem total disponível</strong>';
+  const reading=dailyValue(m,refs,m.today,m.today.date!==localDay()?'water':null)||'<strong>Sem total disponível</strong>';
   if((m.incomplete||m.today.incomplete)&&m.today.value!=null)return reading+'<small data-water-partial>Total parcial</small>';
-  if(m.status!=='ready'||m.today.ambiguous||!(m.today.value>0))return reading;
+  if(m.status!=='ready'||m.today.ambiguous||!(m.today.value>0)||m.today.date!==localDay())return reading;
   const remaining=Math.round(Number(refs.targets?.water_ml)-m.today.value);
   if(!(remaining>0))return reading;
   const bottles=Math.floor(remaining/700),rest=remaining%700;
@@ -202,16 +240,17 @@ function waterJournal(store,week,date=week.today,allowAdd=true,refs=dailyReferen
   const disabled=ui.busy||ui.pending||!ready?'disabled':'';
   const label=date===week.today?waterToday(m,refs):
     '<strong>'+(point.ambiguous?'Conciliar':point.value!=null?fmt('water',point.value):empty(m.status))+'</strong>';
-  const detail=`<details data-disclosure="native-water-${esc(date)}"><summary aria-label="Outro volume, registros e fontes de água"><span>Registros e fontes</span><b aria-hidden="true">Outro</b></summary>
-    ${allowAdd?`<div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ex. 700" aria-label="Outro volume em mL" data-water-draft="new-${esc(date)}"><span aria-hidden="true">mL</span><button data-water-action="custom" ${disabled}>Registrar</button></div>`:''}
+  const dayInput=(key,label)=>`<label class="wkWaterDate">${label}<input type="date" required data-water-day data-water-draft="day-${esc(key)}" max="${localDay()}" value="${esc(date)}" aria-label="${label} de água"></label>`;
+  const detail=`<details data-disclosure="native-water-${esc(date)}"><summary aria-label="Outro volume, editar registros e fontes de água"><span>Registros e fontes</span><b aria-hidden="true">${manual.drinks.length?"Editar":"Outro"}</b></summary>
+    ${allowAdd?`<div class="wkWaterEdit wkWaterDated">${dayInput("new-"+date,"Data do registro")}<input type="number" min="1" max="100000" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ex. 700" aria-label="Outro volume em mL" data-water-draft="new-${esc(date)}"><span aria-hidden="true">mL</span><button data-water-action="custom" ${disabled}>Registrar</button></div>`:''}
     <b>Registros de água${manual.drinks.length?' · '+manual.drinks.length:''}</b>
     ${m.incomplete?'<p>Leitura parcial. Ainda falta conferir uma das fontes de água.</p>':''}
     ${point.source?`<p>Fonte: ${esc(displaySource(point.source))}</p>`:''}${point.needsReview?'<p>Use só o Health se todos os volumes do dia estiverem registrados nele.</p>':''}
-    ${manual.drinks.map(r=>`<div class="wkDrink"><span>${num(r.volume_ml)} mL · ${stamp(r.created_at)}</span><div class="wkWaterEdit"><input type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Corrigir volume em mL" data-water-draft="${esc(r.entry_id)}" value="${r.volume_ml}"><button data-water-action="correct" data-water-id="${esc(r.entry_id)}" ${disabled}>Corrigir</button><button data-water-action="undo" data-water-id="${esc(r.entry_id)}" ${disabled}>Desfazer</button></div></div>`).join('')||(!ready?'<p>'+empty(store.status.waterEntries)+'</p>':'<p>Nenhum lançamento no Health.</p>')}
+    ${manual.drinks.map(r=>`<div class="wkDrink"><span>${num(r.volume_ml)} mL${r.created_at?" · lançado em "+stamp(r.created_at):""}</span><div class="wkWaterEdit wkWaterDated">${dayInput(r.entry_id,"Data do consumo")}<input type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Corrigir volume em mL" data-water-draft="${esc(r.entry_id)}" value="${r.volume_ml}"><button data-water-action="correct" data-water-id="${esc(r.entry_id)}" ${disabled}>Salvar</button><button data-water-action="undo" data-water-id="${esc(r.entry_id)}" ${disabled}>Desfazer</button></div></div>`).join('')||(!ready?'<p>'+empty(store.status.waterEntries)+'</p>':'<p>Nenhum lançamento no Health.</p>')}
     ${manual.drinks.length?`<p>Total dos lançamentos Health: ${num(manual.total)} mL</p>`:''}
     ${point.overlap&&manual.drinks.length&&!point.needsReview?`<p>Fonte selecionada: ${manual.decision==='use_manual'?'Health':'Importada'}</p><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health</button> <button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>Só importado</button>`:''}
     </details>`;
-  return `<article class="wkWater"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${date!==week.today&&m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
+  return `<article class="wkWater" data-water-journal="${esc(date)}"><div class="wkWaterHead"><button type="button" data-week-pane="metric" data-week-id="water" title="Detalhes da água"><span class="dayLabel">${icon('water')}Água${date===week.today?previewTag(refs,'water_ml'):' · '+short(date)}</span>${label}${date!==week.today&&m.incomplete&&point.value!=null?'<small data-water-partial>Total parcial</small>':''}</button></div>
     ${waterReload(m)}
     ${allowAdd?`<div class="wkWaterActions wkWaterPresets"><button data-water-action="add" data-water-value="700" aria-label="Registrar uma garrafa de 700 mL" ${disabled}>+700<span> mL</span></button><button data-water-action="add" data-water-value="250" ${disabled}>+250<span> mL</span></button><button data-water-action="add" data-water-value="500" ${disabled}>+500<span> mL</span></button></div>`:''}
     ${point.needsReview?`<p class="wkWaterStatus">Há água no Health e em outra fonte. Escolha qual total usar.</p><div class="wkWaterActions"><button data-water-action="use_manual" data-water-date="${esc(date)}" ${disabled}>Só Health · ${num(manual.total)} mL</button><button data-water-action="use_imported" data-water-date="${esc(date)}" ${disabled}>${point.imported?.value!=null?'Só importado · '+num(point.imported.value)+' mL':'Manter importação separada'}</button></div>`:''}
@@ -324,7 +363,7 @@ function metricDetail(m,store,period,open,week){
     (!open&&m.previous!=null?`<p>Média anterior · ${fmt(m.key,m.previous)} · ${range(m.previousBounds)}</p>`:'')+
     (m.key==='water'&&m.lastClosed?`<p>Último dia confirmado · ${fmtDate(m.lastClosed.date)} · ${fmt(m.key,m.lastClosed.value)}</p>`:'')+
     (last?`<p>Última leitura disponível · ${fmtDate(last.date)} · ${fmt(m.key,last.value)}${last.partial?' · parcial':''}</p>`:'')+
-    `<div class="wkDays">${[...points].reverse().map(p=>`<div><b>${short(p.date)}</b><span>${p.ambiguous?'Leituras divergentes':p.value!=null?fmt(m.key,p.value):m.status==='ready'?'Sem registro no dia':empty(m.status,m.key)}</span><small>${esc(p.source?displaySource(p.source):'')}${p.partial&&p.value!=null?' · parcial':''}${p.updated?' · '+stamp(p.updated):''}</small></div>`).join('')}</div>`+
+    `<div class="wkDays">${[...points].reverse().map(p=>`<div><b>${short(p.date)}</b><span>${p.ambiguous?'Leituras divergentes':p.value!=null?fmt(m.key,p.value):m.status==='ready'?'Sem registro no dia':empty(m.status,m.key)}</span><small>${esc(p.source?displaySource(p.source):'')}${p.partial&&p.value!=null?' · parcial':''}${p.updated?' · '+stamp(p.updated):''}</small>${!open&&['energy','protein','water'].includes(m.key)?`<button type="button" class="openDiaryDay" data-diary-open="${p.date}">Abrir e editar</button>`:''}</div>`).join('')}</div>`+
     (m.key==='water'?'<p>O Health e as fontes importadas nunca são somados automaticamente. Quando há sobreposição, escolha a fonte do total. A média de dias encerrados exclui divergências e registros parciais.</p>':'');
 }
 function consultation(store,week,t){
@@ -356,7 +395,9 @@ export function renderWeek(){
   const selected=pane.kind==='metric'||pane.kind==='sessions'||pane.kind==='consult'?period:'7';
   const week=readings(store,selected,today),t=training(store,week.bounds),dayBounds={start:today,end:today,days:1},day=training(store,dayBounds);
   let html='';
-  if(pane.kind==='group'){
+  if(!pane.kind&&state.ui.diaryDay&&state.ui.diaryDay<today){
+    html=pastDay(store,state.ui.diaryDay,today);
+  }else if(pane.kind==='group'){
     const g=t.groups.find(x=>x.key===pane.id);
     html=back()+title(g?.label||'Grupo treinado',range(week.bounds));
     if(g)html+='<p>'+esc(g.kind)+' · '+quantity(g.sessions.size,'sessão','sessões')+'</p><h2>Exercícios que contribuíram</h2><p>'+[...g.exercises].map(esc).join(', ')+'</p>'+groupList({groups:[g]},store)+t.sessions.filter(w=>g.sessions.has(w.source_record_id)).map(w=>workoutButton(w,store)).join('');
@@ -389,7 +430,7 @@ export function renderWeek(){
     const about=dayNotes(store,week,refs);
     const tasks=dailyTasks(store,week,refs,weights);
     const previous=latest&&latest.workout_date!==today?button('session','Última ficha ›',latest.source_record_id,'dayLastSession wkLink'):'';
-    html='<div class="dayIntro">'+currentHeading(today,store)+'</div>'+dailyFocus(decision)+syncNotice(store)+
+    html='<div class="dayIntro">'+currentHeading(today,store)+'</div>'+daySelector(today,today)+dailyFocus(decision)+syncNotice(store)+
       '<section class="dayIntake wkToday">'+energyCard(store,week,refs,decision.key)+metricCard(week.metrics.protein,store,refs,decision.key)+
       mealActionButton(store)+waterJournal(store,week,today,true,refs)+'</section>'+
       dailyActivity(store,day,weightToday)+closingView(week,refs)+tasks.note+foodDay(store,week,today,true)+

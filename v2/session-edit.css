@@ -34,6 +34,16 @@
 #sessionEditor::backdrop {background:rgba(15,36,38,.42)}
 #sessionEditor h2 {margin:0;font-size:23px;line-height:1.15;letter-spacing:-.035em}
 #sessionEditor p {margin:6px 0 20px;font-size:14px;color:var(--hs-muted);overflow-wrap:anywhere}
+#sessionEditor .workoutWhen,#entryModal #workoutEntryForm .workoutWhen {
+  display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;
+}
+#sessionEditor .workoutWhen {margin-bottom:12px}
+#sessionEditor .workoutWhen input,#entryModal #workoutEntryForm .workoutWhen input {max-width:100%;padding-inline:7px;min-height:46px}
+#sessionEditor .workoutWhen input::-webkit-date-and-time-value,#workoutEntryForm .workoutWhen input::-webkit-date-and-time-value {text-align:left;margin:0}
+#app #screenHost .sessionPlace [data-session-place-value]{min-width:0;overflow-wrap:anywhere;max-width:55%}
+@media(max-width:355px){
+  #sessionEditor .workoutWhen,#entryModal #workoutEntryForm .workoutWhen {grid-template-columns:minmax(0,1fr)}
+}
 #sessionEditor .sessionFields {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.1fr);gap:8px;
 }

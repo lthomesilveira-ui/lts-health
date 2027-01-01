@@ -46,7 +46,7 @@ import {navigationState,canNavigateBack} from './navigation-history.js';
 import {waterAction} from './native-water.js';
 import {loadWeek,clearWeek} from './week-data.js';
 import {renderWeek} from './week-view.js';
-import {localDay,periods} from './week-model.js';
+import {localDay,periods,shift} from './week-model.js';
 import {bindInsightLinks} from './insight-protocol.js';
 
 function weeklyRoute(){return !fixtureMode&&state.route==='hoje'&&state.ui.weekPane?.kind!=='legacy';}
@@ -57,8 +57,26 @@ function refreshWeek(refresh=false){
   }};
   return loadWeek(redraw,state.ui.weekPeriod||'7',{refresh,consult:state.ui.weekPane?.kind==='consult',session:state.ui.weekPane?.kind==='session'});
 }
+// The date belongs to this browser history entry. A fresh visit starts
+// on the São Paulo day. Reload and Back keep a deliberately chosen date.
+function validDiaryDay(day){
+  return typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day)&&day>='0001-01-01'&&day<=localDay()&&
+    Number.isFinite(Date.parse(day))&&shift(day,0)===day;
+}
+function restoreDiaryDay(day){
+  state.ui.diaryDay=validDiaryDay(day)&&day!==localDay()?day:null;
+}
+function selectDiaryDay(day){
+  if(!validDiaryDay(day))return;
+  if(state.route!=='hoje')setRoute('hoje',{replace:false});
+  restoreDiaryDay(day);
+  state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;
+  history.replaceState({...history.state,week:{day:state.ui.diaryDay,pane:null,period:'7'}},'');
+  void refreshWeek();
+  resetRouteScroll();render();
+}
 function weekContext(){
-  return {pane:state.ui.weekPane||null,period:state.ui.weekPeriod||'7',top:$('screenHost').scrollTop,windowTop:window.scrollY,
+  return {day:state.ui.diaryDay,pane:state.ui.weekPane||null,period:state.ui.weekPeriod||'7',top:$('screenHost').scrollTop,windowTop:window.scrollY,
     open:[...$('screenHost').querySelectorAll('details[open][data-disclosure]')].map(el=>el.dataset.disclosure)};
 }
 let returnContext=null,referenceDraft=null;
@@ -78,7 +96,7 @@ function openWeek(kind,id){
   }
   state.ui.weekPane={kind,id};returnContext=null;
   if(!['session','metric','sessions','consult'].includes(kind))state.ui.weekPeriod='7';
-  const next={pane:state.ui.weekPane,period:state.ui.weekPeriod,top:0,windowTop:0};
+  const next={day:state.ui.diaryDay,pane:state.ui.weekPane,period:state.ui.weekPeriod,top:0,windowTop:0};
   history.pushState({...navigationState(history.state,location.pathname,'hoje',{replace:false}),week:next},'','#hoje');
   resetRouteScroll();render();void loadCurrentRoute();
 }
@@ -160,6 +178,12 @@ function setRoute(route,{replace=true}={}){
   const url=`#${route}`,replaceEntry=replace||location.hash===url;
   const entry=navigationState(history.state,location.pathname,route,{replace:replaceEntry});
   if(!replace||route!=='hoje')delete entry.week;
+  const day=route==='hoje'&&!fixtureMode&&linkedDiaryDay();
+  if(day){
+    restoreDiaryDay(day);
+    state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;
+    entry.week={day:state.ui.diaryDay,pane:null,period:'7'};
+  }
   if(replaceEntry)history.replaceState(entry,'',url);else history.pushState(entry,'',url);
   syncNav();scheduleRender();
   if(state.session)void loadCurrentRoute();
@@ -169,7 +193,12 @@ function setRoute(route,{replace=true}={}){
   if(!weeklyRoute()||!returnContext)settleRouteScroll(route);
 }
 
+function linkedDiaryDay(){
+  const day=location.hash.startsWith('#hoje/')&&location.hash.slice(6);
+  return validDiaryDay(day)?day:null;
+}
 function routeFromLocation(){
+  if(linkedDiaryDay())return 'hoje';
   const hash=location.hash.replace(/^#/,'');if(routes.has(hash))return hash;
   try{const saved=localStorage.getItem('lts-health-v2-route');if(routes.has(saved))return saved;}catch{}
   return'hoje';
@@ -405,6 +434,13 @@ function bindStaticEvents(){
     if(inventoryPress&&Math.hypot(event.clientX-inventoryPress.x,event.clientY-inventoryPress.y)>8)inventoryPress=null;
   },true);
   document.addEventListener('click',async event=>{
+    const dateAction=event.target.closest('[data-diary-step],[data-diary-open],[data-diary-today]');
+    if(dateAction&&!fixtureMode){
+      event.preventDefault();
+      selectDiaryDay(dateAction.dataset.diaryOpen||(dateAction.hasAttribute('data-diary-today')?localDay():
+        shift(state.ui.diaryDay||localDay(),Number(dateAction.dataset.diaryStep))));
+      return;
+    }
     if(handleGoalAction(event,render))return;
     if(event.target.closest('[data-guide-meal]')){document.querySelector('.dayIntake [data-meal-open]')?.click();return;}
     if(event.target.closest('[data-guide-water]')){document.querySelector('.wkWater [data-water-value="250"]')?.click();return;}
@@ -438,14 +474,19 @@ function bindStaticEvents(){
     if(waterButton&&weeklyRoute()){
       event.preventDefault();
       let action=waterButton.dataset.waterAction,raw=waterButton.dataset.waterValue;
-      if(action==='custom'){action='add';raw=waterButton.closest('.wkWaterEdit').querySelector('input').value;}
-      if(action==='correct'||action==='undo')raw={id:waterButton.dataset.waterId,value:waterButton.closest('.wkWaterEdit')?.querySelector('input')?.value};
-      if(action==='use_manual'||action==='use_imported')raw=waterButton.dataset.waterDate;
-      // A valid amount is now owned by the idempotent pending operation.
-      // Do not restore it as a separate unsubmitted draft on redraw.
-      const input=waterButton.closest('.wkWaterEdit')?.querySelector('input');
-      const amount=Number(action==='correct'?raw?.value:raw);
-      if(input&&['add','correct','undo'].includes(action)&&(action==='undo'||Number.isInteger(amount)&&amount>0&&amount<=100000))input.value=input.defaultValue;
+      const edit=waterButton.closest('.wkWaterEdit'),input=edit?.querySelector('input[type=number]'),day=edit?.querySelector('[data-water-day]');
+      if(day&&action!=='undo'&&!day.reportValidity())return;
+      if(action==='custom'){action='add';raw={value:input.value,date:day.value};}
+      else if(action==='add')raw={value:raw,date:waterButton.closest('[data-water-journal]')?.dataset.waterJournal};
+      else if(action==='correct'||action==='undo')raw={id:waterButton.dataset.waterId,value:input?.value,date:day?.value};
+      else if(action==='use_manual'||action==='use_imported')raw=waterButton.dataset.waterDate;
+      // The operation now owns both fields. Reset only this draft before
+      // rendering again, so unrelated edits are preserved and not replayed.
+      const amount=Number(raw?.value);
+      if(input&&(action==='undo'||Number.isInteger(amount)&&amount>0&&amount<=100000)){
+        input.value=input.defaultValue;
+        if(day)day.value=day.defaultValue;
+      }
       await waterAction(action,raw,render,refreshWater);return;
     }
     const pane=event.target.closest('[data-week-pane]');
@@ -598,7 +639,7 @@ function bindStaticEvents(){
         Object.assign(state.ui,{productLabMarker:null,productLabCohort:null,productLabPoint:null,productLabQuery:'',
           productLabCollection:null,productLabPage:1,productLabAsOf:null,productLabPeriod:'all'});
       }
-      if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}
+      if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){restoreDiaryDay(null);state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}
       const destination=routeButton.dataset.route;
       if(destination==='treinos'&&state.route!=='treinos'&&routeButton.closest('#primaryNav,#mobileNav')){
         state.ui.productTrainingView='summary';state.ui.openWorkout=null;
@@ -626,6 +667,11 @@ function bindStaticEvents(){
   });
 
   document.addEventListener('change',event=>{
+    if(event.target.hasAttribute('data-diary-date')){
+      if(validDiaryDay(event.target.value))selectDiaryDay(event.target.value);
+      else event.target.value=state.ui.diaryDay||localDay();
+      return;
+    }
     if(event.target.id==='uploadType'){if(!state.ui.uploadFeedback?.busy)state.ui.uploadSource=event.target.value;return;}
     if(event.target.id==='uploadFile'){
       if(!state.ui.uploadFeedback?.busy){state.ui.uploadFeedback=null;state.ui.uploadFileOwner=state.session?.user?.id||null;const message=$('uploadMsg');if(message)message.textContent='';document.querySelector('.uploadFeedbackFile')?.remove();}return;
@@ -734,11 +780,11 @@ function bindStaticEvents(){
   window.addEventListener('popstate',()=>{
     const c=history.state?.week;
     if(routeFromLocation()==='hoje'){
-      state.ui.weekPane=c?.pane||null;state.ui.weekPeriod=c?.period||'7';returnContext=c||null;++routeScrollRevision;
+      restoreDiaryDay(c?.day);state.ui.weekPane=c?.pane||null;state.ui.weekPeriod=c?.period||'7';returnContext=c||null;++routeScrollRevision;
     }
     setRoute(routeFromLocation());
   });
-  window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route)setRoute(route);});
+  window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route||linkedDiaryDay())setRoute(route);});
   window.addEventListener('online',()=>setSync(state.loaded?'Online':'Conectado'));
   window.addEventListener('offline',()=>setSync('Sem conexão'));
   window.matchMedia('(max-width:840px)').addEventListener('change',()=>{
@@ -750,8 +796,14 @@ const refreshWater=op=>diaryCommitted('waterEntries',op,scheduleRender);
 async function boot(){
   watchDiaries(scheduleRender);
   setupQuickWater({refreshWeek,refreshWater,render,scheduleRender,ensureRouteData,setRoute});
-  bindStaticEvents();setupEntryController({onSaved:refresh});setupProgressPhotos();state.route=routeFromLocation();
-  if(!fixtureMode){setGlobalPeriod('90');state.ui.weekPeriod=history.state?.week?.period||'7';state.ui.weekPane=history.state?.week?.pane||null;}
+  bindStaticEvents();setupEntryController({onSaved:async()=>{
+    // A new workout can affect the active day, Treinos and Tendências.
+    // Drop the opposite projection so it cannot mask a confirmed save.
+    if(weeklyRoute()){historyOwner=null;historyTask=null;}
+    else clearWeek();
+    await refresh();
+  }});setupProgressPhotos();state.route=routeFromLocation();
+  if(!fixtureMode){setGlobalPeriod('90');restoreDiaryDay(history.state?.week?.day);state.ui.weekPeriod=history.state?.week?.period||'7';state.ui.weekPane=history.state?.week?.pane||null;}
   try{const session=await restoreSession();if(!session){showLogin();}else{showApp();setRoute(state.route);void loadCurrentRoute().then(scheduleRender);void updatePolarOnOpen();}}
   catch(error){console.error(error);showLogin('Não foi possível restaurar sua sessão.');}
   $('loginBtn').addEventListener('click',doLogin);

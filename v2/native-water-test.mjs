@@ -31,3 +31,10 @@ assert.equal(repeatsLastDrink([tap(2000,250),tap(7000)],250,now),true);
 assert.equal(repeatsLastDrink([tap(2000,0),tap(4000,700,'use_imported')],700,now),false);
 assert.equal(repeatsLastDrink([],700,now),false);
 console.log('Repeated water: most recent active native event only, volume changes and 60s boundary passed.');
+
+const {waterDate}=await import('./src/native-water-model.js');
+assert.equal(waterDate('2024-02-29',date),'2024-02-29');
+for(const wrong of ['2024-02-30','2026-12-17','2026-2-3','',null,undefined,'2026-12-16T00:00:00Z']){
+ assert.throws(()=>waterDate(wrong,date),/invalid_date/);
+}
+console.log('Civil dates: leap day, impossible dates, future days and timestamps checked.');

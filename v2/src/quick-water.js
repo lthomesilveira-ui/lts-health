@@ -2,7 +2,7 @@ import {state,fixtureMode,esc,fmtDate,fmtNum} from './core.js';
 import {readings,localDay,shift} from './week-model.js';
 import {dailyReferences} from './personal-goals.js';
 import {waterScope,waterVolume} from './native-water-model.js';
-import {waterAction,waterUi,clearWaterReceipt} from './native-water.js';
+import {waterAction,waterDay,waterUi,clearWaterReceipt} from './native-water.js';
 
 
 let hooks,bar,panel,notice,owner,shortcut,invite,queuedWorkout,expiry,editRequested;
@@ -49,7 +49,7 @@ export function waterStatus(water){
 // Restrict the historical nutrition feed to the same eight dates as the
 // live diary. Use its existing conflict resolver and never sum two sources.
 function model(){
-  const today=localDay(),start=shift(today,-7);
+  const today=waterDay(),start=shift(today,-7);
   const {data,status}=currentStore()||{data:{},status:{}};
   const historic=state.route==='nutricao';
   const recent=(rows,key)=>(rows||[]).filter(r=>r[key]>=start&&r[key]<=today);
@@ -92,9 +92,10 @@ function bottle(m){
 }
 function compact(m){
   const disabled=canAddQuickWater()?'':'disabled';
-  return `<button type="button" data-quick-add="700" aria-label="Registrar uma garrafa de 700 mL de água" ${disabled}>${bottle(m)}<span class="qwName">Água</span>+700 mL</button>
+  const when=m.today===localDay()?'hoje':short(m.today);
+  return `<button type="button" data-quick-add="700" aria-label="Registrar uma garrafa de 700 mL de água em ${esc(when)}" ${disabled}>${bottle(m)}<span class="qwName">${m.today===localDay()?'Água':esc(when)}</span>+700 mL</button>
     <button type="button" data-quick-open aria-haspopup="dialog" aria-controls="quickWaterPanel"
-      aria-label="Água de hoje · ${esc(m.statusText)}. Outro volume e detalhes">
+      aria-label="Água de ${esc(when)} · ${esc(m.statusText)}. Outro volume e detalhes">
       <span data-water-status>${esc(m.statusText)}</span>
       <span class="qwDots" aria-hidden="true"><b>Outro ›</b>${m.days.map(d=>`<i data-day-kind="${d.kind}"></i>`).join('')}</span>
     </button>`;
@@ -115,7 +116,7 @@ function renderPanel(m){
   const next=value>0&&!water.incomplete&&!point.incomplete&&!point.ambiguous&&water.status==='ready'
     ?pace.steps.find(step=>step.h>m.hour&&step.target>value):null;
   const hint=next?'<p data-water-next>'+(next.h===24?'Até o fim do dia':'Até '+next.h+'h')+' · mais '+ml(Math.ceil(next.target-value))+'</p>':'';
-  const track=goal?`<h3 data-water-pace>Ritmo previsto</h3>${hint}<div class="qwSteps" data-pace="${pace.phase}">
+  const track=goal&&m.today===localDay()?`<h3 data-water-pace>Ritmo previsto</h3>${hint}<div class="qwSteps" data-pace="${pace.phase}">
     ${pace.steps.map(step=>{
       const done=value!=null&&!water.incomplete&&!point.ambiguous&&value>=step.target;
       return `<span data-quick-milestone="${step.h}" data-step="${done?'done':step.h<=m.hour?'due':'later'}">
@@ -126,14 +127,19 @@ function renderPanel(m){
   const blocked=supported&&Notification.permission==='denied';
   const wording=enabled?'Desativar avisos':supported&&!blocked?'Ativar avisos':'Avisos indisponíveis';
   panel.querySelector('[data-quick-save]').disabled=!canAddQuickWater();
+  const date=panel.querySelector('[data-quick-date]')?.value;
+  const day=m.today===localDay()?'hoje':short(m.today);
+  panel.querySelector('#qwHeading').textContent=date&&date!==m.today?'Registrar água':'Água de '+day;
+  panel.querySelector('.qwToday').hidden=!!date&&date!==m.today;
+  panel.querySelector('[data-quick-details]').hidden=!!date&&date!==m.today;
   paint(panel.querySelector('.qwToday'),`<strong>${total}</strong>${value!=null&&!point.ambiguous?(water.incomplete||point.incomplete?'<span> · parcial</span>':goal?'<span> de '+ml(goal)+'</span>':''):''}`);
   paint(panel.querySelector('[data-quick-details]'),`${water.status==='error'?'<button type="button" data-reload-water>Recarregar água</button>':''}${track}
     <section>${hydration}<button type="button" data-quick-goal>${personal?.water_ml?'Editar meta':goal?'Revisar plano':'Ver metas'}</button></section>
-    <section><h3>Últimos 7 dias encerrados</h3>
+    <section><h3>${m.today===localDay()?'Últimos 7 dias encerrados':'7 dias anteriores'}</h3>
       <div class="qwDays">${days.map(d=>`<span data-quick-day="${d.date}" title="${esc(d.label)}">
         <i data-day-kind="${d.kind}"></i><small>${short(d.date)}</small></span>`).join('')}</div>
       <details><summary>Ver volumes por dia</summary>${days.map(d=>`<p>${fmtDate(d.date)} · ${esc(d.label)}</p>`).join('')}
-      <button type="button" data-quick-journal>Registros de hoje</button></details>
+      <button type="button" data-quick-journal>Registros de ${esc(day)}</button></details>
     </section>
     <section><button type="button" data-quick-notify ${!enabled&&(!supported||blocked)?'disabled':''}>${wording}</button>
       <p role="status">${esc(notificationHint||(blocked?'A permissão está bloqueada neste dispositivo.':
@@ -175,7 +181,7 @@ async function toggleNotifications(){
 }
 
 async function checkReminder(m){
-  if(!supportsNotifications()||!notifyEnabled()||Notification.permission!=='granted'||!m.pace.due||
+  if(m.today!==localDay()||!supportsNotifications()||!notifyEnabled()||Notification.permission!=='granted'||!m.pace.due||
      m.hour!==m.pace.due.h||!['behind','missing'].includes(m.pace.phase)||waterUi().pending||!ready())return;
   const key=preference()+':last',stamp=m.today+'-'+m.hour;
   if(hourCheck===stamp)return;
@@ -210,7 +216,7 @@ function renderNotice(){
   if(ui.pending&&!ui.busy&&onPage()){
     html=`<span role="status">Registro pendente</span><button data-quick-retry>Tentar novamente</button>`;
   }else if(ui.undo&&!ui.busy){
-    html=`<span role="status">${ml(ui.undo.op.volume_ml)} registrados</span><button data-quick-undo>Desfazer</button>`;
+    html=`<span role="status">${ml(ui.undo.op.volume_ml)} registrados${ui.undo.op.entry_date===localDay()?'':' em '+short(ui.undo.op.entry_date)}</span><button data-quick-undo>Desfazer</button>`;
     expiry=setTimeout(renderNotice,Math.max(1,ui.undo.until-performance.now()+1));
   }else if(invite&&!ui.busy){
     const disabled=canAddQuickWater()?'':'disabled';
@@ -365,6 +371,7 @@ export function setupQuickWater(options){
   panel.innerHTML=`<header><h2 id="qwHeading">Água de hoje</h2><button type="button" data-quick-close aria-label="Fechar">×</button></header>
     <div class="qwToday"></div>
     <form data-quick-form novalidate>
+      <label class="wkWaterDate">Data do registro<input id="qwDate" type="date" data-quick-date aria-label="Data do registro de água" required></label>
       <label for="qwVolume">Outro volume</label>
       <div><input id="qwVolume" data-quick-volume type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ex. 700" aria-label="Outro volume em mL" aria-describedby="qwFeedback" autofocus>
         <span>mL</span><button type="submit" data-quick-save>Registrar</button></div>
@@ -389,7 +396,8 @@ export function setupQuickWater(options){
     }else await hooks.refreshWeek(true);
     if(id===who())hooks.scheduleRender();
   });
-  const form=panel.querySelector('form'),input=form.querySelector('input');
+  const form=panel.querySelector('form'),input=form.querySelector('[data-quick-volume]'),day=form.querySelector('[data-quick-date]');
+  day.addEventListener('change',()=>{feedback.textContent='';renderPanel(model());});
   const feedback=form.querySelector('[role=alert]'),save=form.querySelector('[data-quick-save]');
   // Remove the closed editor so the PWA's unsaved-work guard won't
   // mistake a submitted or cancelled volume for an unfinished draft.
@@ -401,6 +409,8 @@ export function setupQuickWater(options){
   form.addEventListener('submit',event=>{
     event.preventDefault();
     if(!panel.open||!onPage()||who()!==owner||!canAddQuickWater()||save.disabled)return;
+    if(!day.reportValidity())return;
+    const date=day.value;
     const raw=input.value.trim();
     let volume;
     try{volume=waterVolume(/^\d+$/.test(raw)?raw:'');}
@@ -410,7 +420,7 @@ export function setupQuickWater(options){
     }
     panel.close();
     form.reset();
-    void write(save,volume);
+    void write(save,{value:volume,date});
   });
   // Open synchronously inside the tap. Focusing after a timer can leave the
   // numeric keyboard hidden on iPhone. The card keeps its journal and undo.
@@ -433,6 +443,7 @@ export function setupQuickWater(options){
   const editVolume=()=>{
     panel.querySelector('.qwToday').after(form);
     form.reset();feedback.textContent='';
+    day.max=localDay();day.value=waterDay();
     renderPanel(model());panel.showModal();panel.scrollTop=0;input.focus();
   };
   document.addEventListener('click',event=>{
