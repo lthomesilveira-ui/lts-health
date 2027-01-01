@@ -40,6 +40,19 @@ for(const [i,row] of totals.entries()){
  metrics.push({source_record_id:'polar-'+i,metric_date,metric_type:'total_energy_kcal',unit:'kcal',value,
   source_name,source_family,canonical_status,confidence,updated_at,known_partial,report_closed,flow_date,flow_sync,components_summed});
 }
+// Independent fixture for the current day. Two different coverage instants
+// must project to the newest value, without adding them or changing yesterday.
+if(process.argv.includes('--intraday')){
+ assert.ok(!external);
+ today.spent=960;
+ for(const [time,value] of [['08:30:00',960],['07:15:00',780]]){
+  metrics.push({source_record_id:'polar_flow:intraday_energy_kcal:'+today.date+'T'+time,
+    metric_type:'polar_intraday_energy_kcal',metric_date:today.date,value,unit:'kcal',
+    source_name:'Polar Flow',source_family:'polar_flow',canonical_status:'candidate',
+    confidence:'authenticated_provider_daily_report',known_partial:true,report_closed:false,
+    components_summed:false,flow_date:today.date});
+ }
+}
 const db={
  health_source_daily_metrics:metrics,
  health_polar_total_sync_status:status?[{user_id:owner,status:status.status,checked_at:status.checked_at}]:[],
@@ -98,6 +111,7 @@ const ready=async date=>{
 async function check(day,view){
  const line=row(day.date),actual=[];
  const expected=valuesFor(day).map(fmt);
+ if(day===today&&today.spent!=null)expected[1]='~'+expected[1];
  await line.waitFor();
  for(const key of ['intake','spent','balance']){
   const cell=line.locator('[data-net='+key+']');
@@ -109,6 +123,17 @@ async function check(day,view){
     overflow:e.scrollWidth>e.clientWidth+1};
   });
   assert.ok(info.left>=0&&info.right<=width+1&&info.top>=0&&info.bottom<=height&&info.visible&&!info.overflow,JSON.stringify(info));
+  if(day.date===previous.date){
+   const unit=await cell.evaluate(e=>{
+    const u=e.nextElementSibling;
+    if(!u)return null;
+    const r=u.getBoundingClientRect(),a=e.getBoundingClientRect(),box=e.closest('.netMetric').getBoundingClientRect();
+    return {label:u.innerText,visible:r.width>0&&r.height>0&&r.left>=box.left-1&&r.right<=box.right+1&&
+     r.bottom<=innerHeight&&u.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),inline:r.top<a.bottom&&r.left>=a.right-1};
+   });
+   if(/^(pendente|—)$/i.test(info.text))assert.equal(unit,null);
+   else assert.deepEqual(unit,{label:'kcal',visible:true,inline:true},key+' unit on '+view);
+  }
   actual.push(/^pendente$/i.test(info.text)?'Pendente':info.text);
  }
  assert.deepEqual(actual,expected);

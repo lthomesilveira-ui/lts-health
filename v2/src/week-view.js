@@ -88,14 +88,17 @@ const netValue=v=>v==null?'Pendente':(v>0?'+':v<0?'−':'')+num(Math.abs(v));
 function closedEnergy(store,week,date,link){
   const {eaten,spent,balance,confirmed,conflict}=energyBalance(store,week,{},date);
   if(link&&eaten==null&&spent==null)return '';
-  const amount=eaten==null?'—':num(eaten);
-  const intake='<span data-net="intake">'+amount+'</span>';
-  const cell=(key,label,value)=>'<span class="netMetric"><span>'+label+'</span><b data-net="'+key+'"'+
-    (value==='Pendente'?' class="waiting"':'')+'>'+value+'</b></span>';
+  const cell=(key,label,value)=>{
+    const empty=key==='intake'?'—':'Pendente';
+    const amount=value==null?empty:key==='balance'?netValue(value):num(value);
+    const marker=!link&&key==='intake'?' data-day-total="energy"':'';
+    return '<span class="netMetric"><span>'+label+'</span><b'+marker+'><span data-net="'+key+'"'+
+      (amount==='Pendente'?' class="waiting"':'')+'>'+amount+'</span>'+
+      (value==null?'':' <small>kcal</small>')+'</b></span>';
+  };
   const content='<span class="netDate"><span>Polar</span><b>'+short(date)+(link?' ›':'')+'</b></span>'+
-    '<span class="netMetric"><span>Comeu'+(eaten!=null&&!confirmed?' · parcial':'')+'</span>'+
-    (link?'<b>'+intake+'</b>':'<b data-day-total="energy">'+intake+(eaten==null?'':' <small>kcal</small>')+'</b>')+'</span>'+
-    cell('spent','Gastou',spent==null?'Pendente':num(spent))+cell('balance','Saldo',netValue(balance));
+    cell('intake','Comeu'+(eaten!=null&&!confirmed?' · parcial':''),eaten)+
+    cell('spent','Gastou',spent)+cell('balance','Saldo',balance);
   const attrs='class="closedEnergy" data-net-date="'+date+'"';
   const row=link?'<button type="button" '+attrs+' data-diary-open="'+date+'" title="Abrir diário de '+fmtDate(date)+'">'+content+'</button>':
     '<div '+attrs+' role="group" aria-label="Energia em kcal de '+fmtDate(date)+'">'+content+'</div>';

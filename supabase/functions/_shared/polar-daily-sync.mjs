@@ -3,9 +3,15 @@ import {hasActivityScope} from './polar-activity.mjs';
 import {readDaily} from './polar-daily-provider.mjs';
 
 const ownerTable='health_polar_connections',metrics='health_source_daily_metrics';
-const success=new Set(['verified','inserted','updated','corroborated']);
+const success=new Set(['verified','inserted','corroborated']);
 const projection='id,source_record_id,metric_date,metric_type,source_family,unit,canonical_status,confidence,value,source_payload,updated_at';
 const key=day=>'polar_flow:activity_day:total_energy_kcal:'+day;
+function canonicalEnd(value){
+ const m=typeof value==='string'&&/^(\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d)(?:\.(\d{1,9}))?)?$/.exec(value);
+ if(!m)return null;
+ const sub=(m[3]||'').replace(/0+$/,'');
+ return m[1]+':'+(m[2]||'00')+(sub?'.'+sub:'');
+}
 const requireRow=async query=>{
  const {data,error}=await query.maybeSingle();
  if(error||!data)throw Error('save_error');
@@ -14,54 +20,63 @@ const requireRow=async query=>{
 async function reconcile(db,userId,r,today,stamp,checkOwner,laterActivity){
  if(r.state!=='valid')return ({unauthorized:'authorization_error',forbidden:'authorization_error',
   no_reading:'no_reading',date_mismatch:'date_mismatch'})[r.state]||'source_unavailable';
- const date=r.date,closed=date<today,sourceId=key(date);
+ // Closed totals have one stable key per day. Intraday reports have
+ // separate immutable keys by the provider's coverage, never by poll time.
+ const date=r.date,closed=date<today;
  if(r.http!==200||!(r.kcal>0&&r.steps>0)||!Number.isSafeInteger(r.kcal)||!Number.isSafeInteger(r.steps)||
     !r.start?.startsWith(date+'T')||!r.end?.startsWith(date+'T')||date>today)return 'no_reading';
+ const coverage=canonicalEnd(r.end);
+ if(!coverage)return 'no_reading';
+ const type=closed?'total_energy_kcal':'polar_intraday_energy_kcal';
+ const sourceId=closed?key(date):'polar_flow:intraday_energy_kcal:'+coverage;
  const {data:rows,error}=await db.from(metrics).select(projection).eq('user_id',userId).eq('metric_date',date)
-  .eq('metric_type','total_energy_kcal').in('source_family',['polar','polar_flow']).in('canonical_status',['canonical','candidate']);
+  .in('metric_type',['total_energy_kcal','polar_intraday_energy_kcal']).in('source_family',['polar','polar_flow'])
+  .in('canonical_status',['canonical','candidate']);
  if(error||!Array.isArray(rows))throw Error('save_error');
- const prior=rows[0],old=prior?.source_payload;
- if(rows.length>1||(prior&&(prior.source_record_id!==sourceId||prior.unit!=='kcal'||prior.source_family!=='polar_flow'||
-  old?.local_date!==date||old.components_summed!==false)))return 'date_mismatch';
- let outcome=prior?'updated':'inserted';
- // The last sample is not necessarily at 23:59. An earlier end needs
- // evidence of subsequent activity, or an independent confirmed total.
- // Never finalize a cached partial solely because midnight passed.
- if(closed&&!laterActivity&&!r.end.startsWith(date+'T23:59')&&old?.report_date_closed!==true)return 'no_reading';
+ const totals=rows.filter(v=>v.metric_type==='total_energy_kcal');
+ if(totals.length>1)return 'date_mismatch';
+ const prior=totals[0],old=prior?.source_payload;
  if(prior){
-  const same=Number(prior.value)===r.kcal;
-  if(old.report_date_closed===true){
-   if(!closed||!same||old.partial_day!==false)return 'date_mismatch';
-   if(prior.confidence!=='user_confirmed')return 'verified';
-   // The API must independently agree. Preserve the owner's original evidence.
-   outcome='corroborated';
-  }else if(old.partial_day!==true||old.report_date_closed!==false)return 'date_mismatch';
-  else if(!closed){
-   const through=old.activity_end||old.flow_last_sync;
-   if(!through||through.slice(0,19)>=r.end.slice(0,19))return same?'verified':'date_mismatch';
-  }
-  if(prior.canonical_status!=='candidate')return 'date_mismatch';
+  // Existing records, including manual confirmations, are immutable. Put
+  // corroboration in the technical log. A conflict needs explicit review.
+  if(!closed||prior.source_record_id!==key(date)||prior.unit!=='kcal'||prior.source_family!=='polar_flow'||
+     old?.local_date!==date||old.components_summed!==false||old.report_date_closed!==true||
+     old.partial_day===true||Number(prior.value)!==r.kcal)return 'date_mismatch';
+  return prior.confidence==='user_confirmed'?'corroborated':'verified';
  }
+ const partials=rows.filter(v=>v.metric_type==='polar_intraday_energy_kcal');
+ if(partials.some(v=>!canonicalEnd(v.source_payload?.activity_end)||
+    v.source_record_id!=='polar_flow:intraday_energy_kcal:'+canonicalEnd(v.source_payload.activity_end)||
+    v.source_payload.local_date!==date||v.source_payload.partial_day!==true||
+    v.source_payload.report_date_closed!==false||v.source_payload.components_summed!==false||
+    v.source_family!=='polar_flow'||v.unit!=='kcal'||v.confidence!=='authenticated_provider_daily_report'))return 'date_mismatch';
+ if(partials.some(v=>canonicalEnd(v.source_payload.activity_end)>coverage))return 'date_mismatch';
+ // Do not promote an old partial on clock change alone.
+ if(closed&&!laterActivity&&!coverage.startsWith(date+'T23:59'))return 'no_reading';
+ const already=partials.find(v=>v.source_record_id===sourceId);
+ if(already)return Number(already.value)===r.kcal?'verified':'date_mismatch';
  const url='https://www.polaraccesslink.com/v3/users/activities/'+date;
  const payload={unit:'kcal',local_date:date,timezone:'America/Sao_Paulo',source_url:url,
   original_source:'Polar Flow',source_surface:'Polar AccessLink · Atividade',metric_label:'Total de calorias',
   provider_field:'calories',aggregation:'provider_daily_total',components_summed:false,wear_time_verified:false,
   partial_day:!closed,report_date_closed:closed,entry_method:'polar_accesslink_daily_v3',
-  activity_start:r.start,activity_end:r.end,steps:r.steps,active_duration:r.active,provider_read_at:stamp,
-  ...(outcome==='corroborated'?{owner_confirmation:old,owner_confirmed_value:Number(prior.value)}:{})};
- const fields={value:r.kcal,source_file:url,confidence:'authenticated_provider_daily_report',source_payload:payload,updated_at:stamp};
+  activity_start:r.start,activity_end:r.end,steps:r.steps,active_duration:r.active,provider_read_at:stamp};
  await checkOwner();
- // No blind upsert. A concurrent change leaves the prior row untouched.
- const write=prior?db.from(metrics).update(fields).eq('user_id',userId).eq('id',prior.id)
-  .eq('updated_at',prior.updated_at).eq('value',prior.value).eq('source_record_id',sourceId):
-  db.from(metrics).insert({...fields,user_id:userId,source_record_id:sourceId,metric_date:date,
-   metric_type:'total_energy_kcal',unit:'kcal',canonical_status:'candidate',source_family:'polar_flow',
-   source_name:'Polar Flow · total diário informado'});
- await requireRow(write.select('id'));
+ // The unique (user_id, source_record_id) constraint also protects concurrent
+ // retries. Only accept an existing key if its full daily identity matches.
+ const added=await db.from(metrics).insert({user_id:userId,source_record_id:sourceId,metric_date:date,
+   metric_type:type,unit:'kcal',canonical_status:'candidate',source_family:'polar_flow',
+   source_name:'Polar Flow · total diário informado',value:r.kcal,source_file:url,
+   confidence:'authenticated_provider_daily_report',source_payload:payload,updated_at:stamp});
+ if(added.error&&added.error.code!=='23505')throw Error('save_error');
  const saved=await requireRow(db.from(metrics).select(projection).eq('user_id',userId).eq('source_record_id',sourceId));
- if(saved.metric_date!==date||Number(saved.value)!==r.kcal||saved.source_payload.report_date_closed!==closed||
-    saved.source_payload.partial_day!==!closed||saved.source_payload.provider_field!=='calories')throw Error('save_error');
- return outcome;
+ if(saved.metric_date!==date||saved.metric_type!==type||saved.unit!=='kcal'||saved.source_family!=='polar_flow'||
+    saved.canonical_status!=='candidate'||saved.confidence!=='authenticated_provider_daily_report'||
+    Number(saved.value)!==r.kcal||saved.source_payload?.report_date_closed!==closed||
+    saved.source_payload.partial_day!==!closed||saved.source_payload.provider_field!=='calories'||
+    saved.source_payload.components_summed!==false||saved.source_payload.local_date!==date||
+    canonicalEnd(saved.source_payload.activity_end)!==coverage)return 'date_mismatch';
+ return added.error?'verified':'inserted';
 }
 
 export async function syncDaily(db,userId,{read=readDaily,renew,open,seal,now=()=>new Date(),recover=0}){

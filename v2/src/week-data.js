@@ -3,7 +3,7 @@ import {mealFields} from './native-meal-model.js';
 import {fixtureMode,sb,state} from './core.js';
 import {waterScope} from './native-water-model.js';
 import {needsDiaryReview,reviewMfpDiary} from './mfp-diary-review.js';
-import {calendar,localDay,metrics,shift} from './week-model.js';
+import {calendar,localDay,metrics,shift,currentPolarTotals,intradayEnergy} from './week-model.js';
 
 const projection={
   goals:['health_personal_goals','effective_from','effective_from,calories_kcal,protein_g,carbs_g,fat_g,fiber_g,water_ml,notes'],
@@ -73,7 +73,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
     if(!allDates&&!(background&&store.status[key]==='ready'))store.status[key]='loading';
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
     try{
-      const rows=[];
+      let rows=[];
       // Publish only a complete response.
         for(let from=0;;from+=1000){
           let q=sb.from(table).select(fields).lte(date,today);
@@ -83,6 +83,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
           if(key==='waterEntries')q=q.eq('scope',scope).eq('user_id',owner);
           if(key==='mealEntries')q=q.eq('user_id',owner);
           if(key==='water')q=q.in('metric_type',['dietary_water_ml','dietary_water_source_total_ml']);
+          else if(key==='total')q=q.in('metric_type',[type,intradayEnergy]);
           else if(type)q=q.eq('metric_type',type);
           if(key==='workouts')q=q.eq('is_canonical',true);
           q=q.order(date,{ascending:false});
@@ -94,6 +95,7 @@ export async function loadWeek(redraw,period='7',{refresh=false,consult=false,se
           rows.push(...data);
           if(key==='lastLab'||data.length<1000)break;
         }
+      if(key==='total')rows=currentPolarTotals(rows,localDay());
       // A redraw follows each request. Keep the requests parallel, but do
       // not publish an Apple mirror while its original is still loading.
       if(!review&&(key==='energy'||key==='protein')&&needsDiaryReview(rows,today)){

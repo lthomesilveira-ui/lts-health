@@ -92,7 +92,7 @@ html body #app #screenHost .wkHome .dayIntake .energyPair .dayEnergy[data-week-i
 #app #screenHost .wkHome .energyPair .netActions small:only-child{margin-right:auto}
 #app #screenHost .wkHome .energyPair .netMeaning{font-size:12px;margin-top:4px}
 html body #app #screenHost .wkHome .closedEnergy{
- display:grid;grid-template-columns:1fr .95fr 1.16fr 1.19fr;gap:3px;
+ display:grid;grid-template-columns:.71fr 1fr 1fr 1.13fr;gap:3px;
  text-align:center;align-items:stretch;min-height:48px;width:100%;border:0;
  padding:7px 0;background:#0b4646;color:white;border-radius:14px;
  font-variant-numeric:tabular-nums;box-shadow:none;margin:8px 0 0
@@ -106,10 +106,16 @@ html body #app #screenHost .wkHome .closedEnergy{
  color:white;font:700 clamp(15px,4.6vw,23px)/1.2 var(--hs-font);letter-spacing:-.04em;white-space:nowrap
 }
 #app #screenHost .wkHome .closedEnergy .netDate b{font-size:14px}
-#app #screenHost .wkHome .pastDay .closedEnergy [data-day-total=energy] small{display:inline;margin:0}
+#app #screenHost .wkHome .closedEnergy .netMetric b{
+ display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:3px;
+ font-size:clamp(14px,4.15vw,23px)
+}
+#app #screenHost .wkHome .closedEnergy .netMetric small{
+ display:inline;margin:0;letter-spacing:0;font-size:clamp(10px,2.85vw,13px)
+}
 #app #screenHost .wkHome .closedEnergy [data-net=balance]:not(.waiting){color:#96f5da}
 #app #screenHost .wkHome .pastDay .closedEnergy{
- grid-template-columns:.86fr 1.36fr 1fr 1fr;padding-block:12px;border-radius:16px 16px 0 0
+ padding-block:12px;border-radius:16px 16px 0 0
 }
 #app #screenHost .wkHome .pastDay .dayFigures{
  grid-template-columns:1fr 1fr;padding:9px 8px;border-radius:0 0 16px 16px;border-top:1px solid #ffffff30

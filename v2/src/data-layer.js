@@ -4,7 +4,7 @@ import {stableAppleMetricTypes,isAppleSource,isAppleActivitySummarySource,isMyFi
 import {visibleWorkoutEvidence,decorateWorkoutProvenance} from './workout-evidence.js';
 import {nutritionWithAutoExport} from './health-auto-export-data.js';
 import {reviewMfpDiary} from './mfp-diary-review.js';
-import {localDay,uniqueSessions} from './week-model.js';
+import {localDay,uniqueSessions,currentPolarTotals} from './week-model.js';
 import {trainingPlanProjection,treatmentStatusProjection} from './documented-training-plan.js';
 import {bodyOriginalDocumentColumns} from './body-original-link.js';
 import {labOriginalColumns,labOriginalDocumentColumns,attachLabOriginals} from './lab-original-link.js';
@@ -179,6 +179,7 @@ async function loadKey(key,force=false){
   state.domainStatus[key]='loading';
   try{
     let rows=await loadRows(key);
+    if(key==='sourceMetrics')rows=currentPolarTotals(rows,localDay());
     if(state.session?.user?.id!==owner||state.domainStatus!==status)return;
     // Keep the daily candidates for the common week reader. The archive
     // retains its original per-source filters and the backup is unchanged.

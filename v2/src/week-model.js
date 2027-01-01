@@ -9,6 +9,29 @@ import {healthDashboardCalendar} from './health-dashboard-model.js';
 
 export const localDay=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 export const shift=(day,days)=>new Date(Date.parse(day+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
+// Keep intraday observations intact in storage and backups. Only the latest
+// coverage of the active São Paulo day is eligible for the live balance.
+// A closed day is read exclusively from a real daily total.
+export const intradayEnergy='polar_intraday_energy_kcal';
+export function currentPolarTotals(rows,today){
+  const base=[],prefix='polar_flow:intraday_energy_kcal:'+today+'T';
+  let latest=null;
+  for(const row of rows){
+    if(row.metric_type!==intradayEnergy){base.push(row);continue;}
+    if(row.metric_date!==today||row.flow_date!==today||row.unit!=='kcal'||
+      row.source_family!=='polar_flow'||row.confidence!=='authenticated_provider_daily_report'||
+      row.canonical_status!=='candidate'||row.known_partial!==true||row.report_closed!==false||
+      row.components_summed!==false||!(Number(row.value)>0)||
+      !row.source_record_id?.startsWith(prefix)||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?$/.test(row.source_record_id.slice(prefix.length)))continue;
+    if(!latest||row.source_record_id>latest.source_record_id)latest=row;
+  }
+  if(latest&&!base.some(r=>r.metric_type==='total_energy_kcal'&&r.metric_date===today&&
+    ['candidate','canonical'].includes(r.canonical_status)&&['polar','polar_flow'].includes(r.source_family)&&
+    r.report_closed===true&&Number(r.value)>0))
+    base.push({...latest,metric_type:'total_energy_kcal'});
+  return base;
+}
 export const metrics={
   energy:['Calorias consumidas','dietary_energy_kcal','kcal','calories_kcal'],
   protein:['Proteína','dietary_protein_g','g','protein_g'],
@@ -160,4 +183,3 @@ export function comparableLoad(store,bounds){
     return sides.size===1&&!(/unilateral/i.test(c.exercise)&&c.records.some(r=>!r.set.side&&!r.set.both_sides));
   }).sort((a,b)=>b.latest.date.localeCompare(a.latest.date))[0]||null;
 }
-

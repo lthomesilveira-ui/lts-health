@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {syncDaily} from '../functions/_shared/polar-daily-sync.mjs';
 import {classifyDaily} from '../functions/_shared/polar-daily-provider.mjs';
 
-// All fixtures and clocks are local. Exercise the same optimistic update,
+// All fixtures and clocks are local. Exercise the same append-only readings,
 // unique key and tenant filters used by the production client.
 const owner='synthetic-owner', scopes=['activity:read','sleep:read','training_sessions:read'];
 const date='2024-12-31', next='2025-01-01';
@@ -46,9 +46,9 @@ function database() {
       lte(k,v){filters.push(r=>r[k]<=v);return q;},gte(k,v){filters.push(r=>r[k]>=v);return q;},
       in(k,values){filters.push(r=>values.includes(r[k]));return q;},
       limit(count){limit=count;return q;},
-      update(data){op='update';payload=data;return q;},
+      update(data){assert.notEqual(table,'health_source_daily_metrics');op='update';payload=data;return q;},
       insert(data){op='insert';payload=data;return q;},
-      upsert(data,opts){op='upsert';payload=data;options=opts;return q;},
+      upsert(data,opts){assert.notEqual(table,'health_source_daily_metrics');op='upsert';payload=data;options=opts;return q;},
       maybeSingle(){return result(true);},single(){return result(true);},
       then(resolve,reject){return Promise.resolve(result()).then(resolve,reject);}
     };
@@ -84,7 +84,7 @@ function fixture() {
   return {db,options,run,samples,sample,calls,refreshes,saved};
 }
 
-test('São Paulo rollover re-reads the partial day, suppresses a zero day and updates only one daily total',async()=>{
+test('São Paulo rollover re-reads the partial day, suppresses a zero day and inserts one separate daily total',async()=>{
   const {db,samples,sample,run,calls}=fixture();
   samples.set(date,sample(date,1810,'21:00:00'));
   await run();
@@ -107,9 +107,12 @@ test('São Paulo rollover re-reads the partial day, suppresses a zero day and up
   samples.set(date,sample(date,2050,'23:59:59'));
   await run('2025-01-01T03:45:00Z');
   await run('2025-01-01T04:15:00Z');
-  assert.equal(db.metrics.length,1);
-  const total=db.metrics[0];
-  assert.equal(total.source_record_id,partial.source_record_id);
+  assert.equal(db.metrics.length,2);
+  assert.deepEqual(db.metrics[0],partial);
+  assert.equal(partial.metric_type,'polar_intraday_energy_kcal');
+  const total=db.metrics[1];
+  assert.equal(total.source_record_id,'polar_flow:activity_day:total_energy_kcal:'+date);
+  assert.notEqual(total.source_record_id,partial.source_record_id);
   assert.equal(total.metric_type,'total_energy_kcal');
   assert.equal(total.value,2050);
   assert.equal(total.source_payload.report_date_closed,true);
@@ -183,8 +186,8 @@ test('A closed owner record is not overwritten by a discrepancy and preserves it
   samples.set(date,sample(date,2210,'23:59:59'));
   assert.equal(await run('2025-01-01T03:30:00Z'),'partial');
   assert.equal(db.metrics.length,1);
-  assert.deepEqual(db.metrics[0].source_payload.owner_confirmation,ownerEvidence);
-  assert.equal(db.metrics[0].confidence,'authenticated_provider_daily_report');
+  assert.deepEqual(db.metrics,[old]);
+  assert.equal(db.metrics[0].confidence,'user_confirmed');
   assert.equal(db.logs.at(-2).p_result,'corroborated');
   const verified=structuredClone(db.metrics[0]);
   await run('2025-01-01T03:45:00Z');
@@ -220,4 +223,46 @@ test('A new dated activity permits a prior evening cutoff to close, without inve
   assert.equal(db.metrics.length,3);
   assert.equal(db.metrics.find(m=>m.metric_date===date).source_payload.report_date_closed,true);
   assert.equal(db.metrics.find(m=>m.metric_date===next).source_payload.partial_day,true);
+});
+
+test('Later coverage appends, identical retries do nothing and a conflicting retry is reported',async()=>{
+ const {db,samples,sample,run}=fixture();
+ samples.set(date,sample(date,1800,'20:00:00'));
+ await run();
+ const oldest=structuredClone(db.metrics[0]);
+ samples.set(date,sample(date,1800,'20:00'));
+ await run();
+ assert.deepEqual(db.metrics,[oldest]);
+ samples.set(date,sample(date,1930,'21:15:05'));
+ await run();
+ assert.equal(db.metrics.length,2);
+ assert.deepEqual(db.metrics[0],oldest);
+ const original=structuredClone(db.metrics);
+ samples.set(date,sample(date,2000,'21:15:05.000'));
+ assert.equal(await run(),'date_mismatch');
+ assert.deepEqual(db.metrics,original);
+ samples.set(date,sample(date,1600,'19:45:00'));
+ assert.equal(await run(),'date_mismatch');
+ assert.deepEqual(db.metrics,original);
+ samples.set(date,sample(date,2050,'23:59:59'));
+ await run(after);
+ const all=structuredClone(db.metrics);
+ assert.equal(all.length,3);
+ assert.deepEqual(all.slice(0,2),original);
+ assert.equal(all[2].metric_type,'total_energy_kcal');
+ samples.set(date,sample(date,2100,'23:59:59'));
+ assert.equal(await run(after),'date_mismatch');
+ assert.deepEqual(db.metrics,all);
+});
+
+test('A legacy partial using the old daily key is never replaced or duplicated',async()=>{
+ const {db,samples,sample,run}=fixture();
+ const old={user_id:owner,id:1,metric_date:date,metric_type:'total_energy_kcal',unit:'kcal',value:1700,
+   source_family:'polar_flow',canonical_status:'candidate',confidence:'authenticated_provider_daily_report',
+   source_record_id:'polar_flow:activity_day:total_energy_kcal:'+date,
+   source_payload:{local_date:date,report_date_closed:false,partial_day:true,components_summed:false}};
+ db.metrics.push(structuredClone(old));
+ samples.set(date,sample(date,2050,'23:59:59'));
+ assert.equal(await run(after),'date_mismatch');
+ assert.deepEqual(db.metrics,[old]);
 });

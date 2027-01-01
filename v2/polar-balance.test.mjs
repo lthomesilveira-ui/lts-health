@@ -78,9 +78,19 @@ test('Today and historical navigation show the same reconciled result, even outs
   assert.ok(home.includes('data-net-date="'+now+'"'));
   assert.match(home,/data-net="spent" class="waiting">Pendente/);
   assert.match(home,/data-net="balance" class="waiting">pendente/i);
-  assert.match(home,/data-net="balance">−170/);
+  const withUnit=(html,key,amount)=>assert.ok(html.includes('data-net="'+key+'">'+amount+'</span> <small>kcal</small>'));
+  const checkUnits=html=>{
+    withUnit(html,'intake','2.350');withUnit(html,'spent','2.520');withUnit(html,'balance','−170');
+  };
+  checkUnits(home);
   state.ui.diaryDay=previous;
-  assert.match(renderWeek(),/data-net="balance">−170/);
+  checkUnits(renderWeek());
+  s.data.total.unshift(polar(previous,2350));s.data.total.splice(1,1);
+  withUnit(renderWeek(),'balance','0');
+  s.data.total.shift();
+  const pending=renderWeek();
+  assert.match(pending,/data-net="spent" class="waiting">Pendente<\/span><\/b>/);
+  assert.match(pending,/data-net="balance" class="waiting">Pendente<\/span><\/b>/);
   state.ui.diaryDay=old;
   assert.match(renderWeek(),/data-net="balance">−175/);
 });
