@@ -53,20 +53,31 @@ async function verifyWater(page,engine,installed){
  for(const route of ['hoje','nutricao']){
   await page.locator('#mobileNav [data-route="'+route+'"]').click();
   await page.locator(route==='hoje'?'[data-today-verdict]':'[data-nutrition-verdict]').first().waitFor();
-  await page.locator('#quickWater [data-quick-add="700"]:enabled').waitFor();
-  await page.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,0);});
-  const measure=()=>page.locator('#quickWater').evaluate(pill=>{
-   const add=pill.querySelector('[data-quick-add]'),status=pill.querySelector('[data-quick-open]'),r=add.getBoundingClientRect();
-   const fits=[add,status].every(el=>{const box=el.getBoundingClientRect();return box.height>=44&&box.width>=44&&box.left>=0&&box.right<=innerWidth+1
-    &&box.bottom<=document.querySelector('#screenHost').getBoundingClientRect().top+1&&el.scrollWidth<=el.clientWidth+1&&
-    el.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));});
-   return {fits,top:r.top,recognizable:/Água/.test(add.innerText)&&add.innerText.includes('+700 mL')};
-  });
+  const home=route==='hoje';
+  const surface=page.locator(home?'#quickWater':'[data-nutrition-water]');
+  await surface.locator(home?'[data-quick-add="700"]:enabled':'[data-card-water="700"]:enabled').waitFor();
+  assert.equal(await page.locator('#quickWater').isVisible(),home,'only Hoje pins water');
+  await page.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo({top:0,behavior:'instant'});});
+  const measure=()=>surface.evaluate((container,home)=>{
+   const add=container.querySelector(home?'[data-quick-add]':'[data-card-water="700"]');
+   const status=container.querySelector(home?'[data-quick-open]':'[data-card-water="other"]');
+   const host=document.querySelector('#screenHost').getBoundingClientRect(),r=add.getBoundingClientRect();
+   const fits=[add,status].every(el=>{const box=el.getBoundingClientRect();return !el.disabled&&box.height>=44&&box.width>=44&&box.left>=0&&box.right<=innerWidth+1
+    &&(home?box.bottom<=host.top+1:box.top>=host.top-1&&box.bottom<=host.bottom+1)
+    &&el.scrollWidth<=el.clientWidth+1&&el.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));});
+   return {fits,top:r.top,recognizable:/Água/.test(home?add.innerText:container.innerText)&&add.innerText.includes('+700 mL')&&status.getAttribute('aria-controls')==='quickWaterPanel'};
+  },home);
   const m=await measure();
-  assert.ok(m.fits&&m.recognizable&&m.top>=(installed?47:0),engine+' '+route+' water pill must be visible and tappable '+JSON.stringify(m));
+  assert.ok(m.fits&&m.recognizable&&m.top>=(installed?47:0),engine+' '+route+' water controls must be visible and tappable '+JSON.stringify(m));
   await page.screenshot({path:dir+'/'+engine+'-'+route+'-390-'+(installed?'app':'browser')+'.png'});
   await page.evaluate(()=>document.querySelector('#screenHost').scrollTo({top:600,behavior:'instant'}));
-  assert.deepEqual(await measure(),m,'pinned action stays in the first row when scrolling');
+  if(home)assert.deepEqual(await measure(),m,'pinned action stays in the first row when scrolling');
+  else{
+   assert.equal(await page.locator('#quickWater').isVisible(),false,'no duplicate appears on scroll');
+   assert.equal(await page.locator('[data-card-water="700"]:visible,[data-quick-add="700"]:visible').count(),1);
+   await page.evaluate(()=>document.querySelector('#screenHost').scrollTo({top:0,behavior:'instant'}));
+   assert.deepEqual(await measure(),m,'the only water card is still reachable on return');
+  }
   results.push({engine,installed,width:390,route,water:true,safeTop:m.top});
  }
  if(override)await override.evaluate(el=>el.remove());

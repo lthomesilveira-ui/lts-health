@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {htmlText,technicalMatches} from './consumer-language-html.mjs';
 
 globalThis.location={search:'?fixture=1'};
@@ -140,13 +141,33 @@ assert.deepEqual(technicalMatches(failed),[]);
 assert.doesNotMatch(failed,/Nenhuma ação sua é necessária/,'failed file reads do not become a successful empty state');
 assert.deepEqual(state.data,original);
 
-// This pass changes presentation only: auth, IO, secrets and source decisions
-// must remain byte-for-byte equal to the untouched production counterparts.
+// The isolated preview has no Polar diary transport. Preserve both reviewed
+// pre-render blocks exactly, as well as the common auth and invocation paths.
+// Other modules still share the same pre-render code byte for byte.
 for(const file of ['polar-connection.js','health-auto-export-connection.js']){
   const marker=file==='polar-connection.js'?'export function renderConnections()':'export function renderAutoExportConnection()';
   const preview=fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8').split(marker)[0];
   const production=fs.readFileSync(new URL('../../../v2/src/'+file,import.meta.url),'utf8').split(marker)[0];
-  assert.equal(preview,production,file+' keeps connection, authorization, key and IO behavior untouched');
+  if(file==='polar-connection.js'){
+    const digest=value=>createHash('sha256').update(value).digest('hex');
+    assert.equal(digest(preview),'39d50d4145dd4a0a37e3185896b554464ebe4d3522454f56a936b69a4d369525','frozen preview Polar connection changed');
+    assert.equal(digest(production),'7f6efbff27a985b5e56d65db5c49299738d028c8d4006224c6e86d1bf057c2cb','reviewed production Polar connection changed');
+    assert.doesNotMatch(preview,/checkDiary|health_polar_total_sync_status/);
+    assert.ok(production.includes("sb.from('health_polar_total_sync_status').select('status,checked_at')"));
+    assert.ok(production.includes(".eq('user_id',owner).abortSignal(controller.signal).maybeSingle()"));
+    for(const [from,to] of [
+      ['const callback=', '\n}'],
+      ["let result=await invoke('status')", '\n      }'],
+      ['export async function actOnPolar(action)', 'state.polarConnection.activity_read=activity;']
+    ]){
+      const block=source=>{
+        const start=source.indexOf(from),stop=source.indexOf(to,start);
+        assert.ok(start>=0&&stop>start,'missing connection boundary '+from);
+        return source.slice(start,stop+to.length);
+      };
+      assert.equal(block(preview),block(production),'unchanged Polar connection boundary '+from);
+    }
+  }else assert.equal(preview,production,file+' keeps connection, authorization, key and IO behavior untouched');
 }
 assert.equal(fs.readFileSync(new URL('../src/source-status.js',import.meta.url),'utf8'),fs.readFileSync(new URL('../../../v2/src/source-status.js',import.meta.url),'utf8'),'source classification and coverage are unchanged');
 console.log('Consumer diagnostics: human summaries, closed exact diagnostics, source dates/counts, failed reads, connection states, escaped content and unchanged clinical/auth/IO contracts passed.');

@@ -10,6 +10,7 @@ const card=(html,key)=>html.match(new RegExp(`<article[^>]+data-calendar-metric=
 const capture=value=>structuredClone(value);
 const production=import.meta.url.includes('/v2/');
 const calendarChoice=production?{calendarReportSelection:'last'}:{};
+const closedCoverage=(count,days)=>`${count}${production?' de ':'/'}${days} dias encerrados com valor`;
 
 // Arithmetic/gap assertions deliberately inspect an explicitly selected origin.
 const chosenSources={water:CALENDAR_SOURCES.food,protein:CALENDAR_SOURCES.food,energy:CALENDAR_SOURCES.food,carbs:CALENDAR_SOURCES.food,fat:CALENDAR_SOURCES.food,fiber:CALENDAR_SOURCES.food,steps:CALENDAR_SOURCES.watch,activeEnergy:CALENDAR_SOURCES.watch,sleep:CALENDAR_SOURCES.watch};
@@ -42,7 +43,12 @@ for(const document of [oneScreen,oneSummary,oneFull]){
     assert.doesNotMatch(document,/1\/1 sessão/);
   }else assert.match(document,/1\/1 sessão com duração/);
 }
-assert.match(oneScreen,/<b>1<\/b><small>sessão<\/small>/);assert.match(oneSummary,/<b>1<\/b><small>sessão<\/small>/);
+if(production){
+  assert.doesNotMatch(oneScreen,/data-report-kpi=/,'No duplicate KPIs on the calendar screen');
+  assert.match(oneScreen,/data-disclosure="calendar-balance"><summary>Treinos e destaques<\/summary>[\s\S]*?class="ltsReportTrainingStats"><p><b>1<\/b><span>sessão<\/span>/);
+  assert.match(oneScreen,/data-disclosure="calendar-full"[\s\S]*?<b>1<\/b><span>sessão registrada<\/span>/);
+}else assert.match(oneScreen,/<b>1<\/b><small>sessão<\/small>/);
+assert.match(oneSummary,/<b>1<\/b><small>sessão<\/small>/);
 assert.match(oneFull,/1 exercício · 1 série \+ 1 prolongamento/);assert.match(oneFull,/1 sessão · 1 exercício · 1 série \+ 1 prolongamento/);
 assert.match(oneFull,/<b>1<\/b><span>dia com treino<\/span>/);assert.deepEqual(one.data,oneBefore,'Count labels never mutate the documented source');
 const zero=makeCalendarReportFixture('empty'),zeroModel=calendarReport(zero.data,zero.status,{},zero.today);
@@ -62,12 +68,28 @@ for(const metric of model.metrics)assert.ok(summary.includes(sourceDisplayForTes
 function sourceDisplayForTest(metric){return metric.value==null?'Sem registro':metric.value.toLocaleString('pt-BR',{maximumFractionDigits:1});}
 assert.match(html,/id="calendarReport"/);assert.match(html,/05\/10\/2026 a 11\/10\/2026/);assert.match(html,/segunda a domingo/);
 assert.match(html,/data-calendar-mode="week" aria-pressed="true"/);assert.match(html,/value="last" selected/);
-assert.match(html,/Imprimir \/ salvar PDF/);assert.match(html,/Nada é enviado automaticamente/);
+if(production){
+  assert.match(html,/id="calendar-summary-export" data-calendar-print="summary" aria-label="Imprimir ou salvar PDF do resumo do período">[\s\S]*?<\/svg>PDF<\/button>/);
+  assert.match(html,/data-disclosure="calendar-full"[\s\S]*?id="calendar-export" data-calendar-print="full">PDF · dados completos<\/button>/);
+  const scope=html.match(/<section data-period-summary>[\s\S]*?<\/section>/)?.[0]||'';
+  assert.equal((scope.match(/data-report-coverage=/g)||[]).length,3);
+  for(const [key,label] of Object.entries({energy:'Alimentação',protein:'Proteína',water:'Água'})){
+    const {count}=expectedCalendarMetric(f,key,CALENDAR_WINDOWS.lastWeek);
+    assert.ok(scope.includes(`data-report-coverage="${key}"><dt>${label}</dt><dd>${count} de 7 dias</dd>`));
+  }
+  assert.match(scope,/data-route="tendencias" data-trends-window="7"/);
+  assert.doesNotMatch(scope,/ltsCalendarComparison|data-report-kpi=/);
+}else assert.match(html,/Imprimir \/ salvar PDF/);
+assert.match(html,/Nada é enviado automaticamente/);
 assert.equal((html.match(/data-calendar-metric=/g)||[]).length,CALENDAR_KEYS.length);
 for(const key of CALENDAR_KEYS){
   const expected=expectedCalendarMetric(f,key,CALENDAR_WINDOWS.lastWeek),section=card(html,key);
   assert.ok(section.includes(expected.value.toLocaleString('pt-BR',{maximumFractionDigits:0})),`${key} whole-window value matches independent arithmetic`);
-  assert.ok(section.includes(`${expected.count}/7 dias encerrados com valor`),`${key} denominator`);
+  assert.ok(section.includes(closedCoverage(expected.count,7)),`${key} denominator`);
+  if(production){
+    assert.ok(section.includes(`<p class="ltsCalendarCoverage">${closedCoverage(expected.count,7)}</p>`));
+    assert.match(section,/class="ltsCalendarComparison"><p>Os registros não cobrem os mesmos dias nos dois períodos\.<\/p>/);
+  }
   assert.match(section,/ltsCalendarSource/);assert.match(section,/ltsCalendarComparison/);assert.match(section,/data-calendar-source=/);
 }
 const water=card(html,'water');
@@ -89,7 +111,7 @@ for(const item of model.highlights.ranges){
   const highlight=html.match(new RegExp(`<article[^>]+data-calendar-highlight="${item.key}"[^>]*>([\\s\\S]*?)<\\/article>`))[1];
   assert.ok(highlight.includes(item.minimum.value.toLocaleString('pt-BR',{maximumFractionDigits:1})));
   assert.ok(highlight.includes(item.maximum.value.toLocaleString('pt-BR',{maximumFractionDigits:1})));
-  assert.ok(highlight.includes(`${item.count}/${item.expectedDays} dias encerrados com valor`));
+  assert.ok(highlight.includes(closedCoverage(item.count,item.expectedDays)));
 }
 assert.match(html,/ltsCalendarGroupBar/);
 assert.match(html,/Incluem aquecimento e ajuste quando informados/);
@@ -101,15 +123,21 @@ assert.match(current,/12\/10\/2026 a 17\/10\/2026/);assert.match(current,/ltsCal
 const monday=renderCalendarReport(f.data,f.status,{calendarReportSelection:'current'},'2026-10-19');assert.match(monday,production?/Sem dias encerrados/:/0\/0 dias encerrados com valor/);assert.doesNotMatch(monday,/NaN|Infinity|undefined/);
 const month=renderCalendarReport(f.data,f.status,{calendarReportMode:'month'},f.today);assert.match(month,/01\/09\/2026 a 30\/09\/2026/);assert.match(month,/Mês do calendário/);
 const history=renderCalendarReport(f.data,f.status,{calendarReportMode:'month',calendarReportSelection:'date',calendarReportDate:'2024-02'},f.today);assert.match(history,/01\/02\/2024 a 29\/02\/2024/);assert.match(history,/type="month"/);assert.doesNotMatch(history,/ltsCalendarToday/);
-const empty=makeCalendarReportFixture('empty');const emptyHtml=renderCalendarReport(empty.data,empty.status,{},empty.today);assert.match(emptyHtml,/0\/7 dias encerrados com valor/);assert.match(emptyHtml,/Nenhuma coleta registrada/);assert.doesNotMatch(emptyHtml,/NaN|Infinity|undefined/);
+const empty=makeCalendarReportFixture('empty');const emptyHtml=renderCalendarReport(empty.data,empty.status,{},empty.today);
+if(production){
+  assert.match(month,/data-route="tendencias" data-trends-window="1m"/);
+  assert.equal((emptyHtml.match(/data-report-coverage="[^"]+"><dt>[^<]+<\/dt><dd>Sem registro<\/dd>/g)||[]).length,3);
+  for(const key of CALENDAR_KEYS)assert.ok(card(emptyHtml,key).includes(closedCoverage(0,7)),`${key} empty window`);
+}else assert.match(emptyHtml,/0\/7 dias encerrados com valor/);
+assert.match(emptyHtml,/Nenhuma coleta registrada/);assert.doesNotMatch(emptyHtml,/NaN|Infinity|undefined/);
 const failed=renderCalendarReport(f.data,Object.fromEntries(Object.keys(f.status).map(key=>[key,'error'])),{},f.today);assert.match(failed,/Cobertura indisponível/);assert.match(failed,/treinos não carregaram/i);assert.doesNotMatch(card(failed,'water'),/0 mL/);
 
 // CI1 regression: a successful empty metrics domain cannot disguise a failed
 // sourceMetrics read as an ordinary 0/N history gap. A surviving food source
 // remains usable, with a visible read limitation in both screen and PDF.
 const partiallyFailedStatus={...f.status,sourceMetrics:'error'},partiallyFailed=calendarReport(f.data,partiallyFailedStatus,{...calendarChoice,calendarReportSources:chosenSources},f.today),partiallyFailedHtml=renderCalendarReport(f.data,partiallyFailedStatus,{...calendarChoice,calendarReportSources:chosenSources},f.today);
-assert.match(card(partiallyFailedHtml,'steps'),/Falha ao carregar/);assert.match(card(partiallyFailedHtml,'steps'),/Cobertura indisponível/);assert.doesNotMatch(card(partiallyFailedHtml,'steps'),/0\/7 dias encerrados/);
-assert.match(card(partiallyFailedHtml,'water'),/803 mL/);assert.match(card(partiallyFailedHtml,'water'),/4\/7 dias encerrados/);assert.match(card(partiallyFailedHtml,'water'),/não carregou/i);
+assert.match(card(partiallyFailedHtml,'steps'),/Falha ao carregar/);assert.match(card(partiallyFailedHtml,'steps'),/Cobertura indisponível/);assert.doesNotMatch(card(partiallyFailedHtml,'steps'),/0(?:\/| de )7 dias encerrados/);
+assert.match(card(partiallyFailedHtml,'water'),/803 mL/);assert.ok(card(partiallyFailedHtml,'water').includes(closedCoverage(4,7)));assert.match(card(partiallyFailedHtml,'water'),/não carregou/i);
 const failedPrint=renderCalendarReportPrint(partiallyFailed);assert.match(card(failedPrint,'steps'),/Falha ao carregar/);assert.match(failedPrint,/Os dias deste período não puderam ser verificados/);assert.match(failedPrint,/Cobertura indisponível/);
 const pendingHtml=renderCalendarReport(f.data,{...f.status,sourceMetrics:'loading'},{},f.today);assert.match(card(pendingHtml,'steps'),/Carregando/);assert.match(card(pendingHtml,'steps'),/Cobertura indisponível/);
 const print=renderCalendarReportPrint(model);assert.match(print,/LTS HEALTH/);assert.match(print,/data-calendar-comparison-table/);assert.match(print,/Dias, origens e limites/);assert.match(print,/70%/);assert.match(print,/mesmo treino pode aparecer/);assert.match(print,/Arquivo criado localmente/);
@@ -117,6 +145,23 @@ assert.match(print,/<p class="ltsCalendarEyebrow">LTS HEALTH · RELATÓRIO SEMAN
 assert.match(renderCalendarReportPrint(calendarReport(f.data,f.status,{calendarReportMode:'month'},f.today)),/<p class="ltsCalendarEyebrow">LTS HEALTH · RELATÓRIO MENSAL<\/p>/);
 assert.doesNotMatch(print,/<details|<summary|<button|<select|<input|data-calendar-print|ltsCalendarToday|undefined|NaN|Infinity/);
 for(const metric of model.metrics)for(const point of metric.points)assert.ok(print.includes(`data-calendar-day="${point.date}"`));
+if(production){
+  const table=print.match(/data-calendar-comparison-table[\s\S]*?<\/table>/)?.[0]||'';
+  assert.equal((table.match(/<td>Sem comparação<\/td>/g)||[]).length,CALENDAR_KEYS.length);
+  for(const key of CALENDAR_KEYS){
+    const {count}=expectedCalendarMetric(f,key,CALENDAR_WINDOWS.lastWeek);
+    assert.ok(card(print,key).includes(closedCoverage(count,7)),`${key} full export coverage`);
+  }
+  // The prior pair has complete records. Check actual comparison amounts and dates
+  // both under the expanded report and in its independent full-document table.
+  const previousUi={...ui,calendarReportSelection:'date',calendarReportDate:'2026-09-28'};
+  const comparable=renderCalendarReport(f.data,f.status,previousUi,f.today);
+  const detail=card(comparable.split('data-disclosure="calendar-full"')[1],'energy');
+  assert.match(detail,/-70 kcal na média comparável<\/b><p>2\.230 kcal → 2\.160 kcal<\/p>/);
+  assert.match(detail,/Anterior: 21\/09\/2026 a 27\/09\/2026 · 7 de 7 dias<br>Selecionado: 28\/09\/2026 a 04\/10\/2026 · 7 de 7 dias/);
+  const full=renderCalendarReportPrint(calendarReport(f.data,f.status,previousUi,f.today));
+  assert.match(full,/data-calendar-comparison-table[\s\S]*?<td>2\.230 kcal → 2\.160 kcal<small>Anterior: 21\/09\/2026 a 27\/09\/2026 · 7 dias<br>Selecionado: 28\/09\/2026 a 04\/10\/2026 · 7 dias<\/small><\/td><td>-70 kcal<\/td>/);
+}
 assert.match(print,/13,4567 u\/L/);assert.match(print,/&lt;4 u\/L/);assert.match(print,/referência/i);assert.match(print,/Método sintético/);
 assert.equal(calendarReportPrintTitle(model),'LTS Health - Relatório semanal - 2026-10-05 a 2026-10-11');
 // A historical date alone is not opt-in to compare against a later plan.
@@ -182,5 +227,5 @@ assert.match(renderCalendarOverview(model),/data-report-signal="sleep"/);
 assert.match(card(html,'sleep'),/Sono/);
 assert.match(card(html,'sleep'),/Synthetic A watch/);
 assert.match(card(partiallyFailedHtml,'sleep'),/Falha ao carregar/);
-assert.doesNotMatch(card(partiallyFailedHtml,'sleep'),/0\/7 dias encerrados/);
+assert.doesNotMatch(card(partiallyFailedHtml,'sleep'),/0(?:\/| de )7 dias encerrados/);
 assert.match(print,/Sono segue a data registrada pela origem/);

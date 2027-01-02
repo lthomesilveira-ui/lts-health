@@ -11,17 +11,28 @@ const html=renderProductTraining();
 // The frozen preview has its own copy. The production integration workflow
 // mirrors this test beside v2/src. Check each phase on the actual set row.
 const preview=new URL('../src/',import.meta.url).pathname.includes('/preview/compact-evidence/');
-const rows=[...html.matchAll(/<div><span>(S\d+|Drop|Rest-pause)<\/span><b>[^<]*<\/b><i>8(?:<em>([^<]*)<\/em>)?<\/i><\/div>/g)].map(([,step,phase])=>[step,phase??'']);
+const row=preview
+  ? /<div><span>(S\d+|Drop|Rest-pause)<\/span><b>[^<]*<\/b><i>8(?:<em>([^<]*)<\/em>)?<\/i><\/div>/g
+  : /<div(?: data-work-set-current)?><span>([^<]+)<\/span><b>20 kg<\/b><i>8<em>([^<]+)<\/em><\/i><\/div>/g;
+const rows=[...html.matchAll(row)].map(([,step,phase])=>[step,phase??'']);
 assert.deepEqual(rows,preview?[
   ['S1','aquec.'],['S2','outra fase informada'],['S3','série de trabalho'],
   ['S4',''],['Drop','drop'],['Rest-pause','']
 ]:[
-  ['S1','Aquecimento'],['S2','Outra fase'],['S3','Trabalho'],
-  ['S4','Fase não registrada'],['Drop',''],['Rest-pause','']
+  ['1ª','Aquecimento'],['2ª','Outra fase'],['3ª','Trabalho'],
+  ['4ª','Fase não registrada'],['Redução','Redução de carga'],['Pausa','Continuação após pausa']
 ],'correct phase, unknown left unclassified, extensions have no primary number');
 assert.equal((html.match(/Tipo de série não informado em 1 série/g)||[]).length,1);
 assert.doesNotMatch(html,/<em>fase desconhecida<\/em>/i);
-assert.match(html,/Série de ajuste, conforme relato\. &lt;original&gt;/);assert.match(html,/<summary>Observações registradas<\/summary>/);assert.match(html,/>Drop<\/span>/);assert.match(html,/>Rest-pause<\/span>/);
+assert.match(html,/Série de ajuste, conforme relato\. &lt;original&gt;/);assert.match(html,/<summary>Observações registradas<\/summary>/);
+if(preview){
+  assert.match(html,/>Drop<\/span>/);assert.match(html,/>Rest-pause<\/span>/);
+}else{
+  assert.equal((html.match(/data-work-set-current/g)||[]).length,1);
+  assert.match(html,/data-work-set-current><span>3ª<\/span>/);
+  assert.equal((html.match(/>3ª<\/span>/g)||[]).length,1);
+  assert.doesNotMatch(html,/Última série|>S\d+<\/span>|>Drop<\/span>|>Rest-pause<\/span>/);
+}
 assert.doesNotMatch(html,/<em>ajuste<\/em>/,'other does not imply adjustment');
 assert.equal(JSON.stringify(data),snapshot);
 console.log('Training phase labels: warmup, generic other, recorded working, explicit unknown, extensions and original escaped notes preserved without data mutation.');

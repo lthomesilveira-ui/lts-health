@@ -81,7 +81,16 @@ try{
    const exerciseTab=page.locator('#training-tab-exercises[aria-selected="true"]');
    await exerciseTab.waitFor();
    assert.equal(await page.locator('[data-training-view="exercises"]').getAttribute('data-workout-id'),id);
-   await page.getByRole('button',{name:'Voltar',exact:true}).click();await settled(page);
+   await page.getByRole('button',{name:'Voltar',exact:true}).click();
+   if(origin.pathname==='/v2/'){
+    // Exercises is a subview of Training in v2. The app's back control
+    // returns to Training. Browser Back returns to the launching cockpit.
+    await page.waitForFunction(consumerRouteSettled,{route:'treinos',selector:'[data-training-coach][data-training-view="summary"]'});
+    assert.equal(await page.locator('#training-tab-summary').getAttribute('aria-selected'),'true');
+    await page.goBack();
+    await page.waitForURL(base+'#hoje');
+   }
+   await settled(page);
    assert.equal(await page.locator('#dashboard-period').inputValue(),'90');
   }
   if(!sparse){
@@ -109,7 +118,15 @@ try{
        assert.ok(await page.locator('[data-nutrition-water]').isVisible());
      }
      if(route==='analise'){
-       assert.equal(await page.locator('[data-period-summary] [data-report-kpi]').count(),4);
+       const summary=page.locator('[data-period-summary]');
+       assert.ok(await summary.isVisible());
+       assert.equal(await summary.locator('[data-report-kpi],[data-trend-card]').count(),0);
+       const coverage=summary.locator('[data-report-coverage]');
+       assert.deepEqual(await coverage.evaluateAll(rows=>rows.map(row=>row.dataset.reportCoverage)),['energy','protein','water']);
+       for(const value of await coverage.locator('dd').allInnerTexts())assert.match(value,/^(?:\d+ de \d+ dias?|Sem registro|Nenhum dia encerrado)$/);
+       const trends=summary.locator('[data-route="tendencias"][data-trends-window]');
+       assert.ok(await trends.isVisible());
+       assert.ok(['7','1m'].includes(await trends.getAttribute('data-trends-window')));
        await open('report-reading-depth');
      }
      if(route==='dados'){

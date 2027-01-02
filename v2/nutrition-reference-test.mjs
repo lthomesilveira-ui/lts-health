@@ -6,8 +6,9 @@ import {syntheticData,syntheticStatus,foodRow} from '../preview/compact-evidence
 globalThis.location={search:'?fixture=1'};
 const {state}=await import('./src/core.js');
 const {dailyReferences}=await import('./src/personal-goals.js');
-const {localDay,shift,readings}=await import('./src/week-model.js');
-const {nutritionAdvice}=await import('./src/nutrition-verdict.js');
+const {localDay,shift,readings,diaryReadings}=await import('./src/week-model.js');
+const {nutritionAdvice,renderNutritionVerdict}=await import('./src/nutrition-verdict.js');
+const {documentedNutritionPlanForDate}=await import('./src/documented-nutrition-plan.js');
 const {renderProductNutrition}=await import('./src/nutrition-product.js');
 const {renderWeek}=await import('./src/week-view.js');
 const {waterStatus,waterPace}=await import('./src/quick-water.js');
@@ -15,6 +16,13 @@ const {waterStatus,waterPace}=await import('./src/quick-water.js');
 const today=localDay(),day=offset=>shift(today,offset);
 const text=html=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
 const goal={effective_from:day(-10),protein_g:125,calories_kcal:2100,water_ml:1900};
+
+// Test the legacy comparison component directly. The operational diary
+// must not include a second copy of the trends panel.
+function comparison(data,status){
+  const plan=documentedNutritionPlanForDate(data.nutritionPlans,today,status.nutritionPlans);
+  return renderNutritionVerdict(diaryReadings(data,status,'7',today),data.goals,status,plan);
+}
 
 function setup(goals=[]){
   const data={...syntheticData(),goals,waterEntries:[],mealEntries:[],
@@ -60,7 +68,10 @@ test('A prior intake and an unconfirmed historical protocol never become the pla
   assert.match(text(home),/100 de 139 g/);
   assert.doesNotMatch(text(home),/Faltam ~39 g/);
   assert.match(text(home),/Semana anterior · 171 g por dia/);
-  assert.match(text(nutrition),/Referência 139 g/);
+  assert.match(text(comparison(data,status)),/Referência 139 g/);
+  assert.match(text(nutrition),/Faltam cerca de 39 g de proteína/);
+  assert.match(text(nutrition),/Proteína Referência diária: 138,5 g/);
+  assert.doesNotMatch(nutrition,/data-week-intake/);
   assert.ok(home.includes(protein.origin)&&nutrition.includes(protein.origin));
   assert.deepEqual(data,before);
 });
@@ -86,7 +97,8 @@ test('Missing personal field uses the same eligible plan on all screens',()=>{
   assert.equal(protein.target,138.5);
   assert.equal(protein.delta,-38.5);
   assert.equal(protein.preview,true);
-  assert.match(text(renderProductNutrition()),/Referência 139 g/);
+  assert.match(text(comparison(data,status)),/Referência 139 g/);
+  assert.match(text(renderProductNutrition()),/Faltam cerca de 39 g de proteína.*Proteína Referência diária: 138,5 g/);
 });
 
 test('A later change never produces retroactive adherence or a second current denominator',()=>{
@@ -95,7 +107,10 @@ test('A later change never produces retroactive adherence or a second current de
   assert.equal(protein.target,135);
   assert.equal(protein.delta,null);
   assert.match(text(renderWeek()),/Faltam 35 g de proteína.*100 de 135 g/);
-  const panel=renderProductNutrition().split('data-week-intake="protein"')[1].split('</li>')[0];
+  const diary=renderProductNutrition();
+  assert.doesNotMatch(diary,/data-week-intake/);
+  assert.match(text(diary),/Faltam 35 g de proteína.*Proteína · Meta vigente: 135 g/);
+  const panel=comparison(data,status).split('data-week-intake="protein"')[1].split('</li>')[0];
   assert.match(text(panel),/Meta atual 135 g/);
   assert.match(panel,/<details [^>]*>[^]*Referência média 125 g/);
 });

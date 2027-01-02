@@ -9,6 +9,11 @@ const today='2026-12-28',root=fileURLToPath(new URL('./',import.meta.url)),base=
 const out='artifacts/reading';fs.mkdirSync(out,{recursive:true});
 const {db,date}=makeDashboardFixture(today);
 db.health_daily_nutrition=db.health_daily_nutrition.filter(r=>r.source==='Synthetic A food'&&r.nutrition_date<today&&r.nutrition_date>=date(80)).map((r,i)=>({...r,source:'MyFitnessPal',calories_kcal:2011+i%6*84,protein_g:107+i%4*12,water_ml:null}));
+// Compute the reference from the fixture, independently of the report model.
+// The default report includes yesterday and the preceding six closed days.
+const reportDays=db.health_daily_nutrition.filter(r=>r.nutrition_date>=date(7)&&r.nutrition_date<today);
+if(reportDays.length!==7||new Set(reportDays.map(r=>r.nutrition_date)).size!==7)throw Error('Expected a complete synthetic report week');
+const expectedKcal=(reportDays.reduce((sum,r)=>sum+r.calories_kcal,0)/7).toLocaleString('pt-BR',{maximumFractionDigits:0})+' kcal';
 db.health_source_daily_metrics=db.health_source_daily_metrics.filter(r=>r.source_name==='Synthetic A watch'&&r.metric_date<today&&r.metric_date>=date(80)).map(r=>({...r,source_name:'Relógio'}));
 db.health_body_composition.forEach(r=>Object.assign(r,{source:'Bioimpedância',device_name:'Balança'}));
 db.health_workouts.forEach(r=>Object.assign(r,{workout_type:'Musculação',location:'Academia Central',source:'Diário'}));
@@ -49,7 +54,10 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
    const host=document.querySelector('#screenHost')||document.body;
    return {build:document.querySelector('[name=lts-build]')?.content,route:location.hash,text:host.innerText,overflow:document.documentElement.scrollWidth-innerWidth,
     about:host.querySelectorAll('details[data-reading-about]:not([open])').length,meals:host.querySelectorAll('[data-meal-block]').length,
-    totals:host.querySelectorAll('[data-report-kpi]').length,coverage:host.querySelectorAll('[data-report-coverage]').length,trendLink:!!host.querySelector('[data-trends-window]'),reportValue:host.querySelector('[data-calendar-metric=energy] .ltsCalendarMetricValue')?.textContent,labs:Number(host.querySelector('[data-lab-total]')?.dataset.labTotal),
+    totals:host.querySelectorAll('[data-report-kpi]').length,coverage:host.querySelectorAll('[data-report-coverage]').length,
+    covered:['energy','protein','water'].every(key=>host.querySelector('[data-report-coverage="'+key+'"] dd')?.textContent==='7 de 7 dias'),
+    trendLink:!!host.querySelector('[data-route=tendencias][data-trends-window="7"]'),
+    reportValue:host.querySelector('[data-calendar-metric=energy] .ltsCalendarMetricValue')?.textContent,labs:Number(host.querySelector('[data-lab-total]')?.dataset.labTotal),
     groups:[...host.querySelectorAll('[data-tier] summary b')].map(e=>Number(e.textContent)),writes:window.__reviewWrites?.length,denied:window.__reviewDenied?.length};
  });
  if(r.writes!==0||r.denied!==0||r.overflow>1||r.about!==1||r.route!=='#'+name||(r.text.match(/Sobre estes dados/g)||[]).length!==1)issues.push(name+' integrity or layout');
@@ -91,7 +99,7 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
    if(!placed||[358,615].some(x=>r.text.split(String(x)+' kcal').length!==2))issues.push('daily action or duplicate subtotals');
  }
  if(name==='hoje'&&/últimos 7 dias|últimas 4 semanas|confiança baixa/i.test(r.text))issues.push(name+' time');
- if(name==='analise'&&(r.totals!==0||r.coverage!==3||!r.trendLink||!r.text.includes('Ver detalhes do período')||!r.reportValue?.includes('2.000')))issues.push('period summary');
+ if(name==='analise'&&(r.totals!==0||r.coverage!==3||!r.covered||!r.trendLink||!r.text.includes('Ver detalhes do período')||r.reportValue!==expectedKcal))issues.push('period summary');
  if(name==='saude'&&(!r.labs||r.groups.reduce((x,y)=>x+y,0)!==r.labs))issues.push('labs');
  if(name==='dados'&&/https?:|source_record_id/.test(r.text))issues.push('technical inventory');
  await page.screenshot({path:out+'/'+name+'.png',animations:'disabled'});

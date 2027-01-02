@@ -5,6 +5,8 @@ const {state}=await import('../src/core.js');
 const {exerciseHistoryModel,exerciseHistoryTitle,recordedExerciseSeries,renderExerciseHistory}=await import('../src/training-history.js');
 const {renderProductTraining}=await import('../src/training-reference-v2.js');
 const {renderProductTraining:renderFallback}=await import('../src/product-layout-v2.js');
+const preview=new URL('../src/',import.meta.url).pathname.includes('/preview/compact-evidence/');
+const unknownPhase=preview?/fase não informada/:/Fase não registrada/;
 
 // Entirely invented loads, dates, names and record identities. No personal data.
 function fixture(){
@@ -26,11 +28,17 @@ for(const render of [renderProductTraining,renderFallback])assert.match(render()
 assert.equal(model.occurrences.length,2);assert.equal(model.points.length,0,'unknown phases cannot become working-set points');
 assert.deepEqual(model.occurrences[0].series[0].points.map(p=>p.value),[17,23,31,39]);
 assert.equal(model.occurrences[0].series[0].points[3].step,'Rest-pause');
-assert.match(html,/Último registro/);assert.match(html,/09\/05\/2025/);assert.match(html,/2 ocorrências no histórico/);
+assert.match(html,/Último registro/);assert.match(html,/09\/05\/2025/);assert.match(html,preview?/2 ocorrências no histórico/:/>2 registros no histórico<\/span>/);
 assert.ok(html.indexOf('09/05/2025')<html.indexOf('02/05/2025'),'newest session leads');
-assert.match(html,/3 séries registradas \+ 1 prolong\./);
-assert.match(html,/4 \+ 1,5 parcial/);assert.match(html,/Pausa &lt;literal&gt;/);assert.match(html,/falha relatada/);assert.match(html,/quase falha relatada/);
-assert.match(html,/fase não informada/);assert.match(html,/Rest-pause/);assert.match(html,/Origem: Relato sintético/);
+assert.match(html,preview?/3 séries registradas \+ 1 prolong\./:/3 séries registradas \+ 1 prolongamento\b/);
+assert.match(html,/4 \+ 1,5 parcial/);assert.match(html,/Pausa &lt;literal&gt;/);
+assert.match(html,unknownPhase);assert.match(html,/Origem: Relato sintético/);
+if(preview){
+  assert.match(html,/falha relatada/);assert.match(html,/quase falha relatada/);assert.match(html,/Rest-pause/);
+}else{
+  assert.equal((html.match(/31 kg<\/b><span class="ltsExerciseSetReps"> × 4 \+ 1,5 parcial<\/span><small>Fase não registrada · Quase falha · Pausa &lt;literal&gt;<\/small>/g)||[]).length,2);
+  assert.equal((html.match(/>Pausa<\/span><div><b>39 kg<\/b><span class="ltsExerciseSetReps"> × 7 repetições<\/span><small>Continuação após pausa · Falha<\/small>/g)||[]).length,2);
+}
 assert.match(html,/Registro original &lt;preservado&gt;/);assert.match(html,/Movimento registrado/);
 assert.equal((html.match(/<circle /g)||[]).length,8,'all numerical observed sets have isolated dots');
 assert.doesNotMatch(html,/<path|ltsDepthLine|Não há pontos numéricos exatos|id="productExerciseUnit"|id="productExercisePoint"/);
@@ -39,7 +47,7 @@ assert.equal(JSON.stringify(state.data),before,'reading and plotting never mutat
 
 // One recorded load needs the original row, not a redundant mini-chart.
 reset();state.data.sets=[state.data.sets[4]];html=renderExerciseHistory();
-assert.match(html,/17 kg/);assert.match(html,/× 7/);assert.match(html,/fase não informada/);assert.doesNotMatch(html,/ltsExerciseRecordedPlot|Não há pontos numéricos exatos/);
+assert.match(html,/17 kg/);assert.match(html,/× 7/);assert.match(html,unknownPhase);assert.doesNotMatch(html,/ltsExerciseRecordedPlot|Não há pontos numéricos exatos/);
 reset();state.data.sets=state.data.sets.slice(4,7);state.data.sets[2].weight_unit='lb';html=renderExerciseHistory();
 assert.equal((html.match(/<circle /g)||[]).length,2,'only the two-point kg group is plotted');assert.match(html,/31 lb/,'the lone lb original remains readable');assert.doesNotMatch(html,/Cargas desta sessão · lb/);
 reset();
@@ -135,7 +143,18 @@ assert.match(html,/<b>Registro de treino 1<\/b>: user_detail<\/li>/);assert.matc
 assert.equal(exerciseHistoryModel(state.ui.productExerciseId).occurrences[0].exercise.source,'user_detail');assert.equal(exerciseHistoryModel(state.ui.productExerciseId).occurrences[0].sets[0].source,'lucas_app.jsx (SEED_TREINOS)');
 for(const source of ['USER_DETAIL','user_detail_extra','user-detail',' user_detail ','SEED_TREINOS','other.jsx (SEED_TREINOS)','lucas_app.jsx (SEED_TREINOS) extra']){
  reset();withoutOriginalNotes();state.data.exercises.forEach(row=>row.source=source);state.data.sets.forEach(row=>row.source=source);html=renderExerciseHistory();
- assert.ok(visibleSummary(html).includes(`Origem: ${source.trim()}`),'unrecognized source remains literal');assert.doesNotMatch(visibleSummary(html),/Origem: Registro de treino/);assert.doesNotMatch(html,/Identificação original das origens/);
+ assert.doesNotMatch(visibleSummary(html),/Origem: Registro de treino/);
+ if(!preview&&['USER_DETAIL','user_detail_extra',' user_detail ','SEED_TREINOS'].includes(source)){
+   // Technical source codes are hidden from the summary and preserved verbatim in the disclosure.
+   assert.match(visibleSummary(html),/Origem: Origem importada/);
+   assert.ok(!visibleSummary(html).includes(source.trim()));
+   assert.match(html,/Identificação original das origens/);
+   assert.ok(html.includes(`<b>Origem importada</b>: ${source}</li>`));
+   assert.equal(exerciseHistoryModel(state.ui.productExerciseId).occurrences[0].exercise.source,source);
+ }else{
+   assert.ok(visibleSummary(html).includes(`Origem: ${source.trim()}`),'unrecognized source remains literal');
+   assert.doesNotMatch(html,/Identificação original das origens/);
+ }
 }
 reset();withoutOriginalNotes();state.data.exercises[1].source='user_detail';state.data.sets[4].source='lucas_app.jsx (SEED_TREINOS)';state.data.sets[4].workout_date='2025-06-01';html=renderExerciseHistory();
 assert.match(html,/Registros originais não atribuídos/);assert.doesNotMatch(visibleSummary(html),/user_detail|SEED_TREINOS|lucas_app\.jsx/);assert.match(html,/Identificação original das origens/);assert.match(html,/lucas_app\.jsx \(SEED_TREINOS\)/,'an unassigned original source is also preserved');

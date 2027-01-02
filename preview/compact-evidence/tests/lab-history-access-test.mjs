@@ -3,6 +3,7 @@ import {labAccessRows} from './lab-history-access-fixture.mjs';
 globalThis.location={search:'?fixture=1'};
 const {state}=await import('../src/core.js');
 const {labsModel,renderProductLabs,labCohortComparison}=await import('../src/labs-layout-v2.js');
+const production=new URL('../',import.meta.url).pathname.endsWith('/v2/');
 state.data={labs:labAccessRows()};state.domainStatus={labs:'ready'};state.errors={};state.ui={homePeriod:'7',productLabMarker:'marcador sintetico 01'};
 const original=structuredClone(state.data);
 let model=labsModel();
@@ -15,14 +16,21 @@ let html=renderProductLabs();
 const positions=['class="ltsLabsHero"','id="productLabsTrend"','id="productLabQuery"','id="productLabMarkerSelect"','id="productLabsHistory"','id="productLabsCollection"'].map(x=>html.indexOf(x));
 assert.ok(positions.every((p,i)=>p>=0&&(!i||p>positions[i-1])),'selected result and chart precede catalogue and detailed history');
 for(const id of ['productLabsTrend','productLabsHistory','productLabsCollection'])assert.ok(html.includes(`data-ux-scroll="${id}"`));
-if(new URL('../',import.meta.url).pathname.endsWith('/v2/')){
+if(production){
   assert.doesNotMatch(html,/Período de Exames|data-depth-period="productLabPeriod" data-value="(?:30|90)"/);
   assert.match(html,/Histórico completo/);
 }else{assert.match(html,/Período de Exames/);assert.match(html,/independente da Visão geral/);}assert.doesNotMatch(html,/mesma janela selecionada|período global/);
 assert.match(html,/828 resultados/);assert.match(html,/data-lab-history-total="27"/);
 assert.equal(state.ui.homePeriod,'7');
 state.ui.homePeriod='90';assert.equal(labsModel().rows.length,828,'changing Home alone leaves laboratory history open');
-state.ui.productLabPeriod='30';model=labsModel();assert.equal(model.item,null);assert.match(renderProductLabs(),/Nenhum resultado laboratorial nesta janela/);assert.equal(state.ui.homePeriod,'90');
+state.ui.productLabPeriod='30';model=labsModel();assert.equal(model.item,null);
+const emptyWindow=renderProductLabs();
+if(production){
+  assert.match(emptyWindow,/Sem resultados no período selecionado\./);
+  assert.match(emptyWindow,/data-depth-period="productLabPeriod" data-value="all">Ver histórico completo<\/button>/);
+  assert.doesNotMatch(emptyWindow,/id="productLabsTrend"|data-lab-history-total=|828 resultados/);
+}else assert.match(emptyWindow,/Nenhum resultado laboratorial nesta janela/);
+assert.equal(state.ui.homePeriod,'90');
 state.ui.productLabPeriod='all';state.ui.productLabQuery='textual';model=labsModel();assert.equal(model.matches.length,1);assert.equal(model.matches[0].label,'Marcador textual sintético');
 state.ui.productLabMarker=model.matches[0].key;state.ui.productLabCohort=null;model=labsModel();assert.equal(model.recent.length,0);assert.match(renderProductLabs(),/Não reagente/,'text results remain available without manufacturing graph values');
 state.ui.productLabQuery='';state.ui.productLabMarker='marcador sintetico 01';state.ui.productLabAsOf='2024-01-12';model=labsModel();

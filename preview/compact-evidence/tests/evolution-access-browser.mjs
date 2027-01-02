@@ -94,15 +94,22 @@ try{
   await page.locator('[data-depth-period="productCompositionPeriod"][data-value="30"]').click();
   await page.locator('[data-route="evolucao"]:visible').first().click();await page.waitForSelector('.ltsEvolutionOverview');
   await page.locator('[data-evolution-training]').first().click();await page.waitForSelector('.ltsExerciseDirectory');assert.match(await page.locator('.ltsExerciseDirectory').innerText(),/2 exercícios/);
-  await page.locator('[data-depth-exercise="exercise-1"]').click();await page.waitForSelector('.ltsExerciseHistory');assert.match(await page.locator('.ltsExerciseHistory').innerText(),/2 ocorrências/);assert.match(await page.locator('.ltsExerciseHistory').innerText(),/4 \+ 1,5 parcial/);assert.equal(await page.locator('.ltsExerciseHistory .ltsDepthLine').count(),0);
+  await page.locator('[data-depth-exercise="exercise-1"]').click();await page.waitForSelector('.ltsExerciseHistory');assert.match(await page.locator('.ltsExerciseHistory').innerText(),integrated?/2 registros no histórico/:/2 ocorrências/);assert.match(await page.locator('.ltsExerciseHistory').innerText(),/4 \+ 1,5 parcial/);assert.equal(await page.locator('.ltsExerciseHistory .ltsDepthLine').count(),0);
   async function assertDenseExercise(name,occurrences,label){
    assert.equal(await page.locator('#productTrainingTitle').innerText(),name);
-   assert.match(await page.locator('.ltsExerciseHistoryOverview').innerText(),new RegExp(`${occurrences} ${occurrences===1?'ocorrência':'ocorrências'}`));
+   const countLabel=integrated?(occurrences===1?'registro no histórico':'registros no histórico'):(occurrences===1?'ocorrência':'ocorrências');
+   assert.match(await page.locator('.ltsExerciseHistoryOverview').innerText(),new RegExp(`${occurrences} ${countLabel}`));
+   assert.equal(await page.locator('.ltsExerciseHistory .ltsExerciseSession').count(),occurrences);
    const latest=page.locator('.ltsExerciseSessionLatest');
    assert.equal(await latest.locator('.ltsExerciseRecordedSets li').count(),4);
-   assert.match(await latest.innerText(),/3 séries registradas \+ 1 prolong\./);
-   assert.match(await latest.innerText(),/17 kg × 11/);assert.match(await latest.innerText(),/31 kg × 4 \+ 1,5 parcial/);assert.match(await latest.innerText(),/Rest-pause/);
-   assert.equal((await latest.locator('.ltsExerciseRecordedSets').innerText()).match(/fase não informada/g).length,3);
+   assert.match(await latest.innerText(),integrated?/3 séries registradas \+ 1 prolongamento\b/:/3 séries registradas \+ 1 prolong\./);
+   assert.match(await latest.innerText(),/17 kg × 11/);assert.match(await latest.innerText(),/31 kg × 4 \+ 1,5 parcial/);
+   const setRows=latest.locator('.ltsExerciseRecordedSets');
+   if(integrated){
+     assert.match(await setRows.locator('li').nth(2).innerText(),/3ª\s+31 kg × 4 \+ 1,5 parcial\s+Fase não registrada · Quase falha/);
+     assert.match(await setRows.locator('li').nth(3).innerText(),/Pausa\s+39 kg × 3 repetições\s+Continuação após pausa · Falha/);
+   }else assert.match(await latest.innerText(),/Rest-pause/);
+   assert.equal(((await setRows.innerText()).match(integrated?/Fase não registrada/g:/fase não informada/g)||[]).length,3);
    assert.equal(await latest.locator('.ltsExerciseRecordedPlot circle').count(),4);
    assert.equal(await page.locator('.ltsExerciseHistory .ltsDepthLine, #productExerciseUnit, #productExercisePoint').count(),0);
    assert.doesNotMatch(await page.locator('.ltsExerciseHistory').innerText(),/Não há pontos numéricos exatos/);

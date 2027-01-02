@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 globalThis.location={search:'?fixture'};
 const {state}=await import('../src/core.js');
 const {renderProductTraining}=await import('../src/training-reference-v2.js');
+const preview=new URL('../src/',import.meta.url).pathname.includes('/preview/compact-evidence/');
 const w={source_record_id:'synthetic-summary-current',workout_date:'2025-06-15',workout_type:'Sessão sintética',location:'Local de teste',is_canonical:true,record_status:'validated',duration_minutes:35,calories_kcal:280,notes:'SQL synthetic internal note must not be attributed to the user',session_comment:'Pausa tranquila depois do treino. <comentário literal>',raw_exercises:'Relato sintético\nAparelho de teste <sem HTML>\n12 kg × 9 repetições'};
 const old={...w,source_record_id:'synthetic-summary-old',workout_date:'2025-06-10',session_comment:null,raw_exercises:null};
 const exercise=(id,group,index)=>({source_record_id:id,workout_source_record_id:w.source_record_id,workout_date:w.workout_date,exercise:`Exercício ${index}`,machine:'Aparelho de teste',muscle_group:group,order_index:index});
@@ -11,8 +12,12 @@ const set=(id,e,index,phase,extra={})=>({source_record_id:id,workout_source_reco
 const sets=[set('synthetic-s1','synthetic-e1',1,'warmup'),set('synthetic-s2','synthetic-e1',2,'working',{failure:true}),set('synthetic-s3','synthetic-e2',1,null),set('synthetic-s4','synthetic-e3',1,'working'),set('synthetic-extension','synthetic-e1',3,'rest_pause',{failure:true})];
 state.data={workouts:[w,old],exercises,sets,workoutEvidence:[]};
 state.domainStatus={workouts:'ready',exercises:'ready',sets:'ready'};
-state.ui={openWorkout:w.source_record_id,productTrainingView:'summary'};
+state.ui={openWorkout:w.source_record_id,productTrainingView:preview?'summary':'session'};
 const before=JSON.stringify(state.data),html=renderProductTraining();
+if(!preview){
+  assert.match(html,/data-workout-id="synthetic-summary-current"/);
+  assert.doesNotMatch(html,/data-training-coach/);
+}
 assert.equal((html.match(/data-training-chart=/g)||[]).length,2);
 assert.equal([...html.matchAll(/data-primary="(\d+)"/g)].reduce((n,m)=>n+Number(m[1]),0),4,'group chart reconciles to primary sets and excludes the extension');
 assert.match(html,/data-training-duration="35"/);
@@ -20,12 +25,13 @@ assert.doesNotMatch(html,/ltsRefTrainPulse|ltsRefHrTrack/,'no decorative bars ma
 assert.match(html,/Como você terminou/);assert.match(html,/Pausa tranquila depois do treino\. &lt;comentário literal&gt;/);
 assert.doesNotMatch(html,/SQL synthetic internal note/);assert.doesNotMatch(html,/<comentário literal>|<sem HTML>/);
 assert.match(html,/Relato sintético\nAparelho de teste &lt;sem HTML&gt;/);
-assert.match(html,/>4<\/b><span>séries registradas/);assert.match(html,/2 séries registradas \+ 1 prolong\./);
+assert.match(html,/>4<\/b><span>séries registradas/);assert.match(html,preview?/2 séries registradas \+ 1 prolong\./:/2 séries registradas \+ 1 prolongamento\b/);
 assert.match(html,/2 séries identificadas como trabalho/);assert.match(html,/1 de aquecimento/);assert.match(html,/1 sem tipo informado/);
 assert.match(html,/Falha relatada em 1 série principal/);assert.doesNotMatch(html,/Falha relatada em 2/,'extension failure is not a second primary-series failure');
 assert.match(html,/Grupo não informado/);assert.match(html,/participação principal e secundária/);
 assert.equal((html.match(/data-disclosure="training-/g)||[]).length,2,'original and group distribution are secondary disclosures');
 state.ui.openWorkout=old.source_record_id;let view=renderProductTraining();assert.doesNotMatch(view,/Como você terminou|comentário literal|Relato original deste treino/,'changing session cannot retain prior comment');
+if(!preview)assert.match(view,/data-workout-id="synthetic-summary-old"/);
 state.ui.openWorkout=w.source_record_id;
 for(const domain of ['sets','exercises']){
  state.domainStatus[domain]='error';view=renderProductTraining();assert.doesNotMatch(view,/data-training-group=/,'failed child reads cannot leave group bars or stale counts');assert.match(view,/Como você terminou/);assert.match(view,/Relato original deste treino/);assert.match(view,/>—<\/b><span>séries registradas/);assert.match(view,/Parte dos detalhes/);assert.doesNotMatch(view,/Falha relatada em/);state.domainStatus[domain]='ready';
@@ -50,7 +56,7 @@ state.data.workoutEvidence=[{...deviceRow,evidence_kind:'telemetry',evidence_sta
 assert.match(devicePanel(),/Vínculo confirmado/);
 assert.doesNotMatch(hr(),/Polar Flow|Medidas do aparelho/,'a confirmed duration does not identify the heart-rate source');
 state.data.workoutEvidence[0].field_names=['heart_rate_avg'];
-assert.match(hr(),/Mín\.<\/small><b>71<\/b><span>bpm<\/span><small>Registro do treino/);
+assert.match(hr(),preview?/Mín\.<\/small><b>71<\/b><span>bpm<\/span><small>Registro do treino/:/Mínima<\/small><b>71<\/b><span>bpm<\/span><small>Registro do treino · origem não informada/);
 assert.match(hr(),/Média<\/small><b>99<\/b><span>bpm<\/span><small>Polar Flow/);
 const nativeSource='workout-evidence:polar-synced:polar_v4:session:00000000-0000-4000-8000-000000000001';
 const nativeRow={...deviceRow,source_record_id:nativeSource,source_file:null,evidence_kind:'telemetry',evidence_status:'confirmed'};
