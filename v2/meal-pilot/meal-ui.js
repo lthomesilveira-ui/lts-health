@@ -164,7 +164,7 @@ function fitToScreen(dialog){
 
 // The camera shutter and gallery explicitly describe automatic analysis.
 // The manual editor keeps its separate opt-in and never sends a preview.
-export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null,initialDate=mealDay(),indexForDay=null,library=null,onCreate=null}){
+export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,initial=null,loadedIndex=null,capture=false,initialSlot=null,quickPhoto=false,quickCode=false,initialImage=null,initialDate=mealDay(),indexForDay=null,library=null,onCreate=null,initialQuery=''}){
  const recent=portionHistory(history),usualGrams=personalPortions(history);
  const dialog=document.createElement('dialog');
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
@@ -570,7 +570,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
      mode==='history'?'Da sua lista · Confira a porção':mode==='local'?'Sugestão por cor · Confiança baixa':mode==='local-choice'?'Porção inicial da tabela. Ajuste a quantidade.':'Porção da tabela';
    if(mode==='quick'&&item.barcode){
      confidence.hidden=false;
-     confidence.textContent='Open Food Facts · '+item.barcode+' · Confira o rótulo';
+     confidence.textContent=(item.barcodeOrigin||(item.source==='Pessoal'?'Meus alimentos':item.source==='LTS'?'Histórico':'Open Food Facts'))+' · '+item.barcode+' · Confira o rótulo';
    }
    if(mode==='quick'){
     updatePortions=renderPortions(el('[data-food-portions]'),item,isMl(item)?units:grams);
@@ -945,28 +945,43 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
     if(disposeCode||disposeCamera||busy||analysis||checking||submitted)return;
     explicitSlot=true;
     dialog.setAttribute('aria-label','Código de barras');
+    const top=scroller.scrollTop;
+    const accept=item=>{
+      endScan();
+      pick({item});
+      if(direct){
+        dialog.dataset.barReview='';
+        const more=document.createElement('button');
+        more.type='button';more.dataset.barMore='';more.textContent='+ Adicionar outro alimento';
+        more.onclick=()=>{delete dialog.dataset.barReview;more.remove();q.focus();};
+        find('[data-slot]').after(cart,more,search,cancel);
+      }
+      scroller.scrollTop=0;
+      if(!direct&&(q.value||container.children.length>1))container.lastElementChild?.scrollIntoView({block:'nearest'});
+      save.focus({preventScroll:true});
+    };
     disposeCode=mountBarcode(dialog,{
-      close:()=>{if(direct)close();else{endScan();toggle.focus({preventScroll:true});}},
+      personal:()=>library?.read()||[],
+      history:(code,name)=>{
+        const index=indexForDay?.(date.value||initialDate)||fastIndex;
+        const recent=index.search(code).filter(i=>i.barcode);
+        return name?[...recent,...index.search(name).filter(i=>['LTS','MFP'].includes(i.source))]:recent;
+      },
+      create:library?(name,barcode)=>{
+        openQuickFood(dialog,name,library,record=>{
+          accept({...record,barcodeOrigin:'Meus alimentos'});
+          if(indexForDay)populateQuick(search,indexForDay(date.value||initialDate),pick);
+          onCreate?.();
+        },barcode);
+      }:null,
+      close:()=>{if(direct)close();else{endScan();scroller.scrollTop=top;toggle.focus({preventScroll:true});}},
       manual:name=>{
         endScan();
         scroller.prepend(find('.mealWhen'),find('[data-slot]'),search,cancel);
-        if(name){q.value=name;q.dispatchEvent(new Event('input',{bubbles:true}));}
+        if(!q.value&&name){q.value=name;q.dispatchEvent(new Event('input',{bubbles:true}));}
         scroller.scrollTop=0;q.focus({preventScroll:true});q.select();
       },
-      pick:item=>{
-        endScan();
-        pick({item});
-        if(direct){
-          dialog.dataset.barReview='';
-          const more=document.createElement('button');
-          more.type='button';more.dataset.barMore='';more.textContent='+ Adicionar outro alimento';
-          more.onclick=()=>{delete dialog.dataset.barReview;more.remove();q.focus();};
-          find('[data-slot]').after(cart,more,search,cancel);
-        }
-        scroller.scrollTop=0;
-        if(!direct&&q.value)cart.scrollIntoView({block:'nearest'});
-        save.focus({preventScroll:true});
-      }
+      pick:accept
     });
   };
   toggle.onclick=()=>openScanner(false);
@@ -999,6 +1014,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
    cancelSwap();
    scroller.scrollTop=0;
   }
+  if(quickCode&&initialQuery)q.value=initialQuery;
   populateQuick(search,fastIndex,pick);
   if(indexForDay)date.addEventListener('change',()=>{
    if(!date.value||!date.validity.valid||busy||submitted)return;

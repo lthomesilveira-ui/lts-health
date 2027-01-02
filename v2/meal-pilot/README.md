@@ -123,20 +123,39 @@ Uma escolha explícita prevalece.
 
 ## Código de barras
 
-Em **Hoje** ou **Nutrição**, toque em **Código de barras** e centralize
+O botão aparece em sete contextos. Em `week-view.js`, `snapMealButton`
+atende Hoje e Diário de uma data anterior. Em `nutrition-product.js`,
+`quickMarkup()` atende Nutrição. Em `meal-ui.js`, `quickMarkup(true)`
+atende Buscar alimento, Registrar refeição, Mais opções e a revisão
+após foto. Todas as entradas usam `mountBarcode`.
+
+Toque em **Código de barras** e centralize
 o código na câmera. Com permissão concedida, duas leituras iguais válidas
 acionam a consulta. Confirme o nome, o horário, a porção e os nutrientes do
 rótulo. Toque em **Confirmar refeição** para salvar. Só essa ação grava
 no diário. É possível escolher uma foto ou digitar o número.
 
-A câmera e a foto do código são processadas no aparelho. Só os dígitos
+O leitor prioriza uma ficha pessoal vinculada ao código ou uma porção
+conferida no catálogo local. Um nome parecido nunca identifica o produto
+automaticamente. O volume consumido no passado não define a embalagem.
+A câmera e a foto do código são processadas no aparelho. Se necessário, só os dígitos
 validados seguem para o [Open Food Facts](https://world.openfoodfacts.org/data)
 (ODbL). Os valores do catálogo podem divergir de outras versões do rótulo.
 A porção usa g ou mL, sem converter volume em massa. Se o rótulo não
 informar o tamanho da porção, ajuste a referência de 100 g ou 100 mL.
 **Buscar por nome** abre a busca local mesmo sem câmera, sem conexão com
-o catálogo, sem produto ou com tabela incompleta. A busca preserva o nome
-quando disponível e permite cadastrar os dados à mão.
+o catálogo, sem produto ou com tabela incompleta. O termo que a pessoa já digitou tem
+prioridade. Em caso de tabela incompleta, confira o alimento sugerido ou
+use **Criar pelo rótulo**. O cadastro fica vinculado ao código em Meus
+alimentos neste navegador, separado do diário.
+
+Para verificar o site publicado, use o diretório da compilação correspondente
+em `LTS_MEAL_BUILD`, defina `LTS_MEAL_BROWSER` como chromium ou webkit e
+use `LTS_TEST_CAPTURE` para salvar as capturas. A conta, o diário e as
+respostas externas são simulados. Os testes conferem os arquivos públicos.
+
+    node v2/meal-pilot/barcode-matrix-browser.mjs --published
+    node v2/meal-pilot/barcode-cycle-browser.mjs --published
 
 O teste de navegador usa um vídeo de barras EAN e um diário em memória.
 Para usar a consulta pública real em vez de respostas locais, acrescente

@@ -14,13 +14,18 @@ export function personalFoods(owner,active){
  };
  return {
   read(){
-   try{return checked().map(validateItem);}catch{return [];}
+   try{return checked().flatMap(raw=>{try{return [validateItem(raw)];}catch{return [];}});}catch{return [];}
   },
   save(item){
    const record=validateItem(item);
+   let list;
+   try{list=checked();}catch{throw Error('Não foi possível carregar seus alimentos. Confira a sessão e o armazenamento disponível.');}
+   if(record.barcode&&list.some(i=>typeof i?.barcode==='string'&&i.barcode.padStart(14,'0')===record.barcode.padStart(14,'0')))
+    throw Error('Esse código já tem um alimento salvo. Confira a ficha existente.');
+   if(list.some(i=>foodKey(i?.food)===foodKey(record.food)&&(i?.barcode||record.barcode)))
+    throw Error('Já existe um alimento com esse nome. Diferencie a marca ou o sabor para manter as duas fichas.');
    try{
-    const list=checked();
-    const others=list.filter(i=>foodKey(i.food)!==foodKey(record.food));
+    const others=list.filter(i=>foodKey(i?.food)!==foodKey(record.food));
     localStorage.setItem(key,JSON.stringify([record,...others]));
    }catch{
     throw Error('Não foi possível salvar neste navegador. Confira a sessão e o armazenamento disponível.');
@@ -41,7 +46,7 @@ export function createDefinition(values){
  return validateItem({food,...portion,...macros});
 }
 
-export function openQuickFood(parent,term,library,select){
+export function openQuickFood(parent,term,library,select,barcode=''){
  if(!parent.open||parent.quickCreator?.isConnected)return;
  const modal=document.createElement('dialog');
  parent.quickCreator=modal;
@@ -55,6 +60,10 @@ export function openQuickFood(parent,term,library,select){
  '<small>Fica em Meus alimentos neste navegador. A refeição só será registrada quando você confirmar.</small><p role="alert"></p></div>'+
  '<footer><button data-dismiss type="button">Cancelar</button><button type="submit">Salvar e selecionar</button></footer></form>';
  const form=modal.querySelector('form'),field=k=>form.elements.namedItem(k);
+ if(barcode){
+  modal.querySelector('h2').textContent='Criar pelo rótulo';
+  modal.querySelector('small').textContent='O código '+barcode+' ficará vinculado a este alimento neste navegador. Confirme a refeição à parte.';
+ }
  field('food').value=term.trim().slice(0,140);
  field('unit').value=beverageKind(term)?'ml':'g';
  const warning=modal.querySelector('p[role=alert]');
@@ -71,7 +80,7 @@ export function openQuickFood(parent,term,library,select){
   e.preventDefault();
   if(!modal.open||!parent.open)return;
   let item;
-  try{item=library.save(createDefinition(Object.fromEntries(new FormData(form))));}
+  try{item=library.save({...createDefinition(Object.fromEntries(new FormData(form))),...(barcode?{barcode}:{})});}
   catch(error){warning.textContent=error.message;return;}
   close();select({...item,source:'Meus alimentos',group:'Meus alimentos'});
  };

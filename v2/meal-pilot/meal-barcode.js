@@ -1,3 +1,6 @@
+import {validateItem} from './meal-model.js';
+import {foodKey} from './meal-portions.js';
+
 // Video frames stay on the device. Only validated digits are looked up.
 export function validBarcode(code){
   if(typeof code!=='string'||!/^\d+$/.test(code)||![8,12,13,14].includes(code.length)||/^0+$/.test(code))return false;
@@ -177,9 +180,62 @@ export function productPortion(response,barcode){
   return item;
 }
 
+// Reviewed reference portions. The label is independent of amounts eaten,
+// and must not be rebuilt from rounded diary values or from product names.
+const labels=[
+  {barcode:'7891025122067',food:'YoPro iogurte proteico morango 15g',
+    unitOnly:true,unitCount:250,unitLabel:'ml',kcal:150,protein:15,carbs:17,fat:3}
+];
+const sameCode=(a,b)=>validBarcode(a)&&validBarcode(b)&&a.padStart(14,'0')===b.padStart(14,'0');
+function complete(raw){
+  try{
+    const item=validateItem(raw);
+    if(!item.mealMacrosOnly&&(!item.unitOnly||/^ml$/i.test(item.unitLabel)))return item;
+  }catch{/* An incomplete definition cannot supply a missing nutrient. */}
+}
+function localItem(item,barcode,barcodeOrigin){
+  return {...item,barcode,barcodeOrigin};
+}
+export function barcodeReference(barcode,personal=[]){
+  if(!validBarcode(barcode))return null;
+  const saved=personal.filter(i=>sameCode(i?.barcode,barcode)).map(complete).filter(Boolean);
+  if(saved.length===1)return localItem(saved[0],barcode,'Meus alimentos');
+  const label=labels.find(i=>sameCode(i.barcode,barcode));
+  if(!label)return null;
+  // An older, unlinked personal definition is usable only if both its
+  // identity and the complete reference serving agree with the known label.
+  const equal=personal.filter(i=>!i?.barcode&&foodKey(i?.food)===foodKey(label.food))
+    .map(complete).find(i=>i?.unitOnly&&i.unitLabel.toLowerCase()===label.unitLabel&&
+      ['unitCount','kcal','protein','carbs','fat'].every(k=>i[k]===label[k]));
+  return equal?localItem(equal,barcode,'Meus alimentos'):localItem(validateItem(label),barcode,'Catálogo LTS');
+}
+
+// Words can suggest a record, never establish its identity. A different
+// linked code is a hard exclusion. The user must choose a proposed portion.
+export function barcodeSuggestions(code,name,records=[]){
+  if(!validBarcode(code))return [];
+  const terms=s=>new Set(foodKey(s).split(' ').filter(w=>w.length>1&&!['de','em','com','sabor','da','do'].includes(w)));
+  const wanted=terms(name),found=new Map();
+  for(const raw of records){
+    if(raw?.barcode&&!sameCode(raw.barcode,code))continue;
+    const item=complete(raw);
+    if(!item)continue;
+    const have=terms(item.food),common=[...wanted].filter(t=>have.has(t)).length;
+    const exact=sameCode(raw.barcode,code);
+    if(!exact&&(!wanted.size||!have.size||common<Math.min(2,wanted.size,have.size)||
+        (common<Math.min(wanted.size,have.size)&&common/Math.max(wanted.size,have.size)<.7)))continue;
+    const id=JSON.stringify([foodKey(item.food),item.grams,item.unitCount,item.kcal,item.protein,item.carbs,item.fat]);
+    if(!found.has(id))found.set(id,{score:exact?2:common/Math.max(wanted.size,have.size),
+      item:localItem(item,code,raw.source==='LTS'||raw.source==='MFP'?'Histórico':'Meus alimentos')});
+  }
+  return [...found.values()].sort((a,b)=>b.score-a.score).slice(0,3).map(r=>r.item);
+}
+
 const fields='code,product_name,product_name_pt,brands,quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,no_nutrition_data,nutrition_data_per,nutriments';
-export async function queryBarcode(code,signal){
+export async function queryBarcode(code,signal,personal=[]){
   if(!validBarcode(code))throw Error('invalid');
+  const local=barcodeReference(code,personal);
+  if(local)return local;
   const url=new URL('https://world.openfoodfacts.org/api/v2/product/'+code+'.json');
   url.searchParams.set('fields',fields);
   // Browser fetch controls the HTTP User-Agent. Identify this web app
@@ -197,7 +253,7 @@ export async function queryBarcode(code,signal){
 
 // Keep a single frame in flight. A second matching frame protects against
 // accidental reads while focusing. No frames or diary data go to the catalog.
-export function mountBarcode(dialog,{pick,manual,close}){
+export function mountBarcode(dialog,{pick,manual,close,personal=()=>[],history=()=>[],create}){
   const root=document.createElement('div'),form=dialog.querySelector('form');
   root.className='mealBarcode';
   root.innerHTML=`
@@ -205,7 +261,9 @@ export function mountBarcode(dialog,{pick,manual,close}){
     <div class="barBody">
       <div class="barView"><video muted autoplay playsinline aria-label="Câmera do leitor"></video><div class="barFrame"></div></div>
       <p role="status" aria-live="polite" data-barcode-status></p>
+      <div data-barcode-choices hidden></div>
       <button type="button" data-barcode-manual>Buscar por nome</button>
+      <button type="button" data-barcode-create hidden>Criar pelo rótulo</button>
       <div class="barPair">
         <input type="text" data-barcode-input inputmode="numeric" enterkeyhint="search" aria-label="Número do código" maxlength="24" autocomplete="off" placeholder="Digite o código">
         <button type="button" data-barcode-search>Consultar</button>
@@ -214,11 +272,12 @@ export function mountBarcode(dialog,{pick,manual,close}){
         <button type="button" data-barcode-retry hidden>Abrir câmera</button>
         <label class="meal-file">Escolher foto<input type="file" accept="image/*" data-barcode-photo></label>
       </div>
-      <small>A imagem fica no aparelho. Só o código é consultado automaticamente no
+      <small>A imagem fica no aparelho. Quando não há uma ficha local vinculada, só o código é consultado no
       <a target="_blank" rel="noopener noreferrer" href="https://world.openfoodfacts.org/data">Open Food Facts · ODbL</a>.</small>
     </div>`;
   const el=name=>root.querySelector('[data-barcode-'+name+']');
   const field=el('input'),photo=el('photo'),search=el('search'),status=el('status'),retry=el('retry');
+  const choices=el('choices'),register=el('create');
   const video=root.querySelector('video'),view=root.querySelector('.barView');
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
   let generation=0,stream,request,timer,frame,disposed=false,food='',reading=false;
@@ -230,6 +289,7 @@ export function mountBarcode(dialog,{pick,manual,close}){
     stream?.getTracks().forEach(track=>track.stop());
     stream=null;video.srcObject=null;view.hidden=true;retry.hidden=false;
     search.disabled=false;status.textContent='';food='';
+    choices.replaceChildren();choices.hidden=register.hidden=true;register.onclick=null;
   }
   function stopWith(message){
     reset();status.textContent=message;
@@ -255,13 +315,33 @@ export function mountBarcode(dialog,{pick,manual,close}){
     field.blur();search.disabled=true;status.textContent='Consultando '+code+'…';
     let item;
     try{
-      item=await queryBarcode(code,controller.signal);
+      item=await queryBarcode(code,controller.signal,personal());
     }catch(error){
       if(!active(id))return;
       food=error.food||'';
-      status.textContent=error.message==='missing'?'Produto não encontrado. Busque pelo nome.':
-        error.message==='incomplete'?(food?food+' · ':'')+'Tabela nutricional incompleta. Busque pelo nome ou use o rótulo.':
+      status.textContent=error.message==='missing'?'Código não encontrado nesta base.':
+        error.message==='incomplete'?(food?food+' · ':'')+'Tabela nutricional incompleta.':
         'Consulta indisponível. Tente novamente ou busque pelo nome.';
+      const suggestions=barcodeSuggestions(code,food,[...personal(),...history(code,food)]);
+      if(suggestions.length){
+        choices.hidden=false;
+        const title=document.createElement('strong');
+        title.textContent='É o mesmo produto? Confira antes de usar.';
+        choices.append(title);
+        for(const candidate of suggestions){
+          const button=document.createElement('button');
+          button.type='button';button.dataset.barcodeMatch='';
+          const portion=candidate.unitOnly?candidate.unitCount+' ml':candidate.grams+' g';
+          button.textContent='Usar '+candidate.food+' · '+portion+' · '+candidate.kcal+' kcal · '+candidate.barcodeOrigin;
+          button.onclick=()=>{if(active(id))pick(candidate);};
+          choices.append(button);
+        }
+      }
+      if(create){
+        register.hidden=false;
+        register.onclick=()=>{if(active(id))create(food,code);};
+      }
+      root.querySelector('.barBody').scrollTop=0;
       return;
     }finally{
       if(active(id)){clearTimeout(timer);request=null;search.disabled=false;}

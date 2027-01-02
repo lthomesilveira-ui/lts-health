@@ -277,7 +277,8 @@ export async function mealAction(button,refresh,redraw){
     const initialImage=button.mealImage;
     const inline=(quickPhoto||quickCode||initialImage)&&button.closest('.ltsNutritionProduct');
     const initialSlot=button.dataset.mealAdd||explicitlyChosen||(inline&&inline.querySelector('[data-fast-slot]')?.value)||null;
-    modal=openMealPilot({library:myFoods(owner),onCreate:button.refreshFoods||redraw,quickPhoto,quickCode,initialImage,initialSlot,initialDate:date,
+    const initialQuery=inline?inline.querySelector('[data-fast-search]')?.value:'';
+    modal=openMealPilot({library:myFoods(owner),onCreate:button.refreshFoods||redraw,quickPhoto,quickCode,initialQuery,initialImage,initialSlot,initialDate:date,
       indexForDay:day=>foodIndex(owner,history,cache.data,day),
       history:liveMeals(history).filter(m=>m.entry_date<=date&&!m.items[0]?.mealMacrosOnly),initial:button.mealPick,capture:!button.mealPick&&button.hasAttribute('data-meal-capture'),fastIndex:foodIndex(owner,history,cache.data,date),
       loadedIndex:cache.ready.then(payload=>state.session?.user?.id===owner?foodIndex(owner,history,payload,date):null),vision:mealVision(sb,owner,()=>state.session?.user?.id),onConfirm:async draft=>{
