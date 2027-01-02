@@ -58,7 +58,8 @@ try{
     await page.locator('[data-disclosure="weekly-share"] > summary').click();
   };
   assert.equal(await card.isVisible(),false);
-  assert.equal(await page.locator('[data-period-summary] [data-report-kpi]').count(),4);
+  assert.equal(await page.locator('[data-period-summary] [data-report-kpi]').count(),0);
+  assert.equal(await page.locator('[data-report-coverage]').count(),3);
   await openStory();
   assert.equal(await page.locator('#screenHost table:visible').count(),0);
   assert.ok(await page.locator('#screenHost table').count()>0);
@@ -79,7 +80,7 @@ try{
   // Existing history navigation and calendar controls remain public. Only
   // the full evidence and table workspaces should require expansion.
   for(const selector of ['#reviewTab-interval','#analysisPeriod','#calendar-selection',
-    '[data-report-kpi="energy"]','#calendarReport .ltsReportKpis','[data-report-section="reportEvidenceInsights"]']){
+    '[data-report-coverage="energy"]','#calendarReport [data-trends-window]','[data-report-section="reportEvidenceInsights"]']){
     assert.ok(await page.locator(selector).isVisible(),selector);
   }
   const full=page.locator('#calendarReport .ltsCalendarFullDetails');

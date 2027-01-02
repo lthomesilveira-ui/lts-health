@@ -17,6 +17,7 @@ export const genericMachine=value=>generic.test(key(value));
 const known=value=>id(value)&&!/^(-|—|n\/?a|null|none|unknown|unspecified|desconhecid[oa]|sem (?:registro|informacao)|(?:(?:maquina|equipamento|local|modelo) )?nao (?:informad|identificad|registrad|especificad)[oa])$/.test(key(value));
 // Only registered spelling equivalents. Do not strip angles, grip, machine
 // models, side, exercise families or other phrases that may identify a variant.
+export const displayEquipment=value=>known(value)&&!genericMachine(value)?value:'';
 const spelling=value=>key(value).replace(/\bmaq\.?\s*(?= |$)/g,'maquina').replace(/(?:\s*[—–,]\s*)/g,' ').trim();
 const aliases=new Map();
 for(const names of [
@@ -359,14 +360,19 @@ export function featuredWorkSet(rows){
   return rows.find(row=>row.result.kind==='matched')||rows.find(row=>row.result.previous)||rows[0];
 }
 
-export function workSetComparison(result,{compact=false}={}){
+export function workSetComparison(result,{compact=false,tableStep='',summarizeEquipment=false}={}){
   const {current,previous,kind,reason}=result;
   const change=changeInSet(result);
   const item=(point,which)=>`<div data-work-set-${which}><time datetime="${point.date}">${fmtDate(point.date)}</time><strong>${point.approximate?'≈ ':''}${fmtNum(point.weight,0,20)} ${units[point.unit]} × ${esc(Number.isFinite(number(point.reps))?fmtNum(number(point.reps),0,10):formatReps(point.reps))} ${Number(point.reps)===1?'repetição':'repetições'}</strong></div>`;
   const skipped=current?.skipped||previous?.skipped;
-  return `<div data-work-set-comparison="${kind}">
+  // In the full exercise log the current reading already appears in its row.
+  // Point to that row and keep the previous session as the only extra value.
+  if(summarizeEquipment&&reason==='Máquina não informada.')return '';
+  if(tableStep&&!previous)return reason?`<p class="tcSetNote" data-work-set-reason>${esc(reason)}</p>`:'';
+  const selected=tableStep?`<span data-current-step="${esc(tableStep)}">${esc(tableStep)} série desta ficha · registro anterior</span>`:'';
+  return `<div data-work-set-comparison="${kind}"${tableStep?' data-series-reference':''}>
     ${change?`<span data-work-set-change="${change.direction}">${change.direction==='same'?'Mesma carga e repetições da sessão anterior':'Mudança desde a série anterior · '+esc(change.label.replace(/\breps\b/g,'repetições').replace(/\brep\b/g,'repetição'))+' · '+change.verb}</span>`:previous?'<span data-work-set-unmatched>Só referência · sem comparação segura</span>':compact?'':'<span data-work-set-unmatched>Sem comparação segura</span>'}
-    ${current?'<span>'+(skipped?'Última série de trabalho completa':'Última série de trabalho')+'</span>'+item(current,'current'):result.sessionDate?`<span>Última série de trabalho</span><div data-work-set-current><time datetime="${result.sessionDate}">${fmtDate(result.sessionDate)}</time><strong>Indisponível</strong></div>`:''}
+    ${selected?selected:current?'<span>'+(skipped?'Última série de trabalho completa':'Última série de trabalho')+'</span>'+item(current,'current'):result.sessionDate?`<span>Última série de trabalho</span><div data-work-set-current><time datetime="${result.sessionDate}">${fmtDate(result.sessionDate)}</time><strong>Indisponível</strong></div>`:''}
     ${previous?item(previous,'previous'):''}
     ${skipped?'<span data-work-set-note>Repetições parciais fora da comparação.</span>':''}
     ${reason?`<span data-work-set-reason>Motivo · ${esc(reason)}</span>`:''}

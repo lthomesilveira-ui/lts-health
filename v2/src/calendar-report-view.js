@@ -1,5 +1,6 @@
 import {formatReps} from './training-session.js';
-import {dayCoverage} from './health-data-quality-view.js';
+import {dayCoverage as rawCoverage} from './health-data-quality-view.js';
+const dayCoverage=(...args)=>rawCoverage(...args).replace(/^(\d+)\/(\d+) dias/,'$1 de $2 dias');
 import {shift} from './week-model.js';
 import {sourceWindowView} from './source-window-view.js';
 import {state,esc,countLabel} from './core.js';
@@ -158,38 +159,34 @@ function reportContent(model,{print=false,detailOnly=false}={}){
   return `${detailOnly?'<button type="button" id="calendar-export" data-calendar-print="full">PDF · dados completos</button>':`<header class="ltsCalendarHeading"><div><p class="ltsCalendarEyebrow">${print?'LTS HEALTH · ':''}RELATÓRIO ${calendar.mode==='month'?'MENSAL':'SEMANAL'}</p><h2>${calendar.rolling?calendar.name:calendar.mode==='month'?'Como foi meu mês':'Semana de calendário'}</h2><p class="ltsCalendarPeriod">${range(calendar.bounds)} <span class="ltsCalendarBadge">${calendar.partial?'Em andamento · parcial':'Período encerrado'}</span></p>${calendar.selectionNotice?note(calendar.selectionNotice):''}${calendar.partial?note(`Calendário completo: ${range(calendar.nominalBounds)}. O relatório usa apenas datas até ${date(calendar.today)}.`):note(calendar.rolling?calendar.name:calendar.mode==='week'?'Semana de calendário · segunda a domingo.':'Mês do calendário.')}</div>${print?'':'<button type="button" id="calendar-export" data-calendar-print>Imprimir ou salvar PDF</button>'}</header>${print?'':controls(calendar)}`}${detailOnly?'':`<section class="ltsCalendarSummary" aria-label="Resumo do período"><h3>O período em resumo</h3><ul>${list(model.summary?.items).map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>`}${highlightsPanel(model)}${note(calendar.rolling?calendar.name:calendar.mode==='week'?'Semana de calendário · segunda a domingo.':'Mês do calendário.')}<div class="ltsCalendarMetrics">${list(model.metrics).map(metric=>metricCard(metric,calendar,print)).join('')}</div>${print?comparisonTable(model):''}${todayPanel(model)}${trainingPanel(model,print)}${labsPanel(model,print)}${contextPanel(model,print)}${print?`<section class="ltsCalendarAllEvidence"><h2>Dias, origens e limites dos indicadores</h2>${list(model.metrics).map(metric=>metricEvidence(metric,{print:true})).join('')}</section>`:''}${print?disclosure(print,'limits','Como ler este relatório',`${list(model.notes).map(paragraph).join('')}<p>Período encerrado não significa histórico completo. Os resultados descrevem os registros disponíveis, sem diagnóstico, prescrição ou relação de causa e efeito. Ausência de registro não confirma ausência da atividade.</p><p>O PDF contém apenas este relatório semanal ou mensal; as outras janelas de análise ficam no aplicativo.</p>`):''}${print?`<footer class="ltsCalendarPrintFooter">LTS Health · Relatório ${calendar.mode==='month'?'mensal':'semanal'} · ${range(calendar.bounds)} · Preparado em ${date(calendar.today)}. Arquivo criado localmente; compartilhe apenas com quem escolher.</footer>`:detailOnly?'<p class="ltsCalendarExportHelp">PDF com todos os dias e origens. Na impressão, escolha Salvar como PDF. Nada é enviado automaticamente.</p>':'<p class="ltsCalendarExportHelp">Na impressão, escolha Salvar como PDF, quando disponível. No iPhone, use as opções de impressão e compartilhamento do sistema para salvar ou enviar. Nada é enviado automaticamente.</p><p id="calendarReportStatus" class="ltsCalendarNote" role="status" aria-live="polite"></p>'}`;
 }
 
-// The face of the report follows the selected calendar. Only its explainer
-// contains coverage and sources; sharing a closed week remains a separate action.
+// Reports own calendar coverage and printable evidence. Comparisons belong
+// to Trends, whose rolling windows always end yesterday in São Paulo.
 function periodSummary(model){
-  const {training,calendar,metricsByKey}=model;
+  const {calendar,metricsByKey}=model;
+  const month=calendar.mode==='month';
   const keys=['energy','protein','water'];
-  const labels={energy:'Calorias',protein:'Proteína',water:'Água'};
-  const readings=keys.map(k=>metricsByKey[k]);
-  const use=m=>m&&!metricUnavailable(m)&&numeric(m.value)!=null;
-  const comparable=[metricsByKey.protein,metricsByKey.energy,metricsByKey.water].find(m=>
-    use(m)&&m.comparison?.comparable&&numeric(m.comparison.delta)!=null&&
-    m.comparison.currentBounds?.end===calendar.bounds.closedEnd);
-  const sessions=training?.available&&training.sessions>0?training.sessions:null;
-  let verdict;
-  if(comparable){
-    const change=Math.round(Math.abs(comparable.comparison.delta));
-    const direction=comparable.comparison.delta>0?'subiu':'caiu';
-    const subject={protein:'A média de proteína',energy:'O consumo médio de calorias',water:'O consumo médio de água'}[comparable.key];
-    const previous=calendar.mode==='month'?'ao mês anterior':'à semana anterior';
-    verdict=subject+(change?' '+direction:' ficou estável')+' em relação '+previous+'.';
-  }else if(!calendar.bounds.closedDays)verdict='Escolha um período com dias encerrados.';
-  else if(!readings.some(use)&&!sessions)verdict='Escolha outro período para ver os registros.';
-  else if(!use(metricsByKey.protein))verdict='Confira as refeições para acompanhar a proteína.';
-  else if(!use(metricsByKey.water))verdict='Registre a água junto das refeições.';
-  else if(!sessions)verdict='Confira os treinos registrados neste período.';
-  else verdict='Veja como a alimentação variou entre os dias de treino.';
-  const tile=(key,label,n,unit)=>`<div class="ltsReportKpi" data-report-kpi="${key}"><span>${label}</span><p>${n==null?'<small>Sem valor disponível</small>':`<b>${amount(n,'',0)}</b><small>${esc(unit)}</small>`}</p></div>`;
-  const body=readings.map((m,i)=>tile(keys[i],labels[keys[i]],use(m)?m.value:null,(m?.unit||'')+' por dia')).join('')+
-    tile('training','Treinos',sessions,sessions===1?'sessão':'sessões');
-  const html=`<section data-period-summary><h2>${esc(verdict)}</h2><div class="ltsReportKpis">${body}</div></section>`;
-  const notes=readings.map((m,i)=>`<p><b>${labels[keys[i]]}</b> · ${m?esc(metricCoverage(m)):'Sem registro'}${m?.source?' · '+esc(source(m)):''}</p>`).join('');
+  const labels={energy:'Alimentação',protein:'Proteína',water:'Água'};
+  const coverage=keys.map(key=>{
+    const m=metricsByKey[key];
+    const text=!m||metricUnavailable(m)?'Leitura indisponível':
+      !m.expectedDays?'Nenhum dia encerrado':!m.count?'Sem registro':
+      m.count+' de '+m.expectedDays+(m.expectedDays===1?' dia':' dias');
+    return `<div data-report-coverage="${key}"><dt>${labels[key]}</dt><dd>${text}</dd></div>`;
+  }).join('');
+  const html=`<section data-period-summary>
+    <article data-report-scope>
+      <h2>Dias com registro</h2>
+      <dl>${coverage}</dl>
+      <p>O PDF inclui os registros e as fontes do período selecionado.</p>
+    </article>
+    <button type="button" class="goTrends" data-route="tendencias" data-trends-window="${month?'1m':'7'}">
+      Médias e variações em Tendências ›
+      <small>${month?'1 mês':'7 dias'} até ontem</small>
+    </button>
+  </section>`;
+  const notes=keys.map(key=>{const m=metricsByKey[key];return `<p><b>${labels[key]}</b> · ${m?esc(metricCoverage(m)):'Sem registro'}${m?.source?' · '+esc(source(m)):''}</p>`;}).join('');
   const about=`<details data-reading-about data-disclosure="report-method"><summary>Sobre estes dados</summary>
-    <p>Mostramos médias dos dias encerrados com registro e contamos os treinos do período.</p>
+    <p>O relatório documenta os dias encerrados com registros. As médias do PDF usam os dias válidos de cada medida. Em Tendências, a média alimentar exige todos os dias da janela.</p>
     ${notes}${list(model.notes).map(paragraph).join('')}</details>`;
   return {html,about};
 }

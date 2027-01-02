@@ -19,7 +19,7 @@ export function polarTotalRows(rows){
 }
 const diaryMessages={
   authorization_error:'Erro na autorização do Polar · reconecte em Dados e fontes',
-  login_required:'Última consulta web sem sessão',
+  login_required:'A última consulta pediu login no Polar',
   source_unavailable:'Polar indisponível · nova tentativa automática',
   date_mismatch:'Data ou leitura divergente no diário',
   no_reading:'Polar sem total confirmado',
@@ -40,6 +40,12 @@ function connectionIssue(s){
   if(s.sync_error==='authorization_expired')return 'Autorização expirada';
   if(s.sync_error)return 'Falha na consulta horária';
   return '';
+}
+function workoutLength(value){
+  const seconds=Math.round(Number(value)*60);
+  if(!Number.isSafeInteger(seconds)||seconds<1)return 'Duração indisponível';
+  const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+  return [h&&h+' h',m&&m+' min',s&&s+' s'].filter(Boolean).join(' ');
 }
 function duration(h){
   const minutes=Math.round(h*60);
@@ -66,21 +72,29 @@ export function polarReadings(data,status,s,today=localDay()){
   const stepsIssue=issue||(s?.activity_authorized===false?'Permissão pendente':s?.activity_status_unavailable?'Consulta indisponível':'');
   const unavailable=k=>status[k]==='ready'?'':status[k]==='error'?'Falha ao ler os dados':'Carregando…';
   const error=unavailable('sourceMetrics'),daily=diaryStatus(s);
+  const technical=[
+    steps&&'Passos · '+n(steps.sample_count)+' amostras'+(steps.source_name?' · '+steps.source_name:'')+' · '+received(steps),
+    workout&&'Treino · '+received(workout),
+    sleep&&'Sono · '+received(sleep),
+    source&&'Gasto total · '+received(source)
+  ].filter(Boolean);
   const slot=(key,label,value,lines,problem)=>`<div data-polar-reading="${key}"><div><b>${esc(label)}</b><strong>${esc(value||'Sem leitura')}</strong></div>${lines.filter(Boolean).map(line=>'<small>'+esc(line)+'</small>').join('')}${problem?'<small class="prAlert">'+esc(problem)+'</small>':''}</div>`;
   return `<section class="polarReadings" aria-label="Leituras do Polar">
     <h2>Polar · últimas leituras</h2>
-    ${slot('steps','Passos',steps&&n(steps.value)+' passos',steps&&[day(steps.metric_date)+' · '+n(steps.sample_count)+' amostras',received(steps)]||[],error||stepsIssue)}
-    ${slot('training','Treino',workout&&(workout.duration_minutes>0?n(workout.duration_minutes,1)+' min':'Duração indisponível'),
-      workout&&[day(workout.workout_date)+(time?' às '+time:'')+' · '+count+(count===1?' sessão':' sessões')+' no dia',received(workout)]||[],unavailable('polarSessions')||issue)}
-    ${slot('sleep','Sono',sleep&&duration(sleep.value),sleep&&[day(sleep.metric_date)+' · '+(apple?'Polar via Apple Saúde':'Polar Flow')+' · '+coverage+' de 7 noites',received(sleep)]||[],error||(!apple&&issue))}
+    ${slot('steps','Passos',steps&&n(steps.value)+' passos',steps&&[day(steps.metric_date)+' · contagem parcial do Polar']||[],error||stepsIssue)}
+    ${slot('training','Treino',workout&&workoutLength(workout.duration_minutes),
+      workout&&[day(workout.workout_date)+(time?' às '+time:'')+' · '+count+(count===1?' sessão':' sessões')+' no dia']||[],unavailable('polarSessions')||issue)}
+    ${slot('sleep','Sono',sleep&&duration(sleep.value),sleep&&[day(sleep.metric_date)+' · '+(apple?'Polar via Apple Saúde':'Polar Flow')+' · '+coverage+' de 7 noites']||[],error||(!apple&&issue))}
     ${slot('total','Gasto total',source&&n(last.value)+' kcal',[
       source&&(synced?synced:day(last.date))+(last.partial?' · parcial':' · fechado'),
-      source&&!synced&&received(source),
       closed&&closed!==last&&'Último fechado · '+day(closed.date)+' · '+n(closed.value)+' kcal',
       last?.ambiguous&&'Totais divergentes · confira a origem',
       !error&&!points.some(r=>r.date===today&&r.value>0)&&'Hoje · saldo pendente',
       s?.diary?.status==='ok'?daily:null
     ],error||(s?.diary?.status!=='ok'&&daily)||(!daily&&'Sem confirmação da rotina diária'))}
-    <footer>Horários de São Paulo. O total vem do resumo de atividade da Polar a cada 30 minutos. A consulta horária cobre passos, treinos e sono.</footer>
+    <details class="sourceMore" data-disclosure="polar-reading-details"><summary>Detalhes das leituras do Polar</summary>
+      ${technical.map(line=>'<small>'+esc(line)+'</small>').join('')}
+      <footer>Horários de São Paulo. Consultamos o gasto total no resumo de atividade do Polar a cada 30 minutos e os passos, treinos e sono a cada hora.</footer>
+    </details>
   </section>`;
 }

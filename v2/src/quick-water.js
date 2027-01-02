@@ -324,8 +324,8 @@ export function syncQuickWater(){
   if(owner&&owner!==who())clearQuickWater();
   owner=who();
   const active=onPage();
-  bar.hidden=!active;
-  bar.parentElement.classList.toggle('qwActive',active);
+  bar.hidden=!active||state.route==='nutricao';
+  bar.parentElement.classList.toggle('qwActive',!bar.hidden);
   if(!active&&panel.open)panel.close();
   // The shell calls this before replacing the route's DOM.
   queueMicrotask(()=>{

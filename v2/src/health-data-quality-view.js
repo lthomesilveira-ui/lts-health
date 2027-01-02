@@ -4,7 +4,7 @@ const date=value=>value.split('-').reverse().join('/');
 // Fractional coverage is only meaningful for longer windows. A one-day
 // calendar report can refer to yesterday, so only say "hoje" for an open day.
 export function dayCoverage(count=0,total=0,description='',today=false){
-  if(total>=7)return `${count} de ${total} dias${description?' '+description:''}`;
+  if(total>=7)return `${count}/${total} dias${description?' '+description:''}`;
   if(total===1&&today)return count?'Hoje':'Sem registro hoje';
   if(!total)return 'Sem dias encerrados';
   if(!count)return 'Sem registro';

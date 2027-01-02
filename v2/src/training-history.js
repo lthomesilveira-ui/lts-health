@@ -161,9 +161,11 @@ function renderOccurrence(item,index,page){
   const original=recordedText(exercise.source_text);
   const alias=exerciseLabel(exercise.exercise)!==exercise.exercise?recordedText(exercise.exercise):'';
   const comparison=latest?workingSetReader(workout,state.data,state.domainStatus)(exercise):null;
+  const comparedIndex=item.originalSets.indexOf(comparison?.current?.set);
+  const tableStep=comparedIndex>=0&&sets.includes(comparison.current.set)?setOrdinal(setStepLabel(item.originalSets,comparedIndex)):'';
   return `<article class="ltsExerciseSession${latest?' ltsExerciseSessionLatest':''}"><header><div>${latest?'<span class="ltsExerciseLatestLabel">Último registro</span>':''}<time>${esc(fmtDate(workout.workout_date))}</time></div><button class="ltsDepthLink" data-depth-workout="${esc(workout.source_record_id)}">Abrir sessão ›</button></header>
     <div class="ltsExerciseSessionMeta"><span>${esc(exercise.machine||'Equipamento não informado')} · ${esc(workout.location||'Local não informado')}</span><span>Origem: ${esc(sources.map(source=>exerciseSourceName(source,allSources)).join(' · '))}</span></div>
-    ${comparison?.previous?workSetComparison(comparison):''}
+    ${comparison?.previous?workSetComparison(comparison,{tableStep}):''}
     ${sets.length?`<div class="ltsExerciseSetHeading"><b>${counts.primary} ${counts.primary===1?'série registrada':'séries registradas'}${counts.extensions?` + ${counts.extensions} prolongamento${counts.extensions===1?'':'s'}`:''}</b><span>Carga × repetições</span></div>${renderRecordedSets(sets,item.originalSets,allSources)}${renderSessionSeries(item)}`:`<p class="ltsExerciseDetailsMissing">${ambiguousIdentity?'Há mais de um exercício possível para estas séries.':item.invalidDate?'A data deste registro não permite vincular as séries com segurança.':original?esc(original):'Séries detalhadas não informadas.'}</p>`}
     ${renderUnassignedSets(item,allSources)}
     ${notes.length||original&&sets.length||sourceDetails||alias?`<details class="ltsExerciseOriginal" data-disclosure="exercise-original-${esc(exercise.source_record_id)}-${page.start+index}"><summary>Observações e registro original</summary>${sourceDetails}${alias?`<p>Nome na ficha · ${esc(alias)}</p>`:''}${notes.map(note=>`<p>${esc(note)}</p>`).join('')}${original?`<p class="ltsPreservedText">${esc(original)}</p>`:''}</details>`:''}

@@ -379,7 +379,7 @@ try{
       await mobilePage.locator('#mobileNav [data-route="'+route+'"]').tap();
       await mobilePage.locator(selector).first().waitFor({timeout:60000});
       if(route==='hoje'||route==='nutricao'){
-        await mobilePage.locator('#quickWater [data-quick-add="700"]:enabled').waitFor();
+        await mobilePage.locator(route==='hoje'?'#quickWater [data-quick-add="700"]:enabled':'[data-card-water="700"]:enabled').waitFor();
         await mobilePage.waitForFunction(()=>document.querySelector('[data-meal-add]:enabled'));
         const grouped=await mobilePage.evaluate(async route=>{
           const {state}=await import('./src/core.js');
@@ -458,10 +458,18 @@ try{
         if(innerWidth!==390||host.scrollWidth>host.clientWidth+1||node.getBoundingClientRect().top>=bottom)return false;
         if(route==='evolucao'){
           const answers=[...host.querySelectorAll('[data-answer]')];
-          return answers.length===5&&answers.every(a=>!a.open&&a.querySelector('summary b')?.innerText.trim())&&
+          const first=host.querySelector('[data-next-movement] strong');
+          return (!first||first.textContent===host.querySelector('[data-answer=next] summary b').textContent)&&
+            !host.querySelector('.pgPeriod')&&!!host.querySelector('[data-trends-window]')&&answers.length===5&&answers.every(a=>!a.open&&a.querySelector('summary b')?.innerText.trim())&&
             answers.at(-1).getBoundingClientRect().top<host.querySelector('.ltsEvolutionBody').getBoundingClientRect().top;
         }
         if(route==='treinos')return node.getBoundingClientRect().top<host.querySelector('[data-coach-verdict]').getBoundingClientRect().top;
+        if(route==='nutricao'){
+          const add=host.querySelector('[data-card-water="700"]:enabled'),box=add?.getBoundingClientRect();
+          return document.querySelector('#quickWater')?.hidden&&box?.width>=44&&box.height>=44&&
+            add.innerText.includes('700 mL')&&host.querySelectorAll('[data-meal-diary]').length===1&&
+            !host.querySelector('#nutritionArchiveDiary [data-current-meals] ~ .ltsNutritionMeals');
+        }
         const b=document.querySelector('#quickWater [data-quick-add="700"]:enabled'),r=b?.getBoundingClientRect();
         if(!r||r.width<44||r.height<44||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>bottom||
           r.bottom>host.getBoundingClientRect().top+1||b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||
@@ -537,10 +545,13 @@ try{
         if(innerWidth!==390||host.scrollWidth>host.clientWidth+1)return false;
         if(route==='saude'){
           const groups=all('[data-tier] summary b'),head=one('[data-lab-total]');
-          return !!head&&groups.length===4&&groups.reduce((n,b)=>n+Number(b.textContent),0)===Number(head.dataset.labTotal)&&
+          return !!head&&groups.length===3&&groups.reduce((n,b)=>n+Number(b.textContent),0)===Number(head.dataset.labTotal)&&
+            Number(one('[data-tier=outside] summary b').textContent)===Number(head.dataset.labOutside)&&
+            Number(one('[data-tier=within] summary b').textContent)===Number(head.dataset.labClassified)-Number(head.dataset.labOutside)&&
+            Number(one('[data-tier=unknown] summary b').textContent)===Number(head.dataset.labTotal)-Number(head.dataset.labClassified)&&
             !one('[data-depth-period="productLabPeriod"][data-value="30"],[data-depth-period="productLabPeriod"][data-value="90"]')&&!!one('[data-collection-reminder]');
         }
-        if(route==='analise')return all('.ltsReportKpis [data-report-kpi]').length===4&&one('[data-disclosure="report-reading-depth"]')?.open===false&&all('[data-story-line]').length===5&&!!one('[data-story-share]')&&!!one('[data-calendar-print="story"]');
+        if(route==='analise')return all('[data-report-kpi]').length===0&&all('[data-report-coverage]').length===3&&!!one('[data-trends-window]')&&one('[data-disclosure="report-reading-depth"]')?.open===false&&all('[data-story-line]').length===5&&!!one('[data-story-share]')&&!!one('[data-calendar-print="story"]');
         if(route==='tratamentos')return !one('a[href^="tel:"],a[href*="wa.me"]')&&!!one('[data-protocol-adherence]');
         return !!one('[data-review-inbox]')&&all('[data-freshness]').length>1;
       },route);
@@ -850,13 +861,13 @@ try{
   // Inspect the actual published report with the existing real authenticated
   // session. Private values never enter public logs; screenshots stay in the
   // established encrypted-artifact path. No form submission or data mutation.
-  await page.waitForSelector('#calendarReport .ltsReportKpis',{timeout:30000});
+  await page.waitForSelector('#calendarReport [data-report-scope]',{timeout:30000});
   if(await page.locator('#calendarReport .ltsCalendarFullDetails').evaluate(el=>el.open))throw new Error('The report must start with its compact reading.');
   verificationStage='report-daily-overview';
   const overviewMatches=await page.evaluate(async()=>{
     const {state}=await import('./src/core.js'),{calendarReport}=await import('./src/calendar-report-model.js');
     const model=calendarReport(state.data,state.domainStatus,state.ui);
-    const kpis=['energy','protein'].every(key=>{const m=model.metricsByKey[key],actual=document.querySelector(`[data-report-kpi="${key}"] p :is(b,small)`)?.textContent;return actual===(m.value==null?'Sem valor disponível':m.value.toLocaleString('pt-BR',{maximumFractionDigits:0}));});
+    const kpis=['energy','protein'].every(key=>{const m=model.metricsByKey[key],actual=document.querySelector(`[data-calendar-metric="${key}"] .ltsCalendarMetricValue`)?.textContent;return actual===(m.value==null?'Sem dado':m.value.toLocaleString('pt-BR',{maximumFractionDigits:0})+' '+m.unit);});
     const key=state.ui.calendarReportChart||'energy',metric=model.metricsByKey[key];
     const expected=metric.points.filter(p=>p.eligible===true&&p.date<model.calendar.today&&typeof p.value==='number'&&p.value>=0&&!p.ambiguous&&!p.knownPartial&&!p.open&&!p.excludeFromClosedMeans&&!p.reviewInvalid).map(p=>p.date).sort();
     const plotted=[...document.querySelectorAll('#calendarReport [data-report-plot-date]')].map(el=>el.dataset.reportPlotDate).sort();

@@ -50,8 +50,8 @@ for(const [key,value,count] of [['energy',1000,3],['protein',100,3],['water',110
   assert.equal(metric.comparison.comparable,false);
 }
 const html=renderCalendarReport(withMeals(data),status,{},today);
-assert.match(html,/data-report-kpi="energy"[^]*?<b>1\.000<\/b>/);
-assert.match(html,/data-report-kpi="protein"[^]*?<b>100<\/b>/);
+assert.match(html,/data-calendar-metric="energy"[^]*?ltsCalendarMetricValue">1\.000 kcal<\/p>/);
+assert.match(html,/data-calendar-metric="protein"[^]*?ltsCalendarMetricValue">100 g<\/p>/);
 assert.match(html,/data-report-signal="water"[^]*?<b>1\.100 /);
 assert.deepEqual([...html.matchAll(/data-report-plot-date="([^"]+)"/g)].map(x=>x[1]),home.metrics.energy.used.map(p=>p.date));
 for(const output of [html,renderCalendarReportPrint(report),renderCalendarSummaryPrint(report)]){
@@ -73,8 +73,8 @@ const failed=calendarReport(data,failedStatus,{},today);
 assert.equal(failed.metricsByKey.protein.value,null);
 assert.equal(failed.metricsByKey.protein.coverageUnavailable,true);
 const compact=renderCalendarReport(data,failedStatus,{},today).split('class="ltsCalendarFullDetails"')[0];
-assert.match(compact,/data-report-kpi="protein"><span>Proteína<\/span><p><small>Sem valor disponível<\/small><\/p>/);
-assert.match(compact,/data-report-kpi="water"><span>Água<\/span><p><small>Sem valor disponível<\/small><\/p>/);
+assert.match(compact,/data-report-coverage="protein"><dt>Proteína<\/dt><dd>Leitura indisponível<\/dd>/);
+assert.match(compact,/data-report-coverage="water"><dt>Água<\/dt><dd>Leitura indisponível<\/dd>/);
 assert.doesNotMatch(compact,/data-report-signal="water"|Fonte indisponível/);
 assert.deepEqual(data,before);
 console.log('Closed week: local midnight, equal diary means, overlaps, gaps, history, explicit calendar, coverage, both print views and read-only data passed.');

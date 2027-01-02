@@ -40,11 +40,14 @@ test('week, four weeks and month use closed days, eligible rows and unique sessi
   assert.deepEqual(diary,copy);
 });
 
-test('the five answers precede the archive and weak insights do not lead',()=>{
+test('the five answers precede a single Trends link and weak insights do not lead',()=>{
   reset();const before=structuredClone(state.data);
   const html=progressSummary(today);
   assert.equal((html.match(/data-answer="/g)||[]).length,5);
-  assert.ok(html.indexOf('data-answer="next"')<html.indexOf('data-disclosure="closed-periods"'));
+  const next=html.indexOf('data-answer="next"'),link=html.indexOf('data-trends-window="7"');
+  assert.ok(next>=0&&link>next);
+  assert.equal((html.match(/data-route="tendencias" data-trends-window="7"/g)||[]).length,1);
+  assert.doesNotMatch(html,/pgPeriod|data-disclosure="closed-periods"/);
   const insights=progressInsights(today);
   assert.doesNotMatch(insights.split('data-disclosure="insight-archive"')[0],/confiança baixa|data-confidence="Baixa"|ainda não dá para/i);
   assert.match(insights,/data-disclosure="insight-archive"/);
@@ -59,8 +62,11 @@ test('all markers add up, including an unclassified result and one count per cat
   const before=structuredClone(state.data);const html=renderProductLabs();
   assert.match(html,/<strong class="lrCount">4 marcadores na coleta<\/strong>/);
   const groups=Array.from(html.matchAll(/data-tier="(\w+)"[^>]*><summary>.*?<b>(\d+)<\/b><\/summary>/g),m=>[m[1],+m[2]]);
-  assert.deepEqual(groups,[['attention',1],['monitor',1],['within',1],['unknown',1]]);
-  assert.match(html,/Sem faixa ou valor único, confira o laudo/);
+  assert.deepEqual(groups,[['outside',2],['within',1],['unknown',1]]);
+  assert.equal((html.match(/data-reading="attention"/g)||[]).length,1);
+  assert.equal((html.match(/data-reading="monitor"/g)||[]).length,1);
+  assert.match(html,/Conferir no laudo.*falta de informação para classificar/);
+  assert.match(html,/Mais de um resultado na mesma coleta/);
   assert.equal((html.match(/Sobre estes dados/g)||[]).length,1);
   assert.match(html,/<details class="lrCollection" data-disclosure="lab-collections">/);
   assert.deepEqual(state.data,before);

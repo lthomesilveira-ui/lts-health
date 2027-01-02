@@ -2,7 +2,10 @@
 // source text, medication names, documentary targets or private record IDs.
 export async function verifyDocumentedPlanFlows(page,navigate){
  const originalMatches=async kind=>page.evaluate(async kind=>{const {state}=await import('./src/core.js'),{planOriginalUrl}=await import('./src/plan-original-link.js');let plan;if(kind==='training-plan'){const {selectPlanRecord,documentedTrainingPlan}=await import('./src/documented-training-plan.js');plan=selectPlanRecord(state.data.trainingPlans,state.domainStatus.trainingPlans,new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),'training_plan',documentedTrainingPlan).value;}else{const {nutritionPlanComparison}=await import('./src/nutrition-plan-comparison.js');plan=nutritionPlanComparison(state.data,state.domainStatus,state.ui).plan;}const expected=planOriginalUrl(plan),a=document.querySelector(`[data-plan-original="${kind}"]`);return Boolean(expected&&a?.getAttribute('href')===expected&&a.target==='_blank'&&a.rel==='noopener noreferrer'&&a.referrerPolicy==='no-referrer'&&!a.href.includes('token'));},kind);
- await navigate('treinos');await page.locator('[data-depth-training-view="plan"]').click();await page.waitForSelector('[data-training-plan-state="ready"]');
+ await navigate('treinos');await page.locator('#training-tab-plan').click();
+ const comparison=page.locator('[data-disclosure="training-plan-comparison"]');
+ if(!await comparison.evaluate(el=>el.open))await comparison.locator(':scope > summary').click();
+ await page.waitForSelector('[data-training-plan-state="ready"]');
  const training=await page.evaluate(async()=>{
   const {state}=await import('./src/core.js'),{documentedTrainingPlan}=await import('./src/documented-training-plan.js');
   const rows=state.data.trainingPlans||[],latest=rows.slice().sort((a,b)=>b.document_date.localeCompare(a.document_date))[0];

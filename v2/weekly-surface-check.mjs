@@ -40,16 +40,16 @@ export async function checkWeeklyAgreement(page){
   const cards=await page.locator('.ltsTrends [data-trend-card]').evaluateAll(nodes=>nodes.map(n=>n.dataset.trendCard).sort());
   if(cards.join(',')!=='energy,protein,sleep,training,weight')throw Error('Missing or duplicated metric on Trends.');
   await page.evaluate(()=>location.hash='analise');
-  await page.waitForSelector('#calendarReport .ltsReportKpis',{timeout:60000});
+  await page.waitForSelector('#calendarReport [data-report-scope]',{timeout:60000});
   const agreement=await page.evaluate(()=>{
     const {series,range}=window.__closedWeek;
     delete window.__closedWeek;
     const report=document.querySelector('#calendarReport');
     const dates=report.querySelector('.ltsReportHeading h2').getAttribute('aria-label');
-    const actual=['energy','protein'].map(k=>report.querySelector('[data-report-kpi="'+k+'"] p :is(b,small)').textContent);
-    actual.push(report.querySelector('[data-report-kpi="water"] p :is(b,small)').textContent);
+    const actual=['energy','protein'].map(k=>report.querySelector('[data-calendar-metric="'+k+'"] .ltsCalendarMetricValue').textContent);
+    actual.push(report.querySelector('[data-calendar-metric="water"] .ltsCalendarMetricValue').textContent);
     return dates.replace(/^(\d{2}\/\d{2})\/\d{4}/,'$1')===range&&
-      actual.every((s,i)=>series[i]==='Sem registro'?s==='Sem valor disponível':series[i].split(' ')[0]===s.split(' ')[0]);
+      actual.every((s,i)=>series[i]==='Sem registro'?s==='Sem dado':series[i].split(' ')[0]===s.split(' ')[0]);
   });
   if(!agreement)throw new Error('Closed dates or averages disagree. Private values withheld.');
   console.log('Nutrition retains the diary, Trends has five unique metrics and closed averages agree on Hoje and Reports.');
@@ -254,7 +254,13 @@ async function checkHistoricalPair(page,target){
         return !!unit&&node?.querySelector('time')?.innerText===fmtDate(point.date)&&
           value===(point.approximate?'≈ ':'')+fmtNum(point.weight,0,20)+' '+unit+' × '+reps+quantity;
       };
-      if(!check('[data-work-set-current]',current)||!check('[data-work-set-previous]',previous))return false;
+      const row=cards[i].querySelector('.ltsRefSetTable [data-work-set-current]');
+      const currentUnit=({kg:'kg',lb:'lb',lb_per_side:'lb por lado',plate_index:'placas'})[current.unit];
+      const expectedLoad=(current.approximate?'≈ ':'')+fmtNum(current.weight,0,20)+' '+currentUnit;
+      const count=row?.querySelector('i')?.firstChild?.textContent;
+      if(!row||box.querySelector('[data-work-set-current]')||row.querySelector('b')?.textContent!==expectedLoad||
+        Number(count?.replace(',','.'))!==current.reps||row.querySelector('span')?.textContent!==box.querySelector('[data-current-step]')?.dataset.currentStep||
+        root.querySelector('.sessionInfo time')?.textContent!==fmtDate(current.date)||!check('[data-work-set-previous]',previous))return false;
       if(target!=='matched')return !change&&box.innerText.includes('Só referência')&&
         !/Mudança desde|Mesma carga e repetições|[+−]\d|caiu|subiu|manteve|misto/i.test(box.innerText);
       const dw=current.weight-previous.weight,dr=current.reps-previous.reps;

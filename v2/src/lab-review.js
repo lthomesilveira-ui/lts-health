@@ -25,13 +25,13 @@ const dec=n=>Number(n).toLocaleString('pt-BR',{maximumSignificantDigits:10});
 function status(m){
   const word={left:'Saiu da faixa',farther:'Mais longe da faixa',returned:'Voltou à faixa',inside:'Na faixa em ambas',
     closer:'Mais perto da faixa',unchanged:'Ainda fora da faixa',crossed:'Cruzou a faixa'}[m.movement];
-  return word||({above:'Acima da faixa',below:'Abaixo da faixa',within:'Dentro da faixa'}[m.position]||'Conferir laudo');
+  return word||({above:'Acima da faixa',below:'Abaixo da faixa',within:'Dentro da faixa'}[m.position]||m.reason||'Sem classificação');
 }
 function row(m,change=false){
   const actual=m.current!=null?dec(m.current)+(m.unit==='%'?'':' ')+esc(m.unit||''):'';
   const value=change?dec(m.previous)+' → '+actual:actual;
   const reason=flagged(m)&&m.movement==='farther'?(m.position==='above'?'Subiu acima da faixa':'Caiu abaixo da faixa'):status(m);
-  return `<button type="button" class="lrResult" data-lab-${change?'':'summary-'}marker="${esc(m.key)}" data-reading="${priority(m)}"${m.movement==='left'?' data-lab-alert="left"':''}>
+  return `<button type="button" class="lrResult" data-lab-summary-marker="${esc(m.key)}" data-reading="${priority(m)}"${m.movement==='left'?' data-lab-alert="left"':''}>
     <span>${esc(m.label)}</span><b>${value}</b><small>${esc(reason)}</small></button>`;
 }
 function reminder(date){
@@ -59,37 +59,34 @@ export function downloadCollectionReminder(button){
 export function renderCollectionSummary(summary,selected){
   const {date,previousDate,total,classified,outside,largest,markers}=summary;
   if(!date)return '';
-  const groups={attention:[],monitor:[],within:[],unknown:[]};
-  for(const m of [...markers].sort(comparePriority))groups[priority(m)].push(m);
-  const {attention,monitor,unknown}=groups;
-  const important=attention.filter(hematology).map(m=>m.label.toLocaleLowerCase('pt-BR'));
-  const advice=important.length?'Leve '+important.join(' e ')+' ao médico.':
-    outside.length?'Converse com seu médico sobre os resultados fora da faixa.':
-    !classified?'Confira os resultados no laudo com seu médico.':
-    monitor.length?'Alguns resultados voltaram à faixa do laudo.':'Os resultados com faixa disponível estão dentro dela.';
-  const coverage=classified?outside.length+' de '+classified+' fora da faixa':'Sem faixa para classificar';
-  const labels={attention:'Atenção',monitor:'Acompanhar',within:'Tranquilo',unknown:'Conferir no laudo'};
-  const stats=Object.keys(labels).map(k=>{
-    const rows=groups[k];
-    if(k==='unknown'&&!rows.length)return '';
-    return `<details class="lrTier" data-tier="${k}" data-disclosure="lab-${k}"><summary><i></i>${labels[k]}<b>${rows.length}</b></summary>
-     ${rows.length?'':'<p>Nenhum resultado neste grupo.</p>'}${rows.map(m=>row(m)).join('')}</details>`;
+  // Disjoint report positions. Clinical ordering is used only for sorting
+  // highlights, never to move an unclassified observation into a range.
+  const groups={outside:[],within:[],unknown:[]};
+  for(const m of [...markers].sort(comparePriority))groups[flagged(m)?'outside':m.position].push(m);
+  const labels={outside:'Fora da faixa',within:'Dentro da faixa',unknown:'Conferir no laudo'};
+  const featured=new Set(largest.map(m=>m.key));
+  const stats=Object.entries(labels).map(([key,label])=>{
+    const rows=groups[key],others=rows.filter(m=>!featured.has(m.key));
+    const highlighted=rows.length-others.length;
+    const note=highlighted?`<p>${countLabel(highlighted,'marcador já aparece','marcadores já aparecem')} nos destaques.</p>`:'';
+    return `<details class="lrTier" data-tier="${key}" data-disclosure="lab-${key}"><summary><i></i>${label}<b>${rows.length}</b></summary>
+      ${!rows.length?'<p>Nenhum resultado neste grupo.</p>':note}${others.map(m=>row(m)).join('')}</details>`;
   }).join('');
-  return `<section class="ltsLabVerdict lrOverview" aria-labelledby="labVerdictTitle" data-lab-total="${total}" data-lab-classified="${classified}" data-lab-outside="${outside.length}">
-    <h2 id="labVerdictTitle">${esc(advice)}</h2>
+  const coverage=classified?outside.length+' de '+classified+' fora da faixa':'Sem faixa para classificar';
+  const basis=classified?'Só comparamos resultados com valor exato e uma faixa aplicável do laudo.':
+    'Nenhum marcador reuniu um valor exato e uma faixa aplicável do laudo.';
+  return `<section class="ltsLabVerdict lrOverview" aria-labelledby="labVerdictTitle" data-lab-total="${total}" data-lab-classified="${classified}" data-lab-outside="${outside.length}" data-lab-unknown="${groups.unknown.length}">
     <div class="lrDate">Última coleta <time datetime="${date}">${fmtDate(date)}</time><b data-lab-age>${ageLabel(ageOf(date,localDay()))}</b></div>
-    <strong class="lrCount">${countLabel(total,'marcador','marcadores')} na coleta</strong>
-    ${!selected?`<div class="labDistribution" aria-hidden="true">${Object.keys(labels).filter(k=>groups[k].length).map(k=>'<i data-band="'+k+'" style="flex:'+groups[k].length+'"></i>').join('')}</div>
-    <p class="lrBasis">Atenção pede conversa com o médico. Acompanhar pede revisão na próxima coleta. Tranquilo indica valor na faixa.${unknown.length?' Sem faixa ou valor único, confira o laudo.':''}</p>
-    <div class="lrTiers">${stats}</div>
-    ${largest.length?`<h3>Mudanças para discutir</h3>
-       <p class="lrWindow">${fmtDate(previousDate)} → ${fmtDate(date)}</p>
+    <h2 id="labVerdictTitle"><strong class="lrCount">${countLabel(total,'marcador','marcadores')} na coleta</strong></h2>
+    ${!selected?`<div class="lrTiers">${stats}</div>
+    <p class="lrBasis">${basis}${groups.unknown.length?' “Conferir no laudo” indica falta de informação para classificar. Esses resultados ficam fora da contagem de alterações.':''}</p>
+    ${largest.length?`<h3>Destaques entre coletas</h3>
+       <p class="lrWindow">${fmtDate(previousDate)} a ${fmtDate(date)}</p>
        <div class="ltsLabVerdictChanges">${largest.map(m=>row(m,true)).join('')}</div>`:
        `<p>${!previousDate?'Sem coleta anterior no período.':'Sem mudanças que possam ser comparadas nas duas últimas coletas.'}</p>`}
     ${reminder(date)}
     <div data-reading-note><b>Como organizamos os resultados</b><p>${esc(coverage)}.</p>
-      <p>${countLabel(total,'marcador','marcadores')} na coleta${unknown.length?' · '+unknown.length+' sem classificação':''}. Cada marcador conta uma vez. O cálculo usa os ${classified} com faixa e valor identificados.</p>
-      <p>A lista organiza a conversa com o médico. A ordem considera a faixa do laudo, o hemograma, exames de acompanhamento e mudanças de faixa. O médico avalia a importância para você.</p>
+      <p>${countLabel(total,'marcador','marcadores')} na coleta · ${groups.unknown.length} sem classificação. Cada marcador conta uma vez. Resultados divergentes, sem valor exato ou sem faixa única ficam em “Conferir no laudo”.</p>
       <p>Mostramos até três mudanças entre as duas últimas coletas. Só comparamos o mesmo exame, laboratório, método, unidade e faixa. Uma variação isolada não determina um diagnóstico.</p>
     </div>`:''}</section>`;
 }

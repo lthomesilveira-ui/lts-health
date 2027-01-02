@@ -177,3 +177,25 @@ html body #app #screenHost .mbDiary>.mealSum>.mbMacros strong{
 @media (max-width:355px){
  html body #app #screenHost .mbDiary>.mbMacros,html body #app #screenHost .mbDiary>.mealSum>.mbMacros{font-size:11px}
 }
+
+/* Each area links to the same calendar rather than repeating its cards. */
+#app #screenHost button.goTrends{
+ width:100%;min-height:48px;display:block;text-align:left;padding:14px 16px;margin:12px 0;
+ font:650 15px/1.35 var(--hs-font);color:#005e50;background:#e2f4ec;border:0;border-radius:16px
+}
+#app #screenHost .goTrends small{display:block;color:#30605a;margin:3px 0 0;font:500 13px/1.3 var(--hs-font)}
+#app #screenHost [data-period-summary] [data-report-scope]{margin-top:14px;padding:16px;background:#fff;border-radius:18px}
+#app #screenHost [data-period-summary] [data-report-scope] h2{font:680 19px/1.25 var(--hs-font);margin:0}
+#app #screenHost [data-report-scope] dl{margin:8px 0}
+#app #screenHost [data-report-coverage]{display:flex;gap:6px;align-items:baseline;justify-content:space-between;border-bottom:1px solid #e1eae9;padding:10px 0;font:520 14px/1.35 var(--hs-font)}
+#app #screenHost [data-report-coverage] dd{margin:0;text-align:right;font-weight:650}
+#app #screenHost [data-report-scope] p{font:470 14px/1.4 var(--hs-font);color:#46605f;margin:12px 0 0}
+#app #screenHost [data-next-movement]{padding:6px 0}
+#app #screenHost [data-meal-diary]{scroll-margin-block-start:62px}
+#app #screenHost .mealFast .mfStrip{scrollbar-width:thin;scrollbar-color:#62a99b #e1eeee;padding-bottom:4px}
+#app #screenHost .mealFast .mfStrip::-webkit-scrollbar{display:block;height:5px}
+#app #screenHost .mealFast .mfStrip::-webkit-scrollbar-thumb{border-radius:5px;background:#62a99b}
+#app #screenHost .mealFast .mfStrip:not([hidden]):has(>button:nth-of-type(3)):after{content:"";min-width:10px}
+#app #screenHost .mealFast .mfStrip:not([hidden]):has(>button:nth-of-type(3)){scroll-padding-right:26px;padding-right:26px}
+#app #screenHost .mealFast .mfStrip:not([hidden]):has(>button:nth-of-type(3)) button{max-width:min(148px,43vw)!important}
+#app #screenHost .mfScrollHint{color:#376756;font:540 12px/1.3 var(--hs-font);margin:0}

@@ -37,10 +37,11 @@ export async function checkTodayFrame(page,expectedBuild){
     });
     const h=document.querySelector('.dayHeading h1'),range=document.createRange();
     range.selectNodeContents(h);
-    const rect=range.getBoundingClientRect(),time=h.nextElementSibling.getBoundingClientRect();
+    const rect=range.getBoundingClientRect(),tools=h.closest('.dayHeading').querySelector('.snapTools').getBoundingClientRect(),version=h.nextElementSibling.getBoundingClientRect();
     const top=document.querySelector('.topbar')?.getBoundingClientRect().bottom??0;
     const line=[...range.getClientRects()].filter(r=>r.width>0);
-    const heading=line.length===1&&rect.top>=top-1&&rect.left>=0&&rect.right<=time.left&&time.right<=innerWidth+1;
+    const heading=line.length===1&&rect.top>=top-1&&rect.left>=0&&rect.right<=tools.left&&tools.right<=innerWidth+1&&
+      version.top>=rect.bottom-3&&version.right<=tools.left&&version.height>0&&h.nextElementSibling.hasAttribute('data-app-version');
     return {heading,build:document.querySelector('meta[name=lts-build]')?.content===build,fits,
       overflow:host.scrollWidth>host.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1};
   },expectedBuild);
@@ -49,16 +50,24 @@ export async function checkTodayFrame(page,expectedBuild){
 }
 
 export async function checkWorkComparisons(page){
-  await page.locator('.wkExercise [data-work-set-comparison]').first().waitFor({timeout:60000});
+  await page.locator('.wkExercise').first().waitFor({timeout:60000});
   await page.waitForFunction(()=>{
     const cards=[...document.querySelectorAll('.wkExercise')];
-    const checks=cards.map(card=>{
-      const block=card.querySelector('[data-work-set-comparison]');
-      const has=selector=>!!block?.querySelector(selector)?.textContent.trim();
-      return !!block?.getBoundingClientRect().height&&(
-        (has('[data-work-set-current]')&&has('[data-work-set-previous]'))||has('[data-work-set-reason]'));
+    const checks=cards.map((card,index)=>{
+      const block=card.querySelector('[data-work-set-comparison]')||
+        document.querySelector(`[data-featured-index="${index}"] [data-work-set-comparison]`);
+      const reason=card.querySelector('[data-work-set-reason]');
+      if(!block)return !!reason?.innerText.trim()&&reason.getBoundingClientRect().height>0||
+        card.hasAttribute('data-missing-equipment')&&document.querySelector('[data-training-reasons]')?.innerText.includes('sem máquina informada');
+      const row=card.querySelector('.wkSet[data-work-set-current]');
+      const step=block.querySelector('[data-current-step]')?.dataset.currentStep;
+      const previous=block.querySelector('[data-work-set-previous]')?.textContent.trim();
+      return !!block.getBoundingClientRect().height&&(previous&&row?.querySelector('b')?.innerText===step&&
+        !!row?.querySelector('span')?.innerText.trim()&&!block.querySelector('[data-work-set-current]')||
+        !!block.querySelector('[data-work-set-reason]')?.innerText.trim());
     });
-    const first=document.querySelector('.wkHome [data-work-set-comparison]')?.getBoundingClientRect();
+    const first=(document.querySelector('.wkHome [data-work-set-comparison]')||
+      document.querySelector('.wkHome [data-work-set-reason]')||document.querySelector('.wkHome [data-training-verdict]'))?.getBoundingClientRect();
     const bottom=Math.min(innerHeight,document.querySelector('#mobileNav')?.getBoundingClientRect().top||innerHeight);
     return !document.querySelector('[data-work-set-pending]')&&checks.length>0&&checks.every(Boolean)&&!!first&&first.top>=0&&first.bottom<=bottom+1;
   });
@@ -401,7 +410,7 @@ export async function verifyNativeDiaryMobile(context,appUrl,expectedBuild){
     // Page-level network block and the synthetic fetch interceptor above
     // remain installed. This test must never submit a real drink.
     await page.goto(appUrl+'#nutricao',{waitUntil:'domcontentloaded'});
-    const quick=page.locator('#quickWater [data-quick-add="700"]:enabled');
+    const quick=page.locator('[data-card-water="700"]:enabled');
     await quick.waitFor();
     const prior=await page.evaluate(()=>window.__diaryTest.snapshot().waterPosts);
     await quick.tap();

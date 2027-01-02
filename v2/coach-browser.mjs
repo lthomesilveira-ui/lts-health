@@ -99,6 +99,9 @@ try{
   const board=page.locator('.tcBoard');
   const progress=board.locator('.tcProgress'),groups=board.locator('[data-coach-groups]'),next=board.locator('.tcNext');
   await page.locator('[data-coach-verdict]').waitFor();
+  assert(await page.locator('[data-training-recent]').isVisible());
+  assert.equal(await page.locator('[data-training-recent] .tcSessionRow[data-depth-workout]').count(),Math.min(db.health_workouts.length,3));
+  assert.equal(await page.locator('.v2Session:visible').count(),0,'opening Treinos must not select the last session');
   await capture(({full:'01-Resumo',refs:'05-Referencias',gap:'12-Grupo-sem-registro',empty:'06-Vazio','no-pairs':'13-Sem-comparacao'})[scenario]);
   assert.deepEqual(await board.locator(':scope > details').evaluateAll(cards=>cards.map(el=>el.dataset.disclosure)),
     ['coach-next','coach-groups','coach-progress'],'suggestion comes before the optional session details');
@@ -206,7 +209,9 @@ try{
       await reveal('[data-coach-next]');
       await capture('03-Proximo');
       await reveal('[data-coach-next]');
-      await reveal('[data-coach-latest]');
+      await page.locator('[data-coach-latest]>summary').click();
+      await page.locator('.v2Session .ltsRefTrainHero').waitFor();
+      assert.equal(await page.locator('[data-training-recent]').count(),0,'session drill-down replaces the list');
       assert(await page.locator('[data-training-verdict]').first().isVisible());
       assert.equal(await page.evaluate(widthEvidence),null);
       await page.locator('#training-tab-history').click();

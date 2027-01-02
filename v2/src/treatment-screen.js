@@ -50,7 +50,7 @@ function lead(model){
     list.length?'Os itens de hoje estão registrados.':
     !items.length?'Nenhum protocolo registrado.':
     model.issues||items.some(item=>item.dates.past)?'Confira as datas dos protocolos.':
-    imminent?'Veja a próxima aplicação.':'Nenhuma aplicação agendada nos próximos 7 dias.';
+    imminent?'Veja a próxima aplicação.':next?'Próxima aplicação prevista após os próximos 7 dias.':'A próxima aplicação ainda não tem data confirmada.';
   return `<section class="clNext ptToday" data-protocol-verdict>
     <h2>${message}</h2>
     <header>Hoje · ${fmtDate(today)}</header>

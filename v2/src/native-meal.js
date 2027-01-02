@@ -57,7 +57,7 @@ export function syncMealSearch(host,draft){
     if(target&&!(mealTarget?.owner===owner&&mealTarget.date===localDay())){
       target.value=index.next;
       if(hint){
-        hint.textContent='Sugestão agora · '+(index.next==='snack'?'Lanche':slots[index.next]);
+        hint.textContent='Refeição selecionada';
         hint.hidden=false;
       }
     }
@@ -67,6 +67,20 @@ export function syncMealSearch(host,draft){
       if(pick.create)open.refreshFoods=()=>connect(cache.data);
       try{open.click();}finally{delete open.mealPick;delete open.refreshFoods;}
     });
+    root.querySelector('.mfScrollHint')?.remove();
+    const firstStrip=root.querySelector('.mfStrip');
+    if(firstStrip){
+      const help=document.createElement('p');
+      help.className='mfScrollHint';
+      help.textContent='Deslize para ver mais atalhos →';
+      help.hidden=true;
+      firstStrip.before(help);
+      const updateHint=()=>{help.hidden=!!q.value||![...root.querySelectorAll('.mfStrip')].some(el=>el.scrollWidth>el.clientWidth+1);};
+      requestAnimationFrame(updateHint);
+      const search=q.oninput;
+      q.oninput=event=>{search?.call(q,event);updateHint();};
+      q.onsearch=q.oninput;
+    }
   }
   const first=cache.data;
   connect(first);

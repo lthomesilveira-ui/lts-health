@@ -1,5 +1,5 @@
 import {renderCoach} from './coach-view.js';
-import {workingSetReader,workSetComparison,changeInSet,exerciseLabel,trainingVerdict,recordedWeight,setFlags,setOrdinal} from './training-working-sets.js';
+import {workingSetReader,workSetComparison,changeInSet,exerciseLabel,trainingVerdict,recordedWeight,setFlags,setOrdinal,displayEquipment} from './training-working-sets.js';
 import {sourceDisplayLabel} from './source-display.js';
 import {confirmedTelemetryEvidence} from './workout-evidence.js';
 import {state,esc,fmtDate,fmtNum,num,workoutRows,exercisesFor,setsFor} from './core.js';
@@ -127,7 +127,7 @@ function compactExercise({ex,result},acceptedSets,setsAvailable){
     <div><details data-disclosure="v2-lift-${esc(ex.source_record_id)}"><summary>
       <span>${esc(name)}</span><strong>${esc(value)}${current?(Number(current.reps)===1?' repetição':' repetições'):''}${change?` <i data-lift-direction="${change.direction}" aria-label="${change.verb}">${direction}</i>`:''}</strong>
     </summary>
-    <p>${esc([name!==ex.exercise?ex.exercise:null,ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>
+    <p>${esc([name!==ex.exercise?ex.exercise:null,displayEquipment(ex.machine),ex.muscle_group].filter(Boolean).join(' · '))}</p>
     ${workSetComparison(result,{compact:true})}
     </details></div>
     <button type="button" data-depth-exercise="${esc(ex.source_record_id)}" aria-label="Histórico de ${esc(name)}">${arrow}</button>
@@ -191,18 +191,23 @@ function exerciseCards(workout){
   const exercises=exercisesFor(workout);
   if(!exercises.length)return `<div class="ltsRefTrainEmpty">Ainda não há exercícios detalhados para esta sessão.</div>`;
   const compare=workingSetReader(workout,state.data,state.domainStatus);
-  return `<div class="ltsRefExerciseList">${exercises.map((exercise,index)=>{
+  const comparisons=exercises.map(compare);
+  const missing=exercises.filter((exercise,i)=>comparisons[i].reason==='Máquina não informada.');
+  const info=missing.length?`<p class="tcMissingEquipment" data-equipment-note>Para comparar ${missing.length===exercises.length?'estas séries':'as séries de '+esc(missing.map(e=>e.exercise).join(', '))}, registre o aparelho usado.</p>`:'';
+  return `${info}<div class="ltsRefExerciseList">${exercises.map((exercise,index)=>{
     const sets=failed(state,'sets')?[]:setsFor(exercise);
     const counts=trainingSetCounts(sets);
+    const result=comparisons[index],currentIndex=sets.indexOf(result.current?.set);
+    const step=currentIndex<0?'':setOrdinal(setStepLabel(sets,currentIndex));
     const group=exercise.muscle_group||'Grupo não informado',previous=exercises[index-1]?.muscle_group||'Grupo não informado';
     const groupHeading=index===0||group!==previous?`<h3 class="ltsTrainingExerciseGroup">${esc(group)}</h3>`:'';
     return `${groupHeading}<article class="ltsExerciseCard ltsRefExerciseCard">
-      <header><div class="ltsRefExerciseNumber">${index+1}º</div><div><b>${esc(exercise.exercise||'Exercício')}</b><small>${esc([exercise.machine,exercise.muscle_group].filter(Boolean).join(' · ')||'')}</small><small class="ltsTrainingExerciseCount">${failed(state,'sets')?'—':!sets.length?(String(exercise.source_text||'').trim()?'Séries em texto':'Sem séries registradas'):`${counts.primary} ${counts.primary===1?'série':'séries'}${counts.extensions?` + ${counts.extensions} prolongamento${counts.extensions===1?'':'s'}`:''}`}</small></div><button type="button" class="ltsRefExerciseHistory" data-depth-exercise="${esc(exercise.source_record_id)}" aria-label="Histórico de ${esc(exercise.exercise||'exercício')}">${arrow}</button></header>
-      ${workSetComparison(compare(exercise),{compact:true})}
+      <header><div class="ltsRefExerciseNumber">${index+1}º</div><div><b>${esc(exercise.exercise||'Exercício')}</b><small>${esc(displayEquipment(exercise.machine))}</small><small class="ltsTrainingExerciseCount">${failed(state,'sets')?'—':!sets.length?(String(exercise.source_text||'').trim()?'Séries em texto':'Sem séries registradas'):`${counts.primary} ${counts.primary===1?'série':'séries'}${counts.extensions?` + ${counts.extensions} prolongamento${counts.extensions===1?'':'s'}`:''}`}</small></div><button type="button" class="ltsRefExerciseHistory" data-depth-exercise="${esc(exercise.source_record_id)}" aria-label="Histórico de ${esc(exercise.exercise||'exercício')}">${arrow}</button></header>
+      ${workSetComparison(result,{compact:true,tableStep:step,summarizeEquipment:true})}
       <div class="ltsTrainingSetColumns"><span>Série</span><span>Carga</span><span>Repetições</span></div><div class="ltsRefSetTable">${sets.length?sets.map((set,setIndex)=>{const t=setText(set);
         const edit=dropAction(workout,set,t.load,t.reps);
         if(edit)return `<div class="sessionDropRow">${edit}${t.flags.length?`<small>${esc(t.flags.join(' · '))}</small>`:''}</div>`;
-        return `<div><span>${esc(setOrdinal(setStepLabel(sets,setIndex)))}</span><b>${t.missing?'Dados não informados':esc(t.load)}</b><i>${t.missing?'':`${esc(t.reps)}`}${t.flags.length?`<em>${esc(t.flags.join(' · '))}</em>`:''}</i></div>`;}).join(''):`<div class="ltsRefSetEmpty">${failed(state,'sets')?'As séries não carregaram agora.':esc(exercise.source_text||'Ainda não há séries detalhadas.')}</div>`}</div>
+        return `<div${setIndex===currentIndex?' data-work-set-current':''}><span>${esc(setOrdinal(setStepLabel(sets,setIndex)))}</span><b>${t.missing?'Dados não informados':esc(t.load)}</b><i>${t.missing?'':`${esc(t.reps)}`}${t.flags.length?`<em>${esc(t.flags.join(' · '))}</em>`:''}</i></div>`;}).join(''):`<div class="ltsRefSetEmpty">${failed(state,'sets')?'As séries não carregaram agora.':esc(exercise.source_text||'Ainda não há séries detalhadas.')}</div>`}</div>
       ${exerciseNotes(exercise,sets)}
     </article>`;
   }).join('')}</div>`;
@@ -220,39 +225,105 @@ function tabs(view){
 
 function exerciseNav(){return `<div class="ltsRefTrainTabs ltsRefExerciseNav" role="navigation" aria-label="Retorno do histórico do exercício"><button type="button" data-depth-training-view="exercises">Exercícios</button><button type="button" data-depth-training-view="progress">Ver todos os registros</button><button type="button" data-depth-training-view="history">Sessões</button></div>`;}
 
-function renderPersonalWorkoutPlans(data,status,today=localHealthDay()){
+// Normalize only the read-only display of imported templates. The user's
+// editable plans and the source documents keep their exact wording.
+const importedTerms=[
+  [/\bfull[ -]?body(?: workout)?\b/gi,'Corpo inteiro'],
+  [/\bupper(?: body)?(?: workout)?(?: completo)?\b/gi,'Membros superiores'],
+  [/\blower(?: body)?(?: workout)?\b/gi,'Membros inferiores'],
+  [/\benfase perna\b/gi,'ênfase nas pernas'],
+  [/\biso lateral high row\b/gi,'Remada alta com braços independentes'],
+  [/\bdual pulley row\b/gi,'Remada com duas polias'],
+  [/\b(?:supino\s*\/\s*)?chest press\b/gi,'Supino na máquina'],
+  [/\bshoulder press\b/gi,'Desenvolvimento de ombros'],
+  [/\b(?:puxada alta\s*\/\s*)?(?:lat )?pulldown\b/gi,'Puxada alta'],
+  [/\b(?:remada sentada\s*\/\s*)?low pull\b/gi,'Remada baixa'],
+  [/\bleg press\b/gi,'Prensa de pernas'],
+  [/\b(?:rest[- ]pause)\b/gi,'Pausa curta e continuação'],
+  [/\bdrop(?:[- ]?set)?\b/gi,'Redução de carga'],
+  [/\bpull(?: workout)?\b/gi,'Treino de puxada'],
+  [/\bpush(?: workout)?\b/gi,'Treino de empurrar'],
+  [/\bworkout\b/gi,'Treino'],[/\bwarm[- ]?up\b/gi,'Aquecimento'],
+  [/\bsets? of\b/gi,'séries de'],[/\breps\b/gi,'repetições'],
+  [/\bPRs?\b/g,'melhores marcas'],[/\bFC\b/g,'frequência cardíaca']
+];
+function importedText(value){
+  return String(value||'').split(/\r?\n/).map(line=>{
+    const text=line.trim();
+    if(/^[═─_–-]{3,}$/.test(text)||/^(?:polar|tempo|esfor[cç]o|start time|hor[aá]rio|in[ií]cio)\b/i.test(text)&&/_{2,}/.test(text)&&!/[0-9]\s*(min|kcal|bpm)|\d+:\d+/.test(text))return '';
+    const cleaned=text.replace(/(?:[·|–—-]\s*)?_{2,}\s*:\s*_{2,}/g,'').replace(/_{2,}/g,'').trim();
+    return importedTerms.reduce((s,[pattern,label])=>s.replace(pattern,label),cleaned)
+      .replace(/(\d)kg\b/gi,'$1 kg')
+      .replace(/\s+\/\s+/g,' · ')
+      .replace(/\s+[x×]\s*(\d+(?:[.,]\d+)?(?:[-–]\d+)?)(?![\d.,-]|\s*repeti)/gi,(_,n)=>' × '+n+(n==='1'?' repetição':' repetições'));
+  }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function importedPlan(row){
+  const content=importedText(row.planned_content).split('\n'),notes=importedText(row.notes);
+  const parseHeader=text=>text.match(/^(.+?)\s+[—–-]\s+\d{2}\/\d{2}\/\d{4}(?:\s*·\s*(.*))?$/);
+  const name=importedText(row.title),header=parseHeader(name),first=parseHeader(content[0]);
+  const title=header?.[1]||name||first?.[1]||'Treino importado';
+  const normalize=s=>s.trim().toLocaleLowerCase('pt-BR');
+  if([name,title].some(t=>normalize(t)===normalize(first?.[1]||content[0])))content.shift();
+  const place=importedText(row.location)||header?.[2]||first?.[2]||'';
+  const body=content.join('\n').trim();
+  return `<details class="tcImportedPlan" data-disclosure="imported-workout-${esc(row.source_record_id)}">
+    <summary><b>${esc(title)}</b><small>${validDay(row.plan_date)?fmtDate(row.plan_date):'Data não informada'}${place?' · '+esc(place):''}</small></summary>
+    ${body?`<p class="personalWorkoutPlanText">${esc(body)}</p>`:''}
+    ${notes&&notes!==body&&notes!==name?`<p class="personalWorkoutPlanText">${esc(notes)}</p>`:''}
+    ${!body&&!notes?'<p>Não há exercícios descritos nesta ficha.</p>':''}
+  </details>`;
+}
+
+function renderPersonalWorkoutPlans(data,status,today){
   const plans=(data.workoutPlans||[]).filter(row=>row.status==='planned');
-  const upcoming=plans.filter(plan=>validDay(plan.plan_date)>=today).sort((a,b)=>a.plan_date.localeCompare(b.plan_date));
-  const older=plans.filter(plan=>validDay(plan.plan_date)<today).sort((a,b)=>String(b.plan_date||'').localeCompare(String(a.plan_date||'')));
+  const personal=plans.filter(p=>p.source===workoutPlanSource);
+  const archive=plans.filter(p=>p.source!==workoutPlanSource).sort((a,b)=>String(b.plan_date||'').localeCompare(String(a.plan_date||'')));
+  const upcoming=personal.filter(plan=>validDay(plan.plan_date)>=today).sort((a,b)=>a.plan_date.localeCompare(b.plan_date));
+  const older=personal.filter(plan=>!validDay(plan.plan_date)||plan.plan_date<today).sort((a,b)=>String(b.plan_date||'').localeCompare(String(a.plan_date||'')));
   const card=plan=>`<article class="personalWorkoutPlan">
     <h3>${esc(plan.title)}</h3><p>${validDay(plan.plan_date)?`<time datetime="${esc(plan.plan_date)}">${fmtDate(plan.plan_date)}</time>`:'Data não informada'}${plan.location?` · ${esc(plan.location)}`:''}</p>
     <p class="personalWorkoutPlanText">${esc(plan.planned_content)}</p>
     ${plan.notes?`<p class="personalWorkoutPlanText">${esc(plan.notes)}</p>`:''}
-    ${plan.source===workoutPlanSource?`<button type="button" class="ghostSmall" data-entry="workout-plan" data-workout-plan-id="${esc(plan.source_record_id)}">Editar planejamento</button>`:''}
+    <button type="button" class="ghostSmall" data-entry="workout-plan" data-workout-plan-id="${esc(plan.source_record_id)}">Editar planejamento</button>
   </article>`;
-  const message=status.workoutPlans==='error'?'Não foi possível atualizar os planejamentos.':status.workoutPlans!=='ready'?'Carregando seus planejamentos.':plans.length?'':'Você ainda não salvou um planejamento.';
+  const ready=status.workoutPlans==='ready';
+  const message=status.workoutPlans==='error'?'Não foi possível atualizar os planejamentos.':!ready?'Carregando seus planejamentos.':upcoming.length?'':'Nenhum treino pessoal agendado a partir de hoje.';
   return `<section class="planReview" id="personalWorkoutPlans">
-    <h2>Meus treinos planejados</h2>
-    <button type="button" class="primary" data-entry="workout-plan">Planejar treino</button>
+    <h2>Próximos treinos</h2>
     ${message?`<p role="status">${esc(message)}</p>`:''}
-    ${status.workoutPlans==='ready'&&plans.length?`<h3>Próximas sessões</h3>${upcoming.map(card).join('')||'<p>Nenhuma sessão agendada a partir de hoje.</p>'}${older.length?`<section class="workoutPlanArchive"><h3>Fichas anteriores ou sem data</h3>${older.map(card).join('')}</section>`:''}`:''}
-  </section>`;
+    <button type="button" class="primary" data-entry="workout-plan">Planejar treino</button>
+    ${ready?upcoming.map(card).join(''):''}
+    ${ready&&older.length?`<details data-disclosure="personal-workout-archive"><summary>Planejamentos anteriores</summary>${older.map(card).join('')}</details>`:''}
+  </section>
+  <details class="planReview tcPlanSection" data-disclosure="training-plan-comparison">
+    <summary>Plano × realizado</summary>${renderTrainingPlan(data,status,state.ui,today)}
+  </details>
+  ${ready&&archive.length?`<details class="planReview tcPlanSection" data-disclosure="training-imported-plans">
+    <summary>Histórico importado</summary>
+    <p>${archive.length} ${archive.length===1?'ficha de treino':'fichas de treino'}. Estas fichas não confirmam sessões realizadas.</p>
+    ${archive.map(importedPlan).join('')}
+  </details>`:''}`;
 }
 
 export function renderProductTraining(){
   const today=localHealthDay();
   const rows=workoutRows().filter(w=>validDay(w.workout_date)&&validDay(w.workout_date)<=today);
-  const selected=rows.find(w=>w.source_record_id===state.ui.openWorkout)||rows[0]||null;
   const requested=state.ui.productTrainingView;
+  const selected=(requested&&requested!=='summary'&&rows.find(w=>w.source_record_id===state.ui.openWorkout))||rows[0]||null;
   const view=['summary','exercises','history','exercise','progress','plan'].includes(requested)?requested:'summary';
-  const firstPage=view==='summary'&&requested!=='session'&&(!selected||selected===rows[0]);
+  const firstPage=view==='summary'&&(requested!=='session'||!selected);
   const heading=firstPage?'Treinos':view==='plan'?'Plano de treino':view==='exercises'?'Exercícios':view==='progress'?'Histórico por exercício':view==='history'?'Sessões':view==='exercise'?exerciseHistoryTitle():selected?safe(selected.workout_type,'Sessão'):'Treinos';
+  const upcoming=firstPage&&state.domainStatus.workoutPlans==='ready'?
+    (state.data.workoutPlans||[]).filter(p=>p.status==='planned'&&p.source===workoutPlanSource&&validDay(p.plan_date)>=today)
+      .sort((a,b)=>a.plan_date.localeCompare(b.plan_date))[0]:null;
+  const scheduled=upcoming?`<p class="tcOnPlan" data-scheduled-workout><b>No seu plano</b> · ${esc(upcoming.title)} · ${fmtDate(upcoming.plan_date)}</p>`:'';
   const returnRoute=state.ui.trainingReturnRoute==='analise'?'analise':'hoje';
   return `<section class="ltsTrainingV2 ltsTrainingReference" data-training-design="visual-session" ${firstPage?'data-training-coach':''} data-training-view="${view}" data-workout-id="${esc(selected?.source_record_id||'')}">
-    <header class="ltsRefTrainHeader" ${firstPage&&returnRoute==='hoje'?'data-root-training':''}><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino">${glyph('<path d="M12 5v14M5 12h14"/>',17)} Registrar treino</button>
+    <header class="ltsRefTrainHeader" ${firstPage&&returnRoute==='hoje'?'data-root-training':''}><button class="ltsRefTrainBack" ${requested==='session'||['exercises','plan','history'].includes(view)?'data-depth-training-view="summary"':view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino">${glyph('<path d="M12 5v14M5 12h14"/>',17)} Registrar treino</button>
     ${firstPage||view==='plan'?`<div class="sessionInfo"><time datetime="${today}">Hoje · ${fmtDate(today)}</time></div>`:view==='exercises'&&selected?`<div class="sessionInfo"><time>${esc(fmtDate(selected.workout_date))}</time>${sessionPlace(selected)}</div>`:''}</header>
     ${view==='exercise'?exerciseNav():tabs(view==='progress'?'history':view)}
-    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():firstPage?renderCoach(rows,state.data,state.domainStatus,today,selected?summaryView(selected,true):''):selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Não há sessões para exibir. Use “Registrar treino” para incluir a primeira.</div>'}
+    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus,today):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():firstPage?renderCoach(rows,state.data,state.domainStatus,today,selected?summaryView(selected,true):'',scheduled):selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Não há sessões para exibir. Use “Registrar treino” para incluir a primeira.</div>'}
     ${['summary','exercises','history'].includes(view)&&!failed(state,'exercises')&&state.data.exercises?.length?'<button type="button" class="trainingRecords" data-depth-training-view="progress">Ver todos os registros <span aria-hidden="true">›</span></button>':''}</div>
   </section>`;
 }

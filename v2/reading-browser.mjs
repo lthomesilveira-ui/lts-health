@@ -49,7 +49,7 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
    const host=document.querySelector('#screenHost')||document.body;
    return {build:document.querySelector('[name=lts-build]')?.content,route:location.hash,text:host.innerText,overflow:document.documentElement.scrollWidth-innerWidth,
     about:host.querySelectorAll('details[data-reading-about]:not([open])').length,meals:host.querySelectorAll('[data-meal-block]').length,
-    totals:host.querySelectorAll('[data-report-kpi]').length,labs:Number(host.querySelector('[data-lab-total]')?.dataset.labTotal),
+    totals:host.querySelectorAll('[data-report-kpi]').length,coverage:host.querySelectorAll('[data-report-coverage]').length,trendLink:!!host.querySelector('[data-trends-window]'),reportValue:host.querySelector('[data-calendar-metric=energy] .ltsCalendarMetricValue')?.textContent,labs:Number(host.querySelector('[data-lab-total]')?.dataset.labTotal),
     groups:[...host.querySelectorAll('[data-tier] summary b')].map(e=>Number(e.textContent)),writes:window.__reviewWrites?.length,denied:window.__reviewDenied?.length};
  });
  if(r.writes!==0||r.denied!==0||r.overflow>1||r.about!==1||r.route!=='#'+name||(r.text.match(/Sobre estes dados/g)||[]).length!==1)issues.push(name+' integrity or layout');
@@ -64,8 +64,11 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
        return r.width>=44&&r.height>=44&&r.y>0&&r.bottom<menu.getBoundingClientRect().top+1&&
          el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
      };
+     const shortcut=document.querySelector('#quickWater');
+     const singleTotal=location.hash==='#nutricao'?!shortcut.getClientRects().length:
+       !shortcut.innerText.includes('2.100');
      return water&&water.innerText.includes('2.100')&&water.innerText.includes('3.000 mL')&&
-       water.innerText.includes('Faltam 900 mL')&&!document.querySelector('#quickWater').innerText.includes('2.100')&&
+       water.innerText.includes('Faltam 900 mL')&&singleTotal&&
        water.innerText.includes('1 garrafa + 200 mL')&&
        controls.length===4&&controls[0].innerText.includes('700')&&controls.every(el=>!el.disabled&&visible(el));
    });
@@ -88,7 +91,7 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
    if(!placed||[358,615].some(x=>r.text.split(String(x)+' kcal').length!==2))issues.push('daily action or duplicate subtotals');
  }
  if(name==='hoje'&&/últimos 7 dias|últimas 4 semanas|confiança baixa/i.test(r.text))issues.push(name+' time');
- if(name==='analise'&&(r.totals!==4||!r.text.includes('Ver detalhes do período')||!r.text.includes('2.000')))issues.push('period summary');
+ if(name==='analise'&&(r.totals!==0||r.coverage!==3||!r.trendLink||!r.text.includes('Ver detalhes do período')||!r.reportValue?.includes('2.000')))issues.push('period summary');
  if(name==='saude'&&(!r.labs||r.groups.reduce((x,y)=>x+y,0)!==r.labs))issues.push('labs');
  if(name==='dados'&&/https?:|source_record_id/.test(r.text))issues.push('technical inventory');
  await page.screenshot({path:out+'/'+name+'.png',animations:'disabled'});

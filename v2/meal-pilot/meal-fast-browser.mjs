@@ -307,7 +307,7 @@ try{
   assert.doesNotMatch(await groups.last().innerText(),/Almoço de ontem/);
   assert.doesNotMatch(await quick.innerText(),/Espelho do café/);
   const suggestion=quick.locator('[data-next-meal]'),slotControl=quick.locator('[data-fast-slot]');
-  assert.match(await suggestion.innerText(),/Lanche/);
+  assert.equal(await suggestion.innerText(),"Refeição selecionada");
   assert.equal(await slotControl.inputValue(),'snack');
   await assertFits(surface);await capture('atalhos');
   await rice.tap();await dialog.waitFor();

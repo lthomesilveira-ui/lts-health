@@ -271,16 +271,29 @@ export function trainingAdvice(data={},status={},today){
   return {balance,liveGroups,next,progress,volume};
 }
 
-export function renderCoach(rows,data,status,today,sessionHTML=''){
+export function renderCoach(rows,data,status,today,sessionHTML='',scheduled=''){
   const {balance:b,liveGroups,next,progress:p,volume:v}=trainingAdvice(data,status,today);
   const w=rows[0],available=['workouts','exercises','sets'].every(k=>status[k]==='ready'&&Array.isArray(data[k]));
-  const last=w&&sessionHTML?`<details class="tcLastSession" data-disclosure="coach-last-${esc(w.source_record_id)}" data-coach-latest>
-    <summary>${heading('Último treino',fmtDate(w.workout_date))}</summary>
-    <div class="tcSessionBody">${sessionHTML}</div>
-  </details>`:'';
-  return `<div class="tcBoard">
+  const sessionRow=(row,latest)=>{
+    const id=esc(row.source_record_id),date=fmtDate(row.workout_date);
+    const duration=Number(row.duration_minutes);
+    const facts=[row.location,Number.isFinite(duration)&&duration>0?(row.telemetry_duration_is_approximate?'≈ ':'')+fmt(duration)+' min':null].filter(Boolean).join(' · ');
+    const label=`<span><b>${esc(row.workout_type||'Treino')}</b>${facts?`<small>${esc(facts)}</small>`:''}</span><time datetime="${esc(row.workout_date)}">${date}</time>${arrow}`;
+    // The depth handler opens the selected session on its own screen. The
+    // existing disclosure also works while the depth handler is loading.
+    return latest&&sessionHTML?`<details class="tcLastSession" data-coach-latest>
+      <summary data-depth-workout="${id}" class="tcSessionRow">${label}</summary>
+      <div class="tcSessionBody">${sessionHTML}</div>
+    </details>`:`<button type="button" class="tcSessionRow" data-depth-workout="${id}">${label}</button>`;
+  };
+  const recent=`<section data-training-recent>
+    <header><h2>Sessões recentes</h2>${w?'<button type="button" data-depth-training-view="history">Ver todas</button>':''}</header>
+    ${w?rows.slice(0,3).map((row,i)=>sessionRow(row,i===0)).join(''):'<p>Você ainda não registrou um treino. Use “Registrar treino” para começar.</p>'}
+    ${scheduled}
+  </section>`;
+  return `${recent}<div class="tcBoard">
     ${nextCard(next,v.alert,liveGroups)}
     ${balanceCard(liveGroups)}
     ${progressCard(p,v.weeks[0].start,b.end,available)}
-  </div>${last}<details data-reading-about data-disclosure="coach-about"><summary>Sobre estes dados</summary></details>`;
+  </div><details data-reading-about data-disclosure="coach-about"><summary>Sobre estes dados</summary></details>`;
 }

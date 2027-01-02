@@ -1,4 +1,5 @@
-import {dayCoverage} from './health-data-quality-view.js';
+import {dayCoverage as rawCoverage} from './health-data-quality-view.js';
+const dayCoverage=(...args)=>rawCoverage(...args).replace(/^(\d+)\/(\d+) dias/,'$1 de $2 dias');
 import {esc,countLabel} from './core.js';
 import {sourceDisplayLabel} from './source-display.js';
 

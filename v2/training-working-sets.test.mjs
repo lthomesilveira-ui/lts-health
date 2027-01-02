@@ -169,10 +169,16 @@ state.domainStatus=status;
 for(const html of [renderWeek(),renderProductTraining()]){
   assert.match(html,/data-work-set-comparison="matched"/);
   assert.match(html,/data-work-set-reason>Motivo · Sem série marcada como trabalho/);
-  assert.match(html,/43,5 kg × 9/);
+  if(html.includes('class="ltsRefSetTable"')){
+    assert.match(html,/<div data-work-set-current><span>2ª<\/span><b>43,5 kg<\/b><i>9/);
+    assert.match(html,/data-current-step="2ª"/);
+    assert.doesNotMatch(html,/43,5 kg × 9/,'the comparison points to the row, without copying it');
+  }else assert.match(html,/43,5 kg × 9/);
   assert.match(html,/40 kg × 10/);
   assert.match(html,/Elevação &lt;teste&gt;/);
 }
+assert.equal((renderWeek().match(/43,5 kg × 9 repetições/g)||[]).length,1,'current value only appears in the original row');
+assert.equal((renderWeek().match(/40 kg × 10 repetições/g)||[]).length,1,'featured comparison shown only once');
 assert.ok(renderWeek().indexOf('data-work-set-previous')<renderWeek().indexOf('class="wkExercise"'));
 state.week.historyLoading=true;
 assert.match(renderWeek(),/data-work-set-pending/);
@@ -277,7 +283,10 @@ state.week={owner:'synthetic',data:fly,status};
 const beforeFly=structuredClone(fly);
 const ref=workSetComparison(model(fly));
 for(const markup of [ref,renderProductTraining(),renderWeek()]){
-  assert.match(markup,/45 kg × 6/);
+  if(markup.includes('class="ltsRefSetTable"')){
+    assert.match(markup,/<div data-work-set-current><span>1ª<\/span><b>45 kg<\/b><i>6/);
+    assert.doesNotMatch(markup,/45 kg × 6/);
+  }else assert.match(markup,/45 kg × 6/);
   assert.match(markup,/45 kg × 8/);
   assert.match(markup,/Só referência · sem comparação segura/);
   assert.doesNotMatch(markup,/vs\. anterior|−2 rep|data-work-set-(?:change|literal)|caiu|subiu|manteve/);
@@ -299,3 +308,42 @@ assert.equal(model(fly).kind,'unavailable','a directory alias alone is not a com
 fly.exercises[1].exercise='Voador';
 assert.match(workSetComparison(model(fly)),/Mudança desde a série anterior · −2 repetições · caiu/);
 console.log('Reference-only work sets, equivalent directory names and strict comparison conditions passed.');
+
+// Missing equipment is explained once. Every recorded set and its original
+// unit must be visible once, including the third set used as a reference.
+{
+ const source=workout('log','2026-10-11');
+ const exercises=['Exercício esquerdo','Exercício direito'].map((exercise,i)=>({
+   source_record_id:'movement-'+i,workout_source_record_id:'log',exercise,machine:i?null:'Máquina não informada',order_index:i+1
+ }));
+ const sets=exercises.flatMap((ex,i)=>[1,2,3].map(n=>({...set('log',n,20+i*10+n,10-n),
+   exercise_source_record_id:ex.source_record_id,source_record_id:ex.source_record_id+'-set-'+n})));
+ const synthetic={workouts:[source],exercises,sets,workoutPlans:[
+  {source_record_id:'history',status:'planned',plan_date:'2026-06-03',source:'training_import',title:'FULL BODY — 03/06/2026 · Local sintético · ___:___',
+   planned_content:'FULL BODY — 03/06/2026 · Local sintético · ___:___\nChest Press\n10kg x 12 / 12 x 8\nPolar: ____min / ____FC / ____kcal'},
+  {source_record_id:'next',status:'planned',plan_date:'2099-08-04',source:'LTS Health personal workout plan',title:'Plano <privado>',planned_content:'Treino personalizado'}
+ ]};
+ const original=structuredClone(synthetic);
+ state.data=synthetic;state.domainStatus={...status,workoutPlans:'ready',trainingPlans:'ready'};
+ state.ui={openWorkout:'log',productTrainingView:'exercises',weekPane:{kind:'session',id:'log'}};
+ state.week={owner:'synthetic',data:synthetic,status:state.domainStatus};
+ const sheet=renderProductTraining(),quick=renderWeek();
+ assert.equal((sheet.match(/data-equipment-note/g)||[]).length,1);
+ assert.doesNotMatch(sheet,/Máquina não informada|Última série/);
+ assert.equal((quick.match(/sem máquina informada/gi)||[]).length,1);
+ for(const view of [sheet,quick]){
+  assert.equal((view.match(/>3ª</g)||[]).length,2);
+  for(const row of sets)assert.equal(view.split(row.weight+' kg').length,2,'each recorded load is displayed once');
+ }
+ state.ui.productTrainingView='plan';
+ const panel=renderProductTraining();
+ assert.match(panel,/data-disclosure="training-plan-comparison"/);
+ assert.match(panel,/data-disclosure="training-imported-plans"/);
+ assert.equal((panel.match(/Corpo inteiro/g)||[]).length,1);
+ assert.match(panel,/Supino na máquina/);
+ assert.match(panel,/10 kg × 12 repetições · 12 × 8 repetições/);
+ assert.match(panel,/Plano &lt;privado&gt;/);
+ assert.equal((panel.match(/Editar planejamento/g)||[]).length,1);
+ assert.doesNotMatch(panel,/___|FULL BODY|Chest Press|Polar:/);
+ assert.deepEqual(synthetic,original);
+}

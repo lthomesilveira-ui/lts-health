@@ -10,7 +10,8 @@ const root=fileURLToPath(new URL('./',import.meta.url));
 const base='http://127.0.0.1:17523/v2/';
 const scope='qa-a2824322-1308-49ea-ae43-f496910ae56b';
 const engine=process.env.LTS_MEAL_BROWSER==='webkit'?webkit:chromium;
-const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined});
+assert.doesNotMatch(await readFile(path.join(root,'index.html'),'utf8'),/rel=['"]preconnect/);
+const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined,proxy:{server:'http://127.0.0.1:9'}});
 const output=process.env.LTS_TEST_CAPTURE;
 if(output)await mkdir(output,{recursive:true});
 function fakeWater(scope){
@@ -74,27 +75,43 @@ try{
       await page.screenshot({path:path.join(output,'agua-'+name+'-390.png'),scale:'css'});
     };
     const active=locator=>locator.evaluate(e=>document.activeElement===e);
-    const pill=page.locator('#quickWater [data-quick-open]');
-    const bottle=page.locator('#quickWater [data-quick-add="700"]:enabled');
+    // Only Hoje pins the shortcut. In Nutrition exercise the actual card,
+    // including its disabled state rather than a hidden copy of the shortcut.
+    const pill=page.locator('#quickWater:visible [data-quick-open], [data-nutrition-water] [data-card-water="other"]');
+    const bottleSelector='#quickWater:visible [data-quick-add="700"], [data-nutrition-water] [data-card-water="700"]';
+    const bottle=page.locator(bottleSelector).and(page.locator(':enabled'));
     const waitReady=()=>bottle.waitFor();
     const undo=page.locator('#quickWaterNotice [data-quick-undo]');
     const status=page.locator('#quickWater [data-water-status]');
-    const awaitText=t=>page.waitForFunction(t=>document.querySelector('#quickWater [data-water-status]')?.innerText===t,t);
+    const awaitText=t=>page.waitForFunction(t=>{
+      if(location.hash!=='#nutricao')return document.querySelector('#quickWater [data-water-status]')?.innerText===t;
+      const label=document.querySelector('[data-nutrition-water] .nvWaterSummary strong');
+      if(!label?.getClientRects().length)return false;
+      if(t==='Indisponível')return label.textContent==='Total indisponível';
+      if(t==='Sem registro')return label.hasAttribute('data-empty-diary')&&label.innerText.includes(t);
+      const value=label.querySelector('b')?.textContent;
+      return value+' mL'===t&&label.innerText.includes('mL');
+    },t);
     const writes=()=>page.evaluate(()=>window.__reviewWrites);
     for(const route of ['hoje','nutricao']){
       await page.goto(base+'?water-test='+scope.slice(3)+'#'+route);
       await waitReady();
-      await page.evaluate(async()=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,500);});
-      const hit=await pill.evaluate(el=>{
-        const box=el.getBoundingClientRect();
-        return box.width>=44&&box.height>=44&&box.top>=0&&box.bottom<=document.getElementById('screenHost').getBoundingClientRect().top+1&&el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))&&
-          el.querySelectorAll('[data-day-kind]').length===7;
-      });
+      await page.evaluate(async route=>{await document.fonts.ready;document.querySelector('#screenHost').scrollTo(0,route==='hoje'?500:0);},route);
+      assert.equal(await page.locator('#quickWater').isVisible(),route==='hoje');
+      assert.equal(await pill.count(),1);
+      assert.equal(await bottle.count(),1);
+      const hit=await pill.evaluate((el,route)=>{
+        const box=el.getBoundingClientRect(),host=document.getElementById('screenHost').getBoundingClientRect();
+        const placed=route==='hoje'?box.bottom<=host.top+1&&el.querySelectorAll('[data-day-kind]').length===7:
+          box.top>=host.top-1&&box.bottom<=Math.min(innerHeight,host.bottom)+1&&el.getAttribute('aria-controls')==='quickWaterPanel';
+        return placed&&box.width>=44&&box.height>=44&&box.top>=0&&el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+      },route);
       assert.ok(hit,'Visible, reachable custom-volume control at '+width);
       if(width!==390)continue;
       await pill.tap();
       const input=page.locator('#quickWaterPanel [data-quick-volume]');
       assert.ok(await active(input));
+      assert.equal(await page.locator('#quickWaterPanel [data-quick-day]').count(),7);
       const save=page.locator('[data-quick-save]');
       const before=(await writes()).length;
       await input.fill('350');
@@ -271,7 +288,7 @@ try{
             assert.equal(await waterReads(),2);
             assert.match(await target.textContent(),/Total indisponível/);
             assert.doesNotMatch(await target.textContent(),/Sem registro|Nenhum lançamento|(^|\D)0 mL/);
-            assert.ok(await page.locator('#quickWater [data-quick-add]').isDisabled());
+            assert.ok(await page.locator(bottleSelector).isDisabled());
             await capture('recarregar-'+route);
             await pill.tap();
             await page.locator('#quickWaterPanel [data-reload-water]').waitFor();

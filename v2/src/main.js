@@ -221,7 +221,8 @@ function setRoute(route,{replace=true}={}){
   if(!fixtureMode)document.body.dataset.productRoute=route;
   $('moreSheet').classList.add('hidden');
   try{localStorage.setItem('lts-health-v2-route',route);}catch{}
-  const url=`#${route}`,replaceEntry=replace||location.hash===url;
+  if(route==='tendencias'&&replace&&linkedTrendPeriod())state.ui.trendPeriod=linkedTrendPeriod();
+  const url=route==='tendencias'&&state.ui.trendPeriod&&state.ui.trendPeriod!=='7'?'#tendencias/'+state.ui.trendPeriod:`#${route}`,replaceEntry=replace||location.hash===url;
   const entry=navigationState(history.state,location.pathname,route,{replace:replaceEntry});
   if(!replace||route!=='hoje')delete entry.week;
   const day=route==='hoje'&&!fixtureMode&&linkedDiaryDay();
@@ -244,7 +245,11 @@ function linkedDiaryDay(){
   const day=location.hash.startsWith('#hoje/')&&location.hash.slice(6);
   return validDiaryDay(day)?day:null;
 }
+function linkedTrendPeriod(){
+  return /^#tendencias\/(7|28|1m|3m|6m|1y)$/.exec(location.hash)?.[1]||null;
+}
 function routeFromLocation(){
+  if(linkedTrendPeriod())return 'tendencias';
   if(location.hash==='#buscar-alimento'&&!fixtureMode)return 'nutricao';
   if(linkedDiaryDay())return 'hoje';
   const hash=location.hash.replace(/^#/,'');if(routes.has(hash))return hash;
@@ -678,6 +683,7 @@ function bindStaticEvents(){
     const trendPeriod=event.target.closest('button[data-trend-period]');
     if(trendPeriod&&state.route==='tendencias'){
       state.ui.trendPeriod=trendPeriod.dataset.trendPeriod;
+      history.replaceState(history.state,'',state.ui.trendPeriod==='7'?'#tendencias':'#tendencias/'+state.ui.trendPeriod);
       render();
       document.getElementById('trendPeriod'+state.ui.trendPeriod)?.focus({preventScroll:true});
       return;
@@ -691,6 +697,15 @@ function bindStaticEvents(){
     }
     const homeMetric=event.target.closest('[data-home-metric]');if(homeMetric){event.preventDefault();state.ui.homeMetric=homeMetric.dataset.homeMetric;render();return;}
     const healthDate=event.target.closest('[data-health-date]');if(healthDate){event.preventDefault();state.ui.healthContextDate=healthDate.dataset.healthDate;scheduleRender();return;}
+    if(event.target.closest('[data-current-meals]')){
+      const journal=$('screenHost').querySelector('[data-meal-diary]');
+      if(journal){
+        journal.tabIndex=-1;
+        journal.scrollIntoView({block:'start',behavior:'instant'});
+        journal.focus({preventScroll:true});
+      }
+      return;
+    }
     const routeButton=event.target.closest('[data-route]');
     if(routeButton){
       event.preventDefault();
@@ -700,7 +715,8 @@ function bindStaticEvents(){
       }
       if(weeklyRoute())history.replaceState({...history.state,week:weekContext()},'');if(routeButton.dataset.route==='hoje'){restoreDiaryDay(null);state.ui.weekPane=null;state.ui.weekPeriod='7';returnContext=null;}
       const destination=routeButton.dataset.route;
-      if(destination==='treinos'&&state.route!=='treinos'&&routeButton.closest('#primaryNav,#mobileNav')){
+      if(destination==='tendencias'&&routeButton.dataset.trendsWindow)state.ui.trendPeriod=routeButton.dataset.trendsWindow;
+      if(destination==='treinos'&&routeButton.closest('#primaryNav,#mobileNav')){
         state.ui.productTrainingView='summary';state.ui.openWorkout=null;
       }
       state.ui.sourceFocus=destination==='dados'&&routeButton.dataset.sourceFocus==='water'?'water':null;if(destination==='treinos')state.ui.trainingReturnRoute=routeButton.dataset.returnRoute==='analise'?'analise':null;if(routeButton.hasAttribute('data-consume-training-return'))state.ui.trainingReturnRoute=null;setRoute(destination,{replace:false});return;}
@@ -843,7 +859,7 @@ function bindStaticEvents(){
     }
     setRoute(routeFromLocation());
   });
-  window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route||linkedDiaryDay()||location.hash==='#buscar-alimento')setRoute(route);});
+  window.addEventListener('hashchange',()=>{const route=routeFromLocation();if(route!==state.route||linkedTrendPeriod()||linkedDiaryDay()||location.hash==='#buscar-alimento')setRoute(route);});
   window.addEventListener('online',()=>setSync(state.loaded?'Online':'Conectado'));
   window.addEventListener('offline',()=>setSync('Sem conexão'));
   window.matchMedia('(max-width:840px)').addEventListener('change',()=>{

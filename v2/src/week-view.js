@@ -5,7 +5,7 @@ import {insightOfDay} from './insight-view.js';
 import {bioNote} from './body-guidance.js';
 import {dailyAmount,dailyReferences} from './personal-goals.js';
 import {mealJournal,mealActionButton,snapMealButton,mealCorrectionDate} from './native-meal.js';
-import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
+import {workingSetReader,workSetComparison,featuredWorkSet,trainingVerdict,recordedWeight,setFlags,setOrdinal,displayEquipment} from './training-working-sets.js';
 import {waterUi} from './native-water.js';
 import {manualWaterDay,waterScope} from './native-water-model.js';
 import {displaySource} from './source-display.js';
@@ -341,7 +341,7 @@ function sessionView(w,store){
   if(!w)return back()+title('Ficha de treino','Sem registro no período');
   const s=trainingSessionSummary(w,store.data,store.status),c=s.counts;
   const extensions=s.acceptedSets.filter(isSetExtension),rp=extensions.filter(x=>x.phase==='rest_pause').length,drop=extensions.length-rp;
-  const count=[c.exercises!=null?quantity(c.exercises,'exercício','exercícios'):'',c.primary!=null?quantity(c.primary,'série','séries'):'',rp?rp+' rest-pause':'',drop?drop+' drop':''].filter(Boolean).join(' · ');
+  const count=[c.exercises!=null?quantity(c.exercises,'exercício','exercícios'):'',c.primary!=null?quantity(c.primary,'série','séries'):'',rp?quantity(rp,'continuação após pausa','continuações após pausa'):'',drop?quantity(drop,'redução de carga','reduções de carga'):''].filter(Boolean).join(' · ');
   let html=back()+title('Exercícios e séries',fmtDate(w.workout_date)+' · '+(w.workout_type||'Treino'))+sessionPlace(w)+'<p class="wkLead">'+esc(count)+'</p>';
   if(!s.available)html+='<p>'+empty(store.status.exercises==='error'||store.status.sets==='error'?'error':'loading')+'</p>';
   const disputed=hasReportedMeasurementIssue(w,store.data.evidence);
@@ -359,19 +359,28 @@ function sessionView(w,store){
   });
   if(!pending&&!store.historyFailed)html+=trainingVerdict(rows,w.workout_date);
   const featured=featuredWorkSet(rows);
-  if(featured?.result.previous&&featured!==rows[0]){
-    html+=`<aside class="wkWorkingOverview"><b>${esc(featured.ex.exercise)}</b>${workSetComparison(featured.result)}</aside>`;
-  }
-  for(const {ex,result} of rows){
+  let featuredHTML='';
+  // The sheet contains copies sorted by set number. Match a comparison to its
+  // unique original row by identity, not by position or the highest load.
+  const exercises=rows.map(({ex,result},index)=>{
     const sets=s.acceptedSets.filter(x=>x.exercise_source_record_id===ex.source_record_id);
-    html+=`<article class="wkExercise"><h2>${esc(ex.exercise)}</h2><p>${esc([ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>${pending?'':workSetComparison(result)}${sets.map((x,i)=>{
+    const id=result.current?.set?.source_record_id;
+    const pos=id?sets.findIndex(x=>x.source_record_id===id):-1;
+    const step=pos<0?'':setOrdinal(setStepLabel(sets,pos));
+    const groupNotice=result.reason==='Máquina não informada.'&&!store.historyFailed;
+    const comparison=pending?'':workSetComparison(result,{tableStep:step,summarizeEquipment:groupNotice});
+    const highlighted=featured?.ex===ex&&result.previous&&index>0;
+    if(highlighted)featuredHTML=`<aside class="wkWorkingOverview" data-featured-index="${index}"><b>${esc(ex.exercise)}</b>${comparison}</aside>`;
+    return `<article class="wkExercise"${groupNotice?' data-missing-equipment':''}><h2>${esc(ex.exercise)}</h2><p>${esc([displayEquipment(ex.machine),ex.muscle_group].filter(Boolean).join(' · '))}</p>${highlighted?'':comparison}${sets.map((x,i)=>{
       const reps=formatReps(x.reps_raw??x.reps_numeric),flags=setFlags(x);
       const edit=dropAction(w,x,recordedWeight(x),reps);
       if(edit)return `<div class="wkSet sessionDropRow">${edit}${flags.length?`<small>${flags.map(esc).join(' · ')}</small>`:''}</div>`;
-      return `<div class="wkSet"><b>${esc(setStepLabel(sets,i))}</b><span>${esc(recordedWeight(x)||'Carga não registrada')}${reps!=null?' × '+esc(reps):''}</span><small>${flags.map(esc).join(' · ')}</small></div>`;
+      const unit=/^\d+(?:,\d+)?$/.test(reps)?(reps==='1'?' repetição':' repetições'):'';
+      return `<div class="wkSet"${i===pos?' data-work-set-current':''}><b>${esc(setOrdinal(setStepLabel(sets,i)))}</b><span>${esc(recordedWeight(x)||'Carga não registrada')}${reps!=null?' × '+esc(reps)+unit:''}</span><small>${flags.map(esc).join(' · ')}</small></div>`;
     }).join('')}${ex.source_text||sets.some(x=>x.source_text)?`<details><summary>Ver relato do exercício</summary><p>${esc(ex.source_text||sets.map(x=>x.source_text).filter(Boolean).join(' · '))}</p></details>`:''}</article>`;
-  }
-  if(w.calories_kcal!=null||w.heart_rate_avg!=null||disputed)html+=`<details><summary>Medidas da sessão</summary><p>${w.calories_kcal!=null?'Gasto da sessão · '+num(w.calories_kcal)+' kcal':''}</p><p>${w.heart_rate_avg!=null?'FC média · '+num(w.heart_rate_avg)+' bpm':''} ${disputed?'· FC com ressalva de medição':''}</p></details>`;
+  });
+  html+=featuredHTML+exercises.join('');
+  if(w.calories_kcal!=null||w.heart_rate_avg!=null||disputed)html+=`<details><summary>Medidas da sessão</summary><p>${w.calories_kcal!=null?'Gasto da sessão · '+num(w.calories_kcal)+' kcal':''}</p><p>${w.heart_rate_avg!=null?'Frequência cardíaca média · '+num(w.heart_rate_avg)+' bpm':''} ${disputed?'· possível erro de medição':''}</p></details>`;
   return html+button('legacyWorkout','Abrir ficha completa',w.source_record_id);
 }
 function metricDetail(m,store,period,open,week){

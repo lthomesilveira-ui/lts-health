@@ -108,7 +108,9 @@ assert.ok(top.includes('Última coleta')&&!top.includes('ltsLabsHero'));
 assert.match(top,/12\/09\/2024/);assert.match(top,/04\/08\/2024/);assert.match(top,/6 de 9 fora da faixa/);
 assert.match(top,/10 marcadores na coleta · 1 sem classificação/);
 assert.equal((top.split('class="ltsLabVerdictChanges"')[1].split('</div>')[0].match(/<button /g)||[]).length,3);
-assert.equal((top.match(/data-tier=/g)||[]).length,4);
+const tiers=html=>Array.from(html.matchAll(/data-tier="(\w+)"[^>]*><summary>.*?<b>(\d+)<\/b><\/summary>/g),m=>[m[1],+m[2]]);
+assert.deepEqual(tiers(top),[['outside',6],['within',3],['unknown',1]]);
+assert.match(top,/Conferir no laudo.*falta de informação para classificar/);
 assert.equal((top.match(/data-lab-summary-marker=/g)||[]).length,10);
 assert.match(top,/data-collection-reminder/);
 state.ui.productLabMarker='marcador c';
@@ -132,6 +134,29 @@ state.data={labs:[row('Resultado textual',last,null,{result_raw:'Não detectado'
 assert.match(renderProductLabs(),/sem classificação/i);
 const clinical=summarize([...pair('Ácido ascórbico',1,117),...pair('Hematócrito',20,21),...pair('Hemoglobina',21,22)]);
 assert.deepEqual(labels(clinical.largest),['Hematócrito','Hemoglobina','Ácido ascórbico']);
+// Many incomplete reports must not inflate the number outside the range.
+// The two comparable highlights appear exactly once, only in the highlights.
+state.ui={};
+state.data={labs:[
+  ...pair('Valor alto',14,26),...pair('Valor baixo',13,8),row('Estável',last,17),
+  row('Sem unidade',last,25,{unit:null}),row('Quantitativo limitado',last,13,{result_raw:'<13'}),
+  row('Mesmo dia',last,18),row('Mesmo dia',last,32),
+  ...Array.from({length:55},(_,i)=>row('Marcador de teste '+i,last,72,{reference_range:null}))
+]};
+const manyBefore=structuredClone(state.data);
+const many=renderProductLabs(),card=many.split('<nav class="ltsLabsJump"')[0];
+assert.deepEqual(tiers(card),[['outside',2],['within',1],['unknown',58]]);
+assert.match(card,/data-lab-total="61" data-lab-classified="3" data-lab-outside="2" data-lab-unknown="58"/);
+assert.match(card,/Faixa ausente no registro/);
+assert.match(card,/Mais de um resultado na mesma coleta/);
+assert.match(card,/Sem valor numérico exato/);
+assert.match(card,/Unidade não identificada/);
+assert.doesNotMatch(card,/Leve .* ao médico|Tranquilo|Atenção|Converse com seu médico/);
+assert.equal((card.match(/data-lab-summary-marker=/g)||[]).length,61);
+assert.equal(new Set([...card.matchAll(/data-lab-summary-marker="([^"]+)"/g)].map(match=>match[1])).size,61);
+assert.doesNotMatch(card,/<details [^>]*open/);
+assert.match(many,/<details class="lrCollection" data-disclosure="lab-collections"><summary>Coletas completas<\/summary>/);
+assert.deepEqual(state.data,manyBefore);
 state.domainStatus.labs='error';
 assert.doesNotMatch(renderProductLabs(),/Última coleta/);
 console.log('Latest collection, partial coverage, consecutive dates, conservative movement, ranking, duplicate labels, navigation and read-only state passed.');

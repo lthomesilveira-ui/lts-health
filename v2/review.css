@@ -11,8 +11,8 @@
 #app #screenHost .lrOverview details{border-top:1px solid var(--hs-line);margin:0}
 #app #screenHost .lrOverview summary,#app #screenHost .lrCollection>summary,#app #screenHost .lrHow summary{display:flex;gap:10px;align-items:center;padding:0;min-height:44px;color:var(--hs-ink);font:600 15px/1.2 var(--hs-font);letter-spacing:-.01em}
 #app #screenHost .lrTier summary i{height:9px;width:9px;border-radius:50%;background:#73838c}
-#app #screenHost .lrTier[data-tier=attention] summary i{background:#b23c30}
-#app #screenHost .lrTier[data-tier=monitor] summary i{background:#b47c09}
+#app #screenHost .lrTier[data-tier=outside] summary i{background:#bd6a1c}
+#app #screenHost .lrOverview .lrTiers{margin-bottom:8px}
 #app #screenHost .lrTier[data-tier=within] summary i{background:#00796b}
 #app #screenHost .lrTier summary b,#app #screenHost .lrReminder summary span{margin-left:auto;font-variant-numeric:tabular-nums}
 #app #screenHost :is(.lrTier,.lrReminder,.lrHow,.lrCollection)>summary:after{position:static!important;content:'';display:block;flex:none;width:7px;height:7px;border:solid var(--hs-muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 3px 1px}
@@ -35,3 +35,13 @@
 #app #screenHost .ltsLabsV2 .ltsLabsMarkers>.lrHow{background:none;box-shadow:none;border:0;padding:0}
 #app #screenHost .ltsLabsV2 .ltsLabsJump{display:flex;gap:6px 18px;justify-content:flex-start;flex-wrap:wrap}
 #app #screenHost .ltsLabsV2 .ltsLabsJump button{min-height:44px;white-space:normal;height:auto;padding:0 3px}
+
+#app #screenHost .polarReadings [data-disclosure=polar-reading-details]{background:none;box-shadow:none;margin:0;border:0;padding:0;overflow-wrap:anywhere}
+#app #screenHost .polarReadings [data-disclosure=polar-reading-details] summary{
+ display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:44px;
+ font:600 14px/1.35 var(--hs-font);color:var(--hs-accent)
+}
+#app #screenHost .polarReadings [data-disclosure=polar-reading-details] summary::after{
+ content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:4px
+}
+#app #screenHost .polarReadings [data-disclosure=polar-reading-details][open] summary::after{transform:rotate(225deg)}

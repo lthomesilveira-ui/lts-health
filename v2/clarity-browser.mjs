@@ -22,8 +22,13 @@ const now='2027-01-01T12:00:00-03:00',timezoneId='America/Sao_Paulo';
 const db={
  health_daily_nutrition:[],health_source_daily_metrics:[],health_body_composition:[],
  health_workouts:[],health_workout_exercises:[],health_workout_sets:[],
- health_polar_sessions:[{source_record_id:'polar-1',workout_date:'2026-12-31',duration_minutes:55,
+ health_polar_sessions:[{source_record_id:'polar-1',workout_date:'2026-12-31',duration_minutes:77.379,
   recorded_start:'2026-12-31T08:00:00-03:00',source_name:'Polar Flow'}],
+ health_workout_plans:[
+  {source_record_id:'plan-private',title:'Treino de força',status:'planned',plan_date:'2027-01-03',planned_content:'Supino reto, 3 séries de 8 repetições.',source:'LTS Health personal workout plan'},
+  {source_record_id:'plan-import',title:'Upper body workout',status:'planned',plan_date:'2026-12-22',planned_content:'Start time ___:___\nChest press 3 sets of 10 reps',source:'import'},
+  {source_record_id:'plan-archive',title:'FULL BODY',status:'planned',plan_date:'2026-08-12',planned_content:'FULL BODY — 12/08/2026 · Academia · ___:___\n\n5) Chest Press (Matrix)\n27kg x 12 / 41 x 10\nPolar: ____min / ____FC / ____kcal',source:'import'}
+ ],
  health_personal_goals:[{effective_from:'2026-01-01',calories_kcal:2600,protein_g:190,water_ml:3000}],
  health_meal_diary:[{entry_id:'a53c4ae2-9796-4f42-8578-08f1a70b40b0',user_id:'synthetic-review-user',
   kind:'meal',entry_date:'2027-01-01',created_at:'2027-01-01T11:18:00Z',meal_slot:'breakfast',photo_used:false,
@@ -46,17 +51,26 @@ for(let i=1;i<=732;i++){
  db.health_workouts.push({source_record_id:workout_source_record_id,workout_date,workout_type:'Musculação',
   is_canonical:true,record_status:'validated',location:'Academia Central',duration_minutes:55,source:'Diário'});
  if(i>60)continue;
- ['Supino reto','Remada baixa','Leg press'].forEach((exercise,j)=>{
+ const [muscle_group,moves,weights]=d===2?['Peito',['Supino reto','Voador','Supino inclinado'],[60,50,55]]:
+  d===4?['Costas',['Remada baixa','Puxada alta','Pulldown'],[40,55,20]]:
+  ['Pernas',['Leg press','Mesa flexora','Cadeira extensora'],[150,45,60]];
+ moves.forEach((exercise,j)=>{
   const exercise_source_record_id='exercise-'+i+'-'+j;
   db.health_workout_exercises.push({workout_date,workout_source_record_id,source_record_id:exercise_source_record_id,
-   exercise,machine:'Estação '+(j+1),muscle_group:['Peito','Costas','Pernas'][j],order_index:j+1});
+   exercise,machine:'Estação '+(j+1),muscle_group,order_index:j+1});
   for(let s=1;s<=3;s++)db.health_workout_sets.push({workout_date,workout_source_record_id,exercise_source_record_id,
-   source_record_id:exercise_source_record_id+'-'+s,set_index:s,phase:'working',weight:[60,70,150][j],
+   source_record_id:exercise_source_record_id+'-'+s,set_index:s,phase:'working',weight:weights[j],
    weight_unit:'kg',reps_numeric:10-s,rir:2,technique:'straight_set'});
  });
 }
 
-db.health_lab_results=['Glicose','Colesterol total','Triglicérides'].flatMap((biomarker,i)=>[30,92].map(d=>({source_record_id:'lab-'+i+'-'+d,collection_date:dateFor(d),biomarker,result_numeric:[84,139,119][i]+d%9,unit:'mg/dL',laboratory:'Laboratório Central'})));
+db.health_lab_results=['Marcador A','Marcador B','Marcador C','Marcador D'].flatMap((biomarker,i)=>[30,92].map(d=>{
+ const value=(d===30?[21,8,16,13]:[18,11,15,12])[i];
+ return {source_record_id:'lab-'+i+'-'+d,collection_date:dateFor(d),biomarker,result_numeric:value,
+  result_raw:String(value),unit:'u/L',laboratory:'Origem exemplo',method:'Método exemplo',reference_range:i===3?null:'10 a 20 u/L'};
+}));
+db.health_source_daily_metrics.push({metric_type:'polar_step_samples_count',source_family:'polar_flow',source_name:'Polar Flow · TEST_DEVICE',
+ source_record_id:'polar-steps',canonical_status:'candidate',unit:'count',sample_count:131,value:3175,metric_date:dateFor(0)});
 const apple={source_family:'health_auto_export',confidence:'authenticated_auto_export',canonical_status:'canonical'};
 db.health_source_daily_metrics.push(
  {...apple,source_record_id:'health_auto_export:old',metric_date:'2026-10-13',metric_type:'dietary_water_ml',value:500,unit:'mL'},
@@ -171,8 +185,8 @@ async function snap(name){
   return {width:document.documentElement.scrollWidth,hostWidth:root.scrollWidth,clipped,
    view:[innerWidth,innerHeight],title:root.querySelector('h1,h2,[role=heading]')?.textContent?.trim()||null};
  });
- const labels=name==='evolucao'?text.replace(/\b(?:0[1-9]|1[0-2])\/(?:2\d|3\d)\b/g,''):text;
- const marks=labels.replace(/\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])(?:\/\d{2,4})?\b/g,'').match(/\d+ *\/ *\d+|\*|\bS\d+\b|\b\w+_\w+\b/g)||[];
+ const labels=['evolucao','progresso-proximo'].includes(name)?text.replace(/\b(?:0[1-9]|1[0-2])\/(?:2\d|3\d)\b/g,''):text;
+ const marks=(name==='dados-leituras'?labels.replace('TEST_DEVICE',''):labels).replace(/\b(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])(?:\/\d{2,4})?\b/g,'').match(/\d+ *\/ *\d+|\*|\bS\d+\b|\b\w+_\w+\b/g)||[];
  const sample={name,...screen,marks:[...new Set(marks)].slice(0,15),pngSha256:hash(pic),bytes:pic.length};
  console.log(name,text.slice(0,48).replaceAll('\n',' '));
  log.checks.push(sample);
@@ -251,7 +265,158 @@ async function trends(){
  }
  for(const [key,unique] of Object.entries(charts))check(unique.size===calendar.length,key+': repeated chart');
 }
+async function align(el){
+ await el.evaluate(element=>{
+  element.scrollIntoView({block:'start',behavior:'instant'});
+  window.scrollBy({top:element.getBoundingClientRect().top-60,behavior:'instant'});
+ });
+}
+async function openSection(selector,name){
+ const node=host.locator(selector).first(),toggle=node.locator(':scope > summary');
+ check(await toggle.isVisible(),name+': disclosure missing');
+ if(!await toggle.isVisible())return '';
+ check(!await node.evaluate(x=>x.open),name+': must start collapsed');
+ await align(node);
+ await toggle.tap();
+ await page.locator(selector+'[open]').first().waitFor();
+ await align(node);
+ await snap(name);
+ const text=await node.innerText();
+ if(name==='plano-importados'){
+  const plans=node.locator('.tcImportedPlan');
+  check(await plans.count()===2,'all imported workouts available');
+  for(const [i,marker] of ['Membros superiores','Corpo inteiro'].entries()){
+   const session=plans.nth(i),toggle=session.locator(':scope > summary');
+   await toggle.tap();
+   await align(node);
+   await snap('plano-importado-'+(i+1));
+   const contents=await session.innerText();
+   check(contents.includes(marker)&&!/Start time|___|Chest Press|sets of/i.test(contents),'translated plan '+(i+1));
+   await toggle.tap();
+  }
+ }
+ if(name==='progresso-proximo'){
+  const question=await node.locator('.pgQuestion').innerText(),title=await toggle.locator('b').innerText();
+  const first=node.locator('[data-next-movement] strong').first();
+  check(question.trim()==='Próximo treino','progress headline');
+  check(await first.isVisible()&&(await first.innerText()).trim()===title.trim(),'progress first movement consistency');
+ }
+ await toggle.tap();
+ await page.locator(selector+':not([open])').first().waitFor({state:'attached'});
+ return text;
+}
+async function nutrition(){
+ const name='Omelete com pão';
+ const text=await host.innerText();
+ check((await host.locator('[data-meal-diary]').innerText()).split(name).length===2,'today food listed once in diary');
+ check(!await page.locator('#quickWater').isVisible(),'no top water shortcut');
+ check(await host.locator('[data-meal-diary]:visible').count()===1,'single diary');
+ const shortcuts=page.locator('[data-quick-add="700"]:visible,[data-card-water="700"]:visible');
+ check(await shortcuts.count()===1,'single water shortcut');
+ check(await host.locator('[data-nutrition-water]:visible').count()<=1,'single water card');
+ await align(host.locator('[data-meal-diary]'));
+ await snap('nutricao-dia');
+ const archive=host.locator('details[data-disclosure=nutrition-archive]');
+ await archive.locator(':scope > summary').tap();
+ await align(archive);
+ const back=host.locator('[data-current-meals]').first();
+ if(await back.isVisible())await back.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ await snap('nutricao-historico');
+ const current=host.locator('[data-current-meals]').first();
+ check(await current.isVisible(),'today archive shortcut');
+ if(await current.isVisible())check((await current.boundingBox()).y<height-104,'today archive shortcut in screenshot');
+ check(!(await archive.innerText()).includes(name)&&await host.locator('[data-meal-diary]').count()===1,'no duplicated archive list');
+ if(await current.isVisible()){
+  await current.tap();
+  await page.waitForTimeout(500);
+  const bounds=await host.locator('[data-meal-diary]').boundingBox();
+  check(bounds.y<height-80&&bounds.y+bounds.height>60,'link leads to journal');
+ }
+}
+async function progress(){
+ const block=host.locator('[data-answer="next"]');
+ const initial=await block.innerText();
+ const expanded=await openSection('[data-answer=next]','progresso-proximo');
+ const detail=expanded.replace(initial,'');
+ check(/leg press/i.test(initial)&&/150 kg/.test(initial),'first movement in summary');
+ check(/leg press/i.test(expanded)&&/150 kg/.test(expanded),'first exercise included');
+ check(/mesa flexora/i.test(detail)&&/45 kg/.test(detail),'second exercise included');
+ check(/extensora/i.test(detail)&&/60 kg/.test(detail),'third exercise included');
+ check(/repetiç/i.test(expanded),'repetitions labelled');
+ await goTrends('progresso-tendencias','7');
+}
+async function exams(){
+ const classes=[['outside',2],['within',1],['unknown',1]];
+ const highlights=host.locator('.ltsLabVerdictChanges');
+ check(await host.locator('.lrBasis').isVisible(),'lab criteria');
+ check(await highlights.isVisible(),'top changes');
+ const featured=await highlights.isVisible()?(await highlights.innerText()).match(/Marcador [A-D]/g)||[]:[];
+ const shown=[...featured];
+ for(const [tier,expected] of classes){
+  const row=host.locator('[data-tier="'+tier+'"]');
+  if(!await row.isVisible()){check(false,'missing lab category '+tier);continue;}
+  check(await row.locator(':scope > summary b').innerText()===String(expected),'lab count '+tier);
+  check(!/Marcador [A-D]/.test(await row.innerText()),'closed lab group '+tier);
+  const detail=await openSection('[data-tier='+tier+']','exames-'+tier);
+  const rows=detail.match(/Marcador [A-D]/g)||[];
+  shown.push(...rows);
+  const count=Number(detail.match(/(\d+) marcador(?:es)? já apare/)?.[1]||0);
+  check(count+rows.length===expected,'available measurements '+tier);
+ }
+ if(await highlights.isVisible()){
+  check(featured.length<=3&&shown.sort().join()==='Marcador A,Marcador B,Marcador C,Marcador D','unique markers across lab groups and highlights');
+  await align(highlights);
+  await snap('exames-destaques');
+  const first=highlights.locator('[data-lab-summary-marker]').first();
+  await first.tap();
+  const result=host.locator('.ltsLabsHero');
+  await result.waitFor();
+  await align(result);
+  await snap('exames-marcador');
+  check((await result.innerText()).toUpperCase().includes(featured[0].toUpperCase()),'highlight leads to correct history');
+  check(await host.locator('#productLabsHistory').isVisible(),'measurement history');
+  await host.locator('[data-lab-dismiss]').first().tap();
+  await highlights.waitFor();
+ }
+}
+async function goTrends(name,period){
+ const link=host.locator('[data-route=tendencias][data-trends-window="'+period+'"]:visible').first();
+ check(await link.isVisible(),name+': trends link');
+ if(!await link.isVisible())return;
+ await link.tap();
+ await host.locator('[data-trend-card=energy]').waitFor();
+ check(new URL(page.url()).hash===(period==='7'?'#tendencias':'#tendencias/'+period),name+': route');
+ check(await topNav('tendencias').evaluate(el=>el.classList.contains('active')),name+': active navigation');
+ await snap(name);
+ check(await host.locator('[data-trend-period="'+period+'"][aria-pressed=true]').isVisible(),name+': selected period');
+}
+async function report(){
+ const kpis=host.locator('[data-report-kpi]:visible,.ltsReportKpi:visible');
+ check(await kpis.count()===0,'reports should not repeat trend cards');
+ check(await host.locator('[data-report-scope]').isVisible(),'report scope');
+ check(await host.locator('[data-report-coverage]:visible').count()===3,'weekly coverage');
+ await goTrends('relatorios-tendencias','7');
+ await topNav('mais').tap();
+ await moreNav('analise').tap();
+ await host.locator('#calendar-mode-month').tap();
+ await host.locator('#calendar-mode-month[aria-pressed=true]').waitFor();
+ await snap('relatorios-mes');
+ check(await host.locator('[data-report-coverage]:visible').count()===3&&await kpis.count()===0,'monthly report coverage without KPIs');
+ await goTrends('relatorios-mes-tendencias','1m');
+}
+async function plans(){
+ const panel=host.locator('#personalWorkoutPlans');
+ const text=await panel.innerText();
+ check(text.includes('Treino de força')&&text.includes('03/01/2027'),'personal plan available');
+ check(!/FULL BODY|Upper body workout|____|Start time/.test(text),'archived text absent on plan');
+ await openSection('details[data-disclosure=training-imported-plans]','plano-importados');
+ await openSection('details[data-disclosure=training-plan-comparison]','plano-comparacao');
+}
 async function sources(){
+ const main=await host.innerText();
+ check(!/131 amostras|TEST_DEVICE|77,4 min/.test(main),'raw Polar diagnostics hidden');
+ const detail=await openSection('details[data-disclosure=polar-reading-details]','dados-leituras');
+ check(/131/.test(detail),'Polar sample count available in disclosure');
  const fresh=host.locator('[data-freshness=waiting] [data-source-age]');
  const water=host.locator('[data-source-water-through]').first();
  const stamp=await host.locator('[data-source-as-of]').innerText();
@@ -267,12 +432,28 @@ async function sources(){
 }
 async function train(){
  await page.locator('[data-training-coach]').waitFor();
+ const recent=host.locator('[data-training-recent] .tcSessionRow[data-depth-workout]:visible');
+ check(await recent.count()===3,'three recent sessions listed');
+ check(await host.locator('.ltsRefSessionOverview:visible,[data-coach-latest][open]').count()===0,'no session expanded initially');
  for(const [selector,name] of [['[data-coach-groups]','grupos'],['details[data-disclosure=coach-progress]','progresso-exercicios']]){
   const group=page.locator(selector+' > summary');
+  await align(group);
   await group.tap();
   await page.locator(selector+'[open]').waitFor();
   await snap(name);
   await group.tap();
+ }
+ if(await recent.count()){
+  await recent.first().tap();
+  await host.locator('.ltsRefSessionOverview').first().waitFor();
+  check(!await host.locator('[data-training-coach]').isVisible(),'session in own screen');
+  await snap('treino-selecionado');
+  await topNav('nutricao').tap();
+  await host.locator('[data-nutrition-verdict]').waitFor();
+  await topNav('treinos').tap();
+  await host.locator('[data-training-coach]').waitFor();
+  log.returnToTraining={recent:await recent.count(),activeSession:await host.locator('.ltsRefSessionOverview:visible,[data-coach-latest][open]').count()};
+  check(log.returnToTraining.recent===3&&!log.returnToTraining.activeSession,'return to training starts on session list');
  }
  for(const [selector,view,name] of [
   ['#training-tab-exercises','exercises','exercicios'],['#training-tab-history','history','historico'],['#training-tab-plan','plan','plano'],
@@ -281,6 +462,7 @@ async function train(){
   await page.locator(selector).first().tap();
   await page.locator('[data-training-view="'+view+'"]').waitFor();
   if(name)await snap(name);
+  if(view==='plan')await plans();
  }
 }
 try{
@@ -299,7 +481,11 @@ try{
   await page.locator('body[data-product-route="'+route+'"]').waitFor();
   if(route==='tendencias'&&!baseUI)await trends();
   else await snap(route);
+  if(route==='nutricao')await nutrition();
   if(route==='treinos')await train();
+  if(route==='evolucao')await progress();
+  if(route==='saude')await exams();
+  if(route==='analise')await report();
   if(route==='dados'&&!baseUI)await sources();
  }
  await Promise.all(assets);

@@ -252,9 +252,17 @@ export function labCollectionSummary(groups){
     const current=single(latest),previous=previousDate?single(onDay(previousDate)):null;
     const item={key:group.key,label:group.label,position:'unknown',movement:null};
     markers.push(item);
-    if(!current)continue;
+    if(!current){
+      item.reason=latest.length>1?'Mais de um resultado na mesma coleta':'Registros divergentes';
+      continue;
+    }
     const reading=labResultReading(current);
-    if(!reading.markerKnown)continue;
+    if(!reading.markerKnown){item.reason='Nome do marcador não identificado';continue;}
+    if(reading.referencePosition==='unknown'){
+      item.reason=reading.exactValue==null?'Sem valor numérico exato':
+        !reading.reference?'Faixa ausente no registro':!knownLabMetadata(reading.unit)?'Unidade não identificada':
+        'Não foi possível aplicar uma única faixa do laudo';
+    }
     item.label=displayMarker(reading.biomarker);
     item.position=reading.referencePosition;
     item.current=reading.exactValue;item.unit=reading.unit;

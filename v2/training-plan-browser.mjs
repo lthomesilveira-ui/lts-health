@@ -26,7 +26,10 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   assert.match(await page.locator('[data-coach-live]').innerText(),/27\/01.*02\/02.*inclui hoje/);
   const weekText='Últimos 7 dias encerrados · 26/01 a 01/02/2026';
   assert.equal(await page.locator('[data-coach-week],[data-coach-pace],.v2TrainWeek').count(),0);
-  await page.locator('[data-depth-training-view="plan"]').click();await page.waitForSelector('[data-training-plan-state="ready"]');
+  await page.locator('#training-tab-plan').click();
+ const comparison=page.locator('[data-disclosure="training-plan-comparison"]');
+ if(!await comparison.evaluate(el=>el.open))await comparison.locator(':scope > summary').click();
+ await page.waitForSelector('[data-training-plan-state="ready"]');
   await openOriginal('training-plan',trainingId);
   assert.equal(await page.locator('.planReviewExercise').count(),2);assert.match(await page.locator('.planReviewExercise').first().innerText(),/2 séries de trabalho/);assert.match(await page.locator('.planReviewExercise').first().innerText(),/10 · 6/);
   await page.evaluate(()=>{document.getElementById('screenHost').scrollTop=0;});await page.screenshot({path:`${dir}/${engine}-${width}-plan-entry.png`,fullPage:true});

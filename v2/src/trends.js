@@ -131,9 +131,9 @@ export function renderTrends(){
     </div>
     <div class="trendCards">${cards.map(item=>card(item,model)).join('')}</div>
     <div class="trendRule">
-      Variação entre os valores exibidos. Sono por noite registrada. Peso mais recente.
-      Calorias e proteína só têm média com todos os dias registrados.
-      ${step===1?'Gráficos diários.':'Gráficos em grupos de até '+step+' dias.'}
+      Variação entre valores exibidos. Sono por noite registrada.
+      Médias de calorias e proteína exigem todos os dias.
+      ${step===1?'Gráficos diários.':'Grupos de até '+step+' dias.'}
     </div>
   </section>`;
 }

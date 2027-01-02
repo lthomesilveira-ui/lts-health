@@ -120,7 +120,7 @@
  #screenHost .trendOptions{grid-template-columns:repeat(3,minmax(0,1fr))}
  #app #screenHost .ltsTrends{gap:7px}
  #screenHost .trendCards{gap:7px}
- #screenHost .trendCard{padding:9px 13px;border-radius:17px}
+ #screenHost .trendCard{padding:8px 13px;border-radius:17px}
  #screenHost .trendReading{gap:1px}
  #screenHost [data-trend-value]{font-size:24px;line-height:29px}
  #screenHost .trendChange{gap:6px;row-gap:1px;letter-spacing:-.01em}
@@ -131,6 +131,7 @@
  #screenHost .trendName span{font-size:12px}
  #screenHost .trendPlot span{font-size:12px}
  #screenHost [data-trend-card=sleep] .trendChange{gap:7px;row-gap:0}
+ #screenHost [data-trend-card=sleep] .trendPlot span:not(.trendEmpty){width:max-content;max-width:130px;padding-inline:4px}
 }
 @media(max-width:369px){
  #screenHost .trendCard{padding-inline:10px}

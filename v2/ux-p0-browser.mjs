@@ -103,7 +103,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await snapshot('week');
     await page.locator('.wkLink[data-week-id="session-21"]').click();
     await page.locator('.wkExercise [data-work-set-change]').first().waitFor();
-    assert.match(await page.locator('.wkExercise [data-work-set-change]').first().innerText(),/vs\. anterior: \+1 rep · subiu/);
+    assert.match(await page.locator('.wkExercise [data-work-set-change]').first().innerText(),/Mudança desde a série anterior · \+1 repetição · subiu/);
     await snapshot('exercise');
     await page.locator('[data-week-back]').click();
     await page.locator('[data-current-weight]').click();
@@ -227,11 +227,11 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     await page.locator('[data-trend-period="28"][aria-pressed="true"]').waitFor();
     await snapshot('trends-28');
     await page.goto(base+'#analise');
-    await page.locator('[data-report-kpi=protein]').first().waitFor();
+    await page.locator('[data-report-coverage=protein]').first().waitFor();
     await snapshot('report');
     await checkNoFraction();
-    for(const k of ['energy','protein'])assert.equal(await page.locator('[data-report-kpi='+k+'] b').first().innerText(),week[k].split(' ')[0]);
-    assert.match(await page.locator('[data-report-kpi=water]').first().innerText(),/1.400/);
+    for(const k of ['energy','protein'])assert.equal((await page.locator('[data-calendar-metric='+k+'] .ltsCalendarMetricValue').first().textContent()).split(' ')[0],week[k].split(' ')[0]);
+    assert.match(await page.locator('[data-calendar-metric=water] .ltsCalendarMetricValue').first().textContent(),/1.400/);
     await page.goto(base+'#hoje');
     await page.locator('.wkGap').first().waitFor();
     await checkWeeklyAgreement(page);
