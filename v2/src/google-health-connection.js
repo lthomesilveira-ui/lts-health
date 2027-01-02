@@ -21,9 +21,24 @@ function isCurrent(entry) {
 }
 
 async function invoke(body) {
-  const {data, error} = await sb.functions.invoke('health-google-connection', {body});
-  if (error || !data || data.error) throw Error('Google Health unavailable');
-  return data;
+  // Bound slow or unreachable connections, including SDKs that ignore abort.
+  const controller = new AbortController();
+  let timer;
+  try {
+    const expiry = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(Error('Google Health timed out'));
+      }, body.action === 'status' ? 15000 : 45000);
+    });
+    const {data, error} = await Promise.race([
+      sb.functions.invoke('health-google-connection', {body, signal:controller.signal}), expiry
+    ]);
+    if (error || !data || data.error) throw Error('Google Health unavailable');
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function updateStatus(entry) {
@@ -224,6 +239,7 @@ export function checkGoogleHealthConnection({initialRead = false} = {}) {
     entry.status = null;
     await updateStatus(entry);
     if (isCurrent(entry) && initialRead && entry.status.configured && entry.status.connected &&
+        entry.status.last_error !== 'authorization_expired' &&
         consumeReturn(entry) && !entry.status.last_attempt_at && !entry.status.last_read_at) {
       await readHydration(entry);
     }
@@ -244,6 +260,7 @@ export function actOnGoogleHealth(action, requestedPeriod) {
     }, 'Não foi possível abrir a autorização do Google agora.');
   }
   if (!entry.status.connected) return;
+  if (entry.status.last_error === 'authorization_expired' && action !== 'disconnect') return;
   if (action === 'inspect-hydration-methods' || action === 'inspect-methods-period') {
     if (action === 'inspect-methods-period') entry.period = {from: requestedPeriod?.from || '', lastDay: requestedPeriod?.lastDay || ''};
     return run(entry, () => inspectWaterMethods(entry, action === 'inspect-methods-period' ? entry.period : undefined), 'Não foi possível comparar as outras leituras de água agora.');
@@ -277,17 +294,21 @@ export function actOnGoogleHealth(action, requestedPeriod) {
   }
 }
 
+export function googleHealthNeedsRenewal() {
+  const status=activeConnection()?.status;
+  return Boolean(status?.configured && status.last_error === 'authorization_expired');
+}
+
 export function renderGoogleHealthConnection() {
   const entry = activeConnection();
   if (!entry) return '';
   const status = entry.status;
-  const reconnect = status?.last_error === 'authorization_expired';
+  const reconnect = googleHealthNeedsRenewal();
   const label = !status ? (entry.pending ? 'Verificando' : 'A verificar')
     : reconnect ? 'Autorização expirada'
     : status.connected ? 'Conta autorizada'
     : status.configured ? 'Conta não conectada' : 'Integração indisponível';
   const statusMessage = !status ? 'Verifique a conexão para consultar a situação da conta.'
-    : reconnect ? 'A autorização precisa ser renovada para voltar a consultar os registros.'
     : status.connected ? 'A autorização da conta e o recebimento de água são conferidos separadamente.'
     : status.configured ? 'A conta Google ainda não foi conectada. Nenhum recebimento de água foi confirmado por esta conexão.'
     : 'A integração Google ainda não está disponível. Os registros de água já existentes continuam no aplicativo.';
@@ -309,6 +330,16 @@ export function renderGoogleHealthConnection() {
   const disabled = entry.pending ? ' disabled' : '';
   const selected = entry.period || googleHealthReadWindow();
   const button = (action, caption) => `<button type="button" data-google-health-action="${action}"${disabled}>${caption}</button>`;
+  if (reconnect) {
+    const last = stamp(status.last_read_at);
+    return `<section class="card sectionGap ltsConnections" data-google-health data-google-expired aria-labelledby="google-health-title" aria-busy="${Boolean(entry.pending)}">
+      <div class="sourceStatusTop"><h2 id="google-health-title">Google Health</h2><span class="pill">${label}</span></div>
+      <p>${last ? 'Última conferência de água em ' + esc(last) + ' (Brasília).' : 'Nenhuma conferência de água confirmada.'}
+      ${scheduledPending ? 'A tentativa automática de ' + esc(scheduledAttempt) + ' não confirmou uma nova leitura.' : ''}</p>
+      <p role="status">${esc(entry.message || (entry.pending ? 'Abrindo a autorização do Google…' : 'Renove a autorização para retomar as consultas de água.'))}</p>
+      <div class="googleHealthActions">${button('authorize','Autorizar novamente')}</div>
+    </section>`;
+  }
   return `<section class="card sectionGap ltsConnections" data-google-health aria-labelledby="google-health-title" aria-busy="${Boolean(entry.pending)}">
     <div class="sourceStatusTop"><h2 id="google-health-title">Google Health</h2><span class="pill">${label}</span></div>
     <p>Consulte a água registrada no Google Health. A origem é conferida antes de incluir os valores nos totais.</p>
@@ -319,12 +350,12 @@ export function renderGoogleHealthConnection() {
       ${scheduledAt && scheduledValid ? `<p>De ${fmtDate(scheduledPeriod.from)} a ${fmtDate(scheduledPeriod.lastDay)}, ${scheduled.empty ? 'o Google não retornou registros de água. Dias sem registro continuam sem informação.' : `${countLabel(scheduled.observations, 'registro de água recebido', 'registros de água recebidos')} para conferir a origem; os totais não foram alterados.`}</p>` : ''}
     </div>` : ''}
     <div class="googleHealthActions">
-      ${status?.configured && (!status.connected || reconnect) ? button('authorize', reconnect ? 'Autorizar novamente' : 'Conectar Google Health') : ''}
-      ${status?.connected && !reconnect ? button('read', 'Conferir água dos últimos 30 dias') : ''}
+      ${status?.configured && !status.connected ? button('authorize', 'Conectar Google Health') : ''}
+      ${status?.connected ? button('read', 'Conferir água dos últimos 30 dias') : ''}
       ${status?.connected ? button('disconnect', 'Desconectar do LTS Health') : ''}
       ${!status?.configured ? button('check', 'Verificar Google Health') : ''}
     </div>
-    ${status?.connected && !reconnect ? `<details class="googleHealthPeriod"><summary>Consultar outro período</summary>
+    ${status?.connected ? `<details class="googleHealthPeriod"><summary>Consultar outro período</summary>
       <p>Inclui a data final, com até 31 dias por consulta. Dias sem registro continuam sem informação.</p>
       <div class="googleHealthPeriodFields">
         <label>Data inicial<input type="date" data-google-health-from value="${esc(selected.from)}"${disabled}></label>
@@ -333,13 +364,13 @@ export function renderGoogleHealthConnection() {
       <p>Para comparar a disponibilidade entre as leituras do Google, escolha até 7 dias.</p>
       ${button('inspect-methods-period', 'Comparar disponibilidade neste período')}
     </details>` : ''}
-    ${status?.connected && !reconnect ? `<details class="googleHealthSourceCheck"><summary>Conferir disponibilidade da água</summary>
+    ${status?.connected ? `<details class="googleHealthSourceCheck"><summary>Conferir disponibilidade da água</summary>
       <p>Use quando a água aparecer no Google, mas não chegar por esta conexão. Compara o período recente com os últimos registros disponíveis, sem alterar os totais.</p>
       ${button('inspect-hydration', 'Conferir disponibilidade no Google')}
       <p>Se a diferença continuar, compare também os registros entre fontes, os totais por dia e os intervalos de 24 horas dos últimos 7 dias.</p>
       ${button('inspect-hydration-methods', 'Comparar outras leituras de água')}
     </details>` : ''}
-    ${status?.connected && !reconnect ? `<details class="googleHealthSourceCheck"><summary>Comparar chegada da alimentação</summary>
+    ${status?.connected ? `<details class="googleHealthSourceCheck"><summary>Comparar chegada da alimentação</summary>
       <p>Consulta os últimos 7 dias de alimentação no Google para distinguir esse envio do de água. Não importa refeições nem altera os totais.</p>
       ${button('inspect-nutrition', 'Conferir alimentação no Google')}
     </details>` : ''}

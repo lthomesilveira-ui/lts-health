@@ -157,7 +157,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.evaluate(()=>window.__reviewWrites.length),0);
     assert.equal(await energy.locator('[data-kcal=intake] strong').innerText(),'1.100');
     assert.equal(await energy.locator('[data-kcal=goal] b').innerText(),'2.000');
-    assert.match(await energy.textContent(),/Energia · kcal.*Faltam 900 kcal/);
+    assert.match(await energy.textContent(),/Energia.*Comeu1\.100kcal.*Faltam 900 kcal/);
     assert.match(await protein.textContent(),/85 de 131 g/);
     assert.match(await home.locator('[data-today-verdict]').innerText(),/Faltam cerca de 46 g de proteína/);
     assert.equal(((await home.innerText()).match(/46 g/g)||[]).length,1);
@@ -185,7 +185,7 @@ for(const [width,height] of [[390,844],[320,650],[1440,900]]){
     assert.equal(await page.locator('#pgDialog [name="skeletal_muscle_mass_kg0"]').inputValue(),'34,5');
     await page.locator('#pgDialog [data-clear]').click();
     assert.equal(await page.locator('.wkWaterWeekly').count(),0);
-    assert.match(await page.locator('.wkClosed [data-week-id="water"]').textContent(),/1.400 mL.*1\/7/);
+    assert.match(await page.locator('.wkClosed [data-week-id="water"]').textContent(),/1\.400 mL.*1 de 7/);
     if(!await page.locator('[data-disclosure="daily-tasks"]').evaluate(el=>el.open))await page.locator('[data-disclosure="daily-tasks"] > summary').click();
     await page.locator('.wkReferences summary').click();
     assert.equal(await page.locator('#ref-protein_g').inputValue(),'130,5','editor retains the exact reference');

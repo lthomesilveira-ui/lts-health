@@ -35,7 +35,7 @@ import {renderRecoveryDepth} from './recovery-layout-v2.js';
 import {mountEvidencePanels} from './evidence-priority.js';
 import {openEntry,setupEntryController} from './entry.js';
 import {closeProgressPhotos,setupProgressPhotos,syncProgressPhotosSession} from './progress-photos.js';
-import {checkPolarConnection,actOnPolar,resetPolarConnection} from './polar-connection.js';
+import {checkPolarConnection,actOnPolar,resetPolarConnection,checkDiary} from './polar-connection.js';
 import {checkAutoExportConnection,actOnAutoExport,copyAutoExport,resetAutoExportConnection} from './health-auto-export-connection.js';
 import {checkGoogleHealthConnection,actOnGoogleHealth,resetGoogleHealthConnection} from './google-health-connection.js';
 import {downloadIntegratedSummary} from './integrated-review-view.js';
@@ -44,11 +44,55 @@ import {isConfirmedFleuryUpload} from './fleury-preview.js';
 import {navigationState,canNavigateBack} from './navigation-history.js';
 
 import {waterAction} from './native-water.js';
-import {loadWeek,clearWeek} from './week-data.js';
+import {loadWeek,clearWeek,recheckWeekDiary} from './week-data.js';
 import {renderWeek} from './week-view.js';
 import {localDay,periods,shift} from './week-model.js';
 import {bindInsightLinks} from './insight-protocol.js';
 
+// Visible Home only. Read the existing status row, never request a provider
+// sync from this timer. Ignore late results after logout or day navigation.
+let checkingDaily=false,firstDayMs=null;
+async function checkDailyResult(){
+  const week=state.week,owner=state.session?.user?.id;
+  const active=()=>owner&&week?.owner===owner&&week===state.week&&state.session?.user?.id===owner&&
+    weeklyRoute()&&!state.ui.diaryDay&&!state.ui.weekPane&&!document.hidden;
+  if(checkingDaily||!active())return;
+  checkingDaily=true;
+  try{
+    if(week.diaryBounds?.end!==localDay()){await refreshWeek();return;}
+    const latest=await checkDiary(owner);
+    if(!active()||week.status.total==='loading')return;
+    const last=state.polarConnection?.diary;
+    const changed=latest?.checked_at&&(!last?.checked_at||Date.parse(latest.checked_at)>Date.parse(last.checked_at));
+    if(changed&&state.polarConnection)state.polarConnection.diary=latest;
+    if(changed||week.status.total==='error'||!week.readAt.total||
+       Date.parse(latest?.checked_at)>Date.parse(week.readAt.total)||Date.now()-Date.parse(week.readAt.total)>30*60000){
+      await recheckWeekDiary('total',owner);
+    }
+  }finally{checkingDaily=false;}
+}
+// Local navigation timing only. Do not send or persist any performance data.
+function noteDayLoad(host){
+  const initial=!location.hash||location.hash==='#hoje';
+  const ready=()=>host.querySelector('.dayEnergy [data-net="intake"]')?.textContent?.match(/[0-9]/)&&
+    ['nutrition','mealEntries','total'].every(k=>state.week?.status[k]==='ready');
+  function show(){
+    const target=host.querySelector('.daySettings');
+    if(!target||firstDayMs==null||target.querySelector('[data-day-load]'))return;
+    const footer=document.createElement('small');
+    footer.className='areaDay';
+    footer.dataset.dayLoad=firstDayMs;
+    footer.textContent='Dados do dia na tela em '+firstDayMs.toLocaleString('pt-BR')+' ms';
+    target.append(footer);
+  }
+  if(firstDayMs!=null){show();return;}
+  if(!initial||!ready())return;
+  requestAnimationFrame(()=>{
+    if(firstDayMs!=null||!ready()||document.hidden)return;
+    firstDayMs=Math.round(performance.now());
+    show();
+  });
+}
 function weeklyRoute(){return !fixtureMode&&state.route==='hoje'&&state.ui.weekPane?.kind!=='legacy';}
 function refreshWeek(refresh=false){
   const redraw=()=>{if(weeklyRoute()){
@@ -165,7 +209,7 @@ function settleRouteScroll(route){
 function setRoute(route,{replace=true}={}){
   if(route==='nutricao'&&location.hash==='#buscar-alimento'&&!fixtureMode)pendingFoodSearch=true;
   else if(route!=='nutricao')pendingFoodSearch=false;
-  if(route==='mais'){$('moreSheet').classList.remove('hidden');return;}
+  if(route==='mais'){$('moreDay').textContent='Hoje · '+localDay().split('-').reverse().join('/');$('moreSheet').classList.remove('hidden');return;}
   if(!routes.has(route))route='hoje';
   if(!fixtureMode&&route==='nutricao')state.ui.nutritionPeriod='7';
   if(route!=='dados')state.ui.sourceFocus=null;
@@ -280,7 +324,7 @@ function render(){
     else if(host.querySelector('#confirmReferences'))referenceDraft=null;
     const pending=host.querySelector('#confirmReferences button:disabled');
     host.innerHTML=renderWeek();
-    collectReadingNotes(host,'hoje');
+    collectReadingNotes(host,'hoje');noteDayLoad(host);
     const form=host.querySelector('#confirmReferences');
     if(referenceDraft&&(referenceDraft.owner!==state.session?.user?.id||form&&referenceDraft.day!==form.dataset.day))referenceDraft=null;
     if(form&&referenceDraft)form.closest('details').open=true;
@@ -633,7 +677,7 @@ function bindStaticEvents(){
     const evidenceButton=event.target.closest('[data-evidence-route]');if(evidenceButton){event.preventDefault();setRoute(evidenceButton.dataset.evidenceRoute,{replace:false});return;}
     const trendPeriod=event.target.closest('button[data-trend-period]');
     if(trendPeriod&&state.route==='tendencias'){
-      state.ui.trendPeriod=Number(trendPeriod.dataset.trendPeriod)===28?28:7;
+      state.ui.trendPeriod=trendPeriod.dataset.trendPeriod;
       render();
       document.getElementById('trendPeriod'+state.ui.trendPeriod)?.focus({preventScroll:true});
       return;
@@ -810,6 +854,11 @@ function bindStaticEvents(){
 const refreshWater=op=>diaryCommitted('waterEntries',op,scheduleRender);
 async function boot(){
   watchDiaries(scheduleRender);
+  if(!fixtureMode){
+    setInterval(checkDailyResult,60000);
+    document.addEventListener('visibilitychange',checkDailyResult);
+    window.addEventListener('pageshow',checkDailyResult);
+  }
   setupQuickWater({refreshWeek,refreshWater,render,scheduleRender,ensureRouteData,setRoute});
   bindStaticEvents();setupEntryController({onSaved:async()=>{
     // A new workout can affect the active day, Treinos and Tendências.

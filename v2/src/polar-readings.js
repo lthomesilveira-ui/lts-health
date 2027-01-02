@@ -24,7 +24,7 @@ const diaryMessages={
   date_mismatch:'Data ou leitura divergente no diário',
   no_reading:'Polar sem total confirmado',
   save_error:'Falha ao salvar o gasto no Health',
-  partial:'Polar consultado · leitura incompleta',
+  partial:'Polar consultado · falta um total diário',
   ok:'Conferência diária concluída',
   unavailable:'Falha ao consultar a rotina diária'
 };
@@ -72,7 +72,7 @@ export function polarReadings(data,status,s,today=localDay()){
     ${slot('steps','Passos',steps&&n(steps.value)+' passos',steps&&[day(steps.metric_date)+' · '+n(steps.sample_count)+' amostras',received(steps)]||[],error||stepsIssue)}
     ${slot('training','Treino',workout&&(workout.duration_minutes>0?n(workout.duration_minutes,1)+' min':'Duração indisponível'),
       workout&&[day(workout.workout_date)+(time?' às '+time:'')+' · '+count+(count===1?' sessão':' sessões')+' no dia',received(workout)]||[],unavailable('polarSessions')||issue)}
-    ${slot('sleep','Sono',sleep&&duration(sleep.value),sleep&&[day(sleep.metric_date)+' · '+(apple?'Apple Saúde / Polar':'Polar Flow')+' · '+coverage+'/7 dias',received(sleep)]||[],error||(!apple&&issue))}
+    ${slot('sleep','Sono',sleep&&duration(sleep.value),sleep&&[day(sleep.metric_date)+' · '+(apple?'Polar via Apple Saúde':'Polar Flow')+' · '+coverage+' de 7 noites',received(sleep)]||[],error||(!apple&&issue))}
     ${slot('total','Gasto total',source&&n(last.value)+' kcal',[
       source&&(synced?synced:day(last.date))+(last.partial?' · parcial':' · fechado'),
       source&&!synced&&received(source),

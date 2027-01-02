@@ -150,7 +150,7 @@ export async function runDepthChecks(page,{appUrl,supabaseUrl,supabaseKey,eviden
     const expected=metric.points.filter(p=>p.eligible===true&&p.date>=m.bounds.start&&p.date<=m.bounds.closedEnd&&p.date<m.today&&!p.open&&!p.ambiguous&&!p.knownPartial&&!p.excludeFromClosedMeans&&!p.reviewInvalid&&typeof p.value==='number'&&Number.isFinite(p.value)&&p.value>=0).map(p=>p.date).sort();
     const actual=Array.from(card.querySelectorAll('[data-calendar-plot-date]')).map(p=>p.dataset.calendarPlotDate).sort();
     const origin=metric.source?sourceDisplayLabel(metric.source,metric.sources):null;
-    return{present:true,mean,coverage:metric.coverageUnavailable?coverage==='Cobertura indisponível':coverage===`${metric.count}/${metric.expectedDays} dias encerrados com valor`,dates:JSON.stringify(actual)===JSON.stringify(expected),origin:!origin||card.querySelector('.ltsCalendarSource')?.textContent.includes(origin),unit:metric.unit==='h',selector:!!card.querySelector('#calendar-source-sleep')};
+    return{present:true,mean,coverage:metric.coverageUnavailable?coverage==='Cobertura indisponível':coverage===`${metric.count} de ${metric.expectedDays} dias encerrados com valor`,dates:JSON.stringify(actual)===JSON.stringify(expected),origin:!origin||card.querySelector('.ltsCalendarSource')?.textContent.includes(origin),unit:metric.unit==='h',selector:!!card.querySelector('#calendar-source-sleep')};
   });
   check(Object.values(sleepReport).every(Boolean),'sleep report lost its recorded value, date, unit, source or coverage');
   const loadLink=page.locator('[data-report-exercise]').first();

@@ -29,7 +29,7 @@ assert.equal(state.ui.homePeriod,'90');assert.equal(compositionModel().period,'3
 assert.equal(compositionModel().recent.length,1);assert.equal(labsModel().recent.length,3,'each domain retains a different explicit window');
 assert.deepEqual(state.data,original,'period controls cannot mutate records');
 state.data.body=state.data.body.slice(-1);state.data.labs=state.data.labs.slice(-1);state.ui.productCompositionPeriod='90';state.ui.productLabPeriod='90';
-assert.equal(compositionModel().latest,null);assert.equal(labsModel().item,null);assert.doesNotMatch(renderProductComposition(),/Última medição inequívoca no período/);assert.match(renderProductLabs(),/Nenhum resultado laboratorial nesta janela/);
+assert.equal(compositionModel().latest,null);assert.equal(labsModel().item,null);assert.doesNotMatch(renderProductComposition(),/Última medição inequívoca no período/);assert.match(renderProductLabs(),/Sem resultados no período selecionado/);
 assert.match(renderProductLabs(),/data-value="all"/);
 state.ui.productCompositionPeriod='all';state.ui.productLabPeriod='all';
 assert.equal(compositionModel().recent.length,1);assert.equal(labsModel().recent.length,1,'old observations remain available only after an explicit full-history choice');

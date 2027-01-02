@@ -123,9 +123,9 @@ function energyCard(store,week,refs,headline){
     m.today.ambiguous||m.today.mealPending?'Confira o diário':m.incomplete?'Total parcial':'Sem registro';
   function column(key,label,n,tag='b'){
     return '<span class="dayKcalCell" data-kcal="'+key+'"><span>'+label+'</span><'+tag+
-      ' data-net="'+key+'"'+(n.toLowerCase()==='pendente'?' class="waiting"':'')+'>'+n+'</'+tag+'></span>';
+      ' data-net="'+key+'"'+(n.toLowerCase()==='pendente'?' class="waiting"':'')+'>'+n+'</'+tag+'>'+(/[0-9]/.test(n)?'<small class="energyUnit">kcal</small>':'')+'</span>';
   }
-  const today=button('metric','<span class="dayKcalNote"><span>Energia · kcal'+previewTag(refs,'calories_kcal')+'</span><span>'+(conflict||store.status.total!=='ready'?missing:source)+'</span></span>'+
+  const today=button('metric','<span class="dayKcalNote"><span>Energia'+previewTag(refs,'calories_kcal')+'</span><span>'+(conflict||store.status.total!=='ready'?missing:source)+'</span></span>'+
     '<span class="dayKcalRow" data-net-date="'+week.today+'">'+column('intake','Comeu',printed(eaten),'strong')+
     (goal!=null?column('goal','Meta',printed(goal)):'')+secondPair+'</span>'+
     (goal>0&&confirmed?indicator(100*eaten/goal):'')+
@@ -164,13 +164,13 @@ function previewTag(refs,field){
 function metricCard(m,store,refs,headline){
   const total=m.points.length;
   if(m.status==='error'&&!m.count&&!refs)return '';
-  const body=refs?dailyValue(m,refs,m.today,headline):`<strong>${m.value!=null?fmt(m.key,m.value):empty(m.status)}</strong><small>Média · ${m.count}/${total} dias com dados${m.incomplete?' · parcial':''}</small>`;
+  const body=refs?dailyValue(m,refs,m.today,headline):`<strong>${m.value!=null?fmt(m.key,m.value):empty(m.status)}</strong><small>Média · ${m.count} de ${total} dias com dados${m.incomplete?' · parcial':''}</small>`;
   return body?button('metric',`<span class="dayLabel">${refs&&m.key==='protein'?icon('protein'):''}${m.key==='energy'?'<span aria-label="Calorias consumidas">Calorias</span>':metrics[m.key][0]}${previewTag(refs,metrics[m.key][3])}</span>${body}`,(refs?'today-':'')+m.key,'wkCard'):'';
 }
 function workoutsCard(t,store,bounds){
   const status=store.status.workouts,rows=t.sessions;
   if(status==='error'&&!rows.length)return '';
-  return button('sessions',`<span>Treinos</span><strong>${rows.length?quantity(rows.length,'sessão','sessões'):empty(status)}</strong><small>${t.days}/${bounds.days} dias com treino</small>`,'closed','wkCard');
+  return button('sessions',`<span>Treinos</span><strong>${rows.length?quantity(rows.length,'sessão','sessões'):empty(status)}</strong><small>${t.days} de ${bounds.days} dias com treino</small>`,'closed','wkCard');
 }
 function dailyActivity(store,day,weight){
   const workout=day.sessions[0],rows=day.sessions.length;
@@ -189,6 +189,11 @@ function dailyActivity(store,day,weight){
       ${icon('weight')}<span>${weight?'<span>Peso de hoje</span><strong>'+fmtNum(weight.weight_kg,1,2)+' kg</strong>':'<strong>Registrar peso</strong>'}</span>
       ${weight?icon('arrow'):'<span class="dayRegister" aria-hidden="true">+</span>'}</button>
   </section>`;
+}
+function appVersion(){
+  const build=globalThis.document?.querySelector?.('meta[name="lts-build"]')?.content;
+  const version=build&&/^health-integrated-\d{8}(\.\d+)$/.exec(build)?.[1];
+  return version?'<small class="dayVersion" data-app-version>Versão 2'+esc(version)+'</small>':'';
 }
 function daySelector(date,today){
   const current=date===today;
@@ -213,7 +218,7 @@ function pastDay(store,date,today,rangeWeek){
   const amount=k=>week.metrics[k].today.value;
   const workoutReady=store.status.workouts==='ready';
   const sessions=workoutReady?day.sessions:[];
-  return `<div class="dayIntro"><header class="dayHeading"><h1>Diário</h1>${snapMealButton(store)}</header></div>
+  return `<div class="dayIntro"><header class="dayHeading"><div><h1>Diário</h1>${appVersion()}</div>${snapMealButton(store)}</header></div>
     ${daySelector(date,today)}${syncNotice(store)}
     <section class="pastDay" data-diary-view="${date}">
       ${closedEnergy(store,closedWeek,date,false)}
@@ -230,7 +235,7 @@ function pastDay(store,date,today,rangeWeek){
     </section>`;
 }
 function currentHeading(today,store){
-  return '<header class="dayHeading"><h1>Hoje</h1>'+snapMealButton(store)+'</header>';
+  return '<header class="dayHeading"><div><h1>Hoje</h1>'+appVersion()+'</div>'+snapMealButton(store)+'</header>';
 }
 function foodDay(store,week,date=week.today,separateAction=false){
   const point=key=>date===week.today?week.metrics[key].today:week.metrics[key].points.find(p=>p.date===date);
@@ -326,7 +331,7 @@ export function recoveryInsight(week){
     const summary=metrics[key][0]+' · '+change+' '+direction+' por dia';
     const average=value=>key==='sleep'?Math.floor(Math.round(value*60)/60)+' h '+Math.round(value*60)%60+' min':fmt(key,value);
     const detail=average(m.value)+' em '+range(week.bounds)+', ante '+average(m.previous)+' em '+
-      range(m.previousBounds)+' · '+m.count+'/'+week.bounds.days+' dias em cada período';
+      range(m.previousBounds)+' · '+m.count+' de '+week.bounds.days+' dias em cada período';
     lines.push(button('metric','<b>'+summary+'</b><small>'+detail+'</small>',key,'wkChange'));
   }
   if(!lines.length)return '';
@@ -405,10 +410,10 @@ function consultation(store,week,t){
   const labs=store.data.labs||[],date=labs[0]?.collection_date;
   return title('Visão para consulta',range(week.bounds))+'<h2>Última bioimpedância</h2>'+
     (b?`<p>${fmtDate(b.measured_at)} · ${esc(b.device||b.source||'Método não registrado')}</p>`+
-    [['Peso','weight_kg'],['Massa muscular esquelética','skeletal_muscle_mass_kg'],['Massa de gordura','fat_mass_kg'],['Gordura corporal','body_fat_pct']].map(([name,k])=>`<div class="wkLine"><b>${name}</b><span>${b[k]!=null?num(b[k],1)+(k==='body_fat_pct'?'%':' kg'):'Sem registro'}${comparable&&prev[k]!=null?' · anterior '+num(prev[k],1):''}</span></div>`).join('')+
+    [['Peso','weight_kg'],['Massa muscular esquelética','skeletal_muscle_mass_kg'],['Massa de gordura','fat_mass_kg'],['Gordura corporal','body_fat_pct']].map(([name,k])=>`<div class="wkLine"><b>${name}</b><span>${b[k]!=null?num(b[k],1)+(k==='body_fat_pct'?'%':' kg'):'Sem registro'}${comparable&&prev[k]!=null?' · anterior '+num(prev[k],1)+(k==='body_fat_pct'?'%':' kg'):''}</span></div>`).join('')+
     (prev?`<p>Exame anterior no mesmo equipamento em ${fmtDate(prev.measured_at)}. ${comparable?'Mesmas condições registradas.':'Horário, hidratação e preparo equivalentes não foram confirmados.'}</p>${bioNote}`:''):'<p>'+(latest?'Mais de uma avaliação na última data. Consulte as fichas de composição.':empty(store.status.body))+'</p>')+
-    '<h2>Médias do período</h2>'+['energy','protein','water','total','active','sleep'].map(k=>{const m=week.metrics[k];return `<div class="wkLine"><b>${metrics[k][0]}</b><span>${m.value!=null?fmt(k,m.value):empty(m.status,k)} · ${m.status==='ready'||m.count?m.count+'/'+week.bounds.days+' dias':'Cobertura pendente'}</span></div>`;}).join('')+
-    `<p>${store.status.workouts==='ready'&&t.sessions.length?quantity(t.sessions.length,'sessão','sessões')+' · '+num(t.sessions.length*7/week.bounds.days,1)+' por semana · '+t.days+'/'+week.bounds.days+' dias com treino':empty(store.status.workouts)}</p>`+
+    '<h2>Médias do período</h2>'+['energy','protein','water','total','active','sleep'].map(k=>{const m=week.metrics[k];return `<div class="wkLine"><b>${metrics[k][0]}</b><span>${m.value!=null?fmt(k,m.value):empty(m.status,k)} · ${m.status==='ready'||m.count?m.count+' de '+week.bounds.days+' dias':'Cobertura pendente'}</span></div>`;}).join('')+
+    `<p>${store.status.workouts==='ready'&&t.sessions.length?quantity(t.sessions.length,'sessão','sessões')+' · '+num(t.sessions.length*7/week.bounds.days,1)+' por semana · '+t.days+' de '+week.bounds.days+' dias com treino':empty(store.status.workouts)}</p>`+
     '<h2>Exames e referências do laudo</h2>'+(date?`<p>Coleta de ${fmtDate(date)} · ${esc(labs[0].laboratory||'')}</p>`+labs.filter(x=>x.collection_date===date).map(x=>`<div class="wkLine"><b>${esc(x.biomarker)}</b><span>${esc(labResultText(x))}<small>Referência · ${esc(x.reference_range||'não informada no laudo')}</small></span></div>`).join(''):'<p>'+empty(store.status.labs)+'</p>')+
     '<button data-route="saude">Histórico de exames ›</button>';
 }
@@ -469,7 +474,7 @@ export function renderWeek(){
       dailyActivity(store,day,weightToday)+closingView(week,refs)+tasks.note+foodDay(store,week,today,true)+
       '<div class="dayWeek"><details data-disclosure="day-week"><summary><h2>Explorar histórico</h2></summary><h3>Últimos 7 dias encerrados</h3><span data-week-range>'+range(week.bounds)+'</span><div class="wkCards wkClosed">'+
       ['water','energy','protein'].map(k=>metricCard(week.metrics[k],store)).join('')+workoutsCard(t,store,week.bounds)+
-      (store.status.body==='error'&&!thisWeek.length?'':button('consult',`<span>Último peso no período</span><strong>${weightContext}</strong><small>${bodyDays}/7 dias com dados</small>`,'','wkCard wkWeight'))+'</div>'+
+      (store.status.body==='error'&&!thisWeek.length?'':button('consult',`<span>Último peso no período</span><strong>${weightContext}</strong><small>${bodyDays} de 7 dias com dados</small>`,'','wkCard wkWeight'))+'</div>'+
       previous+observationList(week,t,store)+
       (t.groups.length?'<details data-disclosure="wk-training"><summary>Treino da semana <small data-training-dates>'+range(week.bounds)+'</small></summary>'+groupList(t,store)+'</details>':'')+
       (last4.groups.length?'<details data-disclosure="wk-four"><summary>Frequência e séries nas últimas 4 semanas</summary><p>'+range(fourBounds)+'</p>'+groupList(last4,store)+context4+'</details>':'')+

@@ -1,7 +1,9 @@
 import {state,esc,fmtDate,fmtNum,num,norm,workoutRows,exercisesFor,setsFor} from './core.js';
 import {pageOf,pager,searchField,yearFilter,years,validDay,pointChart,emptyCard,errorCard,failed} from './history-tools.js';
-import {exerciseLabel,exerciseKey,comparisonExerciseKey,genericMachine,workingSetReader,workSetComparison} from './training-working-sets.js';
+import {exerciseLabel,exerciseKey,comparisonExerciseKey,genericMachine,workingSetReader,workSetComparison,setOrdinal,setFlags} from './training-working-sets.js';
 import {trainingSetCounts,setStepLabel,formatReps} from './training-session.js';
+import {displaySource} from './source-display.js';
+import {recordedLoadUnits} from './training-comparability.js';
 import {isApproximateTrainingLoad} from './training-load-qualifier.js';
 
 export function trainingHistoryModel(){
@@ -16,7 +18,7 @@ export function trainingHistoryModel(){
 export function renderTrainingHistory(){
   if(failed(state,'workouts'))return errorCard('O histórico de treinos não carregou agora.');
   const m=trainingHistoryModel();
-  return `<section class="ltsTrainingHistory"><div class="ltsDepthSummary"><div><strong>${m.all.length}</strong> ${m.all.length===1?'sessão disponível':'sessões disponíveis'}</div><button class="ltsDepthLink" data-depth-clear="training">Limpar filtros</button></div><div class="ltsFilters">${searchField('productTrainingQuery',state.ui.productTrainingQuery,'Treino, exercício ou local')}${yearFilter('productTrainingYear',m.year,years(m.all,'workout_date'))}</div>${failed(state,'exercises')?errorCard('A busca por exercícios está indisponível; as sessões continuam acessíveis.'):''}<div class="ltsWorkoutList" data-training-total="${m.rows.length}">${m.page.rows.map(w=>`<button type="button" data-depth-workout="${esc(w.source_record_id)}"><time>${esc(fmtDate(w.workout_date))}</time><span><b>${esc(w.workout_type||'Treino')}</b><small>${esc(w.location||'Local não informado')}${num(w.duration_minutes)!=null?` · ${fmtNum(w.duration_minutes,0)} min`:''}</small></span><em>›</em></button>`).join('')||emptyCard(m.all.length?'Nenhuma sessão corresponde aos filtros.':'Ainda não há treinos registrados no histórico.')}</div>${pager(m.page,'productTrainingPage')}</section>`;
+  return `<section class="ltsTrainingHistory"><div class="ltsDepthSummary"><div><strong>${m.all.length}</strong> ${m.all.length===1?'sessão disponível':'sessões disponíveis'}</div><button class="ltsDepthLink" data-depth-clear="training">Limpar filtros</button></div><div class="ltsFilters">${searchField('productTrainingQuery',state.ui.productTrainingQuery,'Treino, exercício ou local')}${yearFilter('productTrainingYear',m.year,years(m.all,'workout_date'))}</div>${failed(state,'exercises')?errorCard('A busca por exercícios não carregou. As sessões continuam disponíveis.'):''}<div class="ltsWorkoutList" data-training-total="${m.rows.length}">${m.page.rows.map(w=>`<button type="button" data-depth-workout="${esc(w.source_record_id)}"><time>${esc(fmtDate(w.workout_date))}</time><span><b>${esc(w.workout_type||'Treino')}</b><small>${esc(w.location||'Local não informado')}${num(w.duration_minutes)!=null?` · ${fmtNum(w.duration_minutes,0)} min`:''}</small></span><em>›</em></button>`).join('')||emptyCard(m.all.length?'Nenhuma sessão corresponde aos filtros.':'Ainda não há treinos registrados no histórico.')}</div>${pager(m.page,'productTrainingPage')}</section>`;
 }
 
 export function exerciseDirectoryModel(){
@@ -33,14 +35,14 @@ export function exerciseDirectoryModel(){
   return [...groups.values()].map(g=>{g.occurrences.sort((a,b)=>String(b.workout.workout_date).localeCompare(String(a.workout.workout_date)));return {...g,entry:g.occurrences.find(o=>!o.ambiguous&&o.exercise.source_record_id&&ids.get(o.exercise.source_record_id)===1),setCount:g.occurrences.reduce((n,o)=>n+o.sets.length,0)};}).sort((a,b)=>b.occurrences.length-a.occurrences.length||a.label.localeCompare(b.label,'pt-BR'));
 }
 export function renderExerciseDirectory(){
-  if(['workouts','exercises','sets'].some(key=>failed(state,key)))return errorCard('O histórico por exercício não carregou por completo. As sessões continuam disponíveis na outra aba.');
+  if(['workouts','exercises','sets'].some(key=>failed(state,key)))return errorCard('O histórico por exercício não carregou por completo. Consulte a aba Sessões.');
   const groups=exerciseDirectoryModel(),query=norm(state.ui.productExerciseQuery),matching=groups.filter(g=>!query||norm(g.label).includes(query)||g.key.includes(exerciseKey(query))||g.occurrences.some(o=>norm(o.exercise.exercise).includes(query)));
-  return `<section class="ltsTrainingHistory ltsExerciseDirectory"><div class="ltsDepthSummary"><div><strong>${groups.length}</strong> ${groups.length===1?'exercício':'exercícios'} no histórico</div></div><p class="ltsDepthNote">Consulte cargas, repetições e datas observadas, mesmo sem metadados suficientes para comparar desempenho. Equipamentos, locais e unidades permanecem separados; não há estimativa de força.</p>${searchField('productExerciseQuery',state.ui.productExerciseQuery,'Nome do exercício')}<div class="ltsWorkoutList">${matching.map(g=>`<button type="button" data-depth-exercise="${esc(g.entry?.exercise.source_record_id||'')}" ${g.entry?'':'disabled'}><span><b>${esc(g.label)}</b><small>${g.occurrences.length} ${g.occurrences.length===1?'ocorrência':'ocorrências'} · ${g.setCount} ${g.setCount===1?'série vinculada':'séries vinculadas'}${g.occurrences.some(o=>o.ambiguous)?' · há sessões com identidade ambígua':''}</small><small>${g.occurrences.at(-1)?.workout.workout_date===g.occurrences[0]?.workout.workout_date?'':esc(fmtDate(g.occurrences.at(-1)?.workout.workout_date))+' a '}${esc(fmtDate(g.occurrences[0]?.workout.workout_date))}</small></span><em>Ver histórico ›</em></button>`).join('')||emptyCard(groups.length?'Nenhum exercício corresponde à busca.':'Nenhum exercício nomeado foi encontrado nas sessões carregadas.')}</div></section>`;
+  return `<section class="ltsTrainingHistory ltsExerciseDirectory"><div class="ltsDepthSummary"><div><strong>${groups.length}</strong> ${groups.length===1?'exercício':'exercícios'} no histórico</div></div><p class="ltsDepthNote">Escolha um exercício para ver as séries de cada treino. Os registros ficam separados por equipamento, local e unidade de carga.</p>${searchField('productExerciseQuery',state.ui.productExerciseQuery,'Nome do exercício')}<div class="ltsWorkoutList">${matching.map(g=>`<button type="button" data-depth-exercise="${esc(g.entry?.exercise.source_record_id||'')}" ${g.entry?'':'disabled'}><span><b>${esc(g.label)}</b><small>${g.occurrences.length} ${g.occurrences.length===1?'registro':'registros'} · ${g.setCount} ${g.setCount===1?'série vinculada':'séries vinculadas'}${g.occurrences.some(o=>o.ambiguous)?' · algumas séries não puderam ser atribuídas a uma sessão':''}</small><small>${g.occurrences.at(-1)?.workout.workout_date===g.occurrences[0]?.workout.workout_date?'':esc(fmtDate(g.occurrences.at(-1)?.workout.workout_date))+' a '}${esc(fmtDate(g.occurrences[0]?.workout.workout_date))}</small></span><em>Ver histórico ›</em></button>`).join('')||emptyCard(groups.length?'Nenhum exercício corresponde à busca.':'Nenhum exercício nomeado foi encontrado nas sessões carregadas.')}</div></section>`;
 }
 
 const knownMetadata=value=>{const v=norm(value);return Boolean(v&&!['n/a','na','null','none','—','-','desconhecido','desconhecida','modelo nao informado','origem nao informada','not informed','not provided','not available','not recorded','unspecified','não especificado','nao especificado'].includes(v)&&!/^(unknown(?: |$)|nao (?:informad|identificad|registrad)|sem informacao|unreported$|not documented$)/.test(v));};
 const loadUnit=value=>String(value||'').trim();
-const unitLabel=value=>value==='plate_index'?'placa (sem conversão para kg)':value==='unitless'||!value?'unidade não informada':value;
+const unitLabel=value=>value==='plate_index'?'placa (sem conversão para kg)':value==='unitless'||!value?'unidade não informada':Object.hasOwn(recordedLoadUnits,value)?recordedLoadUnits[value]:value;
 function equipmentKey(exercise,workout){
   if(genericMachine(exercise?.machine)||!knownMetadata(exercise?.machine)||!knownMetadata(workout?.location))return null;
   return JSON.stringify([comparisonExerciseKey(exercise.exercise),norm(exercise.variation),norm(exercise.variant),norm(exercise.machine),norm(workout.location)]);
@@ -115,10 +117,6 @@ function loadText(set){
   // Preserve all recorded decimal places instead of rounding original loads.
   return value==null?recordedText(set.weight)||'Carga não informada':`${isApproximateTrainingLoad(set)?'≈ ':''}${value.toLocaleString('pt-BR',{maximumFractionDigits:20})} ${unitLabel(loadUnit(set.weight_unit))}`;
 }
-function setFlags(set){
-  const phase={warmup:'aquecimento',working:'trabalho',other:'outra fase informada',drop:'prolongamento',rest_pause:'prolongamento'}[set.phase]||'fase não informada';
-  return [...new Set([phase,set.failure===true?'falha relatada':'',set.near_failure===true?'quase falha relatada':'',recordedNumber(set.weight)!=null&&isApproximateTrainingLoad(set)?'carga aproximada':'',recordedText(set.technique)||''].filter(Boolean))];
-}
 function renderSessionSeries(item){
   const series=item.series.filter(group=>group.points.length>=2);
   if(!series.length)return '';
@@ -128,9 +126,9 @@ function renderSessionSeries(item){
     const values=group.points.map(p=>p.value),low=Math.min(...values),high=Math.max(...values),span=high-low||1;
     const chunks=[];for(let i=0;i<group.points.length;i+=6)chunks.push(group.points.slice(i,i+6));
     const approximate=group.points.some(point=>isApproximateTrainingLoad(point.set));
-    return `<figure class="ltsExerciseRecordedPlot"><figcaption>Cargas desta sessão · ${esc(unitLabel(group.unit))}<span>Escala própria · pontos sem ligação${approximate?' · ≈ carga aproximada':''}</span></figcaption>${chunks.map(points=>`<svg viewBox="0 0 300 76" role="img" aria-label="${esc(`Cargas registradas nesta sessão em ${unitLabel(group.unit)}; pontos isolados, sem comparação entre sessões`)}">${points.map((point,index)=>{
-      const x=points.length===1?150:26+index*248/(points.length-1),y=24+(high-point.value)/span*20,label=(isApproximateTrainingLoad(point.set)?'≈ ':'')+point.value.toLocaleString('pt-BR',{maximumFractionDigits:20}),step=point.step==='Rest-pause'?'RP':point.step;
-      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"><title>${esc(`${point.step}: ${loadText(point.set)} × ${formatReps(point.set.reps_raw??point.set.reps_numeric)??'repetições não informadas'}`)}</title></circle><text x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle">${label.length<=7?esc(label):''}</text><text class="ltsExercisePointStep" x="${x.toFixed(1)}" y="69" text-anchor="middle">${esc(step)}</text></g>`;
+    return `<figure class="ltsExerciseRecordedPlot"><figcaption>Cargas desta sessão · ${esc(unitLabel(group.unit))}<span>Cada ponto mostra a carga de uma série${approximate?' · ≈ carga aproximada':''}</span></figcaption>${chunks.map(points=>`<svg viewBox="0 0 300 76" role="img" aria-label="${esc(`Cargas registradas nesta sessão em ${unitLabel(group.unit)}; pontos isolados, sem comparação entre sessões`)}">${points.map((point,index)=>{
+      const x=points.length===1?150:26+index*248/(points.length-1),y=24+(high-point.value)/span*20,label=(isApproximateTrainingLoad(point.set)?'≈ ':'')+point.value.toLocaleString('pt-BR',{maximumFractionDigits:20}),step=setOrdinal(point.step);
+      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"><title>${esc(`${setOrdinal(point.step)} · ${loadText(point.set)} × ${formatReps(point.set.reps_raw??point.set.reps_numeric)??'repetições não informadas'}`)}</title></circle><text x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle">${label.length<=7?esc(label):''}</text><text class="ltsExercisePointStep" x="${x.toFixed(1)}" y="69" text-anchor="middle">${esc(step)}</text></g>`;
     }).join('')}</svg>`).join('')}</figure>`;
   }).join('')}</div>`;
 }
@@ -139,16 +137,16 @@ function renderSessionSeries(item){
 const exerciseSourceLabels=new Map([['user_detail','Registro de treino'],['lucas_app.jsx (SEED_TREINOS)','Registro de treino']]);
 const originalTrainingSource=row=>String(row?.source_name||row?.source||row?.laboratory||'Origem não informada');
 function exerciseSourceName(original,sources=[]){
-  const label=exerciseSourceLabels.get(original)||original.trim();
-  const peers=sources.filter(source=>(exerciseSourceLabels.get(source)||source.trim())===label);
+  const label=exerciseSourceLabels.get(original)||displaySource(original);
+  const peers=sources.filter(source=>(exerciseSourceLabels.get(source)||displaySource(source))===label);
   return peers.length>1?`${label} ${peers.indexOf(original)+1}`:label;
 }
 function renderOriginalSources(sources){
-  if(!sources.some(source=>exerciseSourceLabels.has(source)))return '';
+  if(!sources.some(source=>exerciseSourceLabels.has(source)||displaySource(source)!==source.trim()))return '';
   return `<p>Identificação original das origens:</p><ul>${sources.map(source=>`<li><b>${esc(exerciseSourceName(source,sources))}</b>: ${esc(source)}</li>`).join('')}</ul>`;
 }
 function renderRecordedSets(sets,allSets,sources){
-  return `<ol class="ltsExerciseRecordedSets">${sets.map(set=>`<li><span class="ltsExerciseSetStep">${esc(setStepLabel(allSets,allSets.indexOf(set)))}</span><div><b>${esc(loadText(set))}</b><span class="ltsExerciseSetReps"> × ${esc(formatReps(set.reps_raw??set.reps_numeric)??'Repetições não informadas')}</span><small>${esc(setFlags(set).join(' · '))}</small>${recordedText(set.source)&&sources.length>1?`<small>Origem: ${esc(exerciseSourceName(originalTrainingSource(set),sources))}</small>`:''}</div></li>`).join('')}</ol>`;
+  return `<ol class="ltsExerciseRecordedSets">${sets.map(set=>`<li><span class="ltsExerciseSetStep">${esc(setOrdinal(setStepLabel(allSets,allSets.indexOf(set))))}</span><div><b>${esc(loadText(set))}</b><span class="ltsExerciseSetReps"> × ${esc(formatReps(set.reps_raw??set.reps_numeric)??'Repetições não informadas')}${/^[0-9]+(?:[,.][0-9]+)?$/.test(set.reps_raw??set.reps_numeric)?(Number(set.reps_raw??set.reps_numeric)===1?' repetição':' repetições'):''}</span><small>${esc(setFlags(set).join(' · '))}</small>${recordedText(set.source)&&sources.length>1?`<small>Origem: ${esc(exerciseSourceName(originalTrainingSource(set),sources))}</small>`:''}</div></li>`).join('')}</ol>`;
 }
 function renderUnassignedSets(item,sources){
   if(!item.unassignedSets.length)return '';
@@ -166,7 +164,7 @@ function renderOccurrence(item,index,page){
   return `<article class="ltsExerciseSession${latest?' ltsExerciseSessionLatest':''}"><header><div>${latest?'<span class="ltsExerciseLatestLabel">Último registro</span>':''}<time>${esc(fmtDate(workout.workout_date))}</time></div><button class="ltsDepthLink" data-depth-workout="${esc(workout.source_record_id)}">Abrir sessão ›</button></header>
     <div class="ltsExerciseSessionMeta"><span>${esc(exercise.machine||'Equipamento não informado')} · ${esc(workout.location||'Local não informado')}</span><span>Origem: ${esc(sources.map(source=>exerciseSourceName(source,allSources)).join(' · '))}</span></div>
     ${comparison?.previous?workSetComparison(comparison):''}
-    ${sets.length?`<div class="ltsExerciseSetHeading"><b>${counts.primary} ${counts.primary===1?'série registrada':'séries registradas'}${counts.extensions?` + ${counts.extensions} prolong.`:''}</b><span>Carga × repetições</span></div>${renderRecordedSets(sets,item.originalSets,allSources)}${renderSessionSeries(item)}`:`<p class="ltsExerciseDetailsMissing">${ambiguousIdentity?'Identidade do exercício ambígua; séries não atribuídas automaticamente.':item.invalidDate?'A data deste registro não permite vincular as séries com segurança.':original?esc(original):'Séries detalhadas não informadas.'}</p>`}
+    ${sets.length?`<div class="ltsExerciseSetHeading"><b>${counts.primary} ${counts.primary===1?'série registrada':'séries registradas'}${counts.extensions?` + ${counts.extensions} prolongamento${counts.extensions===1?'':'s'}`:''}</b><span>Carga × repetições</span></div>${renderRecordedSets(sets,item.originalSets,allSources)}${renderSessionSeries(item)}`:`<p class="ltsExerciseDetailsMissing">${ambiguousIdentity?'Há mais de um exercício possível para estas séries.':item.invalidDate?'A data deste registro não permite vincular as séries com segurança.':original?esc(original):'Séries detalhadas não informadas.'}</p>`}
     ${renderUnassignedSets(item,allSources)}
     ${notes.length||original&&sets.length||sourceDetails||alias?`<details class="ltsExerciseOriginal" data-disclosure="exercise-original-${esc(exercise.source_record_id)}-${page.start+index}"><summary>Observações e registro original</summary>${sourceDetails}${alias?`<p>Nome na ficha · ${esc(alias)}</p>`:''}${notes.map(note=>`<p>${esc(note)}</p>`).join('')}${original?`<p class="ltsPreservedText">${esc(original)}</p>`:''}</details>`:''}
   </article>`;
@@ -183,5 +181,5 @@ export function renderExerciseHistory(){
   const model=exerciseHistoryModel(state.ui.productExerciseId,state.ui.productExerciseUnit);
   if(!model)return emptyCard('Escolha um exercício dentro de uma sessão para consultar seu histórico.');
   const page=pageOf(model.occurrences,state.ui.productExercisePage,8);
-  return `<section class="ltsExerciseHistory"><div class="ltsExerciseHistoryOverview"><h2>Registros por sessão</h2><span>${model.occurrences.length} ${model.occurrences.length===1?'ocorrência':'ocorrências'} no histórico</span></div><div class="ltsExerciseSessions">${page.rows.map((item,index)=>renderOccurrence(item,index,page)).join('')}</div>${pager(page,'productExercisePage')}${renderWorkingComparison(model)}</section>`;
+  return `<section class="ltsExerciseHistory"><div class="ltsExerciseHistoryOverview"><h2>Registros por sessão</h2><span>${model.occurrences.length} ${model.occurrences.length===1?'registro':'registros'} no histórico</span></div><div class="ltsExerciseSessions">${page.rows.map((item,index)=>renderOccurrence(item,index,page)).join('')}</div>${pager(page,'productExercisePage')}${renderWorkingComparison(model)}</section>`;
 }

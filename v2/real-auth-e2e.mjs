@@ -852,10 +852,11 @@ try{
   // established encrypted-artifact path. No form submission or data mutation.
   await page.waitForSelector('#calendarReport .ltsReportKpis',{timeout:30000});
   if(await page.locator('#calendarReport .ltsCalendarFullDetails').evaluate(el=>el.open))throw new Error('The report must start with its compact reading.');
+  verificationStage='report-daily-overview';
   const overviewMatches=await page.evaluate(async()=>{
     const {state}=await import('./src/core.js'),{calendarReport}=await import('./src/calendar-report-model.js');
     const model=calendarReport(state.data,state.domainStatus,state.ui);
-    const kpis=['energy','protein'].every(key=>{const m=model.metricsByKey[key],actual=document.querySelector(`[data-report-kpi="${key}"] b`)?.textContent;return actual===(m.value==null?'—':m.value.toLocaleString('pt-BR',{maximumFractionDigits:0}));});
+    const kpis=['energy','protein'].every(key=>{const m=model.metricsByKey[key],actual=document.querySelector(`[data-report-kpi="${key}"] p :is(b,small)`)?.textContent;return actual===(m.value==null?'Sem valor disponível':m.value.toLocaleString('pt-BR',{maximumFractionDigits:0}));});
     const key=state.ui.calendarReportChart||'energy',metric=model.metricsByKey[key];
     const expected=metric.points.filter(p=>p.eligible===true&&p.date<model.calendar.today&&typeof p.value==='number'&&p.value>=0&&!p.ambiguous&&!p.knownPartial&&!p.open&&!p.excludeFromClosedMeans&&!p.reviewInvalid).map(p=>p.date).sort();
     const plotted=[...document.querySelectorAll('#calendarReport [data-report-plot-date]')].map(el=>el.dataset.reportPlotDate).sort();
@@ -870,6 +871,7 @@ try{
   if(!await depth.evaluate(el=>el.open))await depth.locator(':scope > summary').click();
   await page.locator('#calendarReport .ltsCalendarFullDetails > summary').click();
   await page.waitForSelector('#calendarReport [data-calendar-metric="fiber"]',{timeout:30000});
+  verificationStage='report-nutrients';
   const calendarNutrientsMatch=await page.evaluate(async()=>{
     const {state}=await import('./src/core.js');
     const {calendarReport}=await import('./src/calendar-report-model.js');
@@ -882,10 +884,11 @@ try{
       if(!card||!card.querySelector(`[data-calendar-source="${key}"]`))return false;
       const value=card.querySelector('.ltsCalendarMetricValue')?.textContent.trim();
       const expected=metric.value==null?'Sem dado':`${metric.value.toLocaleString('pt-BR',{maximumFractionDigits:0})} g`;
-      return value===expected&&card.querySelector('.ltsCalendarCoverage')?.textContent===`${metric.count}/${metric.expectedDays} dias encerrados com valor`;
+      return value===expected&&card.querySelector('.ltsCalendarCoverage')?.textContent===`${metric.count} de ${metric.expectedDays} dias encerrados com valor`;
     });
   });
   if(!calendarNutrientsMatch)throw new Error('Published calendar nutrient values or coverage do not match the authenticated loaded source model; private values withheld.');
+  verificationStage='report-highlights';
   const calendarHighlightsMatch=await page.evaluate(async()=>{
     const {state}=await import('./src/core.js');
     const {calendarReport}=await import('./src/calendar-report-model.js');
@@ -893,7 +896,7 @@ try{
     if(document.querySelectorAll('#calendarReport [data-calendar-highlight]').length!==ranges.length)return false;
     if(!ranges.every(item=>{
       const card=document.querySelector(`#calendarReport [data-calendar-highlight="${item.key}"]`),text=card?.textContent||'';
-      return text.includes(item.minimum.value.toLocaleString('pt-BR',{maximumFractionDigits:1}))&&text.includes(item.maximum.value.toLocaleString('pt-BR',{maximumFractionDigits:1}))&&text.includes(`${item.count}/${item.expectedDays} dias encerrados com valor`);
+      return text.includes(item.minimum.value.toLocaleString('pt-BR',{maximumFractionDigits:1}))&&text.includes(item.maximum.value.toLocaleString('pt-BR',{maximumFractionDigits:1}))&&text.includes(`${item.count} de ${item.expectedDays} dias encerrados com valor`);
     }))return false;
     const coincidence=document.querySelector('#calendarReport [data-calendar-coincidence]');
     if((coincidence?.dataset.calendarCoincidence||null)!==(model.highlights.coincidence?.date||null))return false;
@@ -907,6 +910,7 @@ try{
   });
   if(!calendarHighlightsMatch)throw new Error('Published descriptive ranges or training graphic do not match the authenticated dated source model; private values withheld.');
   await page.screenshot({path:`${evidenceDir}/mobile-calendar-nutrients.png`,fullPage:true});
+  verificationStage='report-section-links';
   const reports=await page.evaluate(()=>({period:document.querySelector('#analysisPeriod')?.value||'',sections:['reportComposition','reportLabs'].map(id=>Boolean(document.querySelector('#'+id))),axes:[...document.querySelectorAll('.ltsUsefulReports .ltsContextAxis')].map(e=>e.textContent)}));
   if(!reports.period||!reports.sections.every(Boolean))throw new Error('mobile useful reports are missing');
   if(reports.axes.length&&new Set(reports.axes).size!==1)throw new Error('mobile report calendars disagree');

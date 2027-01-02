@@ -56,7 +56,7 @@ function invitations(data,status,today){
   const items=[
     ['Água',wet==null?'':wet?days(wet)+' com água nas últimas 3 semanas':'Sem registro nos últimos 21 dias',
       'Anote por 2 a 3 semanas para comparar com o desempenho nos treinos.','data-route="hoje"','Abrir diário'],
-    ['HRV pela manhã',hrv?'Último registro em '+fmtDate(hrv):'',
+    ['Variabilidade da frequência cardíaca pela manhã',hrv?'Último registro em '+fmtDate(hrv):'',
       'Se o relógio medir a variação entre batimentos, acompanhe por 4 a 6 semanas para avaliar a recuperação.','data-route="dados"','Conferir fontes'],
     ['Pesagem',status.body==='ready'?(weights?days(weights)+' com peso nas últimas 4 semanas':'Sem pesagem nas últimas 4 semanas'):'',
       'Pese-se em condições parecidas 3 a 4 vezes por semana para conferir a estimativa de gasto.','data-entry="body"','Anotar peso'],
@@ -96,7 +96,7 @@ export function progressInsights(today,previouslyComputed=null){
     !(i.id==='density'&&i.headline.includes('ficou em'))).sort(score).slice(0,3);
   const more=items.filter(i=>!visible.includes(i)).sort(score);
   return `<section class="ixPanel" data-insight-section id="insights" aria-labelledby="ixTitle">
-    <h2 id="ixTitle">Insights</h2>
+    <h2 id="ixTitle">Análises</h2>
     <div data-primary-insights>${visible.map(article).join('')}</div>
     ${more.length?`<details class="ixLink" data-disclosure="insight-archive">
       <summary>Outras comparações</summary>
@@ -105,6 +105,6 @@ export function progressInsights(today,previouslyComputed=null){
     </details>`:''}
     ${ctx.items.map(linked).join('')}
     ${linkEditor(ctx)}${invitations(data,status,today)}
-    <div data-reading-note><b>Insights</b>${[...visible,...more].map(i=>'<h4>'+esc(i.title)+'</h4>'+info(i)+evidence(i)).join('')}</div>
+    <div data-reading-note><b>Análises</b>${[...visible,...more].map(i=>'<h4>'+esc(i.title)+'</h4>'+info(i)+evidence(i)).join('')}</div>
   </section>`;
 }

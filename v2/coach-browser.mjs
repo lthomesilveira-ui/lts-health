@@ -14,6 +14,14 @@ function sample(scenario){
   if(gap)scenario='full';
   const db={health_workouts:[],health_workout_exercises:[],health_workout_sets:[],health_workout_plans:[],health_source_daily_metrics:[]};
   if(scenario==='empty')return db;
+  if(scenario==='no-pairs'){
+    const workout_date=day(22),workout_source_record_id='no-pairs';
+    db.health_workouts.push({workout_date,workout_type:'Musculação',source_record_id:workout_source_record_id,is_canonical:true});
+    for(let i=1;i<=82;i++){
+      db.health_workout_exercises.push({workout_date,workout_source_record_id,source_record_id:'movement-'+i,exercise:'Movimento '+i,order_index:i});
+    }
+    return db;
+  }
   for(let i=0;i<4;i++){
     for(const [last,muscle_group,list] of [
       // The live seven-day group count includes Dec 23 and starts on Dec 17.
@@ -54,7 +62,7 @@ const browser=await chromium.launch({executablePath:process.env.LTS_BROWSER_PATH
 const dir=process.env.EVIDENCE||'coach-visual';
 mkdirSync(dir,{recursive:true});
 try{
- for(const [scenario,width] of [['full',390],['refs',390],['refs',320],['full',320],['full',1440],['gap',390],['empty',390]]){
+ for(const [scenario,width] of [['full',390],['refs',390],['refs',320],['full',320],['full',1440],['gap',390],['empty',390],['no-pairs',390]]){
   const mobile=width<600,height=mobile?844:900,errors=[],db=sample(scenario);
   const context=await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile,locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block',deviceScaleFactor:Number(process.env.SCALE||2)});
   const page=await context.newPage();
@@ -91,7 +99,7 @@ try{
   const board=page.locator('.tcBoard');
   const progress=board.locator('.tcProgress'),groups=board.locator('[data-coach-groups]'),next=board.locator('.tcNext');
   await page.locator('[data-coach-verdict]').waitFor();
-  await capture(({full:'01-Resumo',refs:'05-Referencias',gap:'12-Grupo-sem-registro',empty:'06-Vazio'})[scenario]);
+  await capture(({full:'01-Resumo',refs:'05-Referencias',gap:'12-Grupo-sem-registro',empty:'06-Vazio','no-pairs':'13-Sem-comparacao'})[scenario]);
   assert.deepEqual(await board.locator(':scope > details').evaluateAll(cards=>cards.map(el=>el.dataset.disclosure)),
     ['coach-next','coach-groups','coach-progress'],'suggestion comes before the optional session details');
   assert.equal(await page.locator('[data-coach-pace],[data-coach-week],.tcConsistency,.tcVolume,.v2TrainWeek,[data-trend-card]').count(),0,
@@ -124,7 +132,14 @@ try{
     assert(copy.includes(title)&&copy.length>title.length,title+' and its answer');
     assert.doesNotMatch(copy,forbidden,title);
   }
-  if(scenario==='gap'){
+  if(scenario==='no-pairs'){
+    await reveal('.tcProgress');
+    const copy=await progress.innerText();
+    assert.match(copy,/Ainda não dá para comparar/);
+    assert.match(copy,/82 exercícios registrados · 82 sem registro anterior/);
+    assert.doesNotMatch(copy,/0\s*(?:de|\/)\s*82|\*/);
+    await capture('14-Progresso-82');
+  }else if(scenario==='gap'){
     assert.match(await lead.innerText(),/costas.*sem registro/i);
     assert(await next.locator('[data-coach-gap]').isVisible());
     assert.equal(await next.locator('.tcTargets .tcHighlight').count(),3);
@@ -149,13 +164,15 @@ try{
     assert.equal(await progress.locator('.tcVolume').count(),0);
     assert(await progress.locator('.tcHighlights').isVisible());
     if(scenario==='refs'){
-      assert.match(overview,/0\s*(?:de|\/)\s*10/);
-      assert.match(overview,/10 com histórico/);
+      assert.doesNotMatch(overview,/0\s*(?:de|\/)\s*10/);
+      assert.match(overview,/Ainda não dá para comparar/);
+      assert.match(overview,/10 exercícios registrados/);
+      assert.match(overview,/10 com registro anterior/);
       assert.doesNotMatch(await progress.locator('.tcMore .tcAnswer').innerText(),/Subiram|Caíram|Subir carga/);
       assert.equal(await progress.locator('.tcSignal:visible').count(),2);
     }else{
       assert.match(overview,/9 de 10 comparáveis/);
-      assert.deepEqual(await progress.locator('.tcHighlights strong').allInnerTexts(),['+2 reps','+5 kg','+10 kg']);
+      assert.deepEqual(await progress.locator('.tcHighlights strong').allInnerTexts(),['+2 repetições','+5 kg','+10 kg']);
     }
     await reveal('.tcProgress');
     await reveal('[data-coach-groups]');
@@ -180,8 +197,9 @@ try{
     assert(await groups.locator('.tcGroup>b').evaluateAll(items=>items.every(el=>
       el.getClientRects().length&&el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.25)));
     if(scenario==='refs'){
-      assert.equal(await groups.locator('.tcGroup .tcTrack em').count(),3);
-      assert.match(await groups.innerText(),/Costas\*/);
+      assert.equal(await groups.locator('.tcGroup').filter({hasText:'sem tipo informado'}).count(),3);
+      assert.doesNotMatch(await groups.innerText(),/\*/);
+      assert.match(await groups.innerText(),/Costas[\s\S]*Grupo estimado pelo nome/);
     }else{
       assert.deepEqual(await groups.locator('.tcGroup').evaluateAll(list=>list.map(row=>row.dataset.zone).sort()),['above','below','within']);
       await reveal('[data-coach-groups]');

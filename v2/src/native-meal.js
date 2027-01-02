@@ -76,10 +76,10 @@ export function syncMealSearch(host,draft){
 
 const number=value=>fmtNum(value,0,0);
 const macros=t=>t.mealMacrosOnly?'Proteína informada apenas no total da refeição.':number(t.protein)+' g de proteína · '+number(t.carbs)+' g de carboidratos · '+number(t.fat)+' g de gordura'+(Number.isFinite(t.fiber)?' · '+number(t.fiber)+' g de fibra':'');
-export function blockMacros(t,compact=false){
+export function blockMacros(t){
   if(!t)return '';
-  return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].slice(compact?1:0).map(([key,label])=>
-    '<span>'+label+' <strong>'+(Number.isFinite(t[key])?number(t[key])+' g':'—')+'</strong></span>').join('')+'</div>';
+  return '<div class="mbMacros">'+[['protein','Proteína'],['carbs','Carboidratos'],['fat','Gordura']].map(([key,label])=>
+    '<span>'+label+' <strong>'+(Number.isFinite(t[key])?number(t[key])+' g':'Sem dado')+'</strong></span>').join('')+'</div>';
 }
 const clock=t=>t?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(t)):'';
 let writing=false,modal=null,correction=null,message='',messageOwner,mealTarget=null;
@@ -126,7 +126,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
   // while both the day total and every meal subtotal keep a stable identity.
   const single=blocks.filter(block=>block.totals).length===1;
   const group=({label,slot,rows,totals})=>{
-    const subtotal=totals?.kcal!=null?`<b data-subtotal="${totals.kcal}">${number(totals.kcal)} kcal</b>`:'<span class="mbEmpty">—</span>';
+    const subtotal=totals?.kcal!=null?`<b data-subtotal="${totals.kcal}">${number(totals.kcal)} kcal</b>`:'<span class="mbEmpty">Sem registro</span>';
     const add=allowAdd&&slot?`<button type="button" data-meal-add="${slot}" aria-label="Adicionar alimento em ${esc(label)}" ${disabled}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`:'';
     const fold=single&&totals?.kcal!=null;
     // A one-food meal already displays the same value in its heading.
@@ -153,7 +153,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
     ${receipt}
     ${message&&messageOwner===state.session?.user?.id?`<p role="status">${esc(message)}</p>`:''}
     ${status==='error'?'<p>Diário indisponível. Atualize antes de registrar.</p>':''}
-    ${compact?(totals.carbs!=null||totals.fat!=null?blockMacros(totals,true):''):totals?`<div class="mealSum mfSum"><div><b data-meal-kcal="${totals.kcal??''}">${totals.kcal==null?'Total indisponível':number(totals.kcal)+' kcal'}${model.partial?' · parcial':''}</b>${control}</div>
+    ${compact?(totals.protein!=null||totals.carbs!=null||totals.fat!=null?blockMacros(totals):''):totals?`<div class="mealSum mfSum"><div><b data-meal-kcal="${totals.kcal??''}">${totals.kcal==null?'Total indisponível':number(totals.kcal)+' kcal'}${model.partial?' · parcial':''}</b>${control}</div>
       ${blockMacros(totals)}</div>`:''}
     ${choices}
     ${model.mismatch?'<p>Confira a diferença no histórico alimentar.</p>':''}

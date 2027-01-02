@@ -1,14 +1,31 @@
 import {dailyPoints,diaryStore,localDay,shift,uniqueSessions} from './week-model.js';
 import {documentedSeries} from './body-series.js';
 
-// Both windows use São Paulo calendar dates. Today is not a completed day.
+export const trendPeriods=Object.freeze([
+  {key:'7',label:'7 dias',days:7},
+  {key:'28',label:'28 dias',days:28},
+  {key:'1m',label:'1 mês',months:1},
+  {key:'3m',label:'3 meses',months:3},
+  {key:'6m',label:'6 meses',months:6},
+  {key:'1y',label:'1 ano',months:12}
+]);
+
+// The right bound is exclusive. Compute both starts from the same local
+// anchor so clamping February cannot shift the preceding month to the 28th.
+function monthsBefore(day,n){
+  const [y,m,d]=day.split('-').map(Number);
+  const last=new Date(Date.UTC(y,m-n,0)).getUTCDate();
+  return new Date(Date.UTC(y,m-n-1,Math.min(d,last))).toISOString().slice(0,10);
+}
 export function trendCalendar(period,today=localDay()){
-  const days=Number(period)===28?28:7;
-  const window=offset=>{
-    const dates=Array.from({length:days},(_,i)=>shift(today,i-offset));
-    return {dates,start:dates[0],end:dates.at(-1)};
+  const option=trendPeriods.find(t=>t.key===String(period))||trendPeriods[0];
+  const back=n=>option.months?monthsBefore(today,n*option.months):shift(today,-n*option.days);
+  const window=(start,until)=>{
+    const days=Math.round((Date.parse(until)-Date.parse(start))/86400000);
+    return {start,end:shift(until,-1),days,dates:Array.from({length:days},(_,i)=>shift(start,i))};
   };
-  return {days,current:window(days),previous:window(2*days)};
+  const current=window(back(1),today),previous=window(back(2),current.start);
+  return {period:option.key,label:option.label,days:current.days,current,previous};
 }
 
 function weights(rows,today){

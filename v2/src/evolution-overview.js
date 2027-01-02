@@ -23,7 +23,7 @@ export function renderEvolutionOverview(){
  const verdict=last?age.label+' · '+fmtDate(last.date)+(weights.at(-2)?.date===last.date?' · mais de um registro':'')
    :bodyFailed?'Peso indisponível nesta leitura.':'Ainda não há peso registrado.';
  const chart=evolutionBodyModel(body,metric,{period:state.ui.evolutionOverviewPeriod,selected:state.ui.evolutionOverviewPoint});
- const short={weight_kg:'Peso',body_fat_pct:'Gordura %',skeletal_muscle_mass_kg:'Músculo',fat_mass_kg:'Gordura kg'};
+ const short={weight_kg:'Peso',body_fat_pct:'Gordura (%)',skeletal_muscle_mass_kg:'Músculo',fat_mass_kg:'Gordura (kg)'};
  return `<section class="ltsEvolutionOverview ltsCompositionV2 bodyVisual">
  <header class="ltsPageHeader"><h1 tabindex="-1">Progresso</h1>${age.stale?'<button class="weightEntry" data-entry="body">Atualizar peso</button>':''}</header>
  ${progressSummary(today,food.find(i=>i.monthComparison)?.monthComparison)}

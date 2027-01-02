@@ -127,12 +127,18 @@ export function recordedWeight(set){
   return `${isApproximateTrainingLoad(set)?'≈ ':''}${fmtNum(value,0,20)} ${unit}`;
 }
 
+// Keep stored set codes unchanged, but identify every step on the sheet.
+export function setOrdinal(step){
+  return step==='Rest-pause'?'Pausa':step==='Drop'?'Redução':step.replace(/^S(\d+)$/,'$1ª');
+}
+
 export function setFlags(set){
-  const phase=({working:'Trabalho',warmup:'Aquecimento',other:'Outra fase',rest_pause:'',drop:''})[set.phase]??'Fase não registrada';
+  const phase=({working:'Trabalho',warmup:'Aquecimento',other:'Outra fase',rest_pause:'Continuação após pausa',drop:'Redução de carga'})[set.phase]??'Fase não registrada';
   const technique=key(set.technique).replace(/[ -]+/g,'_');
-  const labels={straight_set:'Série contínua',drop_set:'Drop',dropset:'Drop',near_failure:'Quase falha',to_failure:'Falha',rest_pause:'',drop:''};
+  const labels={straight_set:'Série contínua',drop_set:'Redução de carga',dropset:'Redução de carga',near_failure:'Quase falha',to_failure:'Falha',rest_pause:'',drop:''};
   const mode=Object.hasOwn(labels,technique)?labels[technique]:String(set.technique||'').includes('_')?'Técnica descrita na ficha':set.technique;
-  const rir=set.rir!=null?'RIR '+set.rir:set.rir_min!=null&&set.rir_max!=null?'RIR '+set.rir_min+'–'+set.rir_max:'';
+  const rir=set.rir!=null?set.rir+(Number(set.rir)===1?' repetição':' repetições')+' em reserva':
+    set.rir_min!=null&&set.rir_max!=null?set.rir_min+' a '+set.rir_max+' repetições em reserva':'';
   const side=({left:'esquerdo',right:'direito',both:'ambos'})[set.side]||set.side;
   const pause=set.rest_pause_seconds??set.rest_seconds;
   const approximate=Number.isFinite(number(set.weight))&&isApproximateTrainingLoad(set);
@@ -321,7 +327,7 @@ export function trainingVerdict(rows,date,compact=false){
     }
   }
   const prefix=validDay(date)?fmtDate(date).slice(0,5)+' · ':'';
-  const breakdown=[...reasons].sort((a,b)=>b[1]-a[1]).map(([reason,n])=>n+' '+esc(reason)).join(' · ');
+  const breakdown=[...reasons].sort((a,b)=>b[1]-a[1]).map(([reason,n])=>label(n,'exercício','exercícios')+' · '+esc(reason)).join(' • ');
   const details=breakdown?`<small data-training-reasons>${breakdown}</small>`:'';
   if(!compared){
     const tip=reasons.has('sem máquina informada')||reasons.has('sem modelo da máquina')||reasons.has('sem registro anterior da variação')
@@ -331,14 +337,14 @@ export function trainingVerdict(rows,date,compact=false){
       <summary>Sem comparação segura</summary>
       ${details}${tip?`<small>${tip}</small>`:''}</details>`;
     return `<section class="trainingVerdict" data-training-verdict data-training-incomplete>
-      <b>${prefix}Sem veredito de progressão</b>
-      <small>0 de ${total} com comparação segura</small>
+      <b>${prefix}Sem comparação de desempenho</b>
+      <small>${total} sem comparação segura</small>
       ${details}${tip?`<small>${tip}</small>`:''}</section>`;
   }
   const changes=[label(counts.up,'subiu','subiram'),label(counts.same,'se manteve','se mantiveram'),label(counts.down,'caiu','caíram')];
   if(counts.mixed)changes.push(label(counts.mixed,'misto','mistos'));
   if(compact)return `<details class="v2Progress" data-training-verdict>
-    <summary>${changes.filter((_,i)=>Object.values(counts)[i]).join(' · ')}</summary>
+    <summary>Exercícios · ${changes.filter((_,i)=>Object.values(counts)[i]).join(' · ')}</summary>
     <small>${compared} de ${total} com comparação · última série de trabalho comparável</small>
     ${details}${counts.mixed?'<small>Nos mistos, carga e repetições mudaram em sentidos opostos.</small>':''}</details>`;
   return `<section class="trainingVerdict" data-training-verdict>
@@ -356,13 +362,13 @@ export function featuredWorkSet(rows){
 export function workSetComparison(result,{compact=false}={}){
   const {current,previous,kind,reason}=result;
   const change=changeInSet(result);
-  const item=(point,which)=>`<div data-work-set-${which}><time datetime="${point.date}">${fmtDate(point.date)}</time><strong>${point.approximate?'≈ ':''}${fmtNum(point.weight,0,20)} ${units[point.unit]} × ${esc(Number.isFinite(number(point.reps))?fmtNum(number(point.reps),0,10):formatReps(point.reps))}</strong></div>`;
+  const item=(point,which)=>`<div data-work-set-${which}><time datetime="${point.date}">${fmtDate(point.date)}</time><strong>${point.approximate?'≈ ':''}${fmtNum(point.weight,0,20)} ${units[point.unit]} × ${esc(Number.isFinite(number(point.reps))?fmtNum(number(point.reps),0,10):formatReps(point.reps))} ${Number(point.reps)===1?'repetição':'repetições'}</strong></div>`;
   const skipped=current?.skipped||previous?.skipped;
   return `<div data-work-set-comparison="${kind}">
-    ${change?`<span data-work-set-change="${change.direction}">vs. anterior: ${esc(change.label)} · ${change.verb}${change.direction==='same'?' · mesma carga e repetições':''}</span>`:previous?'<span data-work-set-unmatched>Só referência · sem comparação segura</span>':compact?'':'<span data-work-set-unmatched>Sem comparação segura</span>'}
+    ${change?`<span data-work-set-change="${change.direction}">${change.direction==='same'?'Mesma carga e repetições da sessão anterior':'Mudança desde a série anterior · '+esc(change.label.replace(/\breps\b/g,'repetições').replace(/\brep\b/g,'repetição'))+' · '+change.verb}</span>`:previous?'<span data-work-set-unmatched>Só referência · sem comparação segura</span>':compact?'':'<span data-work-set-unmatched>Sem comparação segura</span>'}
     ${current?'<span>'+(skipped?'Última série de trabalho completa':'Última série de trabalho')+'</span>'+item(current,'current'):result.sessionDate?`<span>Última série de trabalho</span><div data-work-set-current><time datetime="${result.sessionDate}">${fmtDate(result.sessionDate)}</time><strong>Indisponível</strong></div>`:''}
     ${previous?item(previous,'previous'):''}
     ${skipped?'<span data-work-set-note>Repetições parciais fora da comparação.</span>':''}
-    ${reason?`<span data-work-set-reason>${esc(reason)}</span>`:''}
+    ${reason?`<span data-work-set-reason>Motivo · ${esc(reason)}</span>`:''}
   </div>`;
 }

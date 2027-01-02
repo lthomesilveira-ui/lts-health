@@ -10,7 +10,7 @@ async function invoke(action,trigger='manual'){
   if(!sb?.functions?.invoke)throw Error('unavailable');
   const {data,error}=await sb.functions.invoke('health-polar-connection',{body:{action,...(action==='sync'?{trigger}:{})}});if(error||data?.error)throw Error('unavailable');return data;
 }
-async function checkDiary(owner){
+export async function checkDiary(owner){
   if(fixtureMode)return null;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
   try{

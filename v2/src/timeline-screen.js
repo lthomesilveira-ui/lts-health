@@ -292,16 +292,16 @@ export function renderTimelineHub(){
     visible-=n;
   }
   const contextDays=crossDomainDays(matching).slice(0,6);
-  const historicalControls=period==='all'?`<select id="timelineYear" aria-label="Ano da Timeline">${years.map(y=>`<option value="${esc(y)}">${esc(y)}</option>`).join('')}</select><select id="timelineMonth" aria-label="Mês da Timeline"><option value="all">Todos os meses</option>${months.map(m=>`<option value="${esc(m)}">${esc(monthLabel(m))}</option>`).join('')}</select>${month!=='all'?`<select id="timelineDate" aria-label="Dia da Timeline"><option value="">Todos os dias</option>${dates.map(d=>`<option value="${esc(d)}">${esc(fmtDate(d))}</option>`).join('')}</select>`:''}`:'';
+  const historicalControls=period==='all'?`<select id="timelineYear" aria-label="Ano do histórico">${years.map(y=>`<option value="${esc(y)}">${esc(y)}</option>`).join('')}</select><select id="timelineMonth" aria-label="Mês do histórico"><option value="all">Todos os meses</option>${months.map(m=>`<option value="${esc(m)}">${esc(monthLabel(m))}</option>`).join('')}</select>${month!=='all'?`<select id="timelineDate" aria-label="Dia do histórico"><option value="">Todos os dias</option>${dates.map(d=>`<option value="${esc(d)}">${esc(fmtDate(d))}</option>`).join('')}</select>`:''}`:'';
   const scopeLabel=selectedDate?` em ${fmtDate(selectedDate)}`:period==='all'&&state.ui.timelineYear?` em ${esc(month!=='all'?`${monthLabel(month)} de ${state.ui.timelineYear}`:state.ui.timelineYear)}`:cut?` de ${fmtDate(cut)} a ${fmtDate(today)}`:'';
   const verdict=matching.length?`${countLabel(grouped.size,'dia','dias')} com registros${missing.length?' nas áreas carregadas':''}.`:'Nenhum registro para os filtros atuais.';
   const reviewNote=matching.find(row=>row.reviewNote)?.reviewNote;
   const coverage=filtered.length<matching.length?`de ${matching.length} registros`:matching.length===1?'registro':'registros';
   return `<header class="screenTitle domainHeader timelineHeader">
       <button type="button" data-route-back aria-label="Voltar">‹</button>
-      <div><h1 tabindex="-1">Timeline</h1><p>${esc(verdict)}</p></div>
+      <div><h1 tabindex="-1">Histórico</h1><small class="areaDay">Registros${scopeLabel||' de todo o período'}</small><p>${esc(verdict)}</p></div>
     </header>
-    ${missing.length?`<div class="errorState"><b>Parte da Timeline está indisponível agora.</b><span>A leitura de ${esc(missing.join(', '))} falhou. Atualize para tentar de novo.</span></div>`:''}
+    ${missing.length?`<div class="errorState"><b>Parte do histórico está indisponível agora.</b><span>A leitura de ${esc(missing.join(', '))} falhou. Atualize para tentar de novo.</span></div>`:''}
     <div class="controls timelineFilters"><select id="timelinePeriod" aria-label="Período do histórico"><option value="90">90 dias</option><option value="365">1 ano</option><option value="all">Histórico</option></select>${historicalControls}<select id="timelineDomain" aria-label="Área do histórico">${domains.map(d=>`<option value="${esc(d)}">${d==='all'?'Todas as áreas':esc(domainLabel(d))}</option>`).join('')}</select><input id="timelineQuery" type="search" aria-label="Buscar no histórico" placeholder="Buscar no histórico" value="${esc(state.ui.timelineQuery)}"></div>
     <div class="timelineSummary"><b>${filtered.length||''}</b><span>${matching.length?coverage:'Sem registros'}${scopeLabel}</span></div>
     <div class="timelineGroups sectionGap">${days.join('')||empty(missing.length?'Nenhum dos registros carregados corresponde aos filtros.':'Nenhum registro corresponde aos filtros.')}</div>

@@ -1,5 +1,5 @@
 import {state,esc,fmtDate,fmtNum} from './core.js';
-import {trendsModel} from './trends-model.js';
+import {trendsModel,trendPeriods} from './trends-model.js';
 
 const labels={
   energy:['Calorias','kcal','M12 2c1 5-7 8-7 13a7 7 0 1 0 14 0c0-3-1-5-3-7 0 2-1 3-2 4 1-4 0-7-2-10ZM10 21c-2-3 1-5 2-7 2 2 4 5 2 7'],
@@ -9,24 +9,33 @@ const labels={
   sleep:['Sono','h/noite','M20.8 14.5A9 9 0 0 1 9.5 3.2a9 9 0 1 0 11.3 11.3ZM17 3v6m-3-3h6']
 };
 const short=day=>fmtDate(day).slice(0,5);
-const range=window=>short(window.start)+' – '+short(window.end);
+const range=window=>fmtDate(window.start)+' a '+fmtDate(window.end);
 function format(key,value,delta=false){
   const sign=!delta||value===0?'':value<0?'−':'+';
   const n=Math.abs(value);
-  const digits=['sleep','weight'].includes(key)?1:0,rounded=fmtNum(n,digits);
-  const unit=key==='training'?(delta?'':n===1?' sessão':' sessões'):' '+labels[key][1];
+  const digits=['sleep','weight'].includes(key)?1:0,rounded=fmtNum(n,digits,key==='protein'?1:digits);
+  const unit=key==='training'?(n===1?' sessão':' sessões'):' '+labels[key][1];
   return (rounded===fmtNum(0,digits)?'':sign)+rounded+unit;
 }
 
 // A missing day occupies its calendar slot. Never connect it to zero or
 // bridge a gap with a line. Training bars represent discrete daily counts.
-function sparkline(key,values,dates){
+const chartStep=days=>days<=31?1:days<=93?4:days<=186?7:14;
+function sparkline(key,daily,calendar){
+  const {dates,days}=calendar.current,step=chartStep(days);
+  const values=[],labelsByPoint=[];
+  for(let start=0;start<days;start+=step){
+    const group=daily.slice(start,start+step).filter(Number.isFinite);
+    const sum=group.reduce((total,value)=>total+value,0);
+    values.push(!group.length?null:key==='training'?sum:key==='weight'?group.at(-1):sum/group.length);
+    labelsByPoint.push(short(dates[start])+(step===1?'':' a '+short(dates[Math.min(start+step,days)-1])));
+  }
   const samples=values.filter(Number.isFinite);
-  if(!samples.length)return '<span class="trendEmpty">Sem dados</span>';
+  if(!samples.length)return '<span class="trendEmpty">Sem registros no período</span>';
   const lo=Math.min(...samples),hi=Math.max(...samples);
   const x=i=>+(5+122*i/(values.length-1)).toFixed(2);
   const y=n=>hi===lo?23:+(39-32*(n-lo)/(hi-lo)).toFixed(2);
-  const description=values.map((v,i)=>short(dates[i])+' '+(v==null?'sem registro':format(key,v))).join(', ');
+  const description=values.map((v,i)=>labelsByPoint[i]+' '+(v==null?'sem registro':format(key,v))).join(', ');
   const parts=[];
   if(key==='training'){
     values.forEach((v,i)=>{
@@ -48,14 +57,15 @@ function sparkline(key,values,dates){
     }
     parts.push(`<path d="${path}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`);
   }
-  return `<svg data-trend-chart role="img" aria-label="${esc(labels[key][0]+' por dia. '+description)}" viewBox="-2 0 136 46">${parts.join('')}</svg>`;
+  const measure=step===1?'por dia':(key==='training'?'sessões':key==='weight'?'último peso':'média')+' a cada '+step+' dias';
+  return `<svg data-trend-chart data-day-count="${days}" data-group-days="${step}" role="img" aria-label="${esc(labels[key][0]+' '+measure+'. '+description)}" viewBox="-2 0 136 46">${parts.join('')}</svg>`;
 }
 
 function sessionBreakdown(current,previous,calendar){
   const list=(name,window,reading)=>{
     const dates=window.dates.flatMap((date,i)=>{
       const count=reading.values[i];
-      return count?[short(date)+(count>1?' ×'+count:'')]:[];
+      return count?[(calendar.days>31?fmtDate(date):short(date))+(count>1?' ('+count+' sessões)':'')]:[];
     });
     return `<div><b>${name} · ${range(window)}</b>
       <span>${format('training',reading.value)} em ${reading.records} ${reading.records===1?'dia':'dias'}</span>
@@ -73,18 +83,23 @@ function card({key,current,previous,available,delta},calendar){
   const sleep=key==='sleep',weight=key==='weight',training=key==='training';
   const ageText=age===0?'hoje':age===1?'há 1 dia':'há '+age+' dias';
   const type=!available||value==null?'':weight?short(lastDate)+' · '+ageText:
-    mode==='partial'?'Total parcial':training?'Ver datas':'Média';
-  const coverage=records+'/'+days+(training?' dias ativos':sleep?' noites':' dias');
-  let prior=delta!=null?'Antes '+format(key,previous.value):!available?'Fonte indisponível':
-    value==null?'Sem base':mode==='partial'?'Dados parciais':'Antes '+previous.records+'/'+days+' dias';
+    mode==='partial'?'Total parcial':training?'Ver datas':sleep?'Média':'Média diária';
+  const covered=(count,n,what)=>count+' de '+n+' '+what;
+  const coverage=training?records+(records===1?' dia ativo':' dias ativos'):covered(records,days,sleep?'noites':'dias');
+  let prior=delta!=null?'Antes '+format(key,previous.value):!available?'Leitura indisponível':
+    value==null?'Sem comparação':mode==='partial'?'Faltam registros':'Antes '+covered(previous.records,calendar.previous.days,'dias');
   if(sleep&&available){
     const before=previous.value==null?'sem registro':format(key,previous.value);
-    prior='Antes '+before+' · '+previous.records+'/'+days+' noites';
+    prior='Antes '+before+' · '+covered(previous.records,calendar.previous.days,'noites');
   }
   if(weight&&available&&delta==null)prior='Sem comparação';
-  const change=`<div class="trendChange"><span data-trend-delta data-number="${delta??''}">${delta==null?'':'Δ '+format(key,delta,true)}</span><span>${prior}</span></div>`;
+  // Compare exactly what the user can read. Keep raw precision on data-number.
+  const precision=['protein','weight','sleep'].includes(key)?1:0;
+  const displayNumber=n=>Number(n.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:precision}));
+  const difference=delta==null?'':format(key,displayNumber(value)-displayNumber(previous.value),true);
+  const change=`<div class="trendChange"><span data-trend-delta data-number="${delta??''}" aria-label="Variação ${difference}">${difference}</span><span>${prior}</span></div>`;
   const plot=outside?'<span class="trendStale">Fora do período</span>':
-    sparkline(key,values,calendar.current.dates);
+    sparkline(key,values,calendar);
   const reading=`<div class="trendReading">
       <div class="trendName"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>
         <h2 id="trend-${key}">${label}</h2>${type?`<span>${type}${training?' ›':''}</span>`:''}
@@ -96,24 +111,29 @@ function card({key,current,previous,available,delta},calendar){
     ${sleep?change:''}`;
   const content=training&&available?`<details data-disclosure="trend-sessions"><summary>${reading}</summary>${sessionBreakdown(current,previous,calendar)}</details>`:reading;
   return `<article data-trend-card="${key}" class="trendCard" aria-labelledby="trend-${key}"
-    ${sleep&&available&&records!==previous.records?'data-different-coverage':''} ${outside?'data-outside-window':''}>${content}</article>`;
+    ${sleep&&available&&(records!==previous.records||days!==calendar.previous.days)?'data-different-coverage':''} ${outside?'data-outside-window':''}>${content}</article>`;
 }
 
 export function renderTrends(){
   const model=trendsModel(state.data,state.domainStatus,state.ui.trendPeriod);
-  const {days,current,previous,cards}=model;
+  const {days,current,previous,cards,period,label}=model,step=chartStep(days);
   return `<section class="ltsTrends" aria-labelledby="trendsTitle">
     <div class="trendTop">
       <h1 id="trendsTitle" tabindex="-1">Tendências</h1>
-      <div class="trendOptions" role="group" aria-label="Período das tendências">
-        ${[7,28].map(n=>`<button id="trendPeriod${n}" type="button" data-trend-period="${n}" aria-pressed="${days===n}">${n} dias</button>`).join('')}
-      </div>
+      <span class="trendDayCount">${days} dias encerrados</span>
     </div>
-    <div class="trendDates"><b>${range(current)}</b><span>vs.</span>${range(previous)}</div>
+    <div class="trendOptions" role="group" aria-label="Período das tendências">
+      ${trendPeriods.map(t=>`<button id="trendPeriod${t.key}" type="button" data-trend-period="${t.key}" aria-pressed="${period===t.key}">${t.label}</button>`).join('')}
+    </div>
+    <div class="trendDates" role="status" aria-live="polite" aria-atomic="true" data-start="${current.start}" data-end="${current.end}" data-previous-start="${previous.start}" data-previous-end="${previous.end}">
+      <b>${label} · ${range(current)}</b>
+      <span>Antes · ${range(previous)} · ${previous.days} dias</span>
+    </div>
     <div class="trendCards">${cards.map(item=>card(item,model)).join('')}</div>
     <div class="trendRule">
-      <b>${days} dias encerrados</b> · Δ sobre os ${days} anteriores.
-      Sono por noite registrada. Peso mais recente. Calorias e proteína só têm média com ${days}/${days} dias.
+      Variação entre os valores exibidos. Sono por noite registrada. Peso mais recente.
+      Calorias e proteína só têm média com todos os dias registrados.
+      ${step===1?'Gráficos diários.':'Gráficos em grupos de até '+step+' dias.'}
     </div>
   </section>`;
 }

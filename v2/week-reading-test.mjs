@@ -50,7 +50,7 @@ assert.equal(insight(),'','insufficient coverage');
 addPair(-3);addPair(5);
 assert.equal(insight(),'','different days observed');
 recovery.data.active.pop();addPair(4);
-assert.match(insight(),/75 kcal a mais por dia/);assert.match(insight(),/5\/7 dias em cada período/);
+assert.match(insight(),/75 kcal a mais por dia/);assert.match(insight(),/5 de 7 dias em cada período/);
 recovery.data.active.at(-1).source_name='Polar';
 assert.equal(insight(),'','different device');
 recovery.data.sleep=recovery.data.active.map(r=>({...r,source_name:'Watch',unit:'h',metric_type:'sleep_duration_h',value:r.metric_date<bounds.start?8:7.75}));

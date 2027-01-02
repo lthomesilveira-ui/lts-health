@@ -294,7 +294,7 @@ export function renderProductLabs(){
   if(failed(state,'labs'))return `<section class="ltsLabsV2">${header()}${errorCard('Os resultados laboratoriais não carregaram agora.')}<button class="ltsDepthLink" data-home-refresh>Tentar novamente</button></section>`;
   const m=labsModel();
   const windowControl=m.asOf?`<p class="ltsDepthNote" data-lab-asof>Resultados até ${esc(fmtDate(m.asOf))}. <button type="button" data-lab-clear-asof>Ver histórico completo</button></p>`:'';
-  if(!m.groups.length)return `<section class="ltsLabsV2">${header()}${windowControl}${emptyCard('Nenhum resultado laboratorial nesta janela.')}<button class="ltsDepthLink" ${m.period==='all'&&!m.asOf?'data-route="dados"':'data-depth-period="productLabPeriod" data-value="all"'}>${m.period==='all'&&!m.asOf?'Enviar exame em Dados e fontes':'Ver histórico completo'}</button></section>`;
+  if(!m.groups.length)return `<section class="ltsLabsV2">${header()}${windowControl}${emptyCard('Sem resultados no período selecionado.')}<button class="ltsDepthLink" ${m.period==='all'&&!m.asOf?'data-route="dados"':'data-depth-period="productLabPeriod" data-value="all"'}>${m.period==='all'&&!m.asOf?'Enviar exame em Dados e fontes':'Ver histórico completo'}</button></section>`;
   const selected=m.item?.group.key;
   const shortcuts=(state.ui.productLabQuery?m.matches:m.ranked).filter(g=>g.key!==selected).slice(0,8);
   const all=m.period==='all'&&!m.asOf;
@@ -306,7 +306,7 @@ export function renderProductLabs(){
     <section class="ltsSection ltsLabsMarkers" id="productLabsMarkers" data-lab-catalogue data-marker-count="${m.groups.length}" data-result-count="${m.rows.length}"><div class="ltsSectionHead"><div><h2>Buscar no histórico</h2></div></div>
       <p data-reading-note class="ltsLabCatalogueScope">${all?'Histórico completo':'Período selecionado'} · ${countLabel(m.groups.length,'marcador único','marcadores únicos')} · ${countLabel(m.rows.length,'resultado','resultados')}</p>
       ${searchField('productLabQuery',state.ui.productLabQuery,'Nome do marcador','Buscar em todos os marcadores')}
-      <label class="ltsField ltsSourceSelect">Marcador · ${countLabel(m.matches.length,'encontrado','encontrados')}<select id="productLabMarkerSelect" data-depth-field="productLabMarkerSelect"><option value="">Selecione um marcador</option>${m.matches.map(g=>`<option value="${esc(g.key)}" ${g.key===selected?'selected':''}>${esc(g.label)} (${g.rows.length})</option>`).join('')}</select></label>
+      <label class="ltsField ltsSourceSelect">Marcador · ${countLabel(m.matches.length,'encontrado','encontrados')}<select id="productLabMarkerSelect" data-depth-field="productLabMarkerSelect"><option value="">Selecione um marcador</option>${m.matches.map(g=>`<option value="${esc(g.key)}" ${g.key===selected?'selected':''}>${esc(g.label)} · ${countLabel(g.rows.length,'resultado','resultados')}</option>`).join('')}</select></label>
       ${state.ui.productLabQuery?`<div class="ltsLabsMarkerRail">${shortcuts.map(g=>`<button type="button" data-lab-marker="${esc(g.key)}"><b>${esc(g.label)}</b><small>${g.rows.length} ${g.rows.length===1?'resultado':'resultados'}</small></button>`).join('')||(!m.matches.length?emptyCard('Nenhum marcador corresponde à busca. Apague a busca para ver todos.'):'')}</div>`:''}
 
     </section>

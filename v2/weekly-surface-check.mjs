@@ -46,10 +46,10 @@ export async function checkWeeklyAgreement(page){
     delete window.__closedWeek;
     const report=document.querySelector('#calendarReport');
     const dates=report.querySelector('.ltsReportHeading h2').getAttribute('aria-label');
-    const actual=['energy','protein'].map(k=>report.querySelector('[data-report-kpi="'+k+'"] b').textContent);
-    actual.push(report.querySelector('[data-report-kpi="water"] b').textContent);
+    const actual=['energy','protein'].map(k=>report.querySelector('[data-report-kpi="'+k+'"] p :is(b,small)').textContent);
+    actual.push(report.querySelector('[data-report-kpi="water"] p :is(b,small)').textContent);
     return dates.replace(/^(\d{2}\/\d{2})\/\d{4}/,'$1')===range&&
-      actual.every((s,i)=>series[i]==='Sem registro'?['—','Sem média'].includes(s):series[i].split(' ')[0]===s.split(' ')[0]);
+      actual.every((s,i)=>series[i]==='Sem registro'?s==='Sem valor disponível':series[i].split(' ')[0]===s.split(' ')[0]);
   });
   if(!agreement)throw new Error('Closed dates or averages disagree. Private values withheld.');
   console.log('Nutrition retains the diary, Trends has five unique metrics and closed averages agree on Hoje and Reports.');
@@ -157,7 +157,9 @@ export async function checkTrainingRecords(page){
     if(unpaired&&verdict.querySelector('summary')?.innerText.trim()!=='Sem comparação segura')return false;
     const compared=unpaired?0:Number(verdict?.querySelector('small')?.innerText.match(/^(\d+) de /)?.[1]);
     const reasons=verdict?.querySelector('[data-training-reasons]')?.innerText||'';
-    const omitted=reasons.split(' · ').reduce((n,s)=>n+Number(s.match(/^(\d+) /)?.[1]||0),0);
+    const groups=reasons?reasons.split(' • '):[];
+    if(groups.some(s=>!/^\d+ exercícios? · \S/.test(s)))return false;
+    const omitted=groups.reduce((n,s)=>n+Number(s.split(' ')[0]),0);
     return !!workout&&compared+omitted===exercisesFor(workout).length;
   });
   if(!accounted)throw Error('Session verdict did not account for all exercises.');
@@ -245,17 +247,24 @@ async function checkHistoricalPair(page,target){
       if(!box)return false;
       const change=box.querySelector('[data-work-set-change]');
       const check=(sel,point)=>{
-        const node=box.querySelector(sel),value=node?.querySelector('strong')?.innerText||'';
-        return node?.querySelector('time')?.innerText===fmtDate(point.date)&&
-          value.startsWith((point.approximate?'≈ ':'')+fmtNum(point.weight,0,20)+' ')&&value.endsWith(' × '+(Number.isFinite(Number(point.reps))?fmtNum(Number(point.reps),0,10):point.reps));
+        const node=box.querySelector(sel),value=node?.querySelector('strong')?.textContent||'';
+        const unit=({kg:'kg',lb:'lb',lb_per_side:'lb por lado',plate_index:'placas'})[point.unit];
+        const reps=Number.isFinite(Number(point.reps))?fmtNum(Number(point.reps),0,10):point.reps;
+        const quantity=Number(point.reps)===1?' repetição':' repetições';
+        return !!unit&&node?.querySelector('time')?.innerText===fmtDate(point.date)&&
+          value===(point.approximate?'≈ ':'')+fmtNum(point.weight,0,20)+' '+unit+' × '+reps+quantity;
       };
       if(!check('[data-work-set-current]',current)||!check('[data-work-set-previous]',previous))return false;
       if(target!=='matched')return !change&&box.innerText.includes('Só referência')&&
-        !/vs\. anterior|[+−]\d|caiu|subiu|manteve|misto/i.test(box.innerText);
+        !/Mudança desde|Mesma carga e repetições|[+−]\d|caiu|subiu|manteve|misto/i.test(box.innerText);
       const dw=current.weight-previous.weight,dr=current.reps-previous.reps;
       const verdict=dw*dr<0?'misto':dw>0||dr>0?'subiu':dw<0||dr<0?'caiu':'manteve';
-      return change?.innerText.startsWith('vs. anterior: ')&&change.innerText.includes(verdict)&&
-        change.getBoundingClientRect().height>0;
+      const signed=value=>(value>0?'+':'−')+fmtNum(Math.abs(value),0,6);
+      const unit=({kg:'kg',lb:'lb',lb_per_side:'lb por lado',plate_index:'placas'})[current.unit];
+      const delta=[dw?signed(dw)+' '+unit:'',dr?signed(dr)+(Math.abs(dr)===1?' repetição':' repetições'):''].filter(Boolean);
+      const expected=delta.length?'Mudança desde a série anterior · '+delta.join(' · ')+' · '+verdict:'Mesma carga e repetições da sessão anterior';
+      const direction={manteve:'same',subiu:'up',caiu:'down',misto:'mixed'}[verdict];
+      return change?.textContent===expected&&change.dataset.workSetChange===direction&&change.getBoundingClientRect().height>0;
     });
   },target);
   if(!valid)throw Error('Historical comparison or its reference did not reconcile.');

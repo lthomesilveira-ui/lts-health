@@ -102,3 +102,41 @@
  #screenHost [data-trend-card=weight] .trendName{flex-wrap:wrap}
  #screenHost [data-trend-card=sleep] .trendChange{gap:5px}
 }
+
+/* Keep all six touch targets and both complete date ranges in view. */
+#screenHost .trendOptions{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;
+ background:#e4ebef;padding:3px;border-radius:15px
+}
+#app #screenHost .trendOptions button{min-width:0;padding-inline:2px;border-radius:11px;white-space:nowrap}
+#screenHost .trendDayCount{font-size:13px;font-weight:560;color:#40576b}
+#screenHost .trendDates{display:grid;gap:0;line-height:19px;margin:0 0 0 2px}
+#screenHost .trendReading{min-width:0}
+#screenHost .trendPlot .trendEmpty{line-height:15px;text-align:right}
+#screenHost .trendChange>span{white-space:nowrap}
+#screenHost .trendName{flex-wrap:wrap;row-gap:0}
+#screenHost .trendBreakdown p{overflow-wrap:anywhere}
+@media(max-width:610px){
+ #screenHost .trendOptions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #app #screenHost .ltsTrends{gap:7px}
+ #screenHost .trendCards{gap:7px}
+ #screenHost .trendCard{padding:9px 13px;border-radius:17px}
+ #screenHost .trendReading{gap:1px}
+ #screenHost [data-trend-value]{font-size:24px;line-height:29px}
+ #screenHost .trendChange{gap:6px;row-gap:1px;letter-spacing:-.01em}
+ #screenHost .trendPlot{gap:4px}
+ #screenHost .trendRule{font-size:12px;line-height:16px}
+ #screenHost .trendPlot svg{height:43px}
+ #screenHost .trendName{gap:4px;row-gap:0}
+ #screenHost .trendName span{font-size:12px}
+ #screenHost .trendPlot span{font-size:12px}
+ #screenHost [data-trend-card=sleep] .trendChange{gap:7px;row-gap:0}
+}
+@media(max-width:369px){
+ #screenHost .trendCard{padding-inline:10px}
+ #screenHost .trendDates span{font-size:12px}
+ #screenHost .trendDates b{font-size:13px}
+ #screenHost [data-trend-value]{font-size:21px}
+ #screenHost .trendPlot span,#screenHost .trendName span{font-size:11px}
+ #screenHost .trendChange>span{white-space:normal}
+}

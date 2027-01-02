@@ -1,5 +1,5 @@
 import {renderCoach} from './coach-view.js';
-import {workingSetReader,workSetComparison,changeInSet,exerciseLabel,trainingVerdict,recordedWeight,setFlags} from './training-working-sets.js';
+import {workingSetReader,workSetComparison,changeInSet,exerciseLabel,trainingVerdict,recordedWeight,setFlags,setOrdinal} from './training-working-sets.js';
 import {sourceDisplayLabel} from './source-display.js';
 import {confirmedTelemetryEvidence} from './workout-evidence.js';
 import {state,esc,fmtDate,fmtNum,num,workoutRows,exercisesFor,setsFor} from './core.js';
@@ -28,7 +28,7 @@ function workoutCounts(workout){
 
 function measurementNote(workout){
   if(!hasReportedMeasurementIssue(workout,state.data.workoutEvidence||[]))return '';
-  return '<details class="ltsRefMeasurementNote"><summary>FC e calorias: leitura com ressalva</summary><p>Você relatou imprecisão na medição do Polar. Isso limita o uso da frequência cardíaca e das calorias para avaliar o treino.</p></details>';
+  return '<details class="ltsRefMeasurementNote"><summary>Frequência cardíaca e calorias com possível erro</summary><p>Você relatou imprecisão na medição do Polar. Isso limita o uso da frequência cardíaca e das calorias para avaliar o treino.</p></details>';
 }
 
 function exerciseNotes(exercise,sets){
@@ -90,7 +90,7 @@ function deviceReferences(workout, evidence){
 
 function hrPanel(workout, evidence){
   const confirmed=confirmedTelemetryEvidence(evidence);
-  const fields=[['Mín.','heart_rate_min'],['Média','heart_rate_avg'],['Máx.','heart_rate_max']];
+  const fields=[['Mínima','heart_rate_min'],['Média','heart_rate_avg'],['Máxima','heart_rate_max']];
   const measures=fields.map(([label,field])=>{
     const names=new Set();
     for(const row of confirmed){
@@ -108,7 +108,7 @@ function hrPanel(workout, evidence){
   return `<section class="ltsRefTrainPanel ltsRefHrPanel">
     <header><div><span>${present.every(m=>m.origin)?'Medidas do aparelho':'Valores registrados'}</span><h2>Frequência cardíaca</h2></div>${commonOrigin?`<small>${esc(sharedLabel)}</small>`:''}</header>
     <div class="ltsRefHrNumbers">${cards.join('')}</div>
-    <p>${workout.telemetry_heart_rate_is_partial?'Valores medidos somente no trecho registrado; não representam a sessão inteira.':'Faixa descritiva da sessão registrada.'} Não representa distribuição por zonas nem série temporal.</p>
+    <p>${workout.telemetry_heart_rate_is_partial?'Valores medidos apenas no trecho registrado.':'Batimentos por minuto (bpm) durante o treino.'}</p>
   </section>`;
 }
 
@@ -125,7 +125,7 @@ function compactExercise({ex,result},acceptedSets,setsAvailable){
   const name=exerciseLabel(ex.exercise)||'Exercício';
   return `<article class="ltsExerciseCard ltsRefExercisePreview">
     <div><details data-disclosure="v2-lift-${esc(ex.source_record_id)}"><summary>
-      <span>${esc(name)}</span><strong>${esc(value)}${change?` <i data-lift-direction="${change.direction}" aria-label="${change.verb}">${direction}</i>`:''}</strong>
+      <span>${esc(name)}</span><strong>${esc(value)}${current?(Number(current.reps)===1?' repetição':' repetições'):''}${change?` <i data-lift-direction="${change.direction}" aria-label="${change.verb}">${direction}</i>`:''}</strong>
     </summary>
     <p>${esc([name!==ex.exercise?ex.exercise:null,ex.machine,ex.muscle_group].filter(Boolean).join(' · '))}</p>
     ${workSetComparison(result,{compact:true})}
@@ -139,7 +139,7 @@ function recordedSessionContext(workout){
   if(!model.sessionAvailable)return '';
   const comment=model.sessionComment?`<div class="ltsRefSessionComment"><b>Como você terminou</b><p>${esc(model.sessionComment)}</p></div>`:'';
   const groupRows=[...(model.muscleGroups||[]),...(model.unknownMuscleGroup?.exercises?[{...model.unknownMuscleGroup,label:'Grupo não informado'}]:[])];
-  const countText=row=>row.primary==null?'Séries indisponíveis agora':row.total===0?'Sem séries detalhadas':`${row.primary} ${row.primary===1?'série registrada':'séries registradas'}${row.extensions?` + ${row.extensions} prolong.`:''}`;
+  const countText=row=>row.primary==null?'Séries indisponíveis agora':row.total===0?'Sem séries detalhadas':`${row.primary} ${row.primary===1?'série registrada':'séries registradas'}${row.extensions?` + ${row.extensions} prolongamento${row.extensions===1?'':'s'}`:''}`;
   const phases=model.phases||{},effort=model.effort||{};
   const qualifiers=[
     phases.working>0?`${phases.working} ${phases.working===1?'série identificada':'séries identificadas'} como trabalho`:null,
@@ -167,21 +167,21 @@ function summaryView(workout,latest){
   return `${sessionHero(workout,latest,model,textualSets,rows)}
     <section class="ltsRefTrainPanel ltsRefSessionOverview">
       <header><h2>Exercícios</h2><button type="button" data-depth-training-view="exercises">Ver séries ${arrow}</button></header>
-      <div class="v2ExerciseList">${rows.map(row=>compactExercise(row,acceptedSets,setsAvailable)).join('')||'<p class="ltsRefTrainEmpty">Sem ficha estruturada disponível.</p>'}</div>
+      <div class="v2ExerciseList">${rows.map(row=>compactExercise(row,acceptedSets,setsAvailable)).join('')||'<p class="ltsRefTrainEmpty">Não há exercícios detalhados nesta sessão.</p>'}</div>
     </section>
     <details class="v2TrainingMore" data-disclosure="v2-workout-${esc(workout.source_record_id)}">
     <summary>Detalhes do treino</summary>
     <section class="ltsRefTrainMetrics">
       ${num(workout.duration_minutes)==null?'':metric(fmtNum(workout.duration_minutes,0),'min',workout.telemetry_duration_is_approximate?'Duração aproximada':'Duração')}
       ${metric(num(workout.calories_kcal)!=null?fmtNum(workout.calories_kcal,0):'—','kcal',workout.telemetry_energy_is_estimated?'Energia estimada':'Energia')}
-      ${metric(num(workout.heart_rate_avg)!=null?fmtNum(workout.heart_rate_avg,0):'—','bpm',workout.telemetry_heart_rate_is_partial?'FC média · trecho':'FC média')}
+      ${metric(num(workout.heart_rate_avg)!=null?fmtNum(workout.heart_rate_avg,0):'—','bpm',workout.telemetry_heart_rate_is_partial?'Frequência cardíaca média do trecho':'Frequência cardíaca média')}
       ${metric(!setCount||textualSets?'—':' '+setCount,'',textualSets?'Séries em texto':'Séries')}
     </section>
     ${measurementNote(workout)}
     ${deviceReferences(workout,evidence)}
     <div class="ltsTrainingReportGrid">${sessionGroupChart(model)}${sessionHistoryChart(workout)}</div>
     ${hrPanel(workout,evidence)}
-      ${extensionCount?`<p class="ltsRefExtensionNote">${extensionCount} prolongamento${extensionCount===1?'':'s'} por drop ou rest-pause, separado${extensionCount===1?'':'s'} das séries. Aquecimentos e ajustes informados entram na contagem das séries.</p>`:''}
+      ${extensionCount?`<p class="ltsRefExtensionNote">${extensionCount} prolongamento${extensionCount===1?'':'s'} por redução de carga ou pausa curta, separado${extensionCount===1?'':'s'} das séries. Aquecimentos e ajustes informados entram na contagem das séries.</p>`:''}
       ${recordedSessionContext(workout)}
     </details>`;
 }
@@ -197,12 +197,12 @@ function exerciseCards(workout){
     const group=exercise.muscle_group||'Grupo não informado',previous=exercises[index-1]?.muscle_group||'Grupo não informado';
     const groupHeading=index===0||group!==previous?`<h3 class="ltsTrainingExerciseGroup">${esc(group)}</h3>`:'';
     return `${groupHeading}<article class="ltsExerciseCard ltsRefExerciseCard">
-      <header><div class="ltsRefExerciseNumber">${String(index+1).padStart(2,'0')}</div><div><b>${esc(exercise.exercise||'Exercício')}</b><small>${esc([exercise.machine,exercise.muscle_group].filter(Boolean).join(' · ')||'')}</small><small class="ltsTrainingExerciseCount">${failed(state,'sets')?'—':!sets.length&&String(exercise.source_text||'').trim()?'Séries em texto':`${counts.primary} ${counts.primary===1?'série':'séries'}${counts.extensions?` + ${counts.extensions} prolong.`:''}`}</small></div><button type="button" class="ltsRefExerciseHistory" data-depth-exercise="${esc(exercise.source_record_id)}" aria-label="Histórico deste exercício">↗</button></header>
+      <header><div class="ltsRefExerciseNumber">${index+1}º</div><div><b>${esc(exercise.exercise||'Exercício')}</b><small>${esc([exercise.machine,exercise.muscle_group].filter(Boolean).join(' · ')||'')}</small><small class="ltsTrainingExerciseCount">${failed(state,'sets')?'—':!sets.length?(String(exercise.source_text||'').trim()?'Séries em texto':'Sem séries registradas'):`${counts.primary} ${counts.primary===1?'série':'séries'}${counts.extensions?` + ${counts.extensions} prolongamento${counts.extensions===1?'':'s'}`:''}`}</small></div><button type="button" class="ltsRefExerciseHistory" data-depth-exercise="${esc(exercise.source_record_id)}" aria-label="Histórico de ${esc(exercise.exercise||'exercício')}">${arrow}</button></header>
       ${workSetComparison(compare(exercise),{compact:true})}
-      <div class="ltsTrainingSetColumns" aria-hidden="true"><span>Série</span><span>Carga</span><span>Repetições</span></div><div class="ltsRefSetTable">${sets.length?sets.map((set,setIndex)=>{const t=setText(set);
+      <div class="ltsTrainingSetColumns"><span>Série</span><span>Carga</span><span>Repetições</span></div><div class="ltsRefSetTable">${sets.length?sets.map((set,setIndex)=>{const t=setText(set);
         const edit=dropAction(workout,set,t.load,t.reps);
         if(edit)return `<div class="sessionDropRow">${edit}${t.flags.length?`<small>${esc(t.flags.join(' · '))}</small>`:''}</div>`;
-        return `<div><span>${esc(setStepLabel(sets,setIndex))}</span><b>${t.missing?'Dados não informados':esc(t.load)}</b><i>${t.missing?'':`${esc(t.reps)}`}${t.flags.length?`<em>${esc(t.flags.join(' · '))}</em>`:''}</i></div>`;}).join(''):`<div class="ltsRefSetEmpty">${failed(state,'sets')?'As séries não carregaram agora.':esc(exercise.source_text||'Ainda não há séries detalhadas.')}</div>`}</div>
+        return `<div><span>${esc(setOrdinal(setStepLabel(sets,setIndex)))}</span><b>${t.missing?'Dados não informados':esc(t.load)}</b><i>${t.missing?'':`${esc(t.reps)}`}${t.flags.length?`<em>${esc(t.flags.join(' · '))}</em>`:''}</i></div>`;}).join(''):`<div class="ltsRefSetEmpty">${failed(state,'sets')?'As séries não carregaram agora.':esc(exercise.source_text||'Ainda não há séries detalhadas.')}</div>`}</div>
       ${exerciseNotes(exercise,sets)}
     </article>`;
   }).join('')}</div>`;
@@ -210,7 +210,7 @@ function exerciseCards(workout){
 
 function exercisesView(workout){
   const model=trainingSessionSummary(workout,state.data,state.domainStatus);
-  return `<section class="ltsRefTrainPanel ltsRefExercisesPanel"><header><div><h2>Exercícios e séries</h2></div></header>${exerciseCards(workout)}${model.phases.unknown?`<details class="ltsTrainingPhaseDetails"><summary>Sobre os tipos de série</summary><p class="ltsTrainingPhaseNote">Tipo de série não informado em ${model.phases.unknown} ${model.phases.unknown===1?'série':'séries'}. Cargas e repetições foram preservadas.</p></details>`:''}</section>`;
+  return `<section class="ltsRefTrainPanel ltsRefExercisesPanel"><header><div><h2>${esc(workout.workout_type||'Exercícios e séries')}</h2></div></header>${exerciseCards(workout)}${model.phases.unknown?`<details class="ltsTrainingPhaseDetails"><summary>Sobre os tipos de série</summary><p class="ltsTrainingPhaseNote">Tipo de série não informado em ${model.phases.unknown} ${model.phases.unknown===1?'série':'séries'}. Cargas e repetições foram preservadas.</p></details>`:''}</section>`;
 }
 
 function tabs(view){
@@ -246,13 +246,13 @@ export function renderProductTraining(){
   const requested=state.ui.productTrainingView;
   const view=['summary','exercises','history','exercise','progress','plan'].includes(requested)?requested:'summary';
   const firstPage=view==='summary'&&requested!=='session'&&(!selected||selected===rows[0]);
-  const heading=firstPage?'Treinos':view==='plan'?'Plano x realizado':view==='progress'?'Histórico por exercício':view==='history'?'Treinos':view==='exercise'?exerciseHistoryTitle():selected?safe(selected.workout_type,'Sessão'):'Treinos';
+  const heading=firstPage?'Treinos':view==='plan'?'Plano de treino':view==='exercises'?'Exercícios':view==='progress'?'Histórico por exercício':view==='history'?'Sessões':view==='exercise'?exerciseHistoryTitle():selected?safe(selected.workout_type,'Sessão'):'Treinos';
   const returnRoute=state.ui.trainingReturnRoute==='analise'?'analise':'hoje';
   return `<section class="ltsTrainingV2 ltsTrainingReference" data-training-design="visual-session" ${firstPage?'data-training-coach':''} data-training-view="${view}" data-workout-id="${esc(selected?.source_record_id||'')}">
     <header class="ltsRefTrainHeader" ${firstPage&&returnRoute==='hoje'?'data-root-training':''}><button class="ltsRefTrainBack" ${view==='exercise'?'data-depth-training-view="exercises"':view==='progress'?'data-depth-training-view="history"':`data-route="${returnRoute}"${returnRoute==='analise'?' data-consume-training-return':' data-route-back'}`} aria-label="Voltar">‹</button><h1 tabindex="-1" id="productTrainingTitle">${esc(heading)}</h1><button class="ltsRefTrainAdd" data-entry="workout" aria-label="Registrar treino">${glyph('<path d="M12 5v14M5 12h14"/>',17)} Registrar treino</button>
-    ${view==='exercises'&&selected?`<div class="sessionInfo"><time>${esc(fmtDate(selected.workout_date))}</time>${sessionPlace(selected)}</div>`:''}</header>
+    ${firstPage||view==='plan'?`<div class="sessionInfo"><time datetime="${today}">Hoje · ${fmtDate(today)}</time></div>`:view==='exercises'&&selected?`<div class="sessionInfo"><time>${esc(fmtDate(selected.workout_date))}</time>${sessionPlace(selected)}</div>`:''}</header>
     ${view==='exercise'?exerciseNav():tabs(view==='progress'?'history':view)}
-    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():firstPage?renderCoach(rows,state.data,state.domainStatus,today,selected?summaryView(selected,true):''):selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Ainda não há treinos registrados.</div>'}
+    <div id="training-tab-panel" ${view==='exercise'?'':'role="tabpanel" aria-labelledby="training-tab-'+(view==='progress'?'history':view)+'"'}>${view==='plan'?renderPersonalWorkoutPlans(state.data,state.domainStatus)+renderTrainingPlan(state.data,state.domainStatus,state.ui):failed(state,'workouts')?errorCard('Os treinos não carregaram agora.'):view==='progress'?renderExerciseDirectory():view==='history'?renderTrainingHistory():view==='exercise'?renderExerciseHistory():firstPage?renderCoach(rows,state.data,state.domainStatus,today,selected?summaryView(selected,true):''):selected?(view==='exercises'?exercisesView(selected):summaryView(selected,selected===rows[0])):'<div class="ltsRefTrainEmpty">Não há sessões para exibir. Use “Registrar treino” para incluir a primeira.</div>'}
     ${['summary','exercises','history'].includes(view)&&!failed(state,'exercises')&&state.data.exercises?.length?'<button type="button" class="trainingRecords" data-depth-training-view="progress">Ver todos os registros <span aria-hidden="true">›</span></button>':''}</div>
   </section>`;
 }

@@ -53,7 +53,7 @@ function lead(model){
     imminent?'Veja a próxima aplicação.':'Nenhuma aplicação agendada nos próximos 7 dias.';
   return `<section class="clNext ptToday" data-protocol-verdict>
     <h2>${message}</h2>
-    ${list.length?`<header>Hoje · ${fmtDate(today)}</header>`:''}
+    <header>Hoje · ${fmtDate(today)}</header>
     ${list.length?`<ul class="ptItems">${list.map(item=>`<li><div><b>${esc(item.name)}</b>
       ${item.expected?`<small>${timingLabel(item.expected)}</small>`:''}</div>${register(item,model)}</li>`).join('')}</ul>`:''}
     ${pending.some(item=>item.eligible)&&model.ready?'<p>Registre somente o que já ocorreu.</p>':''}

@@ -63,8 +63,8 @@ try{
   assert.equal(await page.locator('#screenHost table:visible').count(),0);
   assert.ok(await page.locator('#screenHost table').count()>0);
   const lines=await body.allTextContents();
-  assert.match(lines[1],/1\.980 kcal\/dia.*7\/7/);
-  assert.match(lines[2],/126 g\/dia.*abaixo da meta de 140 g/);
+  assert.match(lines[1],/1\.980 kcal por dia.*7 de 7/);
+  assert.match(lines[2],/126 g por dia.*abaixo da meta de 140 g/);
   for(const [width,height] of [[320,740],[390,844],[393,650],[1440,920]]){
     await page.setViewportSize({width,height});
     await card.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));

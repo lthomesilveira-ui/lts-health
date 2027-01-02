@@ -115,7 +115,7 @@ export function renderProductNutrition(){
   const note=daySources.length?'<p>Registros de hoje · '+esc(daySources.join(', '))+'</p>':'';
 
   return `<section class="ltsHomeV2 ltsHomeReference ltsEvolutionHome ltsNutritionProduct">
-  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1></div>${mealActionButton(store,'Mais opções')}</header>
+  <header class="ltsCockpitHeading"><div><h1>Nutrição</h1><small class="areaDay">Hoje · ${fmtDate(week.today)}</small></div>${mealActionButton(store,'Mais opções')}</header>
   <div class="dayFoodAction"><h2 data-nutrition-verdict>${esc(decision.text)}</h2></div>
   ${quickMarkup()}
   ${nutritionWaterCard(week,refs)}

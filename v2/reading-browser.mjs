@@ -73,7 +73,8 @@ for(const name of ['hoje','nutricao','treinos','evolucao','bio','saude','analise
  }
  if(name==='hoje'){
    const cells=await page.locator('[data-kcal]').evaluateAll(nodes=>nodes.map(el=>{
-     const value=el.lastElementChild,b=value.getBoundingClientRect();
+     const value=el.querySelector('[data-net]'),b=value.getBoundingClientRect();
+     if(value.nextElementSibling?.innerText!=='kcal')throw Error('Missing energy unit');
      return [value.textContent,Math.round(b.top),value.scrollWidth<=value.clientWidth+1];
    }));
    if(cells.map(x=>x[0]).join('|')!=='973|2.815|~2.350|−1.377'||new Set(cells.map(x=>x[1])).size!==1||

@@ -209,7 +209,7 @@ async function oneMeal(page,photo,capture){
       const diary=document.querySelector('[data-meal-diary]');
       return diary?.querySelectorAll('[data-meal-row]').length===1&&
         Number(document.querySelector('[data-meal-kcal]')?.dataset.mealKcal)===kcal&&
-        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===String(kcal)&&document.querySelector('.dayKcalNote')?.textContent.includes('kcal')&&
+        document.querySelector('[data-week-id=today-energy] strong')?.textContent.trim()===String(kcal)&&document.querySelector('[data-kcal=intake] .energyUnit')?.textContent==='kcal'&&
         document.querySelector('[data-week-id=today-protein] strong')?.textContent.trim()==='10 g';
     },kcal);
     assert.ok(await page.evaluate(({kcal,photo})=>{

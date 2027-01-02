@@ -59,7 +59,9 @@ export function bodyReadout(rows,today,goal){
   if(c){
     const first=name[0].toUpperCase()+name.slice(1),m=out.changes.skeletal_muscle_mass_kg;
     const match=goal?.phase==='maintain'?Object.values(out.changes).filter(x=>x.result):[];
-    if(!goal)out.headline='Gordura de '+one(before[key])+'% para '+one(last[key])+'%'+(m?' e músculo de '+one(before.skeletal_muscle_mass_kg)+' para '+one(m.actual)+' kg':'')+'.';
+    if(!goal)out.headline=one(before[key])===one(last[key])&&(!m||one(before.skeletal_muscle_mass_kg)===one(m.actual))?
+      'Sem mudança nas medições exibidas. Gordura corporal de '+one(last[key])+'%'+(m?' e massa muscular de '+one(m.actual)+' kg':'')+'.':
+      'Gordura corporal de '+one(before[key])+'% para '+one(last[key])+'%'+(m?' e massa muscular de '+one(before.skeletal_muscle_mass_kg)+' kg para '+one(m.actual)+' kg':'')+'.';
     else if(goal.phase==='maintain')out.headline=match.length?
       (match.every(x=>x.result==='na meta')?'As medidas avaliadas estão nas suas metas.':'Há medidas fora das suas metas.'):
       'Defina os limites que quer manter.';

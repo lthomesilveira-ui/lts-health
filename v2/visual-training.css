@@ -415,3 +415,12 @@
  #app #screenHost .tcLegend{column-gap:11px}
  #app #screenHost .tcNext .tcHeading small{font-size:12px}
 }
+
+/* Uma linha por grupo com unidade, faixa de referência e qualidade do registro. */
+#app #screenHost .tcBoard .tcMuscles{display:grid;grid-template: auto / minmax(0,1fr);grid-auto-flow:row;gap:0}
+#app #screenHost .tcBoard .tcMuscles::after{display:none}
+#app #screenHost .tcBoard .tcMuscles .tcGroup{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:3px 7px;align-items:center;padding:10px 0}
+#app #screenHost .tcBoard .tcMuscles .tcGroup+.tcGroup{border-top:1px solid var(--rule)}
+#app #screenHost .tcBoard .tcMuscles .tcGroup>small{display:block;grid-column:2/-1;white-space:normal;padding:0;line-height:1.45}
+#app #screenHost .tcBoard .tcHistoryNote{padding:10px 12px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;color:var(--ink);font-weight:550}
+#app #screenHost .tcBoard .tcHighlight strong{white-space:normal;line-height:1.35}

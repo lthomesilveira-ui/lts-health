@@ -37,12 +37,12 @@ function metricLine(key,m,protein){
     const reason=review?'registros a conferir':m.points.some(p=>p.partial)?'só registros parciais':'sem registro';
     return missing(key,reason);
   }
-  const coverage=m.count+'/7 dias';
+  const coverage=m.count+' de 7 dias';
   const value=integer(m.value);
   const [before,amount,after]={
-    energy:['A média foi de ',value+' kcal/dia',''],
-    protein:['A proteína ficou em ',value+' g/dia',proteinContext(protein)],
-    water:['A média de água foi de ',value+' mL/dia',''],
+    energy:['A média foi de ',value+' kcal por dia',''],
+    protein:['A proteína ficou em ',value+' g por dia',proteinContext(protein)],
+    water:['A média de água foi de ',value+' mL por dia',''],
     sleep:['O sono teve média de ',duration(m.value),'']
   }[key];
   return {key,before,value:amount,after,coverage};

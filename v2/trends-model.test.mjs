@@ -216,3 +216,68 @@ for(const days of [7,28]){
     }finally{state.data=original;}
   });
 }
+
+const calendarTests=[
+ ['7','7 dias','2026-12-25','2026-12-18',7,7],
+ ['28','28 dias','2026-12-04','2026-11-06',28,28],
+ ['1m','1 mês','2026-12-01','2026-11-01',31,30],
+ ['3m','3 meses','2026-10-01','2026-07-01',92,92],
+ ['6m','6 meses','2026-07-01','2026-01-01',184,181],
+ ['1y','1 ano','2026-01-01','2025-01-01',365,365]
+];
+for(const [key,label,start,prior,days,previousDays] of calendarTests){
+ test('All five cards use the '+label+' calendar including distinct preceding lengths',()=>{
+   const day='2027-01-01';
+   const data={nutrition:[],sourceMetrics:[],body:[],meals:[],workouts:[],mealEntries:[]};
+   for(let ago=0;ago<=days+previousDays+1;ago++){
+     const date=shift(day,-ago);
+     const value=!ago||ago>days+previousDays?9:ago<=days?2:1;
+     data.nutrition.push({source:'Diário',source_record_id:'food'+ago,nutrition_date:date,
+       calories_kcal:value*1000,protein_g:value*90});
+     data.sourceMetrics.push({source_name:'Relógio',source_record_id:'sleep'+ago,canonical_status:'candidate',
+       metric_type:'sleep_duration_h',unit:'h',metric_date:date,value:value+5});
+     if(ago)data.body.push(kg(date,70+value));
+     data.workouts.push(session(date,'work'+ago));
+   }
+   const model=trendsModel(data,status,key,day);
+   const {current,previous}=model;
+   assert.equal(model.label,label);
+   assert.equal(current.start,start);assert.equal(previous.start,prior);
+   assert.equal(current.end,'2026-12-31');assert.equal(previous.end,shift(start,-1));
+   assert.equal(current.days,days);assert.equal(previous.days,previousDays);
+   assert.equal(new Set([...current.dates,...previous.dates]).size,days+previousDays);
+   assert.deepEqual(model.cards.map(c=>c.current.value),[2000,180,72,days,7]);
+   assert.deepEqual(model.cards.map(c=>c.previous.value),[1000,90,71,previousDays,6]);
+   assert.deepEqual(model.cards.map(c=>c.delta),[1000,90,1,days-previousDays,1]);
+   for(const c of model.cards){
+     assert.equal(c.current.values.length,days);
+     assert.equal(c.previous.values.length,previousDays);
+   }
+   data.nutrition.splice(1,1);
+   data.sourceMetrics.splice(2,1);
+   const missing=trendsModel(data,status,key,day).cards;
+   assert.equal(missing[0].current.mode,'partial');
+   assert.equal(missing[0].current.value,(days-1)*2000);
+   assert.equal(missing[0].delta,null);
+   assert.equal(missing[4].current.records,days-1);
+   assert.equal(missing[4].current.value,7);
+   assert.equal(missing[4].delta,1);
+ });
+}
+test('Month boundaries clamp dates independently without drifting to shorter months',()=>{
+ for(const [day,period,prior,start,end] of [
+  ['2027-03-31','1m','2027-01-31','2027-02-28','2027-03-30'],
+  ['2024-03-31','1m','2024-01-31','2024-02-29','2024-03-30'],
+  ['2024-02-29','1y','2022-02-28','2023-02-28','2024-02-28'],
+  ['2025-01-01','1y','2023-01-01','2024-01-01','2024-12-31'],
+  ['2027-05-31','3m','2026-11-30','2027-02-28','2027-05-30'],
+  ['2026-09-17','6m','2025-09-17','2026-03-17','2026-09-16']
+ ]){
+   const {current,previous}=trendCalendar(period,day);
+   assert.deepEqual([previous.start,previous.end,current.start,current.end],[prior,shift(start,-1),start,end]);
+ }
+ assert.equal(trendCalendar('1y','2025-01-01').days,366);
+ assert.equal(trendCalendar('1m','2027-03-01').days,28);
+ assert.equal(trendCalendar('1m','2027-03-01').period,'1m');
+ assert.equal(trendCalendar('28','2027-03-01').period,'28');
+});

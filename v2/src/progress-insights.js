@@ -95,7 +95,7 @@ function foodInfo(data,status,today,week){
   }
   if(p.origin)notes.push(p.origin+'.');
   if(good(p)&&p.previous!=null)notes.push('Proteína na semana anterior · '+n(p.previous)+' g por dia.');
-  const label=p.target>0&&p.value!=null?n(p.value)+' de '+n(p.target)+' g por dia':'';
+  const label=p.target>0&&p.value!=null?n(p.value)+' g por dia (meta de '+n(p.target)+' g)':'';
   const shortfall=good(p)&&Math.round(p.delta)<0;
   const missing=!p.count&&!e.count;
   let line=missing?'Registre suas refeições para conferir a semana.':'Complete o diário para comparar com o plano.';
@@ -179,12 +179,12 @@ export function progressSummary(today,season){
   const notes=next?[...next.rows.slice(1).map(r=>r.name+' · '+r.target+' com o mesmo equipamento usado em '+short(r.date)+'.'),caution,
     'Sugestão pelo intervalo entre treinos e pelas séries da semana. Aumentos exigem repetição do exercício nas mesmas condições.']:[];
   const target=goal?link('Editar objetivo','data-edit-phase'):link('Escolher objetivo','data-edit-phase');
-  return `<section class="pgSummary" data-progress-summary><div class="ixJump"><h2>Está funcionando?</h2><button type="button" data-report-section="insights">Insights ↓</button></div>
+  return `<section class="pgSummary" data-progress-summary><div class="ixJump"><h2>Resumo da semana</h2><button type="button" data-report-section="insights">Análises ↓</button></div>
     <small class="pgWeek" data-evolution-week>7 dias encerrados · ${short(week.start)} a ${fmtDate(week.end)}</small>
-    ${answer('body','Estou melhorando?',body.headline,bodyContext,[measurement],measure+target)}
-    ${answer('food','Minha alimentação está em linha?',food.line,contrast,[effect],meal)}
+    ${answer('body','Composição corporal',body.headline,bodyContext,[measurement],measure+target)}
+    ${answer('food','Alimentação e metas',food.line,contrast,[effect],meal)}
     ${answer('attention','O que merece atenção?',alert,sparseSleep?'Sono · só 1 noite com registro. Ainda não há tendência.':'',[],v?.alert||shortPlan?training:food.shortfall?meal:!water.count?link('Registrar água','data-route="hoje"'):measure)}
-    ${answer('balance','Como estão os grupos?',groups.line,coach?dates(coach.liveGroups.weekStart,today)+' · inclui hoje':'',[],groups.groups.length||!coach||coach.liveGroups.incomplete?training:logWorkout)}
+    ${answer('balance','Séries por grupo muscular',groups.line,coach?dates(coach.liveGroups.weekStart,today)+' · inclui hoje':'',[],groups.groups.length||!coach||coach.liveGroups.incomplete?training:logWorkout)}
     ${answer('next','Qual é o próximo treino?',nextLine,choice?'Sugestão':'',notes.slice(0,-1),choice?training:logWorkout)}
     <div class="pgObjective"><small>${esc(objective)}</small>${phasePicker()}</div>
   </section>

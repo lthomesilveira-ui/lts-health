@@ -32,11 +32,11 @@ export function compositionModel(){
   for(const row of all)row.__linkable=all.filter(other=>other.__key===row.__key).length===1;
   return{all,windowRows,bounds,counts,unique,latest,origins,source,series,period,recent,year,history,record};
 }
-const metricTile=(label,value,unit)=>`<div class="ltsCompositionMetric"><span>${esc(label)}</span><b>${num(value)==null?'—':fmtNum(value,1)}${num(value)==null?'':` <small>${esc(unit)}</small>`}</b></div>`;
+const metricTile=(label,value,unit)=>`<div class="ltsCompositionMetric"><span>${esc(label)}</span><b>${num(value)==null?'Sem registro':fmtNum(value,1)}${num(value)==null?'':` <small>${esc(unit)}</small>`}</b></div>`;
 function header(detail=false){
   return `<header class="ltsPageHeader"><h1 tabindex="-1" id="productCompositionTitle">${detail?'Detalhes da medição':'Medições'}</h1>
     <button class="ltsRoundAction" data-entry="body" aria-label="Registrar bioimpedância">+</button>
-    <p>${detail?'Valores registrados e análise segmentar':'Registre ou consulte uma medição corporal.'}</p>
+    <p>${detail?'Valores registrados e análise segmentar':'Registros até '+fmtDate(localHealthDay())}</p>
     ${detail?'<button class="ltsBack" data-depth-composition-back>‹ Voltar ao histórico</button>':'<button class="ltsBack" data-route="hoje" data-route-back aria-label="Voltar">‹</button>'}</header>`;
 }
 function detailValue(label, value, unit='', digits=1, maxDigits=digits){
@@ -117,7 +117,7 @@ export function renderProductComposition(){
     pointChart(observed.map(r=>({date:r.measured_at,value:r[metric],context:sourceDisplay(r)})),{unit:meta.unit,label:meta.label,scope:'productComposition',selected:pointIndex,connect:m.source!=='all'&&observed.length===m.recent.length&&documentedSeries(m.recent)});
   return `<section class="ltsCompositionV2 bodyVisual" data-composition-view="overview">${header()}
     ${last?`<section class="ltsCompositionHero ltsCompositionHeroCompact"><div class="ltsCompositionHeroTop"><div><span>Última medição</span><small>${esc(fmtDate(last.measured_at))}</small></div></div>
-      <div class="ltsCompositionMetrics">${metricTile('Peso',last.weight_kg,'kg')}${metricTile('Gordura',last.body_fat_pct,'%')}${metricTile('Músculo',last.skeletal_muscle_mass_kg,'kg')}</div>
+      <div class="ltsCompositionMetrics">${metricTile('Peso',last.weight_kg,'kg')}${metricTile('Gordura corporal',last.body_fat_pct,'%')}${metricTile('Massa muscular',last.skeletal_muscle_mass_kg,'kg')}</div>
       ${detailsButton(last)}</section>`:emptyCard('Sem medição única na data mais recente. Confira os registros no histórico.')}
     ${nextMeasurement(m.all,today)}
     ${photos}

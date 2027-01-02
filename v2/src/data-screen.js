@@ -6,7 +6,7 @@ import {directMyFitnessPal,authenticatedAutoExport,sourceStatusFor,sourceCoverag
 import {historicalMyFitnessPalWaterStatus} from './hydration.js';
 import {polarReadings} from './polar-readings.js';
 import {renderConnections} from './polar-connection.js';
-import {renderGoogleHealthConnection} from './google-health-connection.js';
+import {googleHealthNeedsRenewal,renderGoogleHealthConnection} from './google-health-connection.js';
 import {renderFleuryPreview,fleuryPreviewModel,isConfirmedFleuryUpload} from './fleury-preview.js';
 
 const empty=text=>`<div class="empty">${esc(text)}</div>`;
@@ -51,10 +51,12 @@ function sourceAction(source,fresh){
   if(source.key==='polar_flow')return action('data-report-section="dsAccounts"','Ver conexão');
   return action('data-source-upload="'+source.key+'"','Enviar');
 }
-function statusCard(source,today){
+function statusCard(source,today,waterDate){
   const labels={ready:'com dados',candidate:'registros adicionais',processing:'processando',attention:'aguardando leitura',received:'arquivo recebido',unknown:'não foi possível verificar',missing:'ainda não conectado'};
   const detail=source.status==='ready'?source.readyDetail:source.status==='candidate'?(source.candidateDetail||'Há registros adicionais desta origem, mantidos separadamente.'):source.status==='processing'?'O arquivo foi recebido e ainda está sendo processado.':source.status==='attention'?'O arquivo está guardado e ainda não entrou nas análises.':source.status==='received'?'O arquivo foi recebido e ainda não foi incluído nos resumos.':source.status==='unknown'?'Não foi possível verificar essa origem agora.':source.missingDetail;
-  const kind=source.status==='ready'?'ok':source.status==='attention'||source.status==='unknown'?'warn':'';
+  const fresh=sourceFreshness(source,today);
+  const stale=source.status==='ready'&&['waiting','late'].includes(fresh.light);
+  const kind=stale?'warn':source.status==='ready'?'ok':source.status==='attention'||source.status==='unknown'?'warn':'';
   const coverage=[];
   const transport=sourceTransportCoverageFor(source.key);
   if(source.status==='ready'&&source.key==='myfitnesspal'&&transport.bridgeDate){
@@ -65,13 +67,14 @@ function statusCard(source,today){
   }else if(source.status==='ready'&&source.confirmedDate)coverage.push(`Registros disponíveis até: ${fmtDate(source.confirmedDate)}`);
   if((source.status==='ready'||source.status==='candidate')&&source.preservedDate&&(!source.confirmedDate||source.preservedDate>source.confirmedDate))coverage.push(`${source.confirmedDate?'Registros adicionais guardados até':'Registros guardados até'}: ${fmtDate(source.preservedDate)}`);
   const freshness=coverage.length?`<small class="sourceFreshness">${coverage.map(esc).join('<br>')}</small>`:'';
-  const label=labels[source.status]||'não verificado';
-  const fresh=sourceFreshness(source,today);
+  const label=stale?'registros desatualizados':labels[source.status]||'não verificado';
+  const age=stale?'Desatualizado · há '+((Date.parse(today)-Date.parse(fresh.date))/86400000)+' dias':fresh.text;
+  const water=waterDate&&waterDate<today?`<small data-source-water-through="${waterDate}">Água só até ${fmtDate(waterDate)}</small>`:'';
   const action=sourceAction(source,fresh);
   const indicator={recent:'Recente',waiting:'A conferir',late:'Atenção',neutral:'Sem prazo',unknown:'Não verificado'}[fresh.light];
   return `<article class="sourceStatus dsOrigin dsFreshRow" data-freshness="${fresh.light}" data-source-key="${source.key}">
     <details data-disclosure="origin-${esc(source.key)}">
-      <summary><i role="img" aria-label="${indicator}"></i><span><b>${esc(source.name)}</b><small>${esc(fresh.text)}</small></span></summary>
+      <summary><i role="img" aria-label="${indicator}"></i><span><b>${esc(source.name)}</b><small data-source-age>${esc(age)}</small>${water}</span></summary>
       <div class="dsDetail">
         ${pill(label,kind)}<p>${esc(detail)}</p>${freshness}
         ${action?'':`<button type="button" data-source-upload="${esc(source.key)}">${esc(source.action)}</button>`}
@@ -114,16 +117,20 @@ function waterPriority(today){
     </div>
   </div>`;
 }
-function sourceSummary(){
-  const sources=sourceState(),today=localDay();
+function sourceSummary(today,dates){
+  const sources=sourceState();
+  const waterDates={
+    apple_health:dates.get('Saúde do iPhone')?.get('Água')?.date,
+    myfitnesspal:dates.get('Arquivo MyFitnessPal')?.get('Água')?.date
+  };
   const states=sources.map(source=>sourceFreshness(source,today));
   // Exames não têm uma frequência presumida. Falha de leitura ou uma
   // origem diária ausente precisa de atenção, mesmo sem uma data disponível.
   const need=states.filter(s=>['waiting','unknown','late'].includes(s.light)).length;
-  const headline=need===1?'1 fonte precisa de atenção.':need?need+' fontes precisam de atenção.':'As fontes acompanhadas estão em dia.';
+  const headline=need===1?'1 fonte precisa de atenção.':need?need+' fontes precisam de atenção.':'Últimos registros por fonte';
   return `<section class="dsCoverage" aria-labelledby="dsTitle">
     <h2 id="dsTitle" data-source-verdict="${need}">${headline}</h2>
-    ${sources.map(source=>statusCard(source,today)).join('')}
+    ${sources.map(source=>statusCard(source,today,waterDates[source.key])).join('')}
   </section>`;
 }
 function sourceAbout(sourceMetrics,workoutEvidence,issues){
@@ -309,10 +316,10 @@ function waterSourceBridge(){
   return `<section class="card sectionGap waterSourceBridge" ${status==='pending'?'data-water-import-pending':''}><details><summary>Histórico adicional</summary><div><span>Água · MyFitnessPal</span><p>${esc(detail)}</p><p>Esta opção é para acrescentar datas antigas. Não é necessário repetir a importação para consultar os registros já disponíveis, e ela não ativa a sincronização da conta.</p></div>${status==='unknown'?'':'<button type="button" data-entry="water-import">Ver opção de importação</button>'}</details></section>`;
 }
 
-function latestMetricDates(rows){
+function sourceMetricDates(rows,today){
   const dates=new Map();
   function observe(source,label,date,additional=false){
-    if(!date)return;
+    if(!date||date>today)return;
     if(!dates.has(source))dates.set(source,new Map());
     const metrics=dates.get(source);
     const prior=metrics.get(label);
@@ -348,20 +355,27 @@ function latestMetricDates(rows){
       }
     }
   }
+  return dates;
+}
+function latestMetricDates(dates){
   if(!dates.size)return '';
   return `<details class="card sectionGap dsMetrics" data-metric-dates data-disclosure="indicator-dates"><summary>Último registro por indicador</summary><p>Data da medição ou do diário em cada origem.</p>${[...dates].map(([source,metrics])=>`<h3>${esc(source)}</h3><dl class="sourceMetricDates">${[...metrics].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([label,{date,additional}])=>`<div><dt>${esc(label)}${additional?'<small>Registro adicional</small>':''}</dt><dd><time datetime="${esc(date)}">${fmtDate(date)}</time></dd></div>`).join('')}</dl>`).join('')}</details>`;
 }
 export function renderDataHub(){
+  const today=localDay(),showRenewal=googleHealthNeedsRenewal();
+  const dates=sourceMetricDates(state.data.sourceMetrics||[],today);
   const build=typeof document!=='undefined'&&document.querySelector?.('meta[name="lts-build"]')?.content;
   const version=build&&/^health-integrated-\d{8}(\.\d+)$/.exec(build)?.[1];
   const feedback=state.ui.uploadFeedback,busy=feedback?.busy===true,disabled=busy?' disabled':'';
   const uploads=failed('uploads')?[]:[...(state.data.uploads||[])].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))),previews=failed('previews')?[]:(state.data.previews||[]),issues=failed('quality')?[]:(state.data.quality||[]),sourceMetrics=state.data.sourceMetrics||[],workoutEvidence=state.data.workoutEvidence||[],filtered=filteredUploads(uploads);
-  return `<header class="dsHeading"><h1>Dados &amp; fontes</h1>
+  return `<header class="dsHeading"><div><h1>Dados &amp; fontes</h1>
+    <small data-source-as-of>Hoje · <time datetime="${today}">${fmtDate(today)}</time></small></div>
     ${version?`<span data-app-version>Versão 2${esc(version)}</span>`:''}
   </header>
   ${polarReadings(state.data,state.domainStatus,state.polarConnection)}
+  ${showRenewal?renderGoogleHealthConnection():''}
   <div class="dsOverview">
-    ${sourceSummary()}
+    ${sourceSummary(today,dates)}
     <div class="dsTasks">
       <div class="dsShortcuts">
         <button type="button" class="allHistoryAction" data-route="timeline" data-all-records aria-label="Ver todos os registros na Timeline">
@@ -374,7 +388,7 @@ export function renderDataHub(){
   <details class="readingDepth" data-disclosure="accounts"><summary>Gerenciar conexões</summary>
   <div id="dsAccounts">
     ${renderConnections()}
-    ${renderGoogleHealthConnection()}
+    ${showRenewal?'':renderGoogleHealthConnection()}
   </div>
 
   </details>
@@ -396,8 +410,8 @@ export function renderDataHub(){
 
   </details>
   <details class="readingDepth" data-disclosure="source-history"><summary>Histórico das fontes</summary>
-    ${latestMetricDates(sourceMetrics)}
-    ${waterPriority(localDay())}
+    ${latestMetricDates(dates)}
+    ${waterPriority(today)}
     ${waterSourceBridge()}
   </details>
   ${sourceAbout(sourceMetrics,workoutEvidence,issues)}

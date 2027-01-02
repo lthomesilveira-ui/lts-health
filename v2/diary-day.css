@@ -145,3 +145,35 @@ html body #app #screenHost .wkHome .closedEnergy{
  html body #app #screenHost .wkHome .energyPair .closedEnergy{margin-top:3px;padding-block:3px}
  html body #app #screenHost .wkHome .dayIntake:has(.energyPair){padding-block:4px}
 }
+
+@media (max-width:540px){
+ html body #app #screenHost .wkHome .dayIntake .wkWaterPresets button[data-water-value]{
+   display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px
+ }
+ html body #app #screenHost .wkHome .dayIntake .wkWaterPresets button[data-water-value] span{
+   position:static;display:block;clip-path:none;width:auto;height:auto;overflow:visible;font-size:11px
+ }
+}
+/* Same units and headings in the daily and historical views. */
+#app .areaDay,#moreSheet .areaDay,#app .dayVersion{
+ display:block;color:var(--hs-muted,#526971);font:540 13px/1.25 var(--hs-font,system-ui);margin-top:3px
+}
+#app #screenHost .dayHeading .dayVersion{white-space:nowrap;font-size:11px;margin:0;letter-spacing:0}
+#app #screenHost .wkHome .energyPair .dayEnergy .dayKcalCell .energyUnit{
+ margin:0;display:block;color:inherit;font:550 11px/1.05 var(--hs-font);letter-spacing:0
+}
+#app #screenHost .wkHome .energyPair .dayEnergy .dayKcalRow .dayKcalCell{gap:1px;padding-block:2px}
+html body #app #screenHost .mbDiary>.mbMacros,
+html body #app #screenHost .mbDiary>.mealSum>.mbMacros{
+ display:grid!important;grid-template-columns:1fr 1.4fr 1fr;align-items:start;gap:3px!important;
+ background:#eff7f5;color:#365650;border-radius:12px;padding:10px 4px;text-align:center;margin:5px 0 10px
+}
+html body #app #screenHost .mbDiary>:is(.mbMacros,.mealSum) .mbMacros span,
+html body #app #screenHost .mbDiary>.mbMacros span{white-space:normal;min-width:0;overflow-wrap:anywhere}
+html body #app #screenHost .mbDiary>.mbMacros strong,
+html body #app #screenHost .mbDiary>.mealSum>.mbMacros strong{
+ display:block;font:700 16px/1.32 var(--hs-font);margin-top:2px
+}
+@media (max-width:355px){
+ html body #app #screenHost .mbDiary>.mbMacros,html body #app #screenHost .mbDiary>.mealSum>.mbMacros{font-size:11px}
+}

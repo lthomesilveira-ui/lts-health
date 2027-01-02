@@ -138,10 +138,10 @@ test('Hoje uses only the same-day Polar total and never credits activity to the 
   data.active=[{...row,metric_type:'active_energy_kcal',value:730}];
   data.total=[row];
   const before=structuredClone(data);
-  assert.match(get(),/Comeu 2\.060 Meta 2\.815 Gastou ~2\.420 Saldo −360 Faltam 755 kcal/);
+  assert.match(get(),/Comeu 2\.060 kcal Meta 2\.815 kcal Gastou ~2\.420 kcal Saldo −360 kcal Faltam 755 kcal/);
   assert.deepEqual(data,before);
   data.total=[{...row,known_partial:true,flow_sync:today+'T17:26:00-03:00'}];
-  assert.match(get(),/Polar · parcial até 17:26 .*Gastou ~2\.420 Saldo −360/);
+  assert.match(get(),/Polar · parcial até 17:26 .*Gastou ~2\.420 kcal Saldo −360 kcal/);
   const next=readings(state.week,'7',day(1)).metrics.total;
   assert.equal(next.count,0,'an unfinalized day must not enter closed averages');
   assert.equal(next.lastClosed,undefined);
@@ -150,18 +150,18 @@ test('Hoje uses only the same-day Polar total and never credits activity to the 
   data.total=[{...row,known_partial:false}];
   assert.equal(readings(state.week,'7',day(1)).metrics.total.count,1);
   data.total=[{...row,value:1900}];
-  assert.match(get(),/Saldo \+160 Faltam 755 kcal/);
+  assert.match(get(),/Saldo \+160 kcal Faltam 755 kcal/);
   data.total=[{...row,value:2060}];
-  assert.match(get(),/Saldo 0 Faltam 755 kcal/);
+  assert.match(get(),/Saldo 0 kcal Faltam 755 kcal/);
   for(const missing of [[],[row,{...row,value:2200,source_record_id:'duplicate'}],[{...row,metric_date:day(-1)}],
     [{...row,source_family:'health_auto_export',source_name:'Outro'}],data.active,[{...row,value:0}]]){
     data.total=missing;
-    assert.match(get(),/Comeu 2\.060 Meta 2\.815 .*Polar.*Saldo pendente · Como sincronizar .*Faltam 755 kcal/);
+    assert.match(get(),/Comeu 2\.060 kcal Meta 2\.815 kcal .*Polar.*Saldo pendente · Como sincronizar .*Faltam 755 kcal/);
   }
   data.total=[row];status.total='error';
   assert.match(get(),/Falha ao ler o Polar.*Saldo pendente/);
   status.total='ready';data.nutrition=[];
-  assert.match(get(),/Comeu — Meta 2\.815 Gastou ~2\.420 Saldo Pendente/);
+  assert.match(get(),/Comeu — Meta 2\.815 kcal Gastou ~2\.420 kcal Saldo Pendente/);
 });
 
 const {closingIdea,closingView,ageOf,ageLabel,dailyTasks}=await import('./src/daily-review.js');

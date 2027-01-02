@@ -30,12 +30,12 @@ const status=Object.fromEntries(['workouts','exercises','sets','body','segmental
 state.data=data;state.domainStatus=status;state.ui={openWorkout:workout.source_record_id,productTrainingView:'summary',trainingPeriod:'all'};
 let html=renderProductTraining();
 assert.match(html,/<strong> 3<\/strong>[\s\S]*?<small>Séries<\/small>/);
-assert.match(html,/3 prolongamentos por drop ou rest-pause/);
+assert.match(html,/3 prolongamentos por redução de carga ou pausa curta/);
 assert.match(html,/Você relatou imprecisão na medição do Polar/);
 assert.doesNotMatch(html,/mau posicionamento do sensor/);
 state.ui.productTrainingView='exercises';html=renderProductTraining();
-assert.match(html,/3 séries \+ 3 prolong\./);
-assert.match(html,/Rest-pause/);assert.match(html,/<i>2,5<\/i>/);assert.match(html,/4 \+ 1,5 parcial/);assert.match(html,/>Repetições<\/span>/);
+assert.match(html,/3 séries \+ 3 prolongamentos/);
+assert.match(html,/Continuação após pausa/);assert.match(html,/Redução de carga/);assert.match(html,/>1ª</);assert.doesNotMatch(html,/>S[0-9]+</);assert.match(html,/<i>2,5<em>Continuação após pausa<\/em><\/i>/);assert.match(html,/4 \+ 1,5 parcial/);assert.match(html,/>Repetições<\/span>/);
 assert.match(html,/Observações registradas/);assert.match(html,/&lt;b&gt;from source&lt;\/b&gt;/);
 assert.deepEqual(steps.map((_,i)=>setStepLabel(steps,i)),['S1','S2','Rest-pause','S3','Drop','Drop']);
 const home=homeCockpitModel(data,status,'30',{},'2025-04-30');

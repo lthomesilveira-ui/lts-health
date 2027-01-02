@@ -78,15 +78,17 @@ const expected={
   energy:[2360,-140],protein:[179,18],weight:[97.8,-0.7],training:[13,2],sleep:[7.3,0.5],nights:[21,24],weights:4}
 };
 
+// Preconnect bypasses the request handler. Disable speculative network access.
+if(!live)assert.doesNotMatch(await readFile(path.join(root,'index.html'),'utf8'),/rel=['"]preconnect/);
 const browser=await engine.launch({executablePath:process.env.LTS_MEAL_BROWSER_PATH||undefined,
- ...(live&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})});
+ ...(live?(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}):{proxy:{server:'http://127.0.0.1:9'}})});
 // WebKit may reuse the previous document's preloaded SDK on reload. Give each
 // synthetic history its own storage, mock transport and browser context.
 const assets=[];
 async function openSession(fixture,recordAssets=false){
  const sdk=reviewService(fixture);
  const context=await browser.newContext({...devices['iPhone 13'],viewport:{width,height},screen:{width,height},
-  locale:'pt-BR',timezoneId,serviceWorkers:'block'});
+  locale:'pt-BR',timezoneId,serviceWorkers:'block',offline:!live&&engine===chromium});
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());
   if(req.method()==='GET'){
@@ -133,8 +135,8 @@ async function checkPeriod(n){
  assert.equal(new URL(page.url()).hash,'#tendencias');
  assert.equal(await nav('tendencias').getAttribute('aria-current'),'page');
  assert.equal(await host.locator('[data-trend-card]').count(),5);
- assert.equal(await host.locator('[data-trend-period]').count(),2);
- for(const days of [7,28]){
+ assert.equal(await host.locator('[data-trend-period]').count(),6);
+ for(const days of [7,28,'1m','3m','6m','1y']){
   const button=period(days),box=await button.boundingBox();
   assert.equal(await button.getAttribute('aria-pressed'),String(n===days));
   assert.ok(box.width>=44&&box.height>=44&&box.y>=0&&box.x+box.width<=width+1,days+' days button');
@@ -147,7 +149,7 @@ async function checkPeriod(n){
  assert.equal(ui.scroll,0);
  const calendar=await host.locator('.trendDates').innerText();
  assert.deepEqual(calendar.match(/\d\d\/\d\d/g),[...sample.current,...sample.previous].map(short));
- assert.ok((await host.locator('.trendRule').innerText()).includes(n+' dias encerrados'));
+ assert.ok((await host.locator('.trendDayCount').innerText()).includes(n+' dias encerrados'));
  const result=log.periods[n]={current:sample.current,previous:sample.previous,...ui,cards:{}};
  for(const [key,name] of Object.entries(names)){
   const card=host.locator('[data-trend-card="'+key+'"]');
@@ -175,7 +177,7 @@ async function checkPeriod(n){
   const [value,delta]=sample[key];
   const coverage=await card.locator('.trendPlot').innerText();
   if(key==='sleep'){
-   assert.ok(coverage.includes(sample.nights[0]+'/'+n+' noites'),coverage);
+   assert.ok(coverage.includes(sample.nights[0]+' de '+n+' noites'),coverage);
    assert.doesNotMatch(text,/total parcial/i);
    assert.equal(await card.getAttribute('data-different-coverage'),'');
   }else if(key==='weight'){
@@ -187,7 +189,7 @@ async function checkPeriod(n){
     assert.match(text,/Sem comparação/);
    }else assert.doesNotMatch(text,/Fora do período/);
   }else {
-   assert.ok(coverage.includes(key==='training'?value+'/'+n+' dias ativos':n+'/'+n+' dias'),coverage);
+   assert.ok(coverage.includes(key==='training'?value+' dias ativos':n+' de '+n+' dias'),coverage);
   }
   const current=card.locator('[data-trend-value]'),change=card.locator('[data-trend-delta]');
   near(await current.getAttribute('data-number'),value,key+' value');
@@ -203,11 +205,11 @@ async function checkPeriod(n){
    near(await change.getAttribute('data-number'),delta,key+' delta');
    assert.ok(await change.isVisible());
    assert.ok(prior.replace(/\s/g,'').includes('Antes'+reading(key,value-delta)),key+' '+prior);
-   assert.ok(difference.replace(/\s/g,'').startsWith('Δ'+signed),key+' '+difference+' expected '+signed);
+   assert.ok(difference.replace(/\s/g,'').startsWith(signed),key+' '+difference+' expected '+signed);
    if(key==='sleep'){
     assert.equal(shown.replace(/\s/g,''),reading(key,value)+'h/noite');
-    assert.equal(difference.replace(/\s/g,''),'Δ'+signed+'h/noite');
-    assert.ok(prior.includes(sample.nights[1]+'/'+n+' noites'),prior);
+    assert.equal(difference.replace(/\s/g,''),signed+'h/noite');
+    assert.ok(prior.includes(sample.nights[1]+' de '+n+' noites'),prior);
     assert.ok(prior.replace(/\s/g,'').includes('Antes'+reading(key,value-delta)+'h/noite'),prior);
    }
   }
@@ -226,7 +228,7 @@ async function checkPeriod(n){
   const block=groups.nth(i),sessions=db.health_workouts.filter(r=>r.workout_date>=dates[0]&&r.workout_date<=dates[1]);
   const byDay=new Map();
   for(const {workout_date:date} of sessions)byDay.set(date,(byDay.get(date)||0)+1);
-  const dayList=[...byDay].map(([date,count])=>short(date)+(count>1?' ×'+count:''));
+  const dayList=[...byDay].map(([date,count])=>short(date)+(count>1?' ('+count+' sessões)':''));
   const title=await block.locator('b').innerText();
   assert.ok(title.startsWith(i?'Anterior':'Atual'));
   assert.deepEqual(title.match(/\d\d\/\d\d/g),dates.map(short));
@@ -244,6 +246,61 @@ async function checkPeriod(n){
  assert.equal(await period(n).getAttribute('aria-pressed'),'true');
  await host.evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
  await settled();
+}
+
+// The 56-day fixture deliberately has no earlier observations. A longer
+// window must show missing coverage, not manufacture days of zero intake.
+async function checkCalendarPeriods(){
+ const dateString=d=>d.split('-').reverse().join('/');
+ const days=(from,to)=>(Date.parse(to)-Date.parse(from))/86400000;
+ for(const [key,label,start,prior,step] of [
+  ['1m','1 mês','2026-11-30','2026-10-31',1],
+  ['3m','3 meses','2026-09-30','2026-06-30',4],
+  ['6m','6 meses','2026-06-30','2025-12-31',7],
+  ['1y','1 ano','2025-12-31','2024-12-31',14]
+ ]){
+  await period(key).tap();
+  await host.locator('button[data-trend-period="'+key+'"][aria-pressed=true]').waitFor();
+  await settled();
+  const n=days(start,'2026-12-31'),prevN=days(prior,start);
+  const end='2026-12-30',prevEnd=new Date(Date.parse(start)-86400000).toISOString().slice(0,10);
+  const dates=await host.locator('.trendDates').innerText();
+  assert.ok(dates.includes(label+' · '+dateString(start)+' a '+dateString(end)),dates);
+  assert.ok(dates.includes(dateString(prior)+' a '+dateString(prevEnd)+' · '+prevN+' dias'),dates);
+  assert.equal(await host.locator('.trendDayCount').innerText(),n+' dias encerrados');
+  const selected=(table,field)=>db[table].filter(r=>r[field]>=start&&r[field]<=end);
+  const meals=selected('health_daily_nutrition','nutrition_date');
+  const nights=selected('health_source_daily_metrics','metric_date');
+  const aggregate=(rows,field,divisor)=>rows.reduce((total,r)=>total+r[field],0)/divisor;
+  const nutritionDenominator=meals.length===n?n:1;
+  const expectedValues={
+   energy:aggregate(meals,'calories_kcal',nutritionDenominator),
+   protein:aggregate(meals,'protein_g',nutritionDenominator),
+   weight:97.8,training:selected('health_workouts','workout_date').length,
+   sleep:aggregate(nights,'value',nights.length)
+  };
+  for(const [name,value] of Object.entries(expectedValues)){
+   const card=host.locator('[data-trend-card="'+name+'"]');
+   near(await card.locator('[data-trend-value]').getAttribute('data-number'),value,key+' '+name);
+   const chart=card.locator('svg[data-trend-chart]');
+   assert.equal(await chart.getAttribute('data-day-count'),String(n));
+   assert.equal(await chart.getAttribute('data-group-days'),String(step));
+   const text=await card.innerText();
+   if(name==='sleep'){
+    assert.ok(text.includes(nights.length+' de '+n+' noites')&&text.includes('h/noite'),text);
+    assert.doesNotMatch(text,/total parcial/i);
+   }
+   if(name==='energy'||name==='protein'){
+    assert.ok(text.includes(meals.length+' de '+n+' dias'),text);
+    assert.ok(text.includes(meals.length===n?'Média diária':'Total parcial'),text);
+    assert.equal(await card.locator('[data-trend-delta]').getAttribute('data-number'),'');
+   }
+   if(name==='training')assert.equal(await chart.locator('rect').count(),Math.ceil(n/step));
+  }
+  assert.ok(await host.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+  log.periods[key]={dates,days:n,previousDays:prevN,step,values:expectedValues,recordedDays:meals.length,nights:nights.length};
+  await shot('synthetic-'+key);
+ }
 }
 
 async function checkOperation(route,name,rootSelector,action,retained,removed){
@@ -325,13 +382,13 @@ async function checkEdgeCases(){
     assert.match(await card.innerText(),/Sem registro/);
     assert.equal(await card.locator('[data-trend-chart]').count(),0);
    }
-   assert.match(sleepText,new RegExp('0/'+n+' noites'));
+   assert.match(sleepText,new RegExp('0 de '+n+' noites'));
   }else{
    near(await value(sleep),7.2,'sleep');
    near(await delta(sleep),0.4,'sleep delta');
-   assert.ok((await sleep.locator('.trendPlot').innerText()).includes(n+'/'+n+' noites'));
+   assert.ok((await sleep.locator('.trendPlot').innerText()).includes(n+' de '+n+' noites'));
    const prior=await sleep.locator('.trendChange').innerText();
-   assert.ok(prior.includes((full?n:n-1)+'/'+n+' noites'),prior);
+   assert.ok(prior.includes((full?n:n-1)+' de '+n+' noites'),prior);
    assert.match(prior,/Antes\s*6,8\s*h\/noite/);
    if(full){
     near(await value(weight),98.1,'weight');
@@ -378,6 +435,7 @@ try{
  await checkPeriod(7);
  await period(28).tap();
  await checkPeriod(28);
+ await checkCalendarPeriods();
  await period(7).tap();
  await page.locator('button[data-trend-period="7"][aria-pressed=true]').waitFor();
  near(await host.locator('[data-trend-card=energy] [data-trend-value]').getAttribute('data-number'),2370,'switch back');
