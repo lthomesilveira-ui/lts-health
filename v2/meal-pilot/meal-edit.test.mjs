@@ -199,3 +199,63 @@ test('a destination outside the loaded days never gets a made-up preview total',
   assert.equal(target.outside,true);
   assert.equal(target.day,undefined);
 });
+
+import {slotMove} from './meal-edit.js';
+import {itemSlot,mealSlots} from './meal-model.js';
+import {mealBlocks} from '../src/meal-blocks-model.js';
+import {withMeals} from '../src/native-meal-model.js';
+
+test('all meal destinations use the same record, time, photo, portion and nutritional payload',()=>{
+  for(const from of Object.keys(mealSlots))for(const to of Object.keys(mealSlots)){
+    const entry={...snack,meal_slot:from,items:[{...banana,mealRecordedAt:date+'T15:12:00-03:00'}]};
+    if(from===to){assert.throws(()=>slotMove(entry,0,to));continue;}
+    const {changes,restore}=slotMove(entry,0,to);
+    assert.equal(changes.length,1);
+    assert.deepEqual(Object.keys(changes[0].after).sort(),['item_slots','meal_slot']);
+    const next={...entry,...changes[0].after};
+    assert.equal(next.meal_slot,to);
+    assert.equal(next.items,entry.items);
+    assert.deepEqual({...next,...restore[0].after},{...entry,item_slots:null});
+    assert.deepEqual(restore[0].before,changes[0].after);
+  }
+  assert.throws(()=>slotMove(lunch,0,'someone-else'));
+  assert.throws(()=>slotMove(lunch,-1,'snack'));
+  assert.throws(()=>slotMove({...lunch,kind:'undo'},0,'snack'));
+});
+
+test('photo batch keeps the original positions, including duplicate names, across editing and deleting siblings',()=>{
+  const source={...lunch,items:[rice,rice,soda]};
+  const next={...source,...slotMove(source,1,'snack').changes[0].after};
+  const model=mealBlocks(store([next,snack]),date);
+  const at=key=>model.blocks.find(b=>b.slot===key);
+  assert.deepEqual(at('lunch').rows[0].indices,[0,2]);
+  assert.deepEqual(at('snack').rows.find(r=>r.id===source.entry_id).indices,[1]);
+  assert.equal(at('snack').totals.kcal,226);
+  assert.equal(at('lunch').totals.kcal,282);
+  assert.equal(model.totals.kcal,508);
+  assert.deepEqual(day([next,snack]).totals,day([source,snack]).totals);
+  assert.deepEqual(liveMeals([next]).map(m=>[m.meal_slot,m.items.length]),[['lunch',2],['snack',1]]);
+  const projected=projectedFood(store([next,snack]),next,1,resizeFood(rice,150),{slot:'dinner'});
+  assert.equal(projected.meal.kcal,192);
+  assert.equal(projected.day.kcal,572);
+  const {changes,restore}=revisedMeal(next,0,null);
+  assert.equal(itemSlot(changes[1],0),'snack');
+  assert.equal(itemSlot(changes[1],1),'lunch');
+  assert.deepEqual(restore.at(-1).item_slots,{'1':'snack'});
+  assert.deepEqual(revisedMeal(next,1,resizeFood(rice,50)).changes[1].item_slots,{'1':'snack'});
+  const exported=withMeals({mealEntries:[next,snack]});
+  assert.equal(exported.nutrition[0].calories_kcal,508);
+  assert.equal(new Set(exported.meals.map(m=>m.source_record_id)).size,3);
+});
+
+test('splitting a record with one reported protein total never assigns it twice or invents per-item macros',()=>{
+  const source={...lunch,items:[rice,soda].map((i,k)=>({...i,mealMacrosOnly:true,...(!k?{mealProtein:12}:{}),protein:null,carbs:null,fat:null}))};
+  const next={...source,...slotMove(source,0,'snack').changes[0].after};
+  const model=mealBlocks(store([next,snack]),date);
+  assert.equal(model.totals.protein,13.3);
+  assert.equal(model.totals.kcal,380);
+  assert.equal(model.blocks.find(b=>b.slot==='lunch').totals.protein,null);
+  assert.equal(model.blocks.find(b=>b.slot==='snack').totals.protein,null);
+  assert.equal(day([next]).meals.length,1);
+  assert.equal(day([next]).totals.protein,12);
+});

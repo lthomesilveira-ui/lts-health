@@ -20,6 +20,20 @@ test('As sugestões de horário usam São Paulo mesmo quando o dia UTC já virou
   ])assert.equal(localSlot(new Date(today+'T'+time+':00-03:00')),expected,time);
 });
 
+test('O almoço tardio continua sugerido por 45 minutos antes das 17h, mesmo após uma foto em Lanches',()=>{
+ const recorded=(slot,t)=>meal(slot,today,[item('Prato')],{meal_slot:slot,created_at:today+'T'+t+':00-03:00'});
+ const next=(rows,t='16:06')=>quickIndex(rows,{},today,new Date(today+'T'+t+':00-03:00')).next;
+ const breakfast=recorded('breakfast','08:30'),lunch=recorded('lunch','16:01'),snack=recorded('snack','16:03');
+ assert.equal(next([breakfast]),'lunch');
+ assert.equal(next([breakfast,lunch]),'lunch');
+ assert.equal(next([breakfast,lunch,snack]),'lunch');
+ assert.equal(next([lunch],'16:46'),'lunch');
+ assert.equal(next([lunch],'16:47'),'snack');
+ assert.equal(next([recorded('lunch','16:50')],'17:00'),'snack');
+ assert.equal(next([recorded('lunch','16:15')]),'snack');
+ assert.equal(next([recorded('dinner','16:00')]),'snack');
+});
+
 test('liveMeals aceita uma cópia por registro válido, ordena por data e hora e preserva a entrada',()=>{
   const first=meal('a',today,[item('  Aveia lunar  ',{kcal:'120',confidence:'alta'})]);
   const history=[

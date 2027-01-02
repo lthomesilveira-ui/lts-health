@@ -2,7 +2,7 @@ import {personalFoods} from '../meal-pilot/quick-food.js';
 import {state,sb,esc,fmtNum,fmtDate} from './core.js';
 import {localDay} from './week-model.js';
 import {mealBlocks} from './meal-blocks-model.js';
-import {mealDays} from './native-meal-model.js';
+import {mealDays,mealFields} from './native-meal-model.js';
 import {mealVision} from '../meal-pilot/meal-api.js';
 import {openFoodEdit} from '../meal-pilot/meal-edit.js';
 import {mealDraft} from '../meal-pilot/meal-model.js';
@@ -128,13 +128,13 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
   const line=(row,subtotalShown=false)=>row.imported
     ?row.slot?'':'<small data-meal-import>'+esc(row.label)+'</small>'
     :`<div data-meal-row>${row.items.map((x,i)=>`<div class="mealFood">
-      <details data-disclosure="meal-${esc(row.id)}-${i}">
+      <details data-disclosure="meal-${esc(row.id)}-${row.indices?.[i]??i}">
         <summary><span><b>${esc(x.food)}</b><small>${esc(amountText(x))}${subtotalShown?'':' · '+number(x.kcal)+' kcal'}</small></span></summary>
         <small>${macros(x)}</small>
         <small>${[x.uncertainty.portion?'Porção estimada':'',x.uncertainty.oil?'Óleo a conferir':'',x.uncertainty.sauce?'Molho a conferir':''].filter(Boolean).join(' · ')}</small>
         <small>Registro${row.recorded?' · '+esc(clock(row.recorded)):''}${row.photoUsed?' · Registro com foto':''}</small>
       </details>
-      <button type="button" data-meal-edit="${esc(row.id)}" data-item="${i}" data-date="${date}" aria-label="Editar ${esc(x.food)}" ${disabled}>Editar</button>
+      <button type="button" data-meal-edit="${esc(row.id)}" data-item="${row.indices?.[i]??i}" data-date="${date}" aria-label="Editar ${esc(x.food)}" ${disabled}>Editar</button>
     </div>`).join('')}</div>`;
   // A sole meal equals the full day. Its breakdown remains one tap away
   // while both the day total and every meal subtotal keep a stable identity.
@@ -157,7 +157,7 @@ export function mealJournal(store,date=localDay(),points={},allowAdd=true,separa
   };
   const moved=correction?.owner===state.session?.user?.id&&correction&&correction.origin!==correction.date;
   const canRestore=mealCorrectionDate()===date||moved&&correction.origin===date;
-  const receipt=canRestore?`<div class="mealReceipt" role="status"><span>${moved?'Refeição movida para '+fmtDate(correction.date):correction.deleting?'Alimento excluído':'Alteração salva'}</span>
+  const receipt=canRestore?`<div class="mealReceipt" role="status"><span>${correction.destination?'Movido para '+slots[correction.destination]+(moved?' · '+fmtDate(correction.date):''):moved?'Refeição movida para '+fmtDate(correction.date):correction.deleting?'Alimento excluído':'Alteração salva'}</span>
     <button type="button" data-meal-restore="${correction.restore.at(-1).entry_id}" ${disabled}>Desfazer</button></div>`:'';
   const undo=allowAdd&&rows.length&&!canRestore?`<button type="button" data-meal-undo="${esc(rows[0].id)}" data-date="${date}" ${disabled}>Desfazer${rows.length>1?' último':''}</button>`:'';
   const compact=shownAbove&&totals?.kcal!=null&&!model.mismatch&&model.aggregate.kcal!=null;
@@ -208,23 +208,51 @@ function editStore(owner,date){
   if(state.week?.owner===owner)return state.week;
   return {data:{mealEntries:[]},status:{}};
 }
+// A move changes only the routing of the original record. Its expected
+// allocation is also the compare-and-set guard for two simultaneous edits.
+export async function persistMove(client,owner,op,signal){
+  const matches=record=>record?.entry_id===op.entry_id&&record.entry_date===op.entry_date&&
+    record.kind==='meal'&&(record.meal_slot??null)===op.after.meal_slot&&
+    JSON.stringify(record.item_slots??null)===JSON.stringify(op.after.item_slots);
+  const table=()=>client.from('health_meal_diary');
+  const {meal_slot,item_slots}=op.after;
+  const scope=query=>query.eq('user_id',owner).eq('entry_id',op.entry_id);
+  let request=scope(table().update({meal_slot,item_slots})).eq('entry_date',op.entry_date).eq('kind','meal');
+  for(const key of ['meal_slot','item_slots']){
+    const value=op.before[key];
+    request=value===null?request.is(key,null):request.eq(key,key==='item_slots'?JSON.stringify(value):value);
+  }
+  let result;
+  try{result=await request.select(mealFields).abortSignal(signal);}
+  catch(error){result={error};}
+  if(!result.error&&result.data?.length===1&&matches(result.data[0]))return;
+  // A lost response is not permission to send another update. Check the
+  // original ID. Never fall back to a reversal or a replacement insert.
+  const read=await scope(table().select(mealFields)).abortSignal(signal);
+  if(read.error)throw read.error;
+  if(read.data?.length===1&&matches(read.data[0]))return;
+  throw result.error||Error('changed');
+}
+
+async function persistRevision(owner,changes,signal){
+  if(changes.length===1&&changes[0].kind==='move')return persistMove(sb,owner,changes[0],signal);
+  const payload=changes.map(event=>({...event,user_id:owner}));
+  // A reversal and replacement must either both commit or both fail.
+  const {error}=await sb.from('health_meal_diary').insert(payload).abortSignal(signal);
+  if(!error)return;
+  if(error.code!=='23505'||state.session?.user?.id!==owner)throw error;
+  const ids=changes.map(e=>e.entry_id);
+  const {data,error:readError}=await sb.from('health_meal_diary').select('entry_id')
+    .eq('user_id',owner).in('entry_id',ids).abortSignal(signal);
+  if(readError||!ids.every(id=>data?.some(r=>r.entry_id===id)))throw error;
+}
+
 async function saveRevision(owner,changes,receipt,refresh,redraw){
   if(!owner||state.session?.user?.id!==owner||writing)throw Error('unavailable');
   writing=true;messageOwner=owner;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const payload=changes.map(event=>({...event,user_id:owner}));
-    // No ON CONFLICT DO NOTHING. Skipping an undo but inserting its
-    // replacement would silently duplicate the meal after a concurrent edit.
-    const {error}=await sb.from('health_meal_diary').insert(payload).abortSignal(controller.signal);
-    if(error){
-      if(error.code!=='23505'||state.session?.user?.id!==owner)throw error;
-      // Resolve a lost acknowledgement only for this exact immutable batch.
-      const ids=changes.map(e=>e.entry_id);
-      const {data,error:readError}=await sb.from('health_meal_diary').select('entry_id')
-        .eq('user_id',owner).in('entry_id',ids).abortSignal(controller.signal);
-      if(readError||!ids.every(id=>data?.some(r=>r.entry_id===id)))throw error;
-    }
+    await persistRevision(owner,changes,controller.signal);
     if(state.session?.user?.id!==owner)return;
     correction=receipt;
     void refresh(changes).catch(()=>{message='Alteração salva. Atualize para conferir o total.';});
@@ -246,7 +274,7 @@ export async function mealAction(button,refresh,redraw){
     try{await saveRevision(owner,correction.restore,null,refresh,redraw);}
     catch(error){
       if(state.session?.user?.id!==owner)return;
-      if(error?.code==='23505'){correction=null;message='O registro mudou. Atualize o diário.';}
+      if(error?.code==='23505'||error?.message==='changed'){correction=null;message='O registro mudou. Atualize o diário.';}
       else message='Não foi possível desfazer. Tente novamente.';
       redraw();
     }
@@ -263,8 +291,8 @@ export async function mealAction(button,refresh,redraw){
       if(current!==cache.data){current=cache.data;indexData=foodIndex(owner,history,current,date);}
       return indexData;
     };
-    modal=openFoodEdit({entry,index,store,lookup,library:myFoods(owner),onCreate:()=>{current=null;redraw();},commit:({changes,restore,deleting})=>
-      saveRevision(owner,changes,{owner,origin:date,date:changes.at(-1).entry_date,restore,deleting},refresh,redraw)});
+    modal=openFoodEdit({entry,index,store,lookup,library:myFoods(owner),onCreate:()=>{current=null;redraw();},commit:({changes,restore,deleting,destination})=>
+      saveRevision(owner,changes,{owner,origin:date,date:changes.at(-1).entry_date,restore,deleting,destination},refresh,redraw)});
     return;
   }
   const quickPhoto=button.hasAttribute('data-snap-meal'),quickCode=button.hasAttribute('data-scan-meal');

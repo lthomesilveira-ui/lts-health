@@ -77,6 +77,33 @@ imagens, conteúdo de pedidos, respostas, nomes de arquivos ou identificadores.
 O teste autenticado de publicação consulta somente a configuração, sem expor
 o estado da conta no GitHub ou chamar o modelo.
 
+## Escolher e mover entre refeições
+
+**Editar → refeição de destino → Salvar** muda a classificação do alimento
+selecionado. O botão Desfazer faz a mudança inversa enquanto a confirmação
+estiver visível. O cabeçalho do novo registro também mantém as quatro
+opções à vista, inclusive na revisão depois de uma foto. O sinal de mais
+em cada seção escolhe o destino daquela seção.
+
+Uma troca de refeição usa uma atualização restrita ao dono, à data, ao ID
+e à classificação anterior do registro ativo. Um registro de um só alimento
+usa `meal_slot`. Para vários alimentos, `item_slots` identifica as exceções
+pelo índice do alimento original. Os totais diários usam o registro íntegro.
+Os subtotais agrupam por destino. Uma proteína conhecida só para o conjunto
+continua no total diário, sem atribuição arbitrária a um item.
+
+Use a migração `20270102191441_meal_item_slots.sql` antes da publicação.
+Edições de conteúdo ou data seguem o histórico de revisões do diário.
+O campo `photo_used` indica o uso de uma imagem. O diário não armazena
+a fotografia original.
+
+Para as verificações com diário sintético, configure `LTS_MEAL_BUILD`,
+`LTS_MEAL_BROWSER` e `LTS_TEST_CAPTURE` conforme a seção Código de barras.
+A opção `--published` confere os arquivos estáticos do site publicado.
+
+    node v2/meal-pilot/meal-move-browser.mjs --published
+    node v2/meal-pilot/meal-slot-browser.mjs --published
+
 ## Confirmação
 
 O botão fica fora da área rolável, dentro da porção visível da tela.

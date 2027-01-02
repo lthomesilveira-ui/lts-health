@@ -131,3 +131,38 @@ export function mealWhen(date,time,today=mealDay()){
  }
  throw Error('Confira o horário da refeição em São Paulo.');
 }
+
+// Position in the original record is the identity of an item. Never look it
+// up by name: a picture can contain two portions of the same food.
+export const mealSlots=Object.freeze({breakfast:'Café da manhã',lunch:'Almoço',dinner:'Jantar',snack:'Lanches'});
+export function itemSlot(entry,index){
+ const slot=entry.item_slots?.[index]??entry.meal_slot;
+ return Object.hasOwn(mealSlots,slot)?slot:null;
+}
+export function allocation(entry){
+ return {meal_slot:entry.meal_slot??null,item_slots:entry.item_slots??null};
+}
+export function allocateItem(entry,index,slot){
+ if(entry.kind!=='meal'||!Number.isInteger(index)||!entry.items?.[index]||!Object.hasOwn(mealSlots,slot))
+   throw Error('Confira o alimento e a refeição.');
+ if(entry.items.length===1)return {meal_slot:slot,item_slots:null};
+ const overrides={...entry.item_slots};
+ if(slot===entry.meal_slot)delete overrides[index];else overrides[index]=slot;
+ return {meal_slot:entry.meal_slot??null,item_slots:Object.keys(overrides).length?overrides:null};
+}
+export function afterRemoval(entry,index){
+ const remaining=entry.items.map((_,i)=>itemSlot(entry,i));
+ remaining.splice(index,1);
+ if(new Set(remaining).size===1)return {meal_slot:remaining[0],item_slots:null};
+ const overrides=Object.fromEntries(remaining.flatMap((slot,i)=>slot&&slot!==entry.meal_slot?[[i,slot]]:[]));
+ return {meal_slot:entry.meal_slot??null,item_slots:Object.keys(overrides).length?overrides:null};
+}
+export function slotGroups(entry){
+ const groups=new Map();
+ for(let i=0;i<entry.items.length;i++){
+   const slot=itemSlot(entry,i);
+   if(!groups.has(slot))groups.set(slot,{slot,indices:[]});
+   groups.get(slot).indices.push(i);
+ }
+ return [...groups.values()];
+}

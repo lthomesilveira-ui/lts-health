@@ -68,8 +68,8 @@ export function mealBlocks(store,date,points={}){
   const {energy,protein}=selectedPoints({data,status},date,entries,points);
   const aggregate={kcal:value(energy.value),protein:value(protein.value)};
   const importedOnly=!day||day.choice==='use_imported';
-  const excludedNative=day?.choice==='use_imported'?day.meals:[];
-  const active=importedOnly?[]:[...day.meals];
+  const excludedNative=day?.choice==='use_imported'?day.groups:[];
+  const active=importedOnly?[]:[...day.groups];
   const merged=energy.mealMerged&&protein.mealMerged;
   const imported=importedMeals(data.meals||[],date);
   if(importedOnly)active.push(...imported.rows);
@@ -90,7 +90,9 @@ export function mealBlocks(store,date,points={}){
   // with the original MFP subtotals; keep both readings independently.
   const breakdown=sum(blocks.filter(b=>b.totals));
   const unallocated=!breakdown&&(aggregate.kcal!=null||aggregate.protein!=null);
-  const totals=unallocated?{...aggregate,carbs:null,fat:null,fiber:null}:breakdown;
+  const split=!importedOnly&&day.meals.some(m=>m.allocation);
+  const exact=split&&day.totals?sum([{totals:day.totals},...active.filter(r=>r.imported)]):null;
+  const totals=exact??(unallocated?{...aggregate,carbs:null,fat:null,fiber:null}:breakdown);
   const mismatch=different(aggregate.kcal,totals?.kcal)||different(aggregate.protein,totals?.protein);
   const pending=!!(energy.mealPending||protein.mealPending);
   const partial=!!(day?.invalid||pending||energy.ambiguous||protein.ambiguous||

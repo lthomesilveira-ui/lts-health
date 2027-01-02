@@ -48,7 +48,10 @@ async function readDiary(key,owner,force,background=false){
 function showReceipt(data,key,op){
   const rows=data?.[key];
   if(!Array.isArray(rows))return;
-  if(op.kind==='correct'){
+  if(key==='mealEntries'&&op.kind==='move'){
+    data[key]=rows.map(row=>row.entry_id===op.entry_id&&row.entry_date===op.entry_date&&row.kind==='meal'?
+      {...row,...op.after}:row);
+  }else if(op.kind==='correct'){
     data[key]=rows.map(row=>row.entry_id===op.entry_id&&row.entry_date===(op.original_date||op.entry_date)&&row.kind==='drink'?
       {...row,entry_date:op.entry_date,volume_ml:op.volume_ml}:row);
   }else if(!rows.some(row=>row.entry_id===op.entry_id)){

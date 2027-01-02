@@ -170,11 +170,16 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  dialog.className='ltsMealPilot'+(fastIndex?' mfEditor':'');
  dialog.setAttribute('aria-label','Registrar refeição');
  dialog.innerHTML=`<style>${styles}</style><form autocomplete="off">
-  <header><h2>Registrar refeição</h2><button type="button" data-close aria-label="Fechar">×</button></header>
+  <header>
+   <h2>Registrar refeição</h2><button type="button" data-close aria-label="Fechar">×</button>
+   ${fastIndex?`<div class="mealDestination">
+     <div class="mealDestinationLabel">Refeição <span data-slot-hint></span></div>
+     <div data-slot role="group" aria-label="Refeição">${Object.entries(slots).map(([key,label])=>'<button type="button" data-slot-pick="'+key+'">'+label+'</button>').join('')}</div>
+   </div>`:''}
+  </header>
   <div class="meal-scroll">
    ${mealDateFields}
-   ${fastIndex?quickMarkup(true)+`<div data-slot role="group" aria-label="Refeição">${Object.entries(slots).map(([key,label])=>'<button type="button" data-slot-pick="'+key+'">'+(key==='breakfast'?'Café':label)+'</button>').join('')}</div>
-   <div data-cart></div>`:''}
+   ${fastIndex?quickMarkup(true)+'<div data-cart></div>':''}
    <div class="meal-pair mfTools" ${fastIndex?'hidden':''}>
     <label class="meal-file">Tirar foto<input type="file" accept="image/*" capture="environment" data-photo="camera"></label>
     <label class="meal-file">Escolher foto<input type="file" accept="image/*" data-photo="gallery"></label>
@@ -246,6 +251,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   for(const row of container.children)row.updateUsual?.();
   updateHeading();
   title.placeholder='Nome, ex. '+slots[slot];
+  find('[data-slot-hint]').textContent=explicitSlot?'Toque para mudar':'Sugestão · toque para mudar';
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.setAttribute('aria-pressed',String(b.dataset.slotPick===slot));
  }
  pin.onchange=()=>{title.hidden=!pin.checked;if(pin.checked)title.focus();};
@@ -254,7 +260,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  const scroll=find('.meal-scroll');
  function updateHeading(){
   if(fastIndex)find('header h2').textContent=dialog.dataset.snapStage==='review'?'Confira a refeição':
-   !url&&!container.children.length?'Buscar alimento':slots[slot];
+   !url&&!container.children.length?'Buscar alimento':'Registrar refeição';
  }
  function captureBusy(value){
   for(const button of dialog.querySelectorAll('.mfCapture button'))button.disabled=value||busy||!!submitted;
@@ -268,7 +274,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
  function showReview(){
   setStage('review');
   check.textContent='Porções estimadas. Toque no item para ajustar.';
-  find('[data-slot]').after(panel,find('[data-cart]'),find('.mealFast'),find('[data-cancel-swap]'));
+  find('.mealWhen').after(panel,find('[data-cart]'),find('.mealFast'),find('[data-cancel-swap]'));
   scroll.scrollTop=0;
  }
 
@@ -328,7 +334,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   if(query){
    // Keep the live search, existing quantities and meal slot together even
    // when the editor was opened from the photo-first shortcut.
-   find('[data-slot]').after(find('.mealFast'),find('[data-cancel-swap]'),find('[data-cart]'));
+   find('.mealWhen').after(find('.mealFast'),find('[data-cancel-swap]'),find('[data-cart]'));
    query.focus({preventScroll:true});
    scroll.scrollTop=0;
    return;
@@ -933,7 +939,8 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
   cancel.type='button';cancel.textContent='Cancelar troca';cancel.hidden=true;cancel.dataset.cancelSwap='';
   cancel.onclick=cancelSwap;
   search.after(cancel);
-  scroller.prepend(find('.mealWhen'),find('[data-slot]'));
+  // The destination lives in the fixed header. Reorder only the scrollable
+  // content when switching between camera review, barcode and food search.
   cart.append(container,favorite);
   chooseSlot(slot);
   for(const b of dialog.querySelectorAll('[data-slot-pick]'))b.onclick=()=>{if(busy||submitted)return;explicitSlot=true;chooseSlot(b.dataset.slotPick);};
@@ -954,7 +961,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
         const more=document.createElement('button');
         more.type='button';more.dataset.barMore='';more.textContent='+ Adicionar outro alimento';
         more.onclick=()=>{delete dialog.dataset.barReview;more.remove();q.focus();};
-        find('[data-slot]').after(cart,more,search,cancel);
+        find('.mealWhen').after(cart,more,search,cancel);
       }
       scroller.scrollTop=0;
       if(!direct&&(q.value||container.children.length>1))container.lastElementChild?.scrollIntoView({block:'nearest'});
@@ -977,7 +984,7 @@ export function openMealPilot({onConfirm,history=[],vision=null,fastIndex=null,i
       close:()=>{if(direct)close();else{endScan();scroller.scrollTop=top;toggle.focus({preventScroll:true});}},
       manual:name=>{
         endScan();
-        scroller.prepend(find('.mealWhen'),find('[data-slot]'),search,cancel);
+        scroller.prepend(find('.mealWhen'),search,cancel);
         if(!q.value&&name){q.value=name;q.dispatchEvent(new Event('input',{bubbles:true}));}
         scroller.scrollTop=0;q.focus({preventScroll:true});q.select();
       },

@@ -3,11 +3,12 @@ import {asDrink,beverageFoods,isMl} from './food-portions.js';
 import {catalogGroup,historyGroup,customGroup,matchingItem,searchable,equivalentKey,drinkKey,matchFoods} from './food-matches.js';
 import {portionKey} from './meal-photo-review.js';
 import {foodKey,portionHistory} from './meal-portions.js';
-import {mealDraft,validateItem,mealRecordedAt} from './meal-model.js';
+import {mealDraft,validateItem,mealRecordedAt,slotGroups,mealSlots} from './meal-model.js';
 
-export const slots={breakfast:'Café da manhã',lunch:'Almoço',dinner:'Jantar',snack:'Lanches'};
+export const slots=mealSlots;
+const clock=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hourCycle:'h23',hour:'2-digit'});
 export function localSlot(now=new Date()){
- const h=Number(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hourCycle:'h23',hour:'2-digit'}).format(now));
+ const h=Number(clock.format(now));
  return h<5?'snack':h<11?'breakfast':h<15?'lunch':h<19?'snack':'dinner';
 }
 export const n=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:2});
@@ -27,9 +28,16 @@ export function liveMeals(history=[]){
  const rows=new Map();
  for(const r of events){
   if(r.kind!=='meal'||reversed.has(r.entry_date+'/'+r.entry_id))continue;
-  try{rows.set(r.entry_id,{...r,created_at:mealRecordedAt(r),...checkedMeal(r.items)});}catch{}
+  try{
+   const meal={...r,created_at:mealRecordedAt(r),...checkedMeal(r.items)};
+   const groups=slotGroups(r);
+   rows.set(r.entry_id,groups.length===1?[{...meal,meal_slot:groups[0].slot}]:groups.map(({slot,indices})=>{
+    const items=indices.map(i=>meal.items[i]);
+    return {...meal,items,meal_slot:slot,shortcut_name:null,kcal:Math.round(items.reduce((s,i)=>s+i.kcal,0))};
+   }));
+  }catch{}
  }
- return [...rows.values()].sort((a,b)=>b.entry_date.localeCompare(a.entry_date)||String(b.created_at).localeCompare(String(a.created_at)));
+ return [...rows.values()].flat().sort((a,b)=>b.entry_date.localeCompare(a.entry_date)||String(b.created_at).localeCompare(String(a.created_at)));
 }
 const dataFor=item=>matchingItem(item,historyGroup);
 const base=[...brFoods.map(i=>asDrink(i)||i),...beverageFoods].map(i=>matchingItem(i,catalogGroup));
@@ -67,6 +75,13 @@ export function suggestedSlot(meals,now=new Date()){
  if(has('dinner'))return 'snack';
  if(byTime==='dinner')return 'dinner';
  const lunch=meals.find(m=>m.slot==='lunch');
+ // A late lunch is often recorded in several photos. Keep lunch available
+ // as the initial suggestion until 17:00 if missing or recently started.
+ const hour=Number(clock.format(now));
+ if(hour>=15&&hour<17&&(!lunch||meals.some(m=>{
+   const elapsed=now-Date.parse(m.at);
+   return m.slot==='lunch'&&elapsed>=0&&elapsed<=45*60000;
+ })))return 'lunch';
  if(lunch){
   // A morning snack does not close the afternoon snack slot.
   const laterSnack=meals.some(m=>m.slot==='snack'&&(!m.at||!lunch.at||Date.parse(m.at)>=Date.parse(lunch.at)));

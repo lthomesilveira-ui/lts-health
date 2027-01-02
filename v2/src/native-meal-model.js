@@ -1,11 +1,11 @@
-import {mealDraft,reconcileMealDay,mealRecordedAt} from '../meal-pilot/meal-model.js';
+import {mealDraft,reconcileMealDay,mealRecordedAt,slotGroups,mealSlots} from '../meal-pilot/meal-model.js';
 
-export const mealFields='entry_id,entry_date,kind,items,photo_used,created_at,meal_slot,shortcut_name,reverses';
+export const mealFields='entry_id,entry_date,kind,items,photo_used,created_at,meal_slot,item_slots,shortcut_name,reverses';
 const nativeSource='LTS Health';
 const macros=t=>({calories_kcal:t.kcal,protein_g:t.protein,carbs_g:t.carbs,fat_g:t.fat,
   ...(Number.isFinite(t.fiber)?{fiber_g:t.fiber}:{})});
 
-const slots={breakfast:'Café da manhã',lunch:'Almoço',dinner:'Jantar',snack:'Lanches'};
+const slots=mealSlots;
 const normalized=text=>String(text??'').trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/\s+/g,' ');
 const importedSlots=new Map([
   ...Object.entries(slots).flatMap(([key,label])=>[[key,key],[normalized(label),key]]),
@@ -22,7 +22,7 @@ const round=value=>Math.round(value*1000)/1000;
 // subtotal, never an inferred food. Require both independent daily checks to
 // agree before calculating *either* metric, even if only one is being rendered.
 function mergeSlots(day,data,status={}){
-  if(day.invalid||day.choice||!day.totals||day.meals.some(m=>!m.slot))return null;
+  if(day.invalid||day.choice||!day.totals||day.groups.some(m=>!m.slot))return null;
   if(['meals','nutrition','mealEntries','energy','protein','sourceMetrics'].some(key=>['error','loading'].includes(status[key])))return null;
   const {date}=day;
   const groups=new Map();
@@ -51,7 +51,7 @@ function mergeSlots(day,data,status={}){
       ['candidate','canonical'].includes(r.canonical_status));
     if(observed.length>1||observed.some(r=>!mfpSource(r.source_name)||!matches(r.value,total)||partial(r)))return null;
   }
-  const local=new Set(day.meals.map(m=>m.slot));
+  const local=new Set(day.groups.map(m=>m.slot));
   const kept=Object.keys(slots).filter(slot=>groups.has(slot)&&!local.has(slot));
   const added={},totals={};
   for(const [key,field] of Object.entries({kcal:'calories_kcal',protein:'protein_g',carbs:'carbs_g',fat:'fat_g',fiber:'fiber_g'})){
@@ -83,7 +83,9 @@ export function mealDays(entries=[]){
         const draft=mealDraft(row.items,{photoUsed:row.photo_used});
         const slot=Object.hasOwn(slots,row.meal_slot)?row.meal_slot:null;
         const shortcut=typeof row.shortcut_name==='string'?row.shortcut_name.trim()||null:null;
-        day.rows.set(row.entry_id,{...draft,id:row.entry_id,date,created:row.created_at,recorded:mealRecordedAt(row),slot,shortcut});
+        const allocation=row.item_slots?slotGroups(row):null;
+        day.rows.set(row.entry_id,{...draft,id:row.entry_id,date,created:row.created_at,recorded:mealRecordedAt(row),
+          slot:allocation?.length===1?allocation[0].slot:slot,shortcut,...(allocation?.length>1?{allocation}:{})});
       }catch{day.invalid=true;}
     }else if(['use_imported','use_native'].includes(row.kind)){
       if(!day.choice||row.created_at>day.choice.created_at||
@@ -95,6 +97,15 @@ export function mealDays(entries=[]){
     if(!day.meals.length&&!day.invalid){days.delete(date);continue;}
     day.choice=day.choice?.kind;
     day.totals=reconcileMealDay(day.meals,date,null).totals;
+    // Compute the daily total once from intact records. The grouping below is
+    // presentational. Never distribute a protein total between unknown foods.
+    day.groups=day.meals.flatMap(meal=>!meal.allocation?[meal]:meal.allocation.map(({slot,indices})=>{
+      const items=indices.map(i=>meal.items[i]);
+      const totals=items[0].mealMacrosOnly?
+        {kcal:Math.round(items.reduce((s,i)=>s+i.kcal,0)*10)/10,protein:null,carbs:null,fat:null}:
+        mealDraft(items).totals;
+      return {...meal,items,slot,indices,totals};
+    }));
   }
   return days;
 }
@@ -138,7 +149,7 @@ export function withMeals(data){
       source:merged?.labels.length?'LTS Health + MyFitnessPal':nativeSource,
       ...(merged?{mealMerged:true,mealSlots:merged.labels,known_partial:merged.partial}:{}),
       ...macros(merged?.totals||day.totals)});
-    for(const m of day.meals)meals.push({source_record_id:'native-meal:'+m.id,meal_date:date,
+    for(const m of day.groups)meals.push({source_record_id:'native-meal:'+m.id+(m.indices?':'+m.slot:''),meal_date:date,
       source:nativeSource,meal_slot:m.slot,meal_name:m.items.map(item=>item.food).join(', '),...macros(m.totals)});
   }
   if(!daily.length)return data;
